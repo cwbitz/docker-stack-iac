@@ -1,0 +1,9 @@
+# roles/infra/defaults/main.yml
+---
+infra_traefik_log_level: "INFO"
+
+infra_traefik_acme_ca_servers:
+  production: "https://acme-v02.api.letsencrypt.org/directory"
+  staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
+
+infra_traefik_acme_env: "production"

@@ -1,0 +1,22 @@
+{
+  "live-restore": true,
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "exec-opts": [
+    "native.cgroupdriver=systemd"
+  ],
+  "userland-proxy": false,
+  "max-concurrent-downloads": 10,
+  "max-concurrent-uploads": 10,
+  "default-address-pools": [
+    {
+      "base": "172.28.0.0/14",
+      "size": 24
+    }
+  ],
+  "metrics-addr": "127.0.0.1:9323",
+  "experimental": false
+}

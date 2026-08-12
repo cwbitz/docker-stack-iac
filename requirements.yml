@@ -1,0 +1,7 @@
+collections:
+  - name: community.docker      # 核心：管理 Docker 容器、Compose v2、Network、Volume
+    version: ">=3.5.0"
+  - name: community.general     # 核心：管理 ufw 防火墙、fail2ban、json_query 等扩展工具
+    version: ">=8.0.0"
+  - name: ansible.posix         # 基础：管理 sysctl、cron、mount、authorized_key
+    version: ">=1.5.0"

@@ -1,0 +1,98 @@
+---
+# ==============================================================================
+# Global Infrastructure Baseline (inventory/group_vars/all/main.yml)
+# Description: Enterprise baseline configuration parameters inherited across all
+#              managed nodes. Host/Group overrides apply via host_vars/ or group_vars/.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. System & Global Identity
+# ------------------------------------------------------------------------------
+# Global timezone alignment across system processes and container runtimes
+sys_timezone: "Asia/Shanghai"
+
+# Baseline user identity and execution context (mapped from Vault)
+sys_user: "{{ vault_sys_user }}"
+sys_puid: "{{ vault_sys_puid }}"
+sys_pgid: "{{ vault_sys_pgid }}"
+
+# ------------------------------------------------------------------------------
+# 2. Security Posture & Control Node Credentials
+# ------------------------------------------------------------------------------
+# Hardening toggles (overridden to true in group_vars/remote.yml for edge nodes)
+enable_ssh_key_only: false
+enable_security: false
+
+# Dynamically resolve SSH key directory on the control node (WSL2/Linux) via $HOME
+ssh_key_base_dir: >-
+  {{
+    (
+      lookup('ansible.builtin.pipe',
+        'wslpath "$(cmd.exe /c "echo %USERPROFILE%" 2>/dev/null)"',
+        errors='ignore'
+      ) | trim ~ '/.ssh'
+    ) if (lookup('ansible.builtin.env', 'WSL_DISTRO_NAME', default='') != '')
+    else (lookup('ansible.builtin.env', 'HOME') ~ '/.ssh')
+  }}
+
+# Ordered preference list for SSH key types on control host
+ssh_key_type_prefixes:
+  - "id_ed25519"
+  - "id_rsa"
+  - "id_ecdsa"
+
+# Dynamic private key path resolution per target inventory host
+ansible_ssh_private_key_file: >-
+  {{
+    lookup(
+      'ansible.builtin.first_found',
+      params=dict(
+        files=(
+          ssh_key_type_prefixes | map('regex_replace', '^(.*)$', '\1_' ~ inventory_hostname) | list
+        ) + ssh_key_type_prefixes,
+        paths=[ssh_key_base_dir]
+      ),
+      errors='ignore'
+    )
+  }}
+
+# ------------------------------------------------------------------------------
+# 3. Storage & Directory Policy
+# ------------------------------------------------------------------------------
+# Base path for application stacks and persistent docker volumes
+default_app_config_root: "/home/{{ sys_user }}/stacks"
+
+# ------------------------------------------------------------------------------
+# 4. Docker Virtual & Physical Networking
+# ------------------------------------------------------------------------------
+# 1) Edge ingress network (Traefik gateway & public web applications)
+docker_network_ingress_name: "ingress_net"
+docker_network_ingress_subnet: "172.20.0.0/16"
+
+# 2) Backend isolated network (Databases, internal APIs & observability engines)
+docker_network_backend_name: "backend_net"
+docker_network_backend_subnet: "172.21.0.0/16"
+
+# 3) Physical LAN macvlan network (Dedicated eBPF bypass for qBittorrent via daed)
+docker_network_macvlan_name: "macvlan_net"
+docker_network_macvlan_subnet: "198.18.10.0/24"
+docker_network_macvlan_gateway: "10.0.10.1"
+
+# ------------------------------------------------------------------------------
+# 5. Runtime & Cloud Provider Credentials
+# ------------------------------------------------------------------------------
+# Maximum execution timeout in seconds for container image pull operations
+docker_pull_timeout: 600
+
+# Global domain & Cloudflare DNS-01 API integrations (mapped from Vault)
+domain_name: "{{ vault_domain_name }}"
+admin_email: "{{ vault_admin_email }}"
+cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+
+# Functional aliases derived from primary admin identity
+cloudflare_email: "{{ admin_email }}"
+acme_email: "{{ admin_email }}"
+
+# Arcane Docker management panel secrets (mapped from Vault)
+arcane_encryption_key: "{{ vault_arcane_encryption_key }}"
+arcane_jwt_secret: "{{ vault_arcane_jwt_secret }}"

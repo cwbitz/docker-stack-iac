@@ -1,0 +1,23 @@
+---
+# ==============================================================================
+# Master Infrastructure Deployment Playbook (site.yml)
+# Description: Orchestrates server baseline initialization and container infrastructure.
+# ==============================================================================
+
+# Phase 1: System Baseline Initialization
+- name: Apply core system baseline configuration
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: system
+      tags: [system]
+
+# Phase 2: Container Engine & Base Networks Deployment
+- name: Install Docker Engine and setup global bridge networks
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: docker
+      tags: [docker]

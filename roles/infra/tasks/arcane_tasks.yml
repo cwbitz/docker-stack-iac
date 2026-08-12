@@ -1,0 +1,30 @@
+---
+# ==============================================================================
+# Task: Create Unified Docker Virtual Networks (roles/infra/tasks/networks.yml)
+# ==============================================================================
+
+- name: "[Networks] Create ingress proxy bridge network"
+  community.docker.docker_network:
+    name: "{{ docker_network_ingress_name | default('ingress_proxy') }}"
+    driver: bridge
+    ipam_config:
+      - subnet: "{{ docker_network_ingress_subnet | default('172.20.0.0/16') }}"
+
+- name: "[Networks] Create internal private isolated bridge network"
+  community.docker.docker_network:
+    name: "{{ docker_network_internal_name | default('internal_db') }}"
+    driver: bridge
+    internal: true # Block external internet access to keep databases and private APIs secure
+    ipam_config:
+      - subnet: "{{ docker_network_internal_subnet | default('172.21.0.0/16') }}"
+
+- name: "[Networks] Create physical LAN macvlan network"
+  community.docker.docker_network:
+    name: "{{ docker_network_macvlan_name | default('macvlan_lan') }}"
+    driver: macvlan
+    driver_options:
+      parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
+    ipam_config:
+      - subnet: "{{ docker_network_macvlan_subnet }}"
+        gateway: "{{ docker_network_macvlan_gateway }}"
+  when: docker_network_macvlan_subnet is defined

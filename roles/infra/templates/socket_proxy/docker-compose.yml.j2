@@ -1,0 +1,38 @@
+services:
+  socket_proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: socket_proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+    environment:
+      # Basic Connectivity & Version Checks
+      - PING=1
+      - VERSION=1
+      - EVENTS=1
+      # Safe Read-Only Metadata (Required by Traefik, Glance, Alloy)
+      - CONTAINERS=1
+      - NETWORKS=1
+      - SERVICES=1
+      - TASKS=1
+      - INFO=1
+      # Strictly Disable Dangerous Write & Lifecycle Operations
+      - POST=0
+      - DELETE=0
+      - ALLOW_START=0
+      - ALLOW_STOP=0
+      - ALLOW_RESTARTS=0
+      - EXEC=0
+      - BUILD=0
+      - COMMIT=0
+      - SECRETS=0
+      - PLUGINS=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - backend_net
+
+networks:
+  backend_net:
+    external: true

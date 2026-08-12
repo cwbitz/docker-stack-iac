@@ -1,0 +1,20 @@
+# ==============================================================================
+# Git Ignore Configuration for Ansible Stack Deployer
+# ==============================================================================
+
+# Local persistent fact cache directory (contains sensitive infrastructure details)
+.ansible_cache/
+
+# Execution retry files generated upon task failures
+*.retry
+
+# Local host inventories containing real IP addresses and topology
+inventory/hosts.yml
+inventory/hosts_*.yml
+
+# Master Vault password files used for local decryption
+.vault_pass*
+*.vault_pass
+
+# Ignore all Ansible Vault credential files recursively across all environments
+**/vault*.yml

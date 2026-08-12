@@ -1,0 +1,117 @@
+# ==============================================================================
+# Traefik Static Configuration (Production Enterprise Profile)
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+# ------------------------------------------------------------------------------
+# EntryPoints & Trust Infrastructure
+# ------------------------------------------------------------------------------
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+    forwardedHeaders:
+      trustedIPs: &trustedIPs
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 100.64.0.0/10 # RFC 6598 CGNAT / Shared Address Space
+      insecure: false
+    proxyProtocol:
+      trustedIPs: *trustedIPs
+      insecure: false
+
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "{{ domain_name }}"
+            sans:
+              - "*.{{ domain_name }}"
+    forwardedHeaders:
+      trustedIPs: *trustedIPs
+      insecure: false
+    proxyProtocol:
+      trustedIPs: *trustedIPs
+      insecure: false
+
+# ------------------------------------------------------------------------------
+# Backend Transport Security (Allow Self-Signed Upstreams)
+# ------------------------------------------------------------------------------
+serversTransport:
+  insecureSkipVerify: true
+
+# ------------------------------------------------------------------------------
+# API & Dashboard
+# ------------------------------------------------------------------------------
+api:
+  dashboard: true
+  insecure: false
+
+# ------------------------------------------------------------------------------
+# Observability & High-Performance Logging
+# ------------------------------------------------------------------------------
+log:
+  level: "{{ infra_traefik_log_level | default('INFO') }}"
+  format: json
+
+accessLog:
+  format: json
+  bufferingSize: 100
+  filters:
+    statusCodes:
+      - "200-299"
+      - "400-599"
+    minDuration: "10ms"
+  fields:
+    defaultMode: keep
+    names:
+      StartUTC: drop
+      ClientUsername: keep
+      TLSVersion: keep
+      TLSCipher: keep
+    headers:
+      defaultMode: keep
+      names:
+        User-Agent: keep
+        Authorization: drop # Strictly drop tokens in logs for security
+        Content-Type: keep
+
+# ------------------------------------------------------------------------------
+# Dynamic Service Discovery Providers
+# ------------------------------------------------------------------------------
+providers:
+  docker:
+    endpoint: "tcp://socket_proxy:2375"
+    exposedByDefault: false
+    network: ingress_net
+
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+# ------------------------------------------------------------------------------
+# Certificates Resolvers (Let's Encrypt DNS-01 via Cloudflare)
+# ------------------------------------------------------------------------------
+certificatesResolvers:
+  cloudflare:
+    acme:
+      email: "{{ acme_email }}"
+      storage: "/etc/traefik/acme/acme.json"
+      caServer: "{{ infra_traefik_acme_ca_servers[infra_traefik_acme_env | default('production')] }}"
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "1.1.1.1:53"
+          - "1.0.0.1:53"

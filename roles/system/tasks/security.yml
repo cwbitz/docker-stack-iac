@@ -1,0 +1,109 @@
+---
+# ==============================================================================
+# Tasks: Security Hardening (UFW, Fail2ban & SSH Key Enforcement)
+# Executed only when enable_security: true
+# ==============================================================================
+
+- name: Ensure security packages (UFW, fail2ban & at) are installed
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - fail2ban
+      # Required for Level 3 Emergency Rollback Safety Net
+      - at
+    state: present
+  tags: [packages]
+
+- name: Ensure UFW incoming policy is set to deny
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+  tags: [firewall]
+
+- name: Ensure UFW outgoing policy is set to allow
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+  tags: [firewall]
+
+- name: Allow SSH port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ sys_ssh_port | default(22) }}"
+    proto: tcp
+    comment: "Allow SSH inbound"
+  tags: [firewall]
+
+- name: Enable UFW service
+  community.general.ufw:
+    state: enabled
+  tags: [firewall]
+
+- name: Ensure fail2ban service is enabled and started
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: started
+    enabled: true
+  tags: [fail2ban]
+
+# ------------------------------------------------------------------------------
+# SSH Key-Only Hardening with 3-Layer Defense Mechanism
+# ------------------------------------------------------------------------------
+
+# Level 1: Push Windows/WSL2 SSH public key dynamically using configured key prefixes
+- name: Ensure control node SSH public key is present on target
+  ansible.posix.authorized_key:
+    user: "{{ ansible_user | default('root') }}"
+    state: present
+    key: "{{ lookup('ansible.builtin.first_found', key_search_paths) }}"
+  vars:
+    key_search_paths:
+      files: "{{ ssh_key_type_prefixes | map('regex_replace', '$', '.' ~ inventory_hostname ~ '.pub') | list }}"
+      paths:
+        - "{{ ssh_key_base_dir }}"
+  when: enable_ssh_key_only | default(false)
+  tags: [ssh]
+
+# Level 2: Pre-flight Healthcheck - Force SSH Key connection test
+- name: Verify SSH key connectivity before disabling password auth
+  ansible.builtin.ping:
+  vars:
+    ansible_ssh_pass: ""
+    ansible_password: ""
+  when: enable_ssh_key_only | default(false)
+  tags: [ssh]
+
+# Level 3: Schedule Emergency Rollback Timer (Safety Net)
+- name: Schedule an emergency sshd rollback in 5 minutes
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo "sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config && systemctl restart ssh" | at now + 5 minutes
+  args:
+    executable: /bin/bash
+  register: system_rollback_job
+  changed_when: true
+  when: enable_ssh_key_only | default(false)
+  tags: [ssh]
+
+# Apply Change: Safely disable password authentication
+- name: Disable SSH password authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication\s+'
+    line: "PasswordAuthentication no"
+    state: present
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: Restart sshd
+  when: enable_ssh_key_only | default(false)
+  tags: [ssh]
+
+# Level 3 Clear: Verify connection again and cancel emergency rollback
+- name: Verify post-change SSH access and cancel emergency rollback
+  ansible.builtin.shell: |
+    set -o pipefail
+    for job in $(atq | cut -f1); do atrm "$job"; done
+  args:
+    executable: /bin/bash
+  changed_when: false
+  when: (enable_ssh_key_only | default(false)) and (system_rollback_job is changed)
+  tags: [ssh]

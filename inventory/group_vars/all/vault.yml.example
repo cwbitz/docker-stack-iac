@@ -1,0 +1,50 @@
+---
+# ==============================================================================
+# Ansible Vault Credentials & Variables Template
+# Instructions:
+#   1. Copy this file to 'vault.yml' in the same directory:
+#      cp vault.yml.example vault.yml
+#   2. Fill in your actual production values.
+#   3. Encrypt the file before committing or executing:
+#      ansible-vault encrypt inventory/group_vars/all/vault.yml
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. System Access & Privilege Elevation
+# ------------------------------------------------------------------------------
+# Service account username created on target hosts
+vault_sys_user: "CHANGE_ME_SYS_USER"
+
+# Process Owner UID/GID for containerized services (e.g., Docker PUID/PGID)
+vault_sys_puid: "1000"
+vault_sys_pgid: "1000"
+
+# Sudo/Become password for privilege escalation on target hosts
+vault_become_pass: "CHANGE_ME_SUDO_PASSWORD"
+
+
+# ------------------------------------------------------------------------------
+# 2. Infrastructure Identity & Global Domain Configuration
+# ------------------------------------------------------------------------------
+# Base domain name for public/internal service routing (e.g., example.com)
+vault_domain_name: "example.com"
+
+# Primary administrator email address (used for Let's Encrypt / SSL cert notifications)
+vault_admin_email: "admin@example.com"
+
+
+# ------------------------------------------------------------------------------
+# 3. Third-Party Integrations & API Credentials
+# ------------------------------------------------------------------------------
+# API Token with DNS edit permissions for automated SSL certificate issuance (DNS-01 challenge)
+vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
+
+
+# ------------------------------------------------------------------------------
+# 4. Arcane Docker Management Panel Credentials
+# ------------------------------------------------------------------------------
+# 32-byte key used by Arcane to encrypt sensitive data (generate: openssl rand -base64 32)
+vault_arcane_encryption_key: "CHANGE_ME_32_BYTE_ARCANE_ENCRYPTION_KEY"
+
+# 32-byte secret used by Arcane to sign JWT auth tokens (generate: openssl rand -hex 32)
+vault_arcane_jwt_secret: "CHANGE_ME_32_BYTE_ARCANE_JWT_SECRET"
