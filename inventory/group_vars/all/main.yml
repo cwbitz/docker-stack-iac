@@ -41,6 +41,12 @@ ssh_key_type_prefixes:
   - "id_rsa"
   - "id_ecdsa"
 
+# SSH key basename used for private key resolution. Defaults to the inventory
+# name; override per host in inventory/hosts.yml via
+# ssh_key_name: "{{ vault_hosts.<alias>.hostname }}" when the on-disk key is
+# named after the real hostname.
+ssh_key_name: "{{ inventory_hostname }}"
+
 # Dynamic private key path resolution per target inventory host
 ansible_ssh_private_key_file: >-
   {{
@@ -48,7 +54,7 @@ ansible_ssh_private_key_file: >-
       'ansible.builtin.first_found',
       params=dict(
         files=(
-          ssh_key_type_prefixes | map('regex_replace', '^(.*)$', '\1_' ~ inventory_hostname) | list
+          ssh_key_type_prefixes | map('regex_replace', '^(.*)$', '\1_' ~ ssh_key_name) | list
         ) + ssh_key_type_prefixes,
         paths=[ssh_key_base_dir]
       ),
@@ -73,10 +79,15 @@ docker_network_ingress_subnet: "172.20.0.0/16"
 docker_network_backend_name: "backend_net"
 docker_network_backend_subnet: "172.21.0.0/16"
 
-# 3) Physical LAN macvlan network (Dedicated eBPF bypass for qBittorrent via daed)
+# 3) HMS media stack bridge network (arr suites, downloaders & media core)
+docker_network_hms_name: "hms_net"
+docker_network_hms_subnet: "172.22.0.0/16"
+
+# 4) Physical LAN macvlan network (for potential special handling of qBittorrent traffic)
+#    Subnet/gateway are real LAN values — resolved from the encrypted vault.
 docker_network_macvlan_name: "macvlan_net"
-docker_network_macvlan_subnet: "198.18.10.0/24"
-docker_network_macvlan_gateway: "10.0.10.1"
+docker_network_macvlan_subnet: "{{ vault_macvlan_subnet }}"
+docker_network_macvlan_gateway: "{{ vault_macvlan_gateway }}"
 
 # ------------------------------------------------------------------------------
 # 5. Runtime & Cloud Provider Credentials

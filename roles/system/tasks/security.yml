@@ -58,7 +58,7 @@
     key: "{{ lookup('ansible.builtin.first_found', key_search_paths) }}"
   vars:
     key_search_paths:
-      files: "{{ ssh_key_type_prefixes | map('regex_replace', '$', '.' ~ inventory_hostname ~ '.pub') | list }}"
+      files: "{{ ssh_key_type_prefixes | map('regex_replace', '$', '.' ~ ssh_key_name ~ '.pub') | list }}"
       paths:
         - "{{ ssh_key_base_dir }}"
   when: enable_ssh_key_only | default(false)

@@ -1,12 +1,30 @@
 ---
 # ==============================================================================
-# Ansible Vault Credentials & Variables Template
-# Instructions:
-#   1. Copy this file to 'vault.yml' in the same directory:
+# Ansible Vault Variables Template (inventory/group_vars/all/vault.yml.example)
+# ==============================================================================
+# Usage Instructions
+# ------------------
+# 1. Create the real vault file:
 #      cp vault.yml.example vault.yml
-#   2. Fill in your actual production values.
-#   3. Encrypt the file before committing or executing:
+# 2. Replace every "<CHANGE_ME_...>" placeholder with your actual values.
+#    Real hostnames / internal IPs / passwords / tokens exist ONLY in the local
+#    vault.yml. All values in this example are redacted placeholders — it is
+#    provided for structure and schema reference only.
+# 3. Encrypt the vault file (vault.yml remains gitignored; NEVER commit the
+#    plaintext):
 #      ansible-vault encrypt inventory/group_vars/all/vault.yml
+# 4. To edit later, decrypt, modify, then re-encrypt:
+#      ansible-vault edit inventory/group_vars/all/vault.yml
+#    (edit handles decryption and re-encryption automatically)
+#
+# vault.yml is the SINGLE SOURCE OF TRUTH: real IPs/hostnames in
+# inventory/hosts.yml and group_vars/all/main.yml are referenced via
+# {{ vault_* }}. Any new real value must be added to vault.yml first and
+# registered here as a placeholder (keep the framework in sync).
+#
+# Note: this repository uses ALIASES as inventory names (e.g. local-node-01).
+# Real hostnames appear only in vault.yml (vault_hosts.*.hostname), so that no
+# real hostname or internal address ever lands in git.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -16,35 +34,51 @@
 vault_sys_user: "CHANGE_ME_SYS_USER"
 
 # Process Owner UID/GID for containerized services (e.g., Docker PUID/PGID)
-vault_sys_puid: "1000"
-vault_sys_pgid: "1000"
+vault_sys_puid: "CHANGE_ME_PUID"
+vault_sys_pgid: "CHANGE_ME_PGID"
 
 # Sudo/Become password for privilege escalation on target hosts
 vault_become_pass: "CHANGE_ME_SUDO_PASSWORD"
 
-
 # ------------------------------------------------------------------------------
 # 2. Infrastructure Identity & Global Domain Configuration
 # ------------------------------------------------------------------------------
-# Base domain name for public/internal service routing (e.g., example.com)
+# Base domain name for public/internal service routing
 vault_domain_name: "example.com"
 
 # Primary administrator email address (used for Let's Encrypt / SSL cert notifications)
 vault_admin_email: "admin@example.com"
 
-
 # ------------------------------------------------------------------------------
 # 3. Third-Party Integrations & API Credentials
 # ------------------------------------------------------------------------------
-# API Token with DNS edit permissions for automated SSL certificate issuance (DNS-01 challenge)
+# API Token with DNS edit permissions for automated SSL certificate issuance (DNS-01)
 vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 
+# ------------------------------------------------------------------------------
+# 4. Host Topology (inventory aliases -> real hostname & management IP)
+#    Consumed by inventory/hosts.yml (ansible_host / ssh_key_name).
+#    Keys here are the INVENTORY ALIASES; values are the REAL hostname & IP.
+# ------------------------------------------------------------------------------
+vault_hosts:
+  local_node_01:
+    hostname: "CHANGE_ME_LOCAL_HOSTNAME"
+    ip: "CHANGE_ME_LOCAL_IP"
+  remote_node_01:
+    hostname: "CHANGE_ME_REMOTE_HOSTNAME"
+    ip: "CHANGE_ME_REMOTE_IP"
 
 # ------------------------------------------------------------------------------
-# 4. Arcane Docker Management Panel Credentials
+# 5. LAN & Internal Networking
+#    Consumed by group_vars/all/main.yml (docker_network_macvlan_*).
 # ------------------------------------------------------------------------------
-# 32-byte key used by Arcane to encrypt sensitive data (generate: openssl rand -base64 32)
-vault_arcane_encryption_key: "CHANGE_ME_32_BYTE_ARCANE_ENCRYPTION_KEY"
+vault_macvlan_subnet: "CHANGE_ME_LAN_SUBNET"
+vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
 
-# 32-byte secret used by Arcane to sign JWT auth tokens (generate: openssl rand -hex 32)
-vault_arcane_jwt_secret: "CHANGE_ME_32_BYTE_ARCANE_JWT_SECRET"
+# ------------------------------------------------------------------------------
+# 6. Core Infrastructure Service IPs
+#    Consumed by Traefik dynamic routers (roles/infra/templates/traefik/dynamic/).
+# ------------------------------------------------------------------------------
+vault_openwrt_main_ip: "CHANGE_ME_OPENWRT_MAIN_IP"
+vault_openwrt_bypass_ip: "CHANGE_ME_OPENWRT_BYPASS_IP"
+vault_home_pve1_ip: "CHANGE_ME_PVE1_IP"

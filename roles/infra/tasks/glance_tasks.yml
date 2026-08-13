@@ -1,26 +1,18 @@
 ---
 # ==============================================================================
-# Task: Deploy Management Portals and Dashboards (roles/infra/tasks/management.yml)
-# Components: Glance (Aggregated Dashboard), Dockhand / Arcane (Docker Management)
+# Task: Deploy Glance Dashboard (roles/infra/tasks/glance_tasks.yml)
 # ==============================================================================
 
-- name: "[Management] Create application configuration and persistent directories"
+- name: "[Glance] Create application configuration and persistent directory"
   ansible.builtin.file:
-    path: "{{ default_app_config_root }}/{{ item }}"
+    path: "{{ default_app_config_root }}/glance"
     state: directory
     owner: "{{ sys_user }}"
     group: "{{ sys_user }}"
     mode: "0755"
-  loop:
-    - glance
-    - dockhand
-    - arcane
   tags: [glance]
 
-# ------------------------------------------------------------------------------
-# Glance dashboard (no secrets required)
-# ------------------------------------------------------------------------------
-- name: "[Management] Render Glance dashboard config"
+- name: "[Glance] Render Glance dashboard config"
   ansible.builtin.template:
     src: glance/glance.yml.j2
     dest: "{{ default_app_config_root }}/glance/glance.yml"
@@ -29,7 +21,7 @@
     mode: "0644"
   tags: [glance]
 
-- name: "[Management] Render Glance docker-compose.yml"
+- name: "[Glance] Render Glance docker-compose.yml"
   ansible.builtin.template:
     src: glance/docker-compose.yml.j2
     dest: "{{ default_app_config_root }}/glance/docker-compose.yml"
@@ -38,52 +30,8 @@
     mode: "0644"
   tags: [glance]
 
-- name: "[Management] Deploy Glance dashboard"
+- name: "[Glance] Deploy Glance dashboard"
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/glance"
-    state: present
-  tags: [glance]
-
-# ------------------------------------------------------------------------------
-# Dockhand Docker management panel (no secrets required)
-# ------------------------------------------------------------------------------
-- name: "[Management] Render Dockhand docker-compose.yml"
-  ansible.builtin.template:
-    src: dockhand/docker-compose.yml.j2
-    dest: "{{ default_app_config_root }}/dockhand/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [glance]
-
-- name: "[Management] Deploy Dockhand container management panel"
-  community.docker.docker_compose_v2:
-    project_src: "{{ default_app_config_root }}/dockhand"
-    state: present
-  tags: [glance]
-
-# ------------------------------------------------------------------------------
-# Arcane Docker management stack (requires vault-backed secrets)
-# ------------------------------------------------------------------------------
-- name: "[Management] Assert Arcane secrets are defined in the vault"
-  ansible.builtin.assert:
-    that:
-      - vault_arcane_encryption_key is defined
-      - vault_arcane_jwt_secret is defined
-    fail_msg: "Arcane deploy requires vault_arcane_encryption_key and vault_arcane_jwt_secret. Add them to the encrypted vault (see vault.yml.example)."
-  tags: [glance]
-
-- name: "[Management] Render Arcane docker-compose.yml"
-  ansible.builtin.template:
-    src: arcane/docker-compose.yml.j2
-    dest: "{{ default_app_config_root }}/arcane/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [glance]
-
-- name: "[Management] Deploy Arcane management stack"
-  community.docker.docker_compose_v2:
-    project_src: "{{ default_app_config_root }}/arcane"
     state: present
   tags: [glance]

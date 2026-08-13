@@ -1,30 +1,125 @@
 ---
 # ==============================================================================
-# Task: Create Unified Docker Virtual Networks (roles/infra/tasks/networks.yml)
+# Task: Deploy Arcane Docker Management Stack (roles/infra/tasks/arcane_tasks.yml)
 # ==============================================================================
 
-- name: "[Networks] Create ingress proxy bridge network"
-  community.docker.docker_network:
-    name: "{{ docker_network_ingress_name | default('ingress_proxy') }}"
-    driver: bridge
-    ipam_config:
-      - subnet: "{{ docker_network_ingress_subnet | default('172.20.0.0/16') }}"
+# ------------------------------------------------------------------------------
+# Per-host secret provisioning (idempotent)
+# On first run, generates a unique ENCRYPTION_KEY and JWT_SECRET per managed
+# host and persists them in an encrypted per-host vault file:
+#   inventory/host_vars/<hostname>/vault_arcane.yml
+# Only the variable(s) that are undefined are generated; already-defined ones
+# are preserved (never rotated). The write task runs once there is at least
+# one missing variable.
+# ------------------------------------------------------------------------------
+- name: "[Arcane] Provision per-host secrets in the encrypted vault"
+  when: vault_arcane_encryption_key is undefined or vault_arcane_jwt_secret is undefined
+  block:
+    - name: Check openssl availability on the control node
+      ansible.builtin.command: openssl version
+      register: arcane_openssl_check
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      become: false
+      run_once: true
 
-- name: "[Networks] Create internal private isolated bridge network"
-  community.docker.docker_network:
-    name: "{{ docker_network_internal_name | default('internal_db') }}"
-    driver: bridge
-    internal: true # Block external internet access to keep databases and private APIs secure
-    ipam_config:
-      - subnet: "{{ docker_network_internal_subnet | default('172.21.0.0/16') }}"
+    - name: Fail early if openssl is missing
+      ansible.builtin.assert:
+        that:
+          - arcane_openssl_check.rc == 0
+        fail_msg: "openssl is required on the control node to generate Arcane secrets. Install it (e.g. apt install openssl) and re-run."
+      delegate_to: localhost
+      become: false
+      run_once: true
 
-- name: "[Networks] Create physical LAN macvlan network"
-  community.docker.docker_network:
-    name: "{{ docker_network_macvlan_name | default('macvlan_lan') }}"
-    driver: macvlan
-    driver_options:
-      parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
-    ipam_config:
-      - subnet: "{{ docker_network_macvlan_subnet }}"
-        gateway: "{{ docker_network_macvlan_gateway }}"
-  when: docker_network_macvlan_subnet is defined
+    - name: Generate per-host Arcane secrets
+      delegate_to: localhost
+      become: false
+      run_once: true
+      loop: "{{ ansible_play_hosts }}"
+      loop_control:
+        loop_var: target_host
+      block:
+        - name: Check which Arcane secrets are missing for this host
+          ansible.builtin.set_fact:
+            arcane_needs_encryption_key: "{{ hostvars[target_host]['vault_arcane_encryption_key'] is undefined }}"
+            arcane_needs_jwt_secret: "{{ hostvars[target_host]['vault_arcane_jwt_secret'] is undefined }}"
+          no_log: true
+
+        - name: Ensure per-host inventory vars directory exists
+          ansible.builtin.file:
+            path: "{{ playbook_dir }}/inventory/host_vars/{{ target_host }}"
+            state: directory
+            mode: "0700"
+          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
+
+        - name: Generate Arcane encryption key
+          ansible.builtin.command: openssl rand -base64 32
+          register: arcane_encryption_key_gen
+          no_log: true
+          when: arcane_needs_encryption_key
+
+        - name: Generate Arcane JWT secret
+          ansible.builtin.command: openssl rand -hex 32
+          register: arcane_jwt_secret_gen
+          no_log: true
+          when: arcane_needs_jwt_secret
+
+        - name: Write temporary plaintext secrets file
+          ansible.builtin.copy:
+            dest: "/tmp/arcane_vault_{{ target_host }}.yml"
+            content: |
+              vault_arcane_encryption_key: "{{ arcane_encryption_key_gen.stdout | default(hostvars[target_host]['vault_arcane_encryption_key'], true) }}"
+              vault_arcane_jwt_secret: "{{ arcane_jwt_secret_gen.stdout | default(hostvars[target_host]['vault_arcane_jwt_secret'], true) }}"
+            mode: "0600"
+          no_log: true
+          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
+
+        - name: Encrypt secrets into per-host vault file
+          ansible.builtin.command: >-
+            ansible-vault encrypt
+            --force
+            --vault-password-file {{ ansible_env.HOME }}/.ansible/vault_pass
+            --output {{ playbook_dir }}/inventory/host_vars/{{ target_host }}/vault_arcane.yml
+            /tmp/arcane_vault_{{ target_host }}.yml
+          no_log: true
+          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
+      always:
+        - name: Clean up temporary plaintext secrets file
+          ansible.builtin.file:
+            path: "/tmp/arcane_vault_{{ target_host }}.yml"
+            state: absent
+          no_log: true
+
+    - name: Load per-host Arcane secrets into this run
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault_arcane.yml"
+      when: vault_arcane_encryption_key is undefined or vault_arcane_jwt_secret is undefined
+
+# ------------------------------------------------------------------------------
+# Arcane deployment
+# ------------------------------------------------------------------------------
+- name: "[Arcane] Create application configuration and persistent directory"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/arcane"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  tags: [arcane]
+
+- name: "[Arcane] Render Arcane docker-compose.yml"
+  ansible.builtin.template:
+    src: arcane/docker-compose.yml.j2
+    dest: "{{ default_app_config_root }}/arcane/docker-compose.yml"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  tags: [arcane]
+
+- name: "[Arcane] Deploy Arcane management stack"
+  community.docker.docker_compose_v2:
+    project_src: "{{ default_app_config_root }}/arcane"
+    state: present
+  tags: [arcane]

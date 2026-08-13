@@ -67,13 +67,31 @@
     enabled: true
   tags: [service]
 
-- name: Ensure standard global Docker bridge networks exist
+- name: Ensure standard global Docker bridge networks exist (ingress, backend & hms)
   community.docker.docker_network:
-    name: "{{ item }}"
+    name: "{{ item.name }}"
     driver: bridge
-    state: present
+    internal: "{{ item.internal | default(false) }}"
+    ipam_config:
+      - subnet: "{{ item.subnet }}"
   loop:
-    - ingress_net
-    - backend_net
-    - hms_net
+    - name: "{{ docker_network_ingress_name }}"
+      subnet: "{{ docker_network_ingress_subnet }}"
+    - name: "{{ docker_network_backend_name }}"
+      subnet: "{{ docker_network_backend_subnet }}"
+      internal: true
+    - name: "{{ docker_network_hms_name }}"
+      subnet: "{{ docker_network_hms_subnet }}"
+  tags: [network]
+
+- name: Ensure physical LAN macvlan network exists
+  community.docker.docker_network:
+    name: "{{ docker_network_macvlan_name }}"
+    driver: macvlan
+    driver_options:
+      parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
+    ipam_config:
+      - subnet: "{{ docker_network_macvlan_subnet }}"
+        gateway: "{{ docker_network_macvlan_gateway }}"
+  when: docker_network_macvlan_subnet is defined
   tags: [network]

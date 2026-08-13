@@ -8,13 +8,19 @@
 # Execution retry files generated upon task failures
 *.retry
 
-# Local host inventories containing real IP addresses and topology
-inventory/hosts.yml
-inventory/hosts_*.yml
-
 # Master Vault password files used for local decryption
 .vault_pass*
 *.vault_pass
 
-# Ignore all Ansible Vault credential files recursively across all environments
+# Ignore ALL Ansible Vault credential/secret files recursively.
+# This covers:
+#   - inventory/group_vars/all/vault.yml      (global real secrets + topology)
+#   - inventory/host_vars/*/vault_arcane.yml  (per-host generated secrets)
+# The committed schema reference is inventory/group_vars/all/vault.yml.example.
+# NEVER commit a vault*.yml file (even encrypted) to eliminate brute-force risk.
 **/vault*.yml
+
+# Traefik dynamic routers template — contains real internal hostnames that
+# reveal the local network topology. Committed counterpart:
+#   roles/infra/templates/traefik/dynamic/routers.yml.j2.example
+roles/infra/templates/traefik/dynamic/routers.yml.j2
