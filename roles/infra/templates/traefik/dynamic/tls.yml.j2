@@ -1,15 +1,9 @@
 # ==============================================================================
-# Dynamic TLS Options & Custom Certificates Configuration
+# Dynamic TLS Options & Backend Server Transports
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
 
 tls:
-  # Load custom certificates manually if needed (e.g., internal CA certificates).
-  # Uncomment this block if not solely relying on ACME (Cloudflare).
-  # certificates:
-  #   - certFile: "/etc/traefik/ssl/server.crt"
-  #     keyFile: "/etc/traefik/ssl/server.key"
-
   options:
     # Default TLS Policy (Balanced Security & Compatibility)
     default:
@@ -25,30 +19,14 @@ tls:
         - "X25519"
         - "CurveP256"
 
-    # Strict Modern Security (TLS 1.3 Only)
+    # Strict Modern Security (TLS 1.3 Only) - opt-in per router via tls.options
     tls13:
       minVersion: "VersionTLS13"
 
-    # Strict Modern Security with Mutual TLS (mTLS)
-    tls13-mtls:
-      minVersion: "VersionTLS13"
-      clientAuth:
-        clientAuthType: "RequireAndVerifyClientCert"
-        caFiles:
-          - "/etc/traefik/ssl/ca.crt"
-
-    # Legacy Compatible mTLS (TLS 1.2+ with Client Certificate)
-    tls12-mtls:
-      minVersion: "VersionTLS12"
-      cipherSuites:
-        - "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
-        - "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
-        - "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305"
-        - "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305"
-      curvePreferences:
-        - "X25519"
-        - "CurveP256"
-      clientAuth:
-        clientAuthType: "RequireAndVerifyClientCert"
-        caFiles:
-          - "/etc/traefik/ssl/ca.crt"
+http:
+  # Backend transport for non-Docker core infra (OpenWrt, PVE) which uses
+  # self-signed certificates. Referenced from routers.yml services via
+  # `serversTransport: selfsigned` - scoped instead of a global skip.
+  serversTransports:
+    selfsigned:
+      insecureSkipVerify: true

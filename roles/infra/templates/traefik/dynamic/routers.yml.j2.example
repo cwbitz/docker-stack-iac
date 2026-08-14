@@ -8,8 +8,8 @@
 # 2. Add your own non-Docker routers/services. The real routers.yml.j2 is
 #    gitignored because it contains internal hostnames that reveal the local
 #    network topology — keep the live file local.
-# 3. Use {{ vault_* }} references for backend IPs (defined in vault.yml); never
-#    hardcode a literal IP/hostname in the template.
+# 3. Use vault_* references (e.g. vault_example_service_ip) for backend IPs,
+#    defined in vault.yml; never hardcode a literal IP/hostname in the template.
 # 4. Managed by Ansible - Do NOT edit directly on target host.
 #
 # This example deliberately contains NO real hostnames or IPs. Fill in the
@@ -26,7 +26,7 @@ http:
         - "websecure"
       rule: "Host(`example-router.{{ domain_name }}`)"
       middlewares:
-        - "chain-default@file"
+        - "chain-private@file"
       tls:
         certResolver: "cloudflare"
       service: "example-router-backend"
@@ -34,5 +34,6 @@ http:
   services:
     example-router-backend:
       loadBalancer:
+        serversTransport: "selfsigned"
         servers:
           - url: "https://{{ vault_example_service_ip }}"

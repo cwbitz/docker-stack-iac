@@ -1,0 +1,16 @@
+# ==============================================================================
+# CrowdSec log acquisition
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+# Host syslog (SSH/fail2ban-style signals via the crowdsecurity/linux collection)
+filenames:
+  - /var/log/auth.log
+labels:
+  type: syslog
+
+---
+# Container logs (incl. Traefik) via the Docker Engine API through socket_proxy.
+# DOCKER_HOST=tcp://socket_proxy:2375 is set on the crowdsec container.
+source: docker
+labels:
+  type: docker

@@ -67,7 +67,7 @@
     enabled: true
   tags: [service]
 
-- name: Ensure standard global Docker bridge networks exist (ingress, backend & hms)
+- name: Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)
   community.docker.docker_network:
     name: "{{ item.name }}"
     driver: bridge
@@ -80,6 +80,8 @@
     - name: "{{ docker_network_backend_name }}"
       subnet: "{{ docker_network_backend_subnet }}"
       internal: true
+    - name: "{{ docker_network_egress_name }}"
+      subnet: "{{ docker_network_egress_subnet }}"
     - name: "{{ docker_network_hms_name }}"
       subnet: "{{ docker_network_hms_subnet }}"
   tags: [network]

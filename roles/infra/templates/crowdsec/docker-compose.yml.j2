@@ -1,0 +1,56 @@
+services:
+  crowdsec:
+    image: crowdsecurity/crowdsec:{{ infra_crowdsec_version }}
+    container_name: crowdsec
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - COLLECTIONS=crowdsecurity/linux crowdsecurity/traefik crowdsecurity/http-cve
+      # Container log acquisition via the Docker Engine API (GET-only) through
+      # socket_proxy; no raw docker socket is mounted.
+      - DOCKER_HOST=tcp://socket_proxy:2375
+      - GID={{ sys_pgid }}
+      - TZ={{ sys_timezone }}
+      # BOUNCER_KEY_<name> is a CrowdSec image convention (fixed prefix + free
+      # suffix that becomes the bouncer name): auto-registers the "traefik"
+      # bouncer on first start. Same key used by crowdsec_bouncer below.
+      - BOUNCER_KEY_traefik={{ vault_crowdsec_bouncer_key }}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - crowdsec-config:/etc/crowdsec
+      - crowdsec-data:/var/lib/crowdsec/data
+      - /var/log:/var/log:ro
+    # egress_net: internet egress for collection installs + CAPI sync.
+    # backend_net: reaches socket_proxy (log acquisition) + the bouncer (LAPI :8080).
+    networks:
+      - egress_net
+      - backend_net
+
+  crowdsec_bouncer:
+    image: ghcr.io/thespad/traefik-crowdsec-bouncer:{{ infra_crowdsec_bouncer_version }}
+    container_name: crowdsec_bouncer
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - CROWDSEC_BOUNCER_API_KEY={{ vault_crowdsec_bouncer_key }}
+      - CROWDSEC_AGENT_HOST=crowdsec:8080
+      - CROWDSEC_BOUNCER_SCHEME=http
+      - TRUSTED_PROXIES={{ infra_crowdsec_trusted_proxies }}
+      - PUID={{ sys_puid }}
+      - PGID={{ sys_pgid }}
+      - TZ={{ sys_timezone }}
+    networks:
+      - backend_net
+
+volumes:
+  crowdsec-config:
+  crowdsec-data:
+
+networks:
+  egress_net:
+    external: true
+  backend_net:
+    external: true

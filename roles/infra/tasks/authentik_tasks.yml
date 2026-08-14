@@ -1,0 +1,74 @@
+---
+# ==============================================================================
+# Task: Deploy Authentik IdP & SSO (roles/infra/tasks/authentik_tasks.yml)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Per-host secret provisioning (idempotent) via the shared helper. Generates a
+# unique set of Authentik secrets per managed host and persists them in the
+# encrypted per-host vault file:
+#   inventory/host_vars/<hostname>/vault_authentik.yml
+# Secrets are rendered into the stack's 0600 .env file at deploy time.
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Provision per-host secrets in the encrypted vault"
+  ansible.builtin.include_tasks: host_secret_provisioning.yml
+  vars:
+    infra_host_secrets_component: "authentik"
+    infra_host_secrets_vault_file: "vault_authentik.yml"
+    infra_host_secrets_list:
+      - var: "vault_authentik_secret_key"
+        cmd: "openssl rand -base64 60"
+      - var: "vault_authentik_pg_password"
+        cmd: "openssl rand -base64 36"
+      - var: "vault_authentik_bootstrap_token"
+        cmd: "openssl rand -hex 32"
+      - var: "vault_authentik_bootstrap_password"
+        cmd: "openssl rand -base64 24"
+
+# ------------------------------------------------------------------------------
+# Authentik deployment
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Create application configuration and persistent directory"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/authentik"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  tags: [authentik]
+
+- name: "[Authentik] Create media and custom-templates bind-mount directories"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/authentik/{{ item }}"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  loop:
+    - media
+    - custom-templates
+  tags: [authentik]
+
+- name: "[Authentik] Render Authentik .env (secrets)"
+  ansible.builtin.template:
+    src: authentik/.env.j2
+    dest: "{{ default_app_config_root }}/authentik/.env"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0600"
+  tags: [authentik]
+
+- name: "[Authentik] Render Authentik docker-compose.yml"
+  ansible.builtin.template:
+    src: authentik/docker-compose.yml.j2
+    dest: "{{ default_app_config_root }}/authentik/docker-compose.yml"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  tags: [authentik]
+
+- name: "[Authentik] Deploy Authentik IdP stack"
+  community.docker.docker_compose_v2:
+    project_src: "{{ default_app_config_root }}/authentik"
+    state: present
+  tags: [authentik]

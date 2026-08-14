@@ -23,7 +23,7 @@ services:
       - "traefik.http.routers.arcane.rule=Host(`arcane.{{ domain_name }}`)"
       - "traefik.http.routers.arcane.entrypoints=websecure"
       - "traefik.http.routers.arcane.tls.certresolver=cloudflare"
-      - "traefik.http.routers.arcane.middlewares=chain-default@file"
+      - "traefik.http.routers.arcane.middlewares=chain-sso@file"
       - "traefik.http.services.arcane.loadbalancer.server.port=3552"
     healthcheck:
       test: ["CMD", "./arcane", "health", "--timeout", "2s"]

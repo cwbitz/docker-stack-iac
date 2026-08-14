@@ -7,3 +7,25 @@ infra_traefik_acme_ca_servers:
   staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
 
 infra_traefik_acme_env: "production"
+
+# Image version policy (tiered): all image tags flow through these role-default
+# vars so they are overridable per inventory/environment without editing
+# templates. Defaults are tiered:
+#   - security boundary (traefik): pinned, upgrades must be deliberate.
+#   - security boundary (crowdsec/authentik): "latest" until the first
+#     validated deploy, then pin the exact stable tag.
+#   - data stores: pinned major/minor (never auto-bump majors).
+#   - application images (glance/dockhand/arcane, ...): "latest" acceptable.
+infra_traefik_version: "v3.7"
+
+# CrowdSec (pin after first validated deploy)
+infra_crowdsec_version: "latest"
+infra_crowdsec_bouncer_version: "latest"
+# Upstream proxies allowed to set X-Forwarded-For for the bouncer (Traefik
+# only, which connects from the Docker networks). Never widen to the internet.
+infra_crowdsec_trusted_proxies: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }}"
+
+# Authentik (pin after first validated deploy)
+infra_authentik_version: "latest"
+infra_authentik_postgres_version: "16-alpine"
+infra_authentik_redis_version: "7.4-alpine"

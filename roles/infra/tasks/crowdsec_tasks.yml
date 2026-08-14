@@ -1,0 +1,57 @@
+---
+# ==============================================================================
+# Task: Deploy CrowdSec Security & Traefik Bouncer (roles/infra/tasks/crowdsec_tasks.yml)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Per-host secret provisioning (idempotent) via the shared helper. Generates a
+# unique CrowdSec bouncer API key per managed host and persists it in the
+# encrypted per-host vault file:
+#   inventory/host_vars/<hostname>/vault_crowdsec.yml
+# The key is shared by the LAPI (bouncer auto-registered via BOUNCER_KEY_traefik)
+# and the Traefik bouncer (CROWDSEC_BOUNCER_API_KEY).
+# ------------------------------------------------------------------------------
+- name: "[CrowdSec] Provision bouncer API key in the encrypted per-host vault"
+  ansible.builtin.include_tasks: host_secret_provisioning.yml
+  vars:
+    infra_host_secrets_component: "crowdsec"
+    infra_host_secrets_vault_file: "vault_crowdsec.yml"
+    infra_host_secrets_list:
+      - var: "vault_crowdsec_bouncer_key"
+        cmd: "openssl rand -hex 32"
+
+# ------------------------------------------------------------------------------
+# CrowdSec deployment
+# ------------------------------------------------------------------------------
+- name: "[CrowdSec] Create application configuration and persistent directory"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/crowdsec"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  tags: [crowdsec]
+
+- name: "[CrowdSec] Render CrowdSec acquisition configuration"
+  ansible.builtin.template:
+    src: crowdsec/acquis.yaml.j2
+    dest: "{{ default_app_config_root }}/crowdsec/acquis.yaml"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  tags: [crowdsec]
+
+- name: "[CrowdSec] Render CrowdSec docker-compose.yml"
+  ansible.builtin.template:
+    src: crowdsec/docker-compose.yml.j2
+    dest: "{{ default_app_config_root }}/crowdsec/docker-compose.yml"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  tags: [crowdsec]
+
+- name: "[CrowdSec] Deploy CrowdSec security stack"
+  community.docker.docker_compose_v2:
+    project_src: "{{ default_app_config_root }}/crowdsec"
+    state: present
+  tags: [crowdsec]

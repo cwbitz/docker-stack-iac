@@ -4,98 +4,21 @@
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# Per-host secret provisioning (idempotent)
-# On first run, generates a unique ENCRYPTION_KEY and JWT_SECRET per managed
-# host and persists them in an encrypted per-host vault file:
+# Per-host secret provisioning (idempotent) via the shared helper. Generates a
+# unique ENCRYPTION_KEY and JWT_SECRET per managed host and persists them in the
+# encrypted per-host vault file:
 #   inventory/host_vars/<hostname>/vault_arcane.yml
-# Only the variable(s) that are undefined are generated; already-defined ones
-# are preserved (never rotated). The write task runs once there is at least
-# one missing variable.
 # ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
-  when: vault_arcane_encryption_key is undefined or vault_arcane_jwt_secret is undefined
-  block:
-    - name: Check openssl availability on the control node
-      ansible.builtin.command: openssl version
-      register: arcane_openssl_check
-      changed_when: false
-      failed_when: false
-      delegate_to: localhost
-      become: false
-      run_once: true
-
-    - name: Fail early if openssl is missing
-      ansible.builtin.assert:
-        that:
-          - arcane_openssl_check.rc == 0
-        fail_msg: "openssl is required on the control node to generate Arcane secrets. Install it (e.g. apt install openssl) and re-run."
-      delegate_to: localhost
-      become: false
-      run_once: true
-
-    - name: Generate per-host Arcane secrets
-      delegate_to: localhost
-      become: false
-      run_once: true
-      loop: "{{ ansible_play_hosts }}"
-      loop_control:
-        loop_var: target_host
-      block:
-        - name: Check which Arcane secrets are missing for this host
-          ansible.builtin.set_fact:
-            arcane_needs_encryption_key: "{{ hostvars[target_host]['vault_arcane_encryption_key'] is undefined }}"
-            arcane_needs_jwt_secret: "{{ hostvars[target_host]['vault_arcane_jwt_secret'] is undefined }}"
-          no_log: true
-
-        - name: Ensure per-host inventory vars directory exists
-          ansible.builtin.file:
-            path: "{{ playbook_dir }}/inventory/host_vars/{{ target_host }}"
-            state: directory
-            mode: "0700"
-          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
-
-        - name: Generate Arcane encryption key
-          ansible.builtin.command: openssl rand -base64 32
-          register: arcane_encryption_key_gen
-          no_log: true
-          when: arcane_needs_encryption_key
-
-        - name: Generate Arcane JWT secret
-          ansible.builtin.command: openssl rand -hex 32
-          register: arcane_jwt_secret_gen
-          no_log: true
-          when: arcane_needs_jwt_secret
-
-        - name: Write temporary plaintext secrets file
-          ansible.builtin.copy:
-            dest: "/tmp/arcane_vault_{{ target_host }}.yml"
-            content: |
-              vault_arcane_encryption_key: "{{ arcane_encryption_key_gen.stdout | default(hostvars[target_host]['vault_arcane_encryption_key'], true) }}"
-              vault_arcane_jwt_secret: "{{ arcane_jwt_secret_gen.stdout | default(hostvars[target_host]['vault_arcane_jwt_secret'], true) }}"
-            mode: "0600"
-          no_log: true
-          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
-
-        - name: Encrypt secrets into per-host vault file
-          ansible.builtin.command: >-
-            ansible-vault encrypt
-            --force
-            --vault-password-file {{ ansible_env.HOME }}/.ansible/vault_pass
-            --output {{ playbook_dir }}/inventory/host_vars/{{ target_host }}/vault_arcane.yml
-            /tmp/arcane_vault_{{ target_host }}.yml
-          no_log: true
-          when: arcane_needs_encryption_key or arcane_needs_jwt_secret
-      always:
-        - name: Clean up temporary plaintext secrets file
-          ansible.builtin.file:
-            path: "/tmp/arcane_vault_{{ target_host }}.yml"
-            state: absent
-          no_log: true
-
-    - name: Load per-host Arcane secrets into this run
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault_arcane.yml"
-      when: vault_arcane_encryption_key is undefined or vault_arcane_jwt_secret is undefined
+  ansible.builtin.include_tasks: host_secret_provisioning.yml
+  vars:
+    infra_host_secrets_component: "arcane"
+    infra_host_secrets_vault_file: "vault_arcane.yml"
+    infra_host_secrets_list:
+      - var: "vault_arcane_encryption_key"
+        cmd: "openssl rand -base64 32"
+      - var: "vault_arcane_jwt_secret"
+        cmd: "openssl rand -hex 32"
 
 # ------------------------------------------------------------------------------
 # Arcane deployment

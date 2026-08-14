@@ -79,11 +79,16 @@ docker_network_ingress_subnet: "172.20.0.0/16"
 docker_network_backend_name: "backend_net"
 docker_network_backend_subnet: "172.21.0.0/16"
 
-# 3) HMS media stack bridge network (arr suites, downloaders & media core)
+# 3) Egress network (outbound-only for internal services: e.g. CrowdSec CAPI/collections,
+#    Authentik SMTP/background tasks). No Traefik routing, no published ports.
+docker_network_egress_name: "egress_net"
+docker_network_egress_subnet: "172.23.0.0/16"
+
+# 4) HMS media stack bridge network (arr suites, downloaders & media core)
 docker_network_hms_name: "hms_net"
 docker_network_hms_subnet: "172.22.0.0/16"
 
-# 4) Physical LAN macvlan network (for potential special handling of qBittorrent traffic)
+# 5) Physical LAN macvlan network (for potential special handling of qBittorrent traffic)
 #    Subnet/gateway are real LAN values — resolved from the encrypted vault.
 docker_network_macvlan_name: "macvlan_net"
 docker_network_macvlan_subnet: "{{ vault_macvlan_subnet }}"

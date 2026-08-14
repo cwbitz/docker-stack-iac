@@ -2,24 +2,27 @@
 # Dynamic Middleware Chains
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
+# Middlewares within a chain execute in the order listed (allowlist first to
+# reject unauthorized sources early, then threat/rate limiting, auth, headers).
 
 http:
   middlewares:
     # --------------------------------------------------------------------------
     # 1. Base Security Headers
     # --------------------------------------------------------------------------
+    # Modern security headers. CSP is deliberately limited to frame-ancestors
+    # (clickjacking) so individual apps may still define their own full CSP.
     secure-headers:
       headers:
-        frameDeny: true
-        browserXssFilter: true
+        customFrameOptionsValue: "SAMEORIGIN"
+        contentSecurityPolicy: "frame-ancestors 'self'"
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
         contentTypeNosniff: true
         forceSTSHeader: true
         stsIncludeSubdomains: true
         stsPreload: true
         stsSeconds: 63072000
-        customFrameOptionsValue: "SAMEORIGIN"
-        customRequestHeaders:
-          X-Forwarded-Proto: "https"
 
     # --------------------------------------------------------------------------
     # 2. IP Allowlist Controls
@@ -59,6 +62,9 @@ http:
         trustForwardHeader: true
 
     # Authentik Identity Provider (SSO)
+    # Authorization is intentionally NOT forwarded: Authentik's own JWT in the
+    # Authorization header breaks backends that expect their own token format.
+    # Add X-authentik-jwt per-app only if the backend verifies it.
     auth-authentik:
       forwardAuth:
         address: "http://authentik_server:9000/outpost.goauthentik.io/auth/traefik"
@@ -69,64 +75,52 @@ http:
           - "X-authentik-email"
           - "X-authentik-name"
           - "X-authentik-uid"
-          - "X-authentik-jwt"
-          - "Authorization"
 
     # --------------------------------------------------------------------------
-    # 5. Middleware Chains (Production Full-Suite Profile)
+    # 5. Middleware Chains
     # --------------------------------------------------------------------------
-    # [Main Chain 1] Default Chain: Base protection for core infra routers & the Traefik dashboard
-    chain-default:
+    # [Chain 1] Private Default: For core infra routers & the Traefik dashboard.
+    # LAN/VPN access only, services with their own built-in auth (PVE, OpenWrt).
+    chain-private:
       chain:
         middlewares:
+          - "ip-allowlist-private"
           - "auth-crowdsec"
           - "secure-headers"
-          - "ip-allowlist-private"
 
-    # [Main Chain 2] No-SSO Chain: For services with built-in authentication (PVE, OpenWrt, TrueNAS, etc.)
-    chain-no-sso:
-      chain:
-        middlewares:
-          - "auth-crowdsec"
-          - "secure-headers"
-          - "ip-allowlist-private"
-
-    # [Main Chain 3] SSO-Managed Chain: For services requiring unified SSO control via Authentik (Glance, Dockhand, etc.)
+    # [Chain 2] SSO-Managed: For services requiring unified SSO via Authentik
+    # (Glance, Dockhand, Arcane). LAN/VPN access only.
     chain-sso:
       chain:
         middlewares:
-          - "auth-crowdsec"
-          - "secure-headers"
           - "ip-allowlist-private"
+          - "auth-crowdsec"
           - "auth-authentik"
+          - "secure-headers"
 
-    # [Specialized Chain 1] Public-Exposed Chain: Open to the Internet (Blogs, Nextcloud shares, Public Web)
+    # [Chain 3] Public-Exposed: Open to the Internet (Blogs, Nextcloud shares,
+    # Public Web). No IP allowlist.
     chain-public:
       chain:
         middlewares:
           - "auth-crowdsec"
           - "secure-headers"
 
-    # [Specialized Chain 2] API/App Chain: Strips HTML redirects, suitable for mobile apps and probes (Home Assistant App, Uptime Kuma)
-    chain-api:
-      chain:
-        middlewares:
-          - "auth-crowdsec"
-          - "ip-allowlist-private"
-
-    # [Specialized Chain 3] Anti-Brute-Force Chain: For sensitive login/sync endpoints (Vaultwarden password manager)
+    # [Chain 4] Anti-Brute-Force: For sensitive login/sync endpoints
+    # (Vaultwarden password manager). LAN/VPN access only, rate limited.
     chain-rate-limit:
       chain:
         middlewares:
-          - "auth-crowdsec"
-          - "rate-limit-strict"
-          - "secure-headers"
           - "ip-allowlist-private"
+          - "rate-limit-strict"
+          - "auth-crowdsec"
+          - "secure-headers"
 
-    # [Specialized Chain 4] Physical LAN Isolated Chain: Inaccessible even via NetBird VPN (Datacenter IPMI, underlying core routers)
+    # [Chain 5] Physical LAN Isolated: Inaccessible even via NetBird VPN
+    # (Datacenter IPMI, underlying core routers). Physical LAN access only.
     chain-strict-lan:
       chain:
         middlewares:
+          - "ip-allowlist-physical"
           - "auth-crowdsec"
           - "secure-headers"
-          - "ip-allowlist-physical"

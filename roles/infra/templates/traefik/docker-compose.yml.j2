@@ -1,11 +1,17 @@
 services:
   traefik:
-    image: traefik:v3.1
+    image: traefik:{{ infra_traefik_version }}
     container_name: traefik
     restart: unless-stopped
     read_only: true
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     ports:
       - "80:80"
       - "443:443"
@@ -27,7 +33,7 @@ services:
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
       - "traefik.http.routers.traefik-dashboard.tls.certresolver=cloudflare"
-      - "traefik.http.routers.traefik-dashboard.middlewares=chain-default@file"
+      - "traefik.http.routers.traefik-dashboard.middlewares=chain-private@file"
 
 volumes:
   traefik_acme:
