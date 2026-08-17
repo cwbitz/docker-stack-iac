@@ -1,0 +1,31 @@
+services:
+  db_valkey:
+    image: valkey/valkey:{{ db_valkey_version }}
+    container_name: db_valkey
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    command:
+      - "valkey-server"
+      - "/etc/valkey/valkey.conf"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${VALKEY_PASSWORD}\" valkey-cli ping"]
+      start_period: 10s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - valkey_data:/data
+      - ./valkey.conf:/etc/valkey/valkey.conf:ro
+    networks:
+      - backend_net
+
+volumes:
+  valkey_data:
+    name: valkey_data
+
+networks:
+  backend_net:
+    external: true
+

@@ -35,6 +35,11 @@ entryPoints:
   ping:
     address: ":8082"
 
+  # Dedicated internal Prometheus metrics entrypoint, NOT published on the host.
+  # Scraped by the LGTM stack's Prometheus via `traefik:9100`.
+  metrics:
+    address: ":9100"
+
 # ------------------------------------------------------------------------------
 # API & Dashboard
 # ------------------------------------------------------------------------------
@@ -47,6 +52,15 @@ api:
 # ------------------------------------------------------------------------------
 ping:
   entryPoint: ping
+
+# ------------------------------------------------------------------------------
+# Prometheus Metrics
+# ------------------------------------------------------------------------------
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addServicesLabels: true
 
 # ------------------------------------------------------------------------------
 # Observability & High-Performance Logging
@@ -91,6 +105,18 @@ providers:
     watch: true
 
 # ------------------------------------------------------------------------------
+# Experimental: CrowdSec Bouncer Plugin
+# ------------------------------------------------------------------------------
+# Runs the bouncer in-process (no separate container). Traefik downloads the
+# plugin into /plugins-storage at startup (writable volume, see compose) and
+# streams ban decisions from the CrowdSec LAPI in stream mode.
+experimental:
+  plugins:
+    bouncer:
+      moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+      version: "{{ infra_traefik_crowdsec_plugin_version }}"
+
+# ------------------------------------------------------------------------------
 # Certificates Resolvers (Let's Encrypt DNS-01 via Cloudflare)
 # ------------------------------------------------------------------------------
 certificatesResolvers:
@@ -104,3 +130,4 @@ certificatesResolvers:
         resolvers:
           - "1.1.1.1:53"
           - "1.0.0.1:53"
+

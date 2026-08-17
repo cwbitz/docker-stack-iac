@@ -4,39 +4,41 @@
 # ==============================================================================
 
 # 1. Base Security & Docker Socket Gateway
-- name: Deploy Socket Proxy
+- name: "[Infra] Deploy Socket Proxy"
   ansible.builtin.include_tasks: socket_proxy_tasks.yml
   tags: [socket_proxy]
 
-# 2. Edge Reverse Proxy
-- name: Deploy Traefik Proxy
-  ansible.builtin.include_tasks: traefik_tasks.yml
-  tags: [traefik]
-
-# 3. Intrusion Prevention
-- name: Deploy CrowdSec Security & Bouncer
+# 2. Intrusion Prevention (LAPI + bouncer key provisioned before Traefik's
+#    plugin renders, since the plugin consumes both at startup)
+- name: "[Infra] Deploy CrowdSec Security & LAPI"
   ansible.builtin.include_tasks: crowdsec_tasks.yml
   tags: [crowdsec]
 
+# 3. Edge Reverse Proxy
+- name: "[Infra] Deploy Traefik Proxy"
+  ansible.builtin.include_tasks: traefik_tasks.yml
+  tags: [traefik]
+
 # 4. Identity Provider & SSO Authentication
-- name: Deploy Authentik IdP
+- name: "[Infra] Deploy Authentik IdP"
   ansible.builtin.include_tasks: authentik_tasks.yml
   tags: [authentik]
 
 # 5. Observability Stack
-- name: Deploy Unified Observability Stack
-  ansible.builtin.include_tasks: observability_tasks.yml
-  tags: [observability]
+- name: "[Infra] Deploy LGTM Stack"
+  ansible.builtin.include_tasks: lgtm_tasks.yml
+  tags: [lgtm]
 
 # 6. Dashboards & Management Panels
-- name: Deploy Glance Dashboard
+- name: "[Infra] Deploy Glance Dashboard"
   ansible.builtin.include_tasks: glance_tasks.yml
   tags: [glance]
 
-- name: Deploy Dockhand Management Panel
+- name: "[Infra] Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml
   tags: [dockhand]
 
-- name: Deploy Arcane Management Panel
+- name: "[Infra] Deploy Arcane Management Panel"
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
+

@@ -1,0 +1,23 @@
+---
+# ==============================================================================
+# Task: Deploy shared Valkey (roles/db/tasks/valkey_tasks.yml)
+# ==============================================================================
+# Single Valkey 9.1.1 broker shared by every broker-consuming app. Renders the
+# stack under <default_app_config_root>/valkey:
+#   - docker-compose.yml  (conf-file command, read-only conf mount)
+#   - .env (0600)         - VALKEY_PASSWORD, consumed by the healthcheck only
+#   - valkey.conf (0600)  - requirepass rendered from the vault
+
+- name: "[DB-Valkey] Deploy shared Valkey stack"
+  tags: [valkey]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "valkey"
+    infra_stack_files:
+      - src: "valkey/.env.j2"
+        dest: ".env"
+        mode: "0600"
+      - src: "valkey/valkey.conf.j2"
+        dest: "valkey.conf"
+        mode: "0600"
+

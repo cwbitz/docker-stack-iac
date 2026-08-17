@@ -1,33 +1,53 @@
 services:
   socket_proxy:
-    image: lscr.io/linuxserver/socket-proxy:latest
+    image: ghcr.io/tecnativa/docker-socket-proxy:{{ infra_socket_proxy_version }}
     container_name: socket_proxy
     restart: unless-stopped
     read_only: true
+    security_opt:
+      - no-new-privileges:true
+    # HAProxy writes its rendered config (/tmp/haproxy.cfg), pidfile
+    # (/run/haproxy.pid) and server-state (/var/lib/haproxy/server-state);
+    # tmpfs keeps those writable while the rest of the rootfs stays read-only.
     tmpfs:
       - /run
+      - /tmp
+      - /var/lib/haproxy
     environment:
-      # Basic Connectivity & Version Checks
+      # Basic Connectivity & Version Checks (granted by default; explicit)
       - PING=1
       - VERSION=1
       - EVENTS=1
-      # Safe Read-Only Metadata (Required by Traefik, Glance, Alloy)
+      # Safe Read-Only Metadata (Required by Traefik, Glance, Alloy, CrowdSec)
+      # POST=0 is the master read-only gate: only GET/HEAD pass, so the
+      # CONTAINERS grant is GET-only (CrowdSec/Alloy fetch /containers/{id}/logs).
+      - POST=0
       - CONTAINERS=1
       - NETWORKS=1
       - SERVICES=1
       - TASKS=1
       - INFO=1
       # Strictly Disable Dangerous Write & Lifecycle Operations
-      - POST=0
-      - DELETE=0
       - ALLOW_START=0
       - ALLOW_STOP=0
       - ALLOW_RESTARTS=0
+      - ALLOW_PAUSE=0
+      - ALLOW_UNPAUSE=0
+      - AUTH=0
       - EXEC=0
       - BUILD=0
       - COMMIT=0
+      - CONFIGS=0
       - SECRETS=0
       - PLUGINS=0
+      - IMAGES=0
+      - VOLUMES=0
+      - DISTRIBUTION=0
+      - SESSION=0
+      - GRPC=0
+      - SWARM=0
+      - NODES=0
+      - SYSTEM=0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
@@ -36,3 +56,4 @@ services:
 networks:
   backend_net:
     external: true
+

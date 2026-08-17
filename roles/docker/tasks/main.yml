@@ -3,14 +3,14 @@
 # Role: docker - Install Docker Engine & Setup Global Docker Networks
 # ==============================================================================
 
-- name: Create keyring directory for Docker GPG key
+- name: "[Docker] Create keyring directory for Docker GPG key"
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
     mode: "0755"
   tags: [init]
 
-- name: Download Docker official GPG key (.asc)
+- name: "[Docker] Download Docker official GPG key (.asc)"
   ansible.builtin.get_url:
     url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
     dest: /etc/apt/keyrings/docker.asc
@@ -19,7 +19,7 @@
   tags: [init]
 
 # 使用 DEB822 现代化格式配置 Docker 软件源
-- name: Add Docker official APT repository (DEB822 Format)
+- name: "[Docker] Add Docker official APT repository (DEB822 Format)"
   ansible.builtin.deb822_repository:
     name: docker
     types: [deb]
@@ -31,7 +31,7 @@
     state: present
   tags: [init]
 
-- name: Install Docker Engine and Docker Compose Plugin
+- name: "[Docker] Install Docker Engine and Docker Compose Plugin"
   ansible.builtin.apt:
     name:
       - docker-ce
@@ -43,7 +43,7 @@
     update_cache: true
   tags: [install]
 
-- name: Ensure Docker daemon configuration (daemon.json) is rendered
+- name: "[Docker] Ensure Docker daemon configuration (daemon.json) is rendered"
   ansible.builtin.template:
     src: daemon.json.j2
     dest: /etc/docker/daemon.json
@@ -53,21 +53,21 @@
   notify: restart docker
   tags: [config]
 
-- name: Ensure user is added to the docker group
+- name: "[Docker] Ensure user is added to the docker group"
   ansible.builtin.user:
     name: "{{ ansible_user }}"
     groups: docker
     append: true
   tags: [config]
 
-- name: Ensure Docker service is started and enabled
+- name: "[Docker] Ensure Docker service is started and enabled"
   ansible.builtin.systemd:
     name: docker
     state: started
     enabled: true
   tags: [service]
 
-- name: Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)
+- name: "[Docker] Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)"
   community.docker.docker_network:
     name: "{{ item.name }}"
     driver: bridge
@@ -86,7 +86,7 @@
       subnet: "{{ docker_network_hms_subnet }}"
   tags: [network]
 
-- name: Ensure physical LAN macvlan network exists
+- name: "[Docker] Ensure physical LAN macvlan network exists"
   community.docker.docker_network:
     name: "{{ docker_network_macvlan_name }}"
     driver: macvlan
@@ -97,3 +97,4 @@
         gateway: "{{ docker_network_macvlan_gateway }}"
   when: docker_network_macvlan_subnet is defined
   tags: [network]
+

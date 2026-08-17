@@ -1,0 +1,62 @@
+---
+# ==============================================================================
+# Role: db - Shared Postgres & Valkey database layer
+# ==============================================================================
+# Deploys a single Postgres 18.6 + Valkey 9.1.1 backend (tags: db) that every
+# database/broker-consuming app shares:
+#   authentik, netbox, n8n, pangolin, netbird, seerr, vaultwarden
+# Each app gets a dedicated role + database (created on first init via
+# /docker-entrypoint-initdb.d) and per-app credentials in vault_db.yml.
+# The stacks only attach backend_net (internal, no egress).
+#
+# Per-component layout (mirrors roles/infra/): main.yml is the entry point that
+# provisions the shared vault_db.yml secrets ONCE (a single host_secrets call,
+# since splitting the list across stacks would clobber each other's entries in
+# the same vault file), then includes one subtask file per container stack:
+#   tasks/postgres_tasks.yml (tag: postgres)
+#   tasks/valkey_tasks.yml   (tag: valkey)
+
+- name: "[DB] Provision per-host secrets in the encrypted vault"
+  tags: [db]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "db"
+    infra_host_secrets_vault_file: "vault_db.yml"
+    infra_host_secrets_list:
+      - var: "vault_db_pg_superuser"
+        type: "base64"
+        length: 48
+      - var: "vault_db_valkey_password"
+        type: "base64"
+        length: 32
+      - var: "vault_db_pg_authentik_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_netbox_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_n8n_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_pangolin_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_netbird_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_seerr_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_vaultwarden_password"
+        type: "base64"
+        length: 36
+
+# Deploy the shared Postgres + Valkey backend stacks
+- name: "[DB] Deploy shared Postgres stack"
+  ansible.builtin.include_tasks: postgres_tasks.yml
+  tags: [postgres]
+
+- name: "[DB] Deploy shared Valkey stack"
+  ansible.builtin.include_tasks: valkey_tasks.yml
+  tags: [valkey]
+

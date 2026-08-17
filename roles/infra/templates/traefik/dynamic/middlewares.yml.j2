@@ -53,13 +53,21 @@ http:
         burst: 20 # Allow burst up to 20 requests
 
     # --------------------------------------------------------------------------
-    # 4. Forward Auth Providers
+    # 4. Auth Middlewares
     # --------------------------------------------------------------------------
-    # CrowdSec threat intelligence & Bouncer mitigation
+    # CrowdSec threat intelligence & Bouncer mitigation. Runs in-process via the
+    # Traefik plugin (stream mode): decisions synced from LAPI every 60s into a
+    # local cache, no per-request LAPI calls. Client IP is the TCP peer since
+    # Traefik is the edge (no proxy in front), so no forwarded-header trust is
+    # configured. LAPI key read from a mounted file (crowdsecLapiKeyFile).
     auth-crowdsec:
-      forwardAuth:
-        address: "http://crowdsec_bouncer:8080/api/v1/forwardAuth"
-        trustForwardHeader: true
+      plugin:
+        bouncer:
+          enabled: true
+          logLevel: INFO
+          crowdsecMode: stream
+          crowdsecLapiHost: crowdsec:8080
+          crowdsecLapiKeyFile: /etc/traefik/crowdsec/bouncer_key
 
     # Authentik Identity Provider (SSO)
     # Authorization is intentionally NOT forwarded: Authentik's own JWT in the
@@ -124,3 +132,4 @@ http:
           - "ip-allowlist-physical"
           - "auth-crowdsec"
           - "secure-headers"
+

@@ -1,0 +1,30 @@
+-- ==============================================================================
+-- Shared Postgres initialisation (runs ONCE on first container init via
+-- /docker-entrypoint-initdb.d). Creates one dedicated role + database per
+-- consuming application. Passwords are rendered from the per-host encrypted
+-- vault at deploy time.
+-- netbox is granted CREATEDB inline (NetBox requires it to install its own
+-- extensions).
+-- ==============================================================================
+
+CREATE ROLE authentik LOGIN PASSWORD '{{ vault_db_pg_authentik_password }}';
+CREATE DATABASE authentik OWNER authentik;
+
+CREATE ROLE netbox LOGIN CREATEDB PASSWORD '{{ vault_db_pg_netbox_password }}';
+CREATE DATABASE netbox OWNER netbox;
+
+CREATE ROLE n8n LOGIN PASSWORD '{{ vault_db_pg_n8n_password }}';
+CREATE DATABASE n8n OWNER n8n;
+
+CREATE ROLE pangolin LOGIN PASSWORD '{{ vault_db_pg_pangolin_password }}';
+CREATE DATABASE pangolin OWNER pangolin;
+
+CREATE ROLE netbird LOGIN PASSWORD '{{ vault_db_pg_netbird_password }}';
+CREATE DATABASE netbird OWNER netbird;
+
+CREATE ROLE seerr LOGIN PASSWORD '{{ vault_db_pg_seerr_password }}';
+CREATE DATABASE seerr OWNER seerr;
+
+CREATE ROLE vaultwarden LOGIN PASSWORD '{{ vault_db_pg_vaultwarden_password }}';
+CREATE DATABASE vaultwarden OWNER vaultwarden;
+

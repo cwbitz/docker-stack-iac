@@ -1,0 +1,159 @@
+services:
+  grafana:
+    image: grafana/grafana:{{ infra_lgtm_grafana_version }}
+    container_name: grafana
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - ingress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`grafana.{{ domain_name }}`)"
+      - "traefik.http.routers.grafana.entrypoints=websecure"
+      - "traefik.http.routers.grafana.tls.certresolver=cloudflare"
+      - "traefik.http.routers.grafana.middlewares=chain-private@file"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+
+  prometheus:
+    image: ghcr.io/prometheus/prometheus:{{ infra_lgtm_prometheus_version }}
+    container_name: prometheus
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time={{ infra_lgtm_retention_prometheus }}"
+      - "--web.enable-lifecycle"
+    volumes:
+      - prometheus-data:/prometheus
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - ingress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.prometheus.rule=Host(`prometheus.{{ domain_name }}`)"
+      - "traefik.http.routers.prometheus.entrypoints=websecure"
+      - "traefik.http.routers.prometheus.tls.certresolver=cloudflare"
+      - "traefik.http.routers.prometheus.middlewares=chain-private@file"
+      - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
+
+  node_exporter:
+    image: ghcr.io/prometheus/node-exporter:{{ infra_lgtm_node_exporter_version }}
+    container_name: node_exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/host/root"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    networks:
+      - backend_net
+
+  loki:
+    image: grafana/loki:{{ infra_lgtm_loki_version }}
+    container_name: loki
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "-config.file=/etc/loki/loki.yml"
+    volumes:
+      - loki-data:/loki
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+    networks:
+      - backend_net
+
+  tempo:
+    image: grafana/tempo:{{ infra_lgtm_tempo_version }}
+    container_name: tempo
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "-config.file=/etc/tempo/tempo.yml"
+    volumes:
+      - tempo-data:/var/tempo
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+    networks:
+      - ingress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.tempo.rule=Host(`tempo.{{ domain_name }}`)"
+      - "traefik.http.routers.tempo.entrypoints=websecure"
+      - "traefik.http.routers.tempo.tls.certresolver=cloudflare"
+      - "traefik.http.routers.tempo.middlewares=chain-private@file"
+      - "traefik.http.services.tempo.loadbalancer.server.port=3200"
+
+  pyroscope:
+    image: grafana/pyroscope:{{ infra_lgtm_pyroscope_version }}
+    container_name: pyroscope
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "server"
+      - "-config.file=/etc/pyroscope/config.yml"
+    volumes:
+      - pyroscope-data:/var/lib/pyroscope
+      - ./pyroscope/config.yml:/etc/pyroscope/config.yml:ro
+    networks:
+      - ingress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.pyroscope.rule=Host(`pyroscope.{{ domain_name }}`)"
+      - "traefik.http.routers.pyroscope.entrypoints=websecure"
+      - "traefik.http.routers.pyroscope.tls.certresolver=cloudflare"
+      - "traefik.http.routers.pyroscope.middlewares=chain-private@file"
+      - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
+
+  alloy:
+    image: grafana/alloy:{{ infra_lgtm_alloy_version }}
+    container_name: alloy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "run"
+      - "--server.http.listen-addr=0.0.0.0:12345"
+      - "--storage.path=/var/lib/alloy/data"
+      - "/etc/alloy/config.alloy"
+    environment:
+      # Container log/discovery via the Docker Engine API (GET-only) through
+      # socket_proxy; no raw docker socket is mounted.
+      - DOCKER_HOST=tcp://socket_proxy:2375
+    volumes:
+      - alloy-data:/var/lib/alloy/data
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log:/var/log:ro
+    networks:
+      - backend_net
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  pyroscope-data:
+  alloy-data:
+
+networks:
+  ingress_net:
+    external: true
+  backend_net:
+    external: true
+

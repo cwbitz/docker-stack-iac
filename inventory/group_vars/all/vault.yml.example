@@ -82,3 +82,4 @@ vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
 vault_openwrt_main_ip: "CHANGE_ME_OPENWRT_MAIN_IP"
 vault_openwrt_bypass_ip: "CHANGE_ME_OPENWRT_BYPASS_IP"
 vault_home_pve1_ip: "CHANGE_ME_PVE1_IP"
+

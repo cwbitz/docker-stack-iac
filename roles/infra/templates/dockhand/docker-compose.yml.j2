@@ -1,6 +1,6 @@
 services:
   dockhand:
-    image: fnsys/dockhand:latest
+    image: fnsys/dockhand:{{ infra_dockhand_version }}
     container_name: dockhand
     restart: unless-stopped
     security_opt:
@@ -21,3 +21,4 @@ services:
 networks:
   ingress_net:
     external: true
+

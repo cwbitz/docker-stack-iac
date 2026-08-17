@@ -14,35 +14,22 @@ services:
       - TZ={{ sys_timezone }}
       # BOUNCER_KEY_<name> is a CrowdSec image convention (fixed prefix + free
       # suffix that becomes the bouncer name): auto-registers the "traefik"
-      # bouncer on first start. Same key used by crowdsec_bouncer below.
+      # bouncer on first start. The same key is consumed by the Traefik bouncer
+      # plugin (rendered to traefik's stack dir as crowdsec_bouncer_key).
       - BOUNCER_KEY_traefik={{ vault_crowdsec_bouncer_key }}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      # Config override merged over the image default: enables the Prometheus
+      # /metrics endpoint on backend_net for the LGTM stack (see template).
+      - ./config.yaml.local:/etc/crowdsec/config.yaml.local:ro
       - crowdsec-config:/etc/crowdsec
       - crowdsec-data:/var/lib/crowdsec/data
       - /var/log:/var/log:ro
     # egress_net: internet egress for collection installs + CAPI sync.
-    # backend_net: reaches socket_proxy (log acquisition) + the bouncer (LAPI :8080).
+    # backend_net: reaches socket_proxy (log acquisition) + Traefik (LAPI :8080).
     networks:
       - egress_net
-      - backend_net
-
-  crowdsec_bouncer:
-    image: ghcr.io/thespad/traefik-crowdsec-bouncer:{{ infra_crowdsec_bouncer_version }}
-    container_name: crowdsec_bouncer
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      - CROWDSEC_BOUNCER_API_KEY={{ vault_crowdsec_bouncer_key }}
-      - CROWDSEC_AGENT_HOST=crowdsec:8080
-      - CROWDSEC_BOUNCER_SCHEME=http
-      - TRUSTED_PROXIES={{ infra_crowdsec_trusted_proxies }}
-      - PUID={{ sys_puid }}
-      - PGID={{ sys_pgid }}
-      - TZ={{ sys_timezone }}
-    networks:
       - backend_net
 
 volumes:
@@ -54,3 +41,4 @@ networks:
     external: true
   backend_net:
     external: true
+

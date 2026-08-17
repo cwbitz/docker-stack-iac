@@ -1,6 +1,6 @@
 services:
   glance:
-    image: glanceapp/glance:latest
+    image: glanceapp/glance:{{ infra_glance_version }}
     container_name: glance
     restart: unless-stopped
     security_opt:
@@ -20,3 +20,4 @@ services:
 networks:
   ingress_net:
     external: true
+

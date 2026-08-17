@@ -68,6 +68,11 @@ ansible_ssh_private_key_file: >-
 # Base path for application stacks and persistent docker volumes
 default_app_config_root: "/home/{{ sys_user }}/stacks"
 
+# Shared helper modules (roles/_helpers/) reachable from every role. Included
+# via {{ shared_helpers_dir }}/<module>/main.yml (e.g. deploy_compose_stack.yml,
+# host_secrets/main.yml) so infra/productivity/hms/db call them once.
+shared_helpers_dir: "{{ playbook_dir }}/roles/_helpers"
+
 # ------------------------------------------------------------------------------
 # 4. Docker Virtual & Physical Networking
 # ------------------------------------------------------------------------------
@@ -112,3 +117,4 @@ acme_email: "{{ admin_email }}"
 # Arcane Docker management panel secrets (mapped from Vault)
 arcane_encryption_key: "{{ vault_arcane_encryption_key }}"
 arcane_jwt_secret: "{{ vault_arcane_jwt_secret }}"
+

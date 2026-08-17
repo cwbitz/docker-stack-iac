@@ -3,35 +3,13 @@
 # Task: Deploy Glance Dashboard (roles/infra/tasks/glance_tasks.yml)
 # ==============================================================================
 
-- name: "[Glance] Create application configuration and persistent directory"
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/glance"
-    state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0755"
-  tags: [glance]
-
-- name: "[Glance] Render Glance dashboard config"
-  ansible.builtin.template:
-    src: glance/glance.yml.j2
-    dest: "{{ default_app_config_root }}/glance/glance.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [glance]
-
-- name: "[Glance] Render Glance docker-compose.yml"
-  ansible.builtin.template:
-    src: glance/docker-compose.yml.j2
-    dest: "{{ default_app_config_root }}/glance/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [glance]
-
 - name: "[Glance] Deploy Glance dashboard"
-  community.docker.docker_compose_v2:
-    project_src: "{{ default_app_config_root }}/glance"
-    state: present
   tags: [glance]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "glance"
+    infra_stack_files:
+      - src: "glance/glance.yml.j2"
+        dest: "glance.yml"
+        mode: "0644"
+

@@ -2,30 +2,57 @@
 ---
 infra_traefik_log_level: "INFO"
 
+# Docker socket proxy (read-only gateway to the Docker API). Pinned to the
+# Image version baseline: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0.
+infra_socket_proxy_version: "v0.5.0"
+
 infra_traefik_acme_ca_servers:
   production: "https://acme-v02.api.letsencrypt.org/directory"
   staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
 
 infra_traefik_acme_env: "production"
 
-# Image version policy (tiered): all image tags flow through these role-default
-# vars so they are overridable per inventory/environment without editing
-# templates. Defaults are tiered:
-#   - security boundary (traefik): pinned, upgrades must be deliberate.
-#   - security boundary (crowdsec/authentik): "latest" until the first
-#     validated deploy, then pin the exact stable tag.
-#   - data stores: pinned major/minor (never auto-bump majors).
-#   - application images (glance/dockhand/arcane, ...): "latest" acceptable.
-infra_traefik_version: "v3.7"
+# Image version policy: all image tags flow through these role-default vars so
+# they are overridable per inventory/environment without editing templates.
+# The authoritative tag set is the project-wide Image version baseline table in
+# AGENTS.md; defaults here match that baseline (validated stable set).
+infra_traefik_version: "v3.7.10"
+# CrowdSec bouncer runs as a Traefik plugin (maxlerebourg/crowdsec-bouncer-
+# traefik-plugin), downloaded by Traefik at startup into /plugins-storage.
+# Container bouncers (fbonalair/thespad) are deprecated/archived upstream.
+infra_traefik_crowdsec_plugin_version: "v1.7.1"
 
-# CrowdSec (pin after first validated deploy)
-infra_crowdsec_version: "latest"
-infra_crowdsec_bouncer_version: "latest"
-# Upstream proxies allowed to set X-Forwarded-For for the bouncer (Traefik
-# only, which connects from the Docker networks). Never widen to the internet.
-infra_crowdsec_trusted_proxies: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }}"
+# CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
+infra_crowdsec_version: "v1.7.8"
+# CrowdSec Prometheus /metrics listener. The container only exposes its attached
+# Docker networks (6060 is not published to the host), so binding 0.0.0.0 inside
+# the container does not widen host exposure.
+infra_crowdsec_metrics_listen_addr: "0.0.0.0"
 
-# Authentik (pin after first validated deploy)
-infra_authentik_version: "latest"
-infra_authentik_postgres_version: "16-alpine"
-infra_authentik_redis_version: "7.4-alpine"
+# Authentik IdP. Authentik 2025.10+ no longer requires Redis (cache/tasks/
+# outpost migrated to Postgres); the redis container was removed accordingly.
+# Its Postgres lives in the shared database layer (roles/db/,
+# postgres:18.6) — no bundled database container here.
+infra_authentik_version: "2026.5.6"
+
+# LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +
+# Alloy + node_exporter). Pinned to the Image version baseline.
+infra_lgtm_grafana_version: "13.1.3"
+infra_lgtm_prometheus_version: "v3.13.2"
+infra_lgtm_loki_version: "3.7.6"
+infra_lgtm_tempo_version: "3.0.3"
+infra_lgtm_pyroscope_version: "2.2.1"
+infra_lgtm_alloy_version: "v1.18.1"
+infra_lgtm_node_exporter_version: "v1.12.1"
+
+# LGTM retention windows (sane defaults, adjustable per inventory)
+infra_lgtm_retention_prometheus: "30d"
+infra_lgtm_retention_loki: "720h"
+infra_lgtm_retention_tempo: "336h"
+infra_lgtm_retention_pyroscope: "720h"
+
+# Management panels (pinned to the Image version baseline)
+infra_glance_version: "v0.8.5"
+infra_dockhand_version: "v1.0.42"
+infra_arcane_version: "v2.8.0"
+

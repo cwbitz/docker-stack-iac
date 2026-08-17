@@ -10,39 +10,25 @@
 #   inventory/host_vars/<hostname>/vault_arcane.yml
 # ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
-  ansible.builtin.include_tasks: host_secret_provisioning.yml
+  tags: [arcane]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "arcane"
     infra_host_secrets_vault_file: "vault_arcane.yml"
     infra_host_secrets_list:
       - var: "vault_arcane_encryption_key"
-        cmd: "openssl rand -base64 32"
+        type: "base64"
+        length: 32
       - var: "vault_arcane_jwt_secret"
-        cmd: "openssl rand -hex 32"
+        type: "hex"
+        length: 32
 
 # ------------------------------------------------------------------------------
 # Arcane deployment
 # ------------------------------------------------------------------------------
-- name: "[Arcane] Create application configuration and persistent directory"
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/arcane"
-    state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0755"
-  tags: [arcane]
-
-- name: "[Arcane] Render Arcane docker-compose.yml"
-  ansible.builtin.template:
-    src: arcane/docker-compose.yml.j2
-    dest: "{{ default_app_config_root }}/arcane/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [arcane]
-
 - name: "[Arcane] Deploy Arcane management stack"
-  community.docker.docker_compose_v2:
-    project_src: "{{ default_app_config_root }}/arcane"
-    state: present
   tags: [arcane]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "arcane"
+

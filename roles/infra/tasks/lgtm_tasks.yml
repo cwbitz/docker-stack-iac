@@ -1,0 +1,68 @@
+---
+# ==============================================================================
+# Task: Deploy LGTM Observability Stack (roles/infra/tasks/lgtm_tasks.yml)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Per-host secret provisioning (idempotent) via the shared helper. Generates the
+# Grafana admin password + Authentik OAuth client credentials per managed host
+# and persists them in the encrypted per-host vault file:
+#   inventory/host_vars/<hostname>/vault_lgtm.yml
+# The OAuth client id/secret must be pasted into the matching Authentik OAuth2
+# Provider (one-time manual step) before Grafana SSO login works.
+# ------------------------------------------------------------------------------
+- name: "[LGTM] Provision per-host secrets in the encrypted vault"
+  tags: [lgtm]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "lgtm"
+    infra_host_secrets_vault_file: "vault_lgtm.yml"
+    infra_host_secrets_list:
+      - var: "vault_lgtm_grafana_admin_password"
+        type: "base64"
+        length: 24
+      - var: "vault_lgtm_grafana_oauth_client_id"
+        type: "base64"
+        length: 12
+      - var: "vault_lgtm_grafana_oauth_client_secret"
+        type: "base64"
+        length: 32
+
+# ------------------------------------------------------------------------------
+# LGTM deployment
+# ------------------------------------------------------------------------------
+- name: "[LGTM] Deploy LGTM observability stack"
+  tags: [lgtm]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "lgtm"
+    infra_stack_subdirs:
+      - "prometheus"
+      - "loki"
+      - "tempo"
+      - "pyroscope"
+      - "grafana/provisioning/datasources"
+      - "alloy"
+    infra_stack_files:
+      - src: "lgtm/.env.j2"
+        dest: ".env"
+        mode: "0600"
+      - src: "lgtm/prometheus.yml.j2"
+        dest: "prometheus/prometheus.yml"
+        mode: "0644"
+      - src: "lgtm/loki/loki.yml.j2"
+        dest: "loki/loki.yml"
+        mode: "0644"
+      - src: "lgtm/tempo/tempo.yml.j2"
+        dest: "tempo/tempo.yml"
+        mode: "0644"
+      - src: "lgtm/pyroscope/config.yml.j2"
+        dest: "pyroscope/config.yml"
+        mode: "0644"
+      - src: "lgtm/grafana/datasources.yml.j2"
+        dest: "grafana/provisioning/datasources/datasources.yml"
+        mode: "0644"
+      - src: "lgtm/config.alloy.j2"
+        dest: "alloy/config.alloy"
+        mode: "0644"
+

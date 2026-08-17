@@ -3,26 +3,9 @@
 # Task: Deploy Dockhand Docker Management Panel (roles/infra/tasks/dockhand_tasks.yml)
 # ==============================================================================
 
-- name: "[Dockhand] Create application configuration and persistent directory"
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/dockhand"
-    state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0755"
-  tags: [dockhand]
-
-- name: "[Dockhand] Render Dockhand docker-compose.yml"
-  ansible.builtin.template:
-    src: dockhand/docker-compose.yml.j2
-    dest: "{{ default_app_config_root }}/dockhand/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0644"
-  tags: [dockhand]
-
 - name: "[Dockhand] Deploy Dockhand container management panel"
-  community.docker.docker_compose_v2:
-    project_src: "{{ default_app_config_root }}/dockhand"
-    state: present
   tags: [dockhand]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "dockhand"
+

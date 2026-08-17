@@ -21,12 +21,19 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic:/etc/traefik/dynamic:ro
+      # CrowdSec bouncer LAPI key, rendered from the per-host vault by
+      # traefik_tasks.yml (deployed after crowdsec, which provisions the key).
+      - ./crowdsec_bouncer_key:/etc/traefik/crowdsec/bouncer_key:ro
+      # Writable store for the CrowdSec bouncer plugin downloaded at startup
+      # (read_only rootfs, so it must be a separate writable mount).
+      - traefik_plugins:/plugins-storage
       - traefik_acme:/etc/traefik/acme
     tmpfs:
       - /tmp
     networks:
       - ingress_net
       - backend_net
+      - egress_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.{{ domain_name }}`)"
@@ -37,9 +44,13 @@ services:
 
 volumes:
   traefik_acme:
+  traefik_plugins:
 
 networks:
   ingress_net:
     external: true
   backend_net:
     external: true
+  egress_net:
+    external: true
+

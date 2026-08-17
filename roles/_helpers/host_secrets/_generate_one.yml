@@ -1,47 +1,51 @@
 ---
 # ==============================================================================
 # Shared per-host encrypted secret provisioning (per-host iteration)
-# (roles/infra/tasks/host_secret_provisioning_host.yml)
+# (roles/_helpers/host_secrets/_generate_one.yml)
 #
-# Invoked once per target host (looped by host_secret_provisioning.yml with
-# loop_var=target_host, run_once, delegate_to=localhost). Generates missing
-# secrets for target_host and persists them in the encrypted per-host vault:
+# Invoked once per target host (looped by host_secrets/main.yml with
+# loop_var=target_host, run_once, delegate_to=localhost). Generates secrets
+# missing for target_host (undefined, null, or empty/whitespace-only) and
+# persists them in the encrypted per-host vault:
 #   inventory/host_vars/<target_host>/<infra_host_secrets_vault_file>
 # ==============================================================================
 
-- name: Determine missing secret names for target host
+- name: "[HostSecrets] Select missing secret definitions for target host"
+  tags: "{{ infra_host_secrets_component | default('host_secrets') }}"
   ansible.builtin.set_fact:
-    infra_host_secrets_missing_vars: "{{ infra_host_secrets_list | map(attribute='var') | list | difference(hostvars[target_host].keys() | list) }}"
+    infra_host_secrets_missing_for_host: >-
+      {%- set ns = namespace(missing=[]) -%}
+      {%- for item in infra_host_secrets_list -%}
+      {%-   set value = hostvars[target_host].get(item.var) -%}
+      {%-   if (value is none) or ((value | string | trim) | length == 0) -%}
+      {%-     set ns.missing = ns.missing + [item] -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.missing }}
   no_log: true
   delegate_to: localhost
   become: false
 
-- name: Select missing secret definitions for target host
-  ansible.builtin.set_fact:
-    infra_host_secrets_missing_for_host: "{{ infra_host_secrets_list | selectattr('var', 'in', infra_host_secrets_missing_vars) | list }}"
-  no_log: true
-  delegate_to: localhost
-  become: false
-
-- name: Generate and persist secrets for target host
+- name: "[HostSecrets] Generate and persist secrets for target host"
+  tags: "{{ infra_host_secrets_component | default('host_secrets') }}"
   when: infra_host_secrets_missing_for_host | length > 0
   delegate_to: localhost
   become: false
   block:
-    - name: Ensure per-host inventory vars directory exists
+    - name: "[HostSecrets] Ensure per-host inventory vars directory exists"
       ansible.builtin.file:
         path: "{{ playbook_dir }}/inventory/host_vars/{{ target_host }}"
         state: directory
         mode: "0700"
 
-    - name: Generate missing secrets for target host
-      ansible.builtin.command: "{{ item.cmd }}"
+    - name: "[HostSecrets] Generate missing secrets for target host"
+      ansible.builtin.command: "openssl rand -{{ item.type }} {{ item.length | int }}"
       register: infra_host_secret_gen
       changed_when: false
       no_log: true
       loop: "{{ infra_host_secrets_missing_for_host }}"
 
-    - name: Collect generated secret values
+    - name: "[HostSecrets] Collect generated secret values"
       ansible.builtin.set_fact:
         infra_host_secret_generated: >-
           {{ dict(infra_host_secret_gen.results
@@ -50,7 +54,7 @@
             | map(attribute='stdout') | list) | list) }}
       no_log: true
 
-    - name: Write temporary plaintext secrets file
+    - name: "[HostSecrets] Write temporary plaintext secrets file"
       ansible.builtin.copy:
         dest: "/tmp/{{ infra_host_secrets_vault_file | replace('.yml', '') }}_{{ target_host }}.yml"
         content: |
@@ -60,7 +64,7 @@
         mode: "0600"
       no_log: true
 
-    - name: Encrypt secrets into per-host vault file
+    - name: "[HostSecrets] Encrypt secrets into per-host vault file"
       ansible.builtin.command: >-
         ansible-vault encrypt
         --encrypt-vault-id default
@@ -70,8 +74,11 @@
       changed_when: true
       no_log: true
   always:
-    - name: Clean up temporary plaintext secrets file
+    - name: "[HostSecrets] Clean up temporary plaintext secrets file"
+      delegate_to: localhost
+      become: false
       ansible.builtin.file:
         path: "/tmp/{{ infra_host_secrets_vault_file | replace('.yml', '') }}_{{ target_host }}.yml"
         state: absent
       no_log: true
+

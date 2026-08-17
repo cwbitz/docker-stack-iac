@@ -1,0 +1,63 @@
+---
+# ==============================================================================
+# Shared Docker Compose stack deployer
+# (roles/_helpers/deploy_compose_stack.yml)
+#
+# Renders an app stack's docker-compose.yml (plus optional auxiliary files) under
+# {{ default_app_config_root }}/<stack> and applies it with docker_compose_v2.
+# Include this file from any component that deploys a compose stack.
+#
+# Parameters (passed via include vars):
+#   infra_stack_name     Stack directory name under default_app_config_root.
+#                        Also selects the compose template: <name>/docker-compose.yml.j2
+#   infra_stack_subdirs  (optional) Extra subdirectories to create under the stack dir.
+#   infra_stack_files    (optional) List of { src, dest, mode } auxiliary templates
+#                        rendered before the compose file. src is relative to the
+#                        role's templates/ dir; dest is relative to the stack dir.
+# ==============================================================================
+
+- name: "[ComposeStack] Ensure stack directory exists"
+  tags: "{{ infra_stack_name }}"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/{{ infra_stack_name }}"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+
+- name: "[ComposeStack] Create stack subdirectories"
+  tags: "{{ infra_stack_name }}"
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item }}"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  loop: "{{ infra_stack_subdirs | default([]) }}"
+
+- name: "[ComposeStack] Render auxiliary stack configuration files"
+  tags: "{{ infra_stack_name }}"
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.dest }}"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "{{ item.mode }}"
+  when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
+  loop: "{{ infra_stack_files | default([]) }}"
+
+- name: "[ComposeStack] Render docker-compose.yml"
+  tags: "{{ infra_stack_name }}"
+  ansible.builtin.template:
+    src: "{{ infra_stack_name }}/docker-compose.yml.j2"
+    dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/docker-compose.yml"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+
+- name: "[ComposeStack] Deploy stack via Docker Compose"
+  tags: "{{ infra_stack_name }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
+    state: present
+

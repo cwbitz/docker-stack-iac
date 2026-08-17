@@ -1,44 +1,4 @@
 services:
-  authentik_postgresql:
-    image: postgres:{{ infra_authentik_postgres_version }}
-    container_name: authentik_postgresql
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
-      start_period: 20s
-      interval: 30s
-      retries: 5
-      timeout: 5s
-    env_file: .env
-    environment:
-      POSTGRES_PASSWORD: "${PG_PASS:?database password required}"
-      POSTGRES_USER: "${PG_USER:?database user required}"
-      POSTGRES_DB: "${PG_DB:?database name required}"
-    volumes:
-      - authentik_database:/var/lib/postgresql/data
-    networks:
-      - backend_net
-
-  authentik_redis:
-    image: redis:{{ infra_authentik_redis_version }}
-    container_name: authentik_redis
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    command: --save 60 1 --loglevel warning
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
-      start_period: 20s
-      interval: 30s
-      retries: 5
-      timeout: 3s
-    volumes:
-      - authentik_redis:/data
-    networks:
-      - backend_net
-
   authentik_server:
     image: ghcr.io/goauthentik/server:{{ infra_authentik_version }}
     container_name: authentik_server
@@ -50,11 +10,6 @@ services:
     volumes:
       - ./media:/media
       - ./custom-templates:/templates
-    depends_on:
-      authentik_postgresql:
-        condition: service_healthy
-      authentik_redis:
-        condition: service_healthy
     networks:
       - ingress_net
       - backend_net
@@ -77,20 +32,11 @@ services:
     volumes:
       - ./media:/media
       - ./custom-templates:/templates
-    depends_on:
-      authentik_postgresql:
-        condition: service_healthy
-      authentik_redis:
-        condition: service_healthy
     # egress_net: internet egress for SMTP, notifications & background tasks.
-    # backend_net: reaches postgres/redis (no direct host exposure).
+    # backend_net: reaches the shared Postgres (no direct host exposure).
     networks:
       - egress_net
       - backend_net
-
-volumes:
-  authentik_database:
-  authentik_redis:
 
 networks:
   ingress_net:
@@ -99,3 +45,4 @@ networks:
     external: true
   backend_net:
     external: true
+

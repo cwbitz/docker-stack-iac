@@ -1,0 +1,14 @@
+# ==============================================================================
+# CrowdSec config override (merged over the image's /etc/crowdsec/config.yaml)
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+# Exposes the Prometheus /metrics endpoint to the LGTM stack's Prometheus on
+# backend_net. The default binds to 127.0.0.1 (unreachable from other
+# containers); 6060 is NOT published to the host, so the container only exposes
+# its attached Docker networks regardless of listen_addr.
+prometheus:
+  enabled: true
+  level: full
+  listen_addr: "{{ infra_crowdsec_metrics_listen_addr }}"
+  listen_port: 6060
+

@@ -1,0 +1,36 @@
+services:
+  db_postgres:
+    image: postgres:{{ db_postgres_version }}
+    container_name: db_postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    environment:
+      POSTGRES_PASSWORD: "${PG_SUPERUSER:?postgres superuser password required}"
+      POSTGRES_DB: "postgres"
+    command:
+      - "postgres"
+      - "-c"
+      - "config_file=/etc/postgresql/postgresql.conf"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      start_period: 20s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend_net
+
+volumes:
+  postgres_data:
+    name: postgres_data
+
+networks:
+  backend_net:
+    external: true
+

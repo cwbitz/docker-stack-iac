@@ -1,0 +1,69 @@
+// ==============================================================================
+// Alloy telemetry collection (LGTM stack)
+// Managed by Ansible - Do NOT edit directly on target host
+// ==============================================================================
+// Docker + host logs -> Loki, OTLP traces -> Tempo. Metrics are scraped
+// directly by Prometheus (this Alloy exposes /metrics on :12345).
+
+// Docker container log collection through socket_proxy (GET-only).
+discovery.docker "containers" {
+  host = env("DOCKER_HOST")
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_labels_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "docker_logs" {
+  host       = env("DOCKER_HOST")
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.write.endpoint.receiver]
+}
+
+// Host system logs (SSH/auth + syslog), read-only bind from /var/log.
+loki.source.file "host_logs" {
+  targets = [
+    {__path__ = "/var/log/auth.log", job = "host"},
+    {__path__ = "/var/log/syslog",   job = "host"},
+  ]
+  forward_to = [loki.write.endpoint.receiver]
+}
+
+loki.write "endpoint" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// OpenTelemetry trace ingestion -> forwarded to Tempo.
+otelcol.receiver.otlp "traces" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+  }
+}
+

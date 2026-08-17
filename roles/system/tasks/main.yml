@@ -3,12 +3,12 @@
 # Role: system - Core System Initialization & Environment Baseline
 # ==============================================================================
 
-- name: Set system timezone
+- name: "[System] Set system timezone"
   community.general.timezone:
     name: "{{ sys_timezone | default('Asia/Shanghai') }}"
   tags: [timezone]
 
-- name: Ensure apt cache is updated and basic packages are present
+- name: "[System] Ensure apt cache is updated and basic packages are present"
   ansible.builtin.apt:
     name:
       - curl
@@ -25,7 +25,8 @@
   tags: [packages]
 
 # Include security hardening modules only when enable_security is true (e.g., remote-nodes)
-- name: Include security hardening tasks
+- name: "[System] Include security hardening tasks"
   ansible.builtin.include_tasks: security.yml
   when: enable_security | default(false)
   tags: [security]
+

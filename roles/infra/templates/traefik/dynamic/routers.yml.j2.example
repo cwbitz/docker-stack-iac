@@ -10,7 +10,14 @@
 #    network topology — keep the live file local.
 # 3. Use vault_* references (e.g. vault_example_service_ip) for backend IPs,
 #    defined in vault.yml; never hardcode a literal IP/hostname in the template.
-# 4. Managed by Ansible - Do NOT edit directly on target host.
+# 4. Middleware chains defined in middlewares.yml.j2 (file provider, refer as
+#    <chain>@file):
+#      chain-private@file      LAN/VPN only, CrowdSec + security headers
+#      chain-sso@file          LAN/VPN only, CrowdSec + Authentik SSO
+#      chain-public@file       Internet-exposed, CrowdSec only (no allowlist)
+#      chain-rate-limit@file   Sensitive login/sync, rate-limited
+#      chain-strict-lan@file   Physical LAN only (no VPN access)
+# 5. Managed by Ansible - Do NOT edit directly on target host.
 #
 # This example deliberately contains NO real hostnames or IPs. Fill in the
 # placeholder router names, host rules, and backend URLs for YOUR infra.
@@ -31,9 +38,29 @@ http:
         certResolver: "cloudflare"
       service: "example-router-backend"
 
+    # --------------------------------------------------------------------------
+    # Router behind Authentik SSO (chain-sso@file) for a non-Docker backend
+    # --------------------------------------------------------------------------
+    example-sso-service:
+      entryPoints:
+        - "websecure"
+      rule: "Host(`example-sso.{{ domain_name }}`)"
+      middlewares:
+        - "chain-sso@file"
+      tls:
+        certResolver: "cloudflare"
+      service: "example-sso-service-backend"
+
   services:
     example-router-backend:
       loadBalancer:
         serversTransport: "selfsigned"
         servers:
           - url: "https://{{ vault_example_service_ip }}"
+
+    example-sso-service-backend:
+      loadBalancer:
+        serversTransport: "selfsigned"
+        servers:
+          - url: "https://{{ vault_example_service_ip }}"
+

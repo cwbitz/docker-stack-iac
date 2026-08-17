@@ -1,0 +1,20 @@
+# roles/db/defaults/main.yml
+---
+# Shared database layer (Postgres + Valkey) serving every app that consumes a
+# database/broker across infra, productivity and hms roles. Only attach
+# backend_net: it is internal-only (no egress) and reachable by apps on the
+# backend network. Image tags flow through these role-default vars so they stay
+# overridable per inventory; values match the Image version baseline in AGENTS.md.
+db_postgres_version: "18.6"
+db_valkey_version: "9.1.1"
+
+# Tuned via the rendered postgresql.conf (mounted read-only and selected with
+# `-c config_file=/etc/postgresql/postgresql.conf`). Single shared instance
+# serving several low-traffic apps; keep headroom for per-app connection pools.
+db_postgres_max_connections: 200
+db_postgres_shared_buffers: "512MB"
+
+# Container names act as stable service names on backend_net (DNS resolution).
+db_postgres_container: "db_postgres"
+db_valkey_container: "db_valkey"
+
