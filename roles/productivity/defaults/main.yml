@@ -1,0 +1,15 @@
+# roles/productivity/defaults/main.yml
+---
+# Image version policy: all image tags flow through these role-default vars so
+# they are overridable per inventory/environment without editing templates.
+# The authoritative tag set is the project-wide Image version baseline table in
+# AGENTS.md; defaults here match that baseline (validated stable set).
+productivity_vaultwarden_version: "1.37.1"
+productivity_n8n_version: "2.35.3"
+productivity_n8n_runners_version: "2.35.3"
+productivity_substore_version: "2.36.38"
+productivity_nextcloud_version: "34.0.3-apache"
+productivity_imaginary_version: "20260817_082005"
+productivity_notify_push_version: "1.4.0"
+productivity_whiteboard_version: "1.1.3"
+

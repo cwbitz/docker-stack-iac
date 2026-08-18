@@ -1,0 +1,55 @@
+# roles/backup/defaults/main.yml
+---
+# Image version policy: all image tags flow through these role-default vars so
+# they are overridable per inventory/environment without editing templates.
+# The authoritative tag set is the project-wide Image version baseline table in
+# AGENTS.md; defaults here match that baseline (validated stable set).
+backup_borgmatic_version: "2.1.7"
+
+# Local time (HH:MM) the host systemd timer triggers the backup run
+# (staging_tasks.yml renders it into borgmatic-backup.timer).
+backup_schedule_time: "02:30"
+
+# Staging directory on the host where named docker volumes are tarred before a
+# borgmatic run (borgmatic only sees bind mounts, not volumes). Re-staged on
+# every backup run and drained by the retention policy.
+backup_staging_dir: "{{ data_path }}/backup-staging"
+
+# Named docker volumes staged (tarred) into backup_staging_dir before borgmatic
+# runs. Deliberately excluded:
+#   postgres_data / valkey_data / immich_pg_data - covered by the borgmatic
+#     postgresql hook (shared DBs) / immich_db_dump volume (immich's own PG)
+#   immich_ml_cache, nextcloud_app, gitlab_logs, recyclarr_cache,
+#     jellyfin_cache, prometheus/loki/tempo/pyroscope/alloy *-data,
+#     traefik_acme/plugins, crowdsec-*, borgmatic_config/state - regenerable or
+#     self-state
+# gitlab_data is NOT tarred wholesale (live omnibus PG datadir) - the staging
+# script runs gitlab-backup create first and stages only the resulting backups
+# dir plus /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind.
+backup_named_volumes:
+  - vaultwarden_data
+  - netbox_media
+  - n8n_data
+  - substore_data
+  - storyteller_data
+  - bindery_data
+  - cleanuparr_data
+  - seerr_config
+  - sonarr_config
+  - radarr_config
+  - lidarr_config
+  - whisparr_config
+  - prowlarr_config
+  - bazarr_config
+  - sabnzbd_config
+  - qbittorrent_config
+  - jellyfin_config
+  - abs_config
+  - abs_metadata
+  - cwa_config
+  - cwa_library
+  - netbird_config
+  - immich_db_dump
+  - grafana-data
+  - arcane-data
+  - infisical_redis_data

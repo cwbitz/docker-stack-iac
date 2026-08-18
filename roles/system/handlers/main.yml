@@ -1,10 +1,10 @@
 ---
 # ==============================================================================
-# Handlers for common_prep role
+# Handlers for system role
 # ==============================================================================
 
 - name: Restart sshd
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: ssh
     state: restarted
 

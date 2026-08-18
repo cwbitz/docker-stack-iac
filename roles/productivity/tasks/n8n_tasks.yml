@@ -1,0 +1,32 @@
+---
+# ==============================================================================
+# Task: Deploy n8n (roles/productivity/tasks/n8n_tasks.yml)
+# ==============================================================================
+# Workflow automation sharing the Postgres + Valkey backends (roles/db/).
+# Attaches backend_net (db/valkey), ingress_net (webhook/UI via Traefik) and
+# egress_net (webhooks/credentials need outbound; backend_net has none).
+# Task runners run in-process (default); the external `n8n-runners` image
+# (productivity_n8n_runners_version) is only used when spawning sidecar runner
+# containers, which requires docker-socket access we avoid.
+
+- name: "[n8n] Provision per-host secrets in the encrypted vault"
+  tags: [n8n]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "n8n"
+    infra_host_secrets_vault_file: "vault_n8n.yml"
+    infra_host_secrets_list:
+      - var: "vault_n8n_encryption_key"
+        type: "base64"
+        length: 48
+
+- name: "[n8n] Deploy n8n stack"
+  tags: [n8n]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "n8n"
+    infra_stack_files:
+      - src: "n8n/.env.j2"
+        dest: ".env"
+        mode: "0600"
+

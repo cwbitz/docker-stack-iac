@@ -68,6 +68,12 @@ ansible_ssh_private_key_file: >-
 # Base path for application stacks and persistent docker volumes
 default_app_config_root: "/home/{{ sys_user }}/stacks"
 
+# Data roots for media stacks (host_vars override per node,
+# e.g. local-node-01 points them at its big disk under /mnt/data).
+data_path: "/home/{{ sys_user }}/data"
+media_storage_root: "{{ data_path }}/media"
+downloads_storage_root: "{{ data_path }}/downloads"
+
 # Shared helper modules (roles/_helpers/) reachable from every role. Included
 # via {{ shared_helpers_dir }}/<module>/main.yml (e.g. deploy_compose_stack.yml,
 # host_secrets/main.yml) so infra/productivity/hms/db call them once.
@@ -89,7 +95,7 @@ docker_network_backend_subnet: "172.21.0.0/16"
 docker_network_egress_name: "egress_net"
 docker_network_egress_subnet: "172.23.0.0/16"
 
-# 4) HMS media stack bridge network (arr suites, downloaders & media core)
+# 4) HMS media stack bridge network
 docker_network_hms_name: "hms_net"
 docker_network_hms_subnet: "172.22.0.0/16"
 

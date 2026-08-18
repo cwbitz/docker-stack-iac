@@ -1,0 +1,205 @@
+---
+# ==============================================================================
+# Task: Deploy Nextcloud (roles/productivity/tasks/nextcloud_tasks.yml)
+# ==============================================================================
+# Official nextcloud image (apache) sharing the Postgres + Valkey backends
+# (roles/db/, vault_db.yml). Five-service stack: app (web), cron sidecar
+# (same image, /cron.sh background jobs), imaginary (preview generation,
+# ghcr.io/nextcloud-releases/aio-imaginary — Nextcloud's maintained fork of
+# h2non/imaginary), notify_push (client push server, instant file-change push
+# to clients instead of polling, via the shared Postgres + Valkey pub/sub) and
+# whiteboard (WebSocket real-time collaboration server). Imaginary is wired via
+# occ (preview_imaginary_url + enabledPreviewProviders) and never exposed
+# outside backend_net. /push and /whiteboard are routed by Traefik (JWT-auth,
+# not chain-private) so clients can connect directly.
+
+- name: "[Nextcloud] Provision per-host secrets in the encrypted vault"
+  tags: [nextcloud]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "nextcloud"
+    infra_host_secrets_vault_file: "vault_nextcloud.yml"
+    infra_host_secrets_list:
+      - var: "vault_nextcloud_admin_password"
+        type: "base64"
+        length: 24
+      - var: "vault_nextcloud_whiteboard_jwt_secret"
+        type: "hex"
+        length: 32
+
+- name: "[Nextcloud] Ensure data directory exists (www-data owns it)"
+  tags: [nextcloud]
+  ansible.builtin.file:
+    path: "{{ data_path }}/nextcloud"
+    state: directory
+    owner: "33"
+    group: "33"
+    mode: "0750"
+
+- name: "[Nextcloud] Deploy Nextcloud stack"
+  tags: [nextcloud]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "nextcloud"
+    infra_stack_files:
+      - src: "nextcloud/.env.j2"
+        dest: ".env"
+        mode: "0600"
+
+# First boot runs occ maintenance:install (admin creds from .env), which can
+# take a minute; retry until the container answers an occ config call.
+- name: "[Nextcloud] Switch background jobs to the cron sidecar"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "backgroundjobs_mode"
+      - "--value=cron"
+  register: productivity_nextcloud_occ_background_jobs
+  until: >-
+    (productivity_nextcloud_occ_background_jobs is defined)
+    and (productivity_nextcloud_occ_background_jobs.rc is defined)
+    and productivity_nextcloud_occ_background_jobs.rc == 0
+  retries: 30
+  delay: 10
+
+# notify_push + whiteboard apps come from the appstore (apps.nextcloud.com,
+# reached via egress_net); app:install fails with "already installed" on re-runs
+# so tolerate that string instead of flagging a changed state.
+- name: "[Nextcloud] Install notify_push app"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "app:install"
+      - "notify_push"
+  register: productivity_nextcloud_occ_app_install_push
+  failed_when: >-
+    (productivity_nextcloud_occ_app_install_push.rc is defined)
+    and productivity_nextcloud_occ_app_install_push.rc != 0
+    and "already" not in (productivity_nextcloud_occ_app_install_push.stdout + productivity_nextcloud_occ_app_install_push.stderr)
+  changed_when: "productivity_nextcloud_occ_app_install_push.rc == 0"
+
+# Setup writes the shared JWT secret into the Nextcloud DB; the push server
+# reads it back via DATABASE_URL, so no per-host secret is needed here.
+- name: "[Nextcloud] Configure notify_push endpoint"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "notify_push:setup"
+      - "https://nextcloud.{{ domain_name }}/push"
+  register: productivity_nextcloud_occ_notify_push_setup
+  until: >-
+    (productivity_nextcloud_occ_notify_push_setup is defined)
+    and (productivity_nextcloud_occ_notify_push_setup.rc is defined)
+    and productivity_nextcloud_occ_notify_push_setup.rc == 0
+  retries: 30
+  delay: 10
+
+- name: "[Nextcloud] Install whiteboard app"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "app:install"
+      - "whiteboard"
+  register: productivity_nextcloud_occ_app_install_whiteboard
+  failed_when: >-
+    (productivity_nextcloud_occ_app_install_whiteboard.rc is defined)
+    and productivity_nextcloud_occ_app_install_whiteboard.rc != 0
+    and "already" not in (productivity_nextcloud_occ_app_install_whiteboard.stdout + productivity_nextcloud_occ_app_install_whiteboard.stderr)
+  changed_when: "productivity_nextcloud_occ_app_install_whiteboard.rc == 0"
+
+- name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "config:app:set"
+      - "whiteboard"
+      - "collabBackendUrl"
+      - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
+  register: productivity_nextcloud_occ_whiteboard_backend
+  until: >-
+    (productivity_nextcloud_occ_whiteboard_backend is defined)
+    and (productivity_nextcloud_occ_whiteboard_backend.rc is defined)
+    and productivity_nextcloud_occ_whiteboard_backend.rc == 0
+  retries: 30
+  delay: 10
+
+- name: "[Nextcloud] Set whiteboard JWT secret"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "config:app:set"
+      - "whiteboard"
+      - "jwt_secret_key"
+      - "--value={{ vault_nextcloud_whiteboard_jwt_secret }}"
+  register: productivity_nextcloud_occ_whiteboard_jwt
+  until: >-
+    (productivity_nextcloud_occ_whiteboard_jwt is defined)
+    and (productivity_nextcloud_occ_whiteboard_jwt.rc is defined)
+    and productivity_nextcloud_occ_whiteboard_jwt.rc == 0
+  retries: 30
+  delay: 10
+
+- name: "[Nextcloud] Point preview generation at Imaginary"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "preview_imaginary_url"
+      - "--value=http://imaginary:9000"
+  register: productivity_nextcloud_occ_preview_url
+  until: >-
+    (productivity_nextcloud_occ_preview_url is defined)
+    and (productivity_nextcloud_occ_preview_url.rc is defined)
+    and productivity_nextcloud_occ_preview_url.rc == 0
+  retries: 30
+  delay: 10
+
+- name: "[Nextcloud] Enable Imaginary preview provider"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: www-data
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "enabledPreviewProviders"
+      - "0"
+      - "--value=OC\\Preview\\Imaginary"
+  register: productivity_nextcloud_occ_preview_provider
+  until: >-
+    (productivity_nextcloud_occ_preview_provider is defined)
+    and (productivity_nextcloud_occ_preview_provider.rc is defined)
+    and productivity_nextcloud_occ_preview_provider.rc == 0
+  retries: 30
+  delay: 10
+

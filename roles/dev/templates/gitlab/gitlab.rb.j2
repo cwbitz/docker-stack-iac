@@ -1,0 +1,16 @@
+# GitLab omnibus configuration (rendered at deploy time)
+# Managed by Ansible - Do NOT edit directly on target host
+external_url 'https://gitlab.{{ domain_name }}'
+
+gitlab_rails['time_zone'] = '{{ sys_timezone }}'
+gitlab_rails['initial_root_password'] = '{{ vault_gitlab_root_password }}'
+
+# Keep native backups (written to /var/opt/gitlab/backups, staged by the backup
+# role) for 30 days so the backups dir does not grow unbounded.
+gitlab_rails['backup_keep_time'] = 2592000
+
+# Homelab footprint: disable prometheus and registry overhead
+prometheus_monitoring['enable'] = false
+gitlab_rails['prometheus_monitoring_enable'] = false
+registry['enable'] = false
+

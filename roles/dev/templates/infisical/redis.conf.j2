@@ -1,0 +1,8 @@
+# Dedicated Redis for Infisical, rendered at deploy time and mounted read-only.
+# The requirepass secret lives only here (0600) - never on the command line.
+# AOF + noeviction match Infisical's documented requirements for its persistent
+# job queue / coordination state (an empty Redis after restart loses jobs).
+requirepass {{ vault_infisical_redis_password }}
+
+appendonly yes
+maxmemory-policy noeviction

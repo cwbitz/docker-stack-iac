@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy SABnzbd (roles/hms/tasks/sabnzbd_tasks.yml)
+# ==============================================================================
+# usenet downloader; hms_net + ingress_net.
+
+- name: "[SABnzbd] Deploy SABnzbd stack"
+  tags: [sabnzbd]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "sabnzbd"
+

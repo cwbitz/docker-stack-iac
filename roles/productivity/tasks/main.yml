@@ -1,0 +1,33 @@
+---
+# ==============================================================================
+# Role: productivity - Self-hosted productivity applications
+# ==============================================================================
+# Deploys the productivity app stacks (tags: productivity):
+#   vaultwarden, n8n, sub_store, nextcloud
+# The shared database layer (roles/db/) serves the DB consumers here:
+# vaultwarden/n8n/nextcloud use Postgres (+ Valkey where noted) on
+# backend_net, with matching per-app credentials from vault_db.yml.
+# Developer tooling (netbox/gitlab/infisical) lives in roles/dev/.
+
+# Vaultwarden (password manager, shared Postgres)
+- name: "[Productivity] Deploy Vaultwarden"
+  ansible.builtin.include_tasks: vaultwarden_tasks.yml
+  tags: [vaultwarden]
+
+# n8n (workflow automation, shared Postgres + Valkey)
+- name: "[Productivity] Deploy n8n"
+  ansible.builtin.include_tasks: n8n_tasks.yml
+  tags: [n8n]
+
+# NetBird (mesh VPN agent) lives in roles/infra/ — see infra main.yml.
+
+# Sub-Store (subscription management, file-based)
+- name: "[Productivity] Deploy Sub-Store"
+  ansible.builtin.include_tasks: sub_store_tasks.yml
+  tags: [sub_store]
+
+# Nextcloud (self-hosted file sync, shared Postgres + Valkey, cron + imaginary sidecars)
+- name: "[Productivity] Deploy Nextcloud"
+  ansible.builtin.include_tasks: nextcloud_tasks.yml
+  tags: [nextcloud]
+

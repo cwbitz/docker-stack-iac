@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy FlareSolverr (roles/hms/tasks/flaresolverr_tasks.yml)
+# ==============================================================================
+# Cloudflare-aware proxy; hms_net only.
+
+- name: "[FlareSolverr] Deploy FlareSolverr stack"
+  tags: [flaresolverr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "flaresolverr"
+

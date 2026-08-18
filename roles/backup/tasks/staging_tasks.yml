@@ -1,0 +1,57 @@
+---
+# ==============================================================================
+# Task: Backup staging + scheduling (roles/backup/tasks/staging_tasks.yml)
+# ==============================================================================
+# Host-side mechanism that feeds borgmatic: a script tars the configured named
+# docker volumes into {{ backup_staging_dir }} (borgmatic only reads bind
+# mounts), then a systemd timer orchestrates staging + `docker exec borgmatic
+# borgmatic` daily at {{ backup_schedule_time }}.
+
+- name: "[Staging] Create backup staging directory"
+  tags: [staging]
+  ansible.builtin.file:
+    path: "{{ backup_staging_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: "[Staging] Deploy volume staging script"
+  tags: [staging]
+  ansible.builtin.template:
+    src: "staging/stage-backup-volumes.sh.j2"
+    dest: /usr/local/bin/stage-backup-volumes.sh
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "[Staging] Deploy backup systemd service"
+  tags: [staging]
+  ansible.builtin.template:
+    src: "staging/borgmatic-backup.service.j2"
+    dest: /etc/systemd/system/borgmatic-backup.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "[Staging] Deploy backup systemd timer"
+  tags: [staging]
+  ansible.builtin.template:
+    src: "staging/borgmatic-backup.timer.j2"
+    dest: /etc/systemd/system/borgmatic-backup.timer
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "[Staging] Reload systemd"
+  tags: [staging]
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: "[Staging] Enable backup timer"
+  tags: [staging]
+  ansible.builtin.systemd:
+    name: borgmatic-backup.timer
+    enabled: true
+    state: started
+

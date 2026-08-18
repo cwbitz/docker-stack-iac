@@ -1,0 +1,49 @@
+# Borgmatic configuration (secrets rendered from the encrypted per-host vault)
+# Managed by Ansible - Do NOT edit directly on target host
+# Backup scope: staged named-volume tarballs ({{ backup_staging_dir }}) plus a
+# full dump of the shared Postgres layer via the postgresql hook. Bind-mounted
+# data roots (data_path incl. media/downloads) and rendered compose stacks are
+# NOT backed up (handled upstream / git-managed).
+
+source_directories:
+  - /mnt/source/staging
+
+repositories:
+{% if vault_borgmatic_local_repo | default('') %}
+  - path: {{ vault_borgmatic_local_repo }}
+    label: local
+{% endif %}
+{% if vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('') %}
+  - path: {{ vault_borgmatic_ssh_repo }}
+    label: remote-ssh
+{% endif %}
+
+{% if vault_borgmatic_ssh_key_path | default('') %}
+ssh_command: ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+
+{% endif %}
+archive_name_format: '{{ inventory_hostname }}-{now:%Y-%m-%d-%H%M%S}'
+
+encryption_passphrase: "{{ vault_borgmatic_passphrase }}"
+
+keep_daily: 7
+keep_weekly: 4
+keep_monthly: 6
+
+statistics: true
+
+loki:
+  url: http://loki:3100/loki/api/v1/push
+  labels:
+    app: borgmatic
+    hostname: __hostname
+  send_logs: true
+
+postgresql_databases:
+  - name: all
+    hostname: db_postgres
+    port: 5432
+    username: postgres
+    password: "{{ vault_db_pg_superuser }}"
+    format: custom
+

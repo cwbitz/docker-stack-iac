@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy Lidarr (roles/hms/tasks/lidarr_tasks.yml)
+# ==============================================================================
+# music; hms_net + ingress_net.
+
+- name: "[Lidarr] Deploy Lidarr stack"
+  tags: [lidarr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "lidarr"
+

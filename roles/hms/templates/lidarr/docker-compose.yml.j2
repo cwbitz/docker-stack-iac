@@ -1,0 +1,29 @@
+services:
+  lidarr:
+    image: ghcr.io/linuxserver/lidarr:{{ hms_lidarr_version }}
+    container_name: lidarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - lidarr_config:/config
+      - "{{ media_storage_root }}:/media"
+      - "{{ downloads_storage_root }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  lidarr_config:
+    name: lidarr_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

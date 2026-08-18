@@ -1,0 +1,85 @@
+---
+# ==============================================================================
+# Role: hms - Home Media Server
+# ==============================================================================
+# Deploys the HMS stacks (tags: hms) on hms_net (interconnect with normal
+# egress) + ingress_net for any Traefik-exposed UI.
+# One task file per app (flat, *_tasks suffix, matching roles/infra and
+# roles/productivity). sonarr/radarr provision their own API keys
+# (vault_sonarr.yml / vault_radarr.yml), pre-shared with recyclarr which
+# renders them into recyclarr.yml. seerr consumes the shared Postgres
+# (roles/db/, vault_db.yml); the linuxserver apps store state in named
+# volumes (PUID/PGID = sys_puid/pgid).
+
+- name: "[HMS] Deploy Seerr"
+  ansible.builtin.include_tasks: seerr_tasks.yml
+  tags: [seerr]
+
+- name: "[HMS] Deploy Radarr"
+  ansible.builtin.include_tasks: radarr_tasks.yml
+  tags: [radarr]
+
+- name: "[HMS] Deploy Sonarr"
+  ansible.builtin.include_tasks: sonarr_tasks.yml
+  tags: [sonarr]
+
+- name: "[HMS] Deploy Whisparr"
+  ansible.builtin.include_tasks: whisparr_tasks.yml
+  tags: [whisparr]
+
+- name: "[HMS] Deploy Lidarr"
+  ansible.builtin.include_tasks: lidarr_tasks.yml
+  tags: [lidarr]
+
+- name: "[HMS] Deploy Prowlarr"
+  ansible.builtin.include_tasks: prowlarr_tasks.yml
+  tags: [prowlarr]
+
+- name: "[HMS] Deploy Bazarr"
+  ansible.builtin.include_tasks: bazarr_tasks.yml
+  tags: [bazarr]
+
+- name: "[HMS] Deploy Recyclarr"
+  ansible.builtin.include_tasks: recyclarr_tasks.yml
+  tags: [recyclarr]
+
+- name: "[HMS] Deploy Cleanuparr"
+  ansible.builtin.include_tasks: cleanuparr_tasks.yml
+  tags: [cleanuparr]
+
+- name: "[HMS] Deploy FlareSolverr"
+  ansible.builtin.include_tasks: flaresolverr_tasks.yml
+  tags: [flaresolverr]
+
+- name: "[HMS] Deploy qBittorrent"
+  ansible.builtin.include_tasks: qbittorrent_tasks.yml
+  tags: [qbittorrent]
+
+- name: "[HMS] Deploy SABnzbd"
+  ansible.builtin.include_tasks: sabnzbd_tasks.yml
+  tags: [sabnzbd]
+
+- name: "[HMS] Deploy Jellyfin"
+  ansible.builtin.include_tasks: jellyfin_tasks.yml
+  tags: [jellyfin]
+
+- name: "[HMS] Deploy AudioBookShelf"
+  ansible.builtin.include_tasks: audiobookshelf_tasks.yml
+  tags: [audiobookshelf]
+
+- name: "[HMS] Deploy Storyteller"
+  ansible.builtin.include_tasks: storyteller_tasks.yml
+  tags: [storyteller]
+
+- name: "[HMS] Deploy Calibre-Web-Automated"
+  ansible.builtin.include_tasks: calibre_web_automated_tasks.yml
+  tags: [calibre_web_automated]
+
+- name: "[HMS] Deploy Bindery"
+  ansible.builtin.include_tasks: bindery_tasks.yml
+  tags: [bindery]
+
+- name: "[HMS] Deploy Immich"
+  ansible.builtin.include_tasks: immich_tasks.yml
+  tags: [immich]
+

@@ -1,0 +1,31 @@
+services:
+  calibre_web_automated:
+    image: ghcr.io/crocodilestick/calibre-web-automated:{{ hms_calibre_web_automated_version }}
+    container_name: calibre_web_automated
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - cwa_config:/config
+      - cwa_library:/calibre-library
+      - "{{ downloads_storage_root }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  cwa_config:
+    name: cwa_config
+  cwa_library:
+    name: cwa_library
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

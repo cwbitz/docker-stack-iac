@@ -1,0 +1,28 @@
+services:
+  bazarr:
+    image: ghcr.io/linuxserver/bazarr:{{ hms_bazarr_version }}
+    container_name: bazarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - bazarr_config:/config
+      - "{{ media_storage_root }}:/media"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  bazarr_config:
+    name: bazarr_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy Prowlarr (roles/hms/tasks/prowlarr_tasks.yml)
+# ==============================================================================
+# indexer manager; hms_net + ingress_net.
+
+- name: "[Prowlarr] Deploy Prowlarr stack"
+  tags: [prowlarr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "prowlarr"
+

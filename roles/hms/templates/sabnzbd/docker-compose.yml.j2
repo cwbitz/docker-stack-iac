@@ -1,0 +1,28 @@
+services:
+  sabnzbd:
+    image: ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}
+    container_name: sabnzbd
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - sabnzbd_config:/config
+      - "{{ downloads_storage_root }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  sabnzbd_config:
+    name: sabnzbd_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

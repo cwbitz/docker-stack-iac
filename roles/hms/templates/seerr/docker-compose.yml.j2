@@ -1,0 +1,30 @@
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:{{ hms_seerr_version }}
+    container_name: seerr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    volumes:
+      - seerr_config:/app/config
+    networks:
+      - hms_net
+      - backend_net
+      - egress_net
+      - ingress_net
+
+volumes:
+  seerr_config:
+    name: seerr_config
+
+networks:
+  hms_net:
+    external: true
+  backend_net:
+    external: true
+  egress_net:
+    external: true
+  ingress_net:
+    external: true
+

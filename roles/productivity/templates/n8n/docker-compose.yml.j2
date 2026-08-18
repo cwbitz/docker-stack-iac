@@ -1,0 +1,33 @@
+services:
+  n8n:
+    image: ghcr.io/n8n-io/n8n:{{ productivity_n8n_version }}
+    container_name: n8n
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      start_period: 30s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - ingress_net
+      - backend_net
+      - egress_net
+
+volumes:
+  n8n_data:
+    name: n8n_data
+
+networks:
+  ingress_net:
+    external: true
+  backend_net:
+    external: true
+  egress_net:
+    external: true
+

@@ -1,0 +1,17 @@
+services:
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:{{ hms_flaresolverr_version }}
+    container_name: flaresolverr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      LOG_LEVEL: "info"
+    networks:
+      - hms_net
+
+networks:
+  hms_net:
+    external: true
+

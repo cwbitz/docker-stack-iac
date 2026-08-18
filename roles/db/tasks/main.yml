@@ -4,9 +4,11 @@
 # ==============================================================================
 # Deploys a single Postgres 18.6 + Valkey 9.1.1 backend (tags: db) that every
 # database/broker-consuming app shares:
-#   authentik, netbox, n8n, pangolin, netbird, seerr, vaultwarden
-# Each app gets a dedicated role + database (created on first init via
-# /docker-entrypoint-initdb.d) and per-app credentials in vault_db.yml.
+#   authentik, netbox, n8n, nextcloud, seerr, vaultwarden
+# Each app gets a dedicated role + database, provisioned by an idempotent
+# data-driven SQL that runs both on first init (/docker-entrypoint-initdb.d)
+# and on every deploy (convergent ensure task), so pre-existing volumes
+# converge too. Credentials in vault_db.yml.
 # The stacks only attach backend_net (internal, no egress).
 #
 # Per-component layout (mirrors roles/infra/): main.yml is the entry point that
@@ -38,16 +40,16 @@
       - var: "vault_db_pg_n8n_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_pangolin_password"
-        type: "base64"
-        length: 36
-      - var: "vault_db_pg_netbird_password"
+      - var: "vault_db_pg_nextcloud_password"
         type: "base64"
         length: 36
       - var: "vault_db_pg_seerr_password"
         type: "base64"
         length: 36
       - var: "vault_db_pg_vaultwarden_password"
+        type: "base64"
+        length: 36
+      - var: "vault_db_pg_infisical_password"
         type: "base64"
         length: 36
 

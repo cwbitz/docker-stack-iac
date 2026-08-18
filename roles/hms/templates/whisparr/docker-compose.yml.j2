@@ -1,0 +1,29 @@
+services:
+  whisparr:
+    image: ghcr.io/hotio/whisparr:{{ hms_whisparr_version }}
+    container_name: whisparr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - whisparr_config:/config
+      - "{{ media_storage_root }}:/media"
+      - "{{ downloads_storage_root }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  whisparr_config:
+    name: whisparr_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

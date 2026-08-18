@@ -18,7 +18,7 @@
     force: false
   tags: [init]
 
-# 使用 DEB822 现代化格式配置 Docker 软件源
+# Use the modern DEB822 format for the Docker APT repository
 - name: "[Docker] Add Docker official APT repository (DEB822 Format)"
   ansible.builtin.deb822_repository:
     name: docker
@@ -61,7 +61,7 @@
   tags: [config]
 
 - name: "[Docker] Ensure Docker service is started and enabled"
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: docker
     state: started
     enabled: true

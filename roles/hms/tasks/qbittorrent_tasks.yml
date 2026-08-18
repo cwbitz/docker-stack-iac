@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy qBittorrent (roles/hms/tasks/qbittorrent_tasks.yml)
+# ==============================================================================
+# torrent downloader; hms_net + ingress_net (+ optional macvlan_net).
+
+- name: "[qBittorrent] Deploy qBittorrent stack"
+  tags: [qbittorrent]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "qbittorrent"
+

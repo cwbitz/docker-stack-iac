@@ -1,0 +1,39 @@
+services:
+  netbox:
+    image: ghcr.io/netbox-community/netbox:{{ dev_netbox_version }}
+    container_name: netbox
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/login/"]
+      start_period: 60s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - netbox_media:/opt/netbox/netbox/media
+      - netbox_reports:/opt/netbox/netbox/reports
+      - netbox_scripts:/opt/netbox/netbox/scripts
+    networks:
+      - ingress_net
+      - backend_net
+      - egress_net
+
+volumes:
+  netbox_media:
+    name: netbox_media
+  netbox_reports:
+    name: netbox_reports
+  netbox_scripts:
+    name: netbox_scripts
+
+networks:
+  ingress_net:
+    external: true
+  backend_net:
+    external: true
+  egress_net:
+    external: true
+

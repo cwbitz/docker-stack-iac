@@ -1,0 +1,31 @@
+# roles/hms/defaults/main.yml
+---
+# Image version policy: all image tags flow through these role-default vars so
+# they are overridable per inventory/environment without editing templates.
+# The authoritative tag set is the project-wide Image version baseline table in
+# AGENTS.md; defaults here match that baseline (validated stable set).
+hms_seerr_version: "v3.4.1"
+hms_radarr_version: "6.3.0.10514-ls313"
+hms_sonarr_version: "4.0.19.2979-ls321"
+hms_whisparr_version: "v3-3.1.0.2116"
+hms_lidarr_version: "3.1.0.4875-ls39"
+hms_prowlarr_version: "2.5.2.5491-ls156"
+hms_bazarr_version: "1.6.0"
+hms_recyclarr_version: "8.7.1"
+hms_cleanuparr_version: "2.10.5"
+hms_flaresolverr_version: "v3.5.0"
+hms_qbittorrent_version: "5.2.3_v2.0.14-ls472"
+hms_sabnzbd_version: "version-5.1.0"
+hms_jellyfin_version: "10.11.11"
+hms_audiobookshelf_version: "2.36.0"
+hms_storyteller_version: "web-v2.14.20"
+hms_calibre_web_automated_version: "v4.0.6"
+hms_bindery_version: "v1.31.0"
+hms_immich_server_version: "v3.1.0"
+hms_immich_ml_version: "v3.1.0"
+hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
+
+# qBittorrent optionally binds a real LAN address via macvlan_net (disabled by
+# default; enable only when you want the torrent client on the physical LAN).
+hms_qbittorrent_use_macvlan: true
+

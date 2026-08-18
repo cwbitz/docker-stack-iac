@@ -1,0 +1,30 @@
+---
+# ==============================================================================
+# Task: Deploy Immich (roles/hms/tasks/immich_tasks.yml)
+# ==============================================================================
+# 3-service stack (server + machine-learning + dedicated vectorchord postgres,
+# NOT the shared db layer). Only the server is Traefik-exposed.
+
+- name: "[Immich] Provision per-host secrets in the encrypted vault"
+  tags: [immich]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "immich"
+    infra_host_secrets_vault_file: "vault_immich.yml"
+    infra_host_secrets_list:
+      - var: "vault_immich_db_password"
+        type: "base64"
+        length: 36
+
+- name: "[Immich] Deploy Immich stack"
+  tags: [immich]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "immich"
+    infra_stack_subdirs:
+      - "config"
+    infra_stack_files:
+      - src: "immich/.env.j2"
+        dest: ".env"
+        mode: "0600"
+

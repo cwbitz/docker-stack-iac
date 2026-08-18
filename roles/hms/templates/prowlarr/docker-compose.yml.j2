@@ -1,0 +1,27 @@
+services:
+  prowlarr:
+    image: ghcr.io/linuxserver/prowlarr:{{ hms_prowlarr_version }}
+    container_name: prowlarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - prowlarr_config:/config
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  prowlarr_config:
+    name: prowlarr_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

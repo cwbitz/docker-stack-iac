@@ -1,0 +1,38 @@
+services:
+  jellyfin:
+    image: ghcr.io/jellyfin/jellyfin:{{ hms_jellyfin_version }}
+    container_name: jellyfin
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+{% if hms_jellyfin_render_d128.rc is defined and hms_jellyfin_render_d128.rc == 0 %}
+    group_add:
+      - "{{ hms_jellyfin_render_d128.stdout }}"
+{% endif %}
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - "{{ media_storage_root }}:/media:ro"
+{% if hms_jellyfin_render_d128.rc is defined and hms_jellyfin_render_d128.rc == 0 %}
+      - /dev/dri/renderD128:/dev/dri/renderD128
+{% endif %}
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  jellyfin_config:
+    name: jellyfin_config
+  jellyfin_cache:
+    name: jellyfin_cache
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

@@ -1,0 +1,27 @@
+---
+# ==============================================================================
+# Task: Deploy Seerr (roles/hms/tasks/seerr_tasks.yml)
+# ==============================================================================
+# Media requests; consumes the shared Postgres (roles/db/, vault_db.yml).
+
+- name: "[Seerr] Provision per-host secrets in the encrypted vault"
+  tags: [seerr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "seerr"
+    infra_host_secrets_vault_file: "vault_seerr.yml"
+    infra_host_secrets_list:
+      - var: "vault_seerr_jwt_secret"
+        type: "base64"
+        length: 32
+
+- name: "[Seerr] Deploy Seerr stack"
+  tags: [seerr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "seerr"
+    infra_stack_files:
+      - src: "seerr/.env.j2"
+        dest: ".env"
+        mode: "0600"
+

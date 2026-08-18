@@ -1,0 +1,62 @@
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:{{ hms_immich_server_version }}
+    container_name: immich_server
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    volumes:
+      - "{{ media_storage_root }}/immich:/usr/src/app/upload"
+      - immich_db_dump:/usr/src/app/db_dumps
+    networks:
+      - hms_net
+      - ingress_net
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:{{ hms_immich_ml_version }}
+    container_name: immich_ml
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    volumes:
+      - immich_ml_cache:/cache
+    networks:
+      - hms_net
+
+  immich-postgres:
+    image: ghcr.io/immich-app/postgres:{{ hms_immich_postgres_version }}
+    container_name: immich_postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_PASSWORD: "{{ vault_immich_db_password }}"
+      POSTGRES_USER: "immich"
+      POSTGRES_DB: "immich"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "immich", "-U", "immich"]
+      start_period: 20s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - immich_pg_data:/var/lib/postgresql/data
+    networks:
+      - hms_net
+
+volumes:
+  immich_db_dump:
+    name: immich_db_dump
+  immich_ml_cache:
+    name: immich_ml_cache
+  immich_pg_data:
+    name: immich_pg_data
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

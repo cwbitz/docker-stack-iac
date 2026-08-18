@@ -1,0 +1,16 @@
+---
+# ==============================================================================
+# Task: Deploy Recyclarr (roles/hms/tasks/recyclarr_tasks.yml)
+# ==============================================================================
+# cron sync of quality profiles; hms_net only.
+
+- name: "[Recyclarr] Deploy Recyclarr stack"
+  tags: [recyclarr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "recyclarr"
+    infra_stack_files:
+      - src: "recyclarr/recyclarr.yml.j2"
+        dest: "recyclarr.yml"
+        mode: "0600"
+

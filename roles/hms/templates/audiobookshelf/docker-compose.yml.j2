@@ -1,0 +1,30 @@
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:{{ hms_audiobookshelf_version }}
+    container_name: audiobookshelf
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - abs_config:/config
+      - abs_metadata:/metadata
+      - "{{ media_storage_root }}/audiobooks:/audiobooks"
+      - "{{ media_storage_root }}/podcasts:/podcasts"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  abs_config:
+    name: abs_config
+  abs_metadata:
+    name: abs_metadata
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

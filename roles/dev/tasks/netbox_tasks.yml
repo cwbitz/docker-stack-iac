@@ -1,0 +1,33 @@
+---
+# ==============================================================================
+# Task: Deploy NetBox (roles/dev/tasks/netbox_tasks.yml)
+# ==============================================================================
+# IPAM/DCIM sharing the Postgres + Valkey backends (roles/db/, vault_db.yml).
+# NetBox's netbox role is granted CREATEDB in the shared initdb (it installs
+# its own extensions). Attaches backend_net (db/valkey), ingress_net (web via
+# Traefik) and egress_net (plugin downloads need outbound).
+
+- name: "[NetBox] Provision per-host secrets in the encrypted vault"
+  tags: [netbox]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "netbox"
+    infra_host_secrets_vault_file: "vault_netbox.yml"
+    infra_host_secrets_list:
+      - var: "vault_netbox_secret_key"
+        type: "base64"
+        length: 48
+      - var: "vault_netbox_superuser_password"
+        type: "base64"
+        length: 24
+
+- name: "[NetBox] Deploy NetBox stack"
+  tags: [netbox]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "netbox"
+    infra_stack_files:
+      - src: "netbox/.env.j2"
+        dest: ".env"
+        mode: "0600"
+

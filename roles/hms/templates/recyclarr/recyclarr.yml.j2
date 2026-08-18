@@ -1,0 +1,15 @@
+# recyclarr configuration (rendered at deploy time)
+# Managed by Ansible - Do NOT edit directly on target host
+# Paste the matching API key into each app's UI once (Settings > General):
+# sonarr -> {{ vault_sonarr_api_key }} / radarr -> {{ vault_radarr_api_key }}
+sonarr:
+  base_url: http://sonarr:8989
+  api_key: {{ vault_sonarr_api_key }}
+  quality_definition:
+    type: series
+radarr:
+  base_url: http://radarr:7878
+  api_key: {{ vault_radarr_api_key }}
+  quality_definition:
+    type: movie
+

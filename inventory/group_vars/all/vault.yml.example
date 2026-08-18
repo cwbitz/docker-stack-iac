@@ -83,3 +83,29 @@ vault_openwrt_main_ip: "CHANGE_ME_OPENWRT_MAIN_IP"
 vault_openwrt_bypass_ip: "CHANGE_ME_OPENWRT_BYPASS_IP"
 vault_home_pve1_ip: "CHANGE_ME_PVE1_IP"
 
+# ------------------------------------------------------------------------------
+# 7. Manual Per-Host Secrets (user-filled; host_secrets cannot generate these)
+#    Referenced with | default('') guards so an unfilled value does not break
+#    deploys. Fill the real values in vault.yml (shared across hosts) or override
+#    per host in host_vars/<alias>/vault_*.yml.
+# ------------------------------------------------------------------------------
+# NetBird mesh VPN client agent join credentials (agent env: NB_SETUP_KEY +
+# NB_MANAGEMENT_URL)
+vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
+vault_netbird_management_url: "CHANGE_ME_NETBIRD_MANAGEMENT_URL"
+
+# Seerr TMDB API key (register one at themoviedb.org)
+vault_seerr_tmdb_api_key: "CHANGE_ME_SEERR_TMDB_API_KEY"
+
+# Borgmatic repository targets (all empty by default = backup disabled; the
+# whole backup phase is skipped until at least one target is configured).
+# Local repo: container-side path inside the borgmatic container, backed by the
+# bind at {{ data_path }}/backups. e.g. /mnt/borg-repository
+vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
+# SSH remote repo: only enabled when BOTH of the following are non-empty.
+# Repo URL, e.g. ssh://user@host:22/./repo
+vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
+# Host path to the SSH private key used to reach the remote repo; mounted
+# read-only into the borgmatic container at /root/.ssh/id_ed25519
+vault_borgmatic_ssh_key_path: "CHANGE_ME_BORGMATIC_SSH_KEY_PATH"
+

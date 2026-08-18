@@ -1,0 +1,31 @@
+---
+# ==============================================================================
+# Role: backup - Host-level scheduled backups (tags: backup)
+# ==============================================================================
+# Deploys the borgmatic backup stack (tags: borgmatic) that archives staged
+# named-volume tarballs plus a full dump of the shared Postgres layer into an
+# encrypted Borg repository (local and/or SSH remote, vault-driven). A host
+# systemd timer (tags: staging) stages volumes then runs borgmatic daily.
+# Wired into site.yml as Phase 7. Without a configured repository the whole
+# phase is skipped (nothing to back up to).
+
+- name: "[Backup] No backup repository configured"
+  tags: [backup]
+  ansible.builtin.debug:
+    msg: >-
+      No borgmatic repository is configured. Set vault_borgmatic_local_repo
+      (local repo, e.g. /mnt/borg-repository) and/or vault_borgmatic_ssh_repo +
+      vault_borgmatic_ssh_key_path (SSH remote). Backup stack, staging and
+      timer are skipped until then.
+  when: not (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
+
+- name: "[Backup] Deploy Borgmatic"
+  ansible.builtin.include_tasks: borgmatic_tasks.yml
+  tags: [borgmatic]
+  when: vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default(''))
+
+- name: "[Backup] Deploy backup staging + scheduling"
+  ansible.builtin.include_tasks: staging_tasks.yml
+  tags: [staging]
+  when: vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default(''))
+

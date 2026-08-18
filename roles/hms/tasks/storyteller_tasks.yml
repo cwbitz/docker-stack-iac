@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy Storyteller (roles/hms/tasks/storyteller_tasks.yml)
+# ==============================================================================
+# book app; hms_net + ingress_net.
+
+- name: "[Storyteller] Deploy Storyteller stack"
+  tags: [storyteller]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "storyteller"
+

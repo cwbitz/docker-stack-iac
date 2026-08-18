@@ -1,0 +1,25 @@
+services:
+  storyteller:
+    image: registry.gitlab.com/storyteller-platform/storyteller:{{ hms_storyteller_version }}
+    container_name: storyteller
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - storyteller_data:/data
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  storyteller_data:
+    name: storyteller_data
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

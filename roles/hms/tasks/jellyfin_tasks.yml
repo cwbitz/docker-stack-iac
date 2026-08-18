@@ -1,0 +1,20 @@
+---
+# ==============================================================================
+# Task: Deploy Jellyfin (roles/hms/tasks/jellyfin_tasks.yml)
+# ==============================================================================
+# media server; hms_net + ingress_net. Hardware transcoding: mounts
+# /dev/dri/renderD128 (+ host render group gid) only when the device exists.
+
+- name: "[Jellyfin] Detect host renderD128 device for hardware transcoding"
+  tags: [jellyfin]
+  ansible.builtin.command: stat -c %g /dev/dri/renderD128
+  register: hms_jellyfin_render_d128
+  failed_when: false
+  changed_when: false
+
+- name: "[Jellyfin] Deploy Jellyfin stack"
+  tags: [jellyfin]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "jellyfin"
+

@@ -42,3 +42,39 @@
     - role: infra
       tags: [infra]
 
+# Phase 5: Productivity Stacks (DB consumers, office, sync)
+- name: Deploy productivity stacks
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: productivity
+      tags: [productivity]
+
+# Phase 6: Developer Tooling Stacks (netbox, gitlab, infisical)
+- name: Deploy developer tooling stacks
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: dev
+      tags: [dev]
+
+# Phase 7: HMS Stacks (media apps)
+- name: Deploy HMS media stacks
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: hms
+      tags: [hms]
+
+# Phase 8: Host-Level Backups (borgmatic)
+- name: Deploy host-level backups
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: backup
+      tags: [backup]
+

@@ -1,0 +1,24 @@
+services:
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:{{ hms_recyclarr_version }}
+    container_name: recyclarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      CRON_SCHEDULE: "@daily"
+    volumes:
+      - ./recyclarr.yml:/config/recyclarr.yml:ro
+      - recyclarr_cache:/data
+    networks:
+      - hms_net
+
+volumes:
+  recyclarr_cache:
+    name: recyclarr_cache
+
+networks:
+  hms_net:
+    external: true
+

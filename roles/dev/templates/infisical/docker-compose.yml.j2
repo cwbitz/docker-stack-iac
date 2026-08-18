@@ -1,0 +1,59 @@
+services:
+  infisical:
+    image: infisical/infisical:{{ dev_infisical_version }}
+    container_name: infisical
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/status"]
+      start_period: 30s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    networks:
+      - ingress_net
+      - backend_net
+      - egress_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.infisical.rule=Host(`infisical.{{ domain_name }}`)"
+      - "traefik.http.routers.infisical.entrypoints=websecure"
+      - "traefik.http.routers.infisical.tls.certresolver=cloudflare"
+      - "traefik.http.routers.infisical.middlewares=chain-private@file"
+      - "traefik.http.services.infisical.loadbalancer.server.port=8080"
+
+  infisical_redis:
+    image: redis:{{ dev_infisical_redis_version }}
+    container_name: infisical_redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    command:
+      - "redis-server"
+      - "/usr/local/etc/redis/redis.conf"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping"]
+      start_period: 10s
+      interval: 30s
+      retries: 5
+      timeout: 5s
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - infisical_redis_data:/data
+    networks:
+      - backend_net
+
+volumes:
+  infisical_redis_data:
+    name: infisical_redis_data
+
+networks:
+  ingress_net:
+    external: true
+  backend_net:
+    external: true
+  egress_net:
+    external: true

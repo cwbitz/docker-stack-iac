@@ -1,0 +1,39 @@
+services:
+  borgmatic:
+    image: ghcr.io/borgmatic-collective/borgmatic:{{ backup_borgmatic_version }}
+    container_name: borgmatic
+    restart: unless-stopped
+    stop_grace_period: 10m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      CRON: "false"
+      EXTRA_PKGS: "postgresql-client"
+    volumes:
+      - ./config.yaml:/etc/borgmatic.d/config.yaml:ro
+      - {{ backup_staging_dir }}:/mnt/source/staging:ro
+{% if vault_borgmatic_local_repo | default('') %}
+      - {{ data_path }}/backups:{{ vault_borgmatic_local_repo }}
+{% endif %}
+{% if vault_borgmatic_ssh_key_path | default('') %}
+      - {{ vault_borgmatic_ssh_key_path }}:/root/.ssh/id_ed25519:ro
+{% endif %}
+      - borgmatic_config:/root/.config/borg
+      - borgmatic_state:/root/.local/state/borgmatic
+    networks:
+      - backend_net
+      - egress_net
+
+volumes:
+  borgmatic_config:
+    name: borgmatic_config
+  borgmatic_state:
+    name: borgmatic_state
+
+networks:
+  backend_net:
+    external: true
+  egress_net:
+    external: true
+

@@ -18,3 +18,18 @@ db_postgres_shared_buffers: "512MB"
 db_postgres_container: "db_postgres"
 db_valkey_container: "db_valkey"
 
+# Postgres consuming applications: one dedicated role + database per app, all
+# sharing the single instance. The role/database SQL is rendered from this list
+# (initdb/00-create-apps.sql) so the bootstrap and the idempotent ensure task
+# never drift apart. `createdb: true` grants CREATEDB (netbox needs it to
+# install its own extensions). Credentials are vault_db_pg_<name>_password.
+db_pg_apps:
+  - name: "authentik"
+  - name: "netbox"
+    createdb: true
+  - name: "n8n"
+  - name: "nextcloud"
+  - name: "seerr"
+  - name: "vaultwarden"
+  - name: "infisical"
+

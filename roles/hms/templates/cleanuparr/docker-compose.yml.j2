@@ -1,0 +1,23 @@
+services:
+  cleanuparr:
+    image: ghcr.io/cleanuparr/cleanuparr:{{ hms_cleanuparr_version }}
+    container_name: cleanuparr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      CRON_SCHEDULE: "@daily"
+    volumes:
+      - cleanuparr_data:/data
+    networks:
+      - hms_net
+
+volumes:
+  cleanuparr_data:
+    name: cleanuparr_data
+
+networks:
+  hms_net:
+    external: true
+

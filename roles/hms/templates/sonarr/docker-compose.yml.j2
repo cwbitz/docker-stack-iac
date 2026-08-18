@@ -1,0 +1,29 @@
+services:
+  sonarr:
+    image: ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}
+    container_name: sonarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    volumes:
+      - sonarr_config:/config
+      - "{{ media_storage_root }}:/media"
+      - "{{ downloads_storage_root }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  sonarr_config:
+    name: sonarr_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+

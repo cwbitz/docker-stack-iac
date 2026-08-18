@@ -1,0 +1,24 @@
+---
+# ==============================================================================
+# Role: dev - Developer & DevOps tooling stacks
+# ==============================================================================
+# Deploys the developer tooling stacks (tags: dev):
+#   netbox, gitlab, infisical
+# netbox/infisical consume the shared database layer (roles/db/) on backend_net.
+# gitlab-ce bundles its own database inside the image (documented in the
+# component files). Wired into site.yml as a phase after productivity.
+
+# NetBox (IPAM/DCIM, shared Postgres + Valkey)
+- name: "[Dev] Deploy NetBox"
+  ansible.builtin.include_tasks: netbox_tasks.yml
+  tags: [netbox]
+
+# GitLab CE (self-hosted Git, bundled DB)
+- name: "[Dev] Deploy GitLab CE"
+  ansible.builtin.include_tasks: gitlab_tasks.yml
+  tags: [gitlab]
+
+# Infisical (self-hosted secret management, shared Postgres + in-stack Redis)
+- name: "[Dev] Deploy Infisical"
+  ansible.builtin.include_tasks: infisical_tasks.yml
+  tags: [infisical]

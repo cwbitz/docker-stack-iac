@@ -42,3 +42,8 @@
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
 
+# 7. Mesh VPN Agent (host joins the NetBird mesh)
+- name: "[Infra] Deploy NetBird Agent"
+  ansible.builtin.include_tasks: netbird_tasks.yml
+  tags: [netbird]
+

@@ -18,7 +18,10 @@
 #   - inventory/host_vars/*/vault_arcane.yml  (per-host generated secrets)
 # The committed schema reference is inventory/group_vars/all/vault.yml.example.
 # NEVER commit a vault*.yml file (even encrypted) to eliminate brute-force risk.
-**/vault*.yml
+# Note: scoped to vault.yml + vault_*.yml (NOT vault*.yml) so application task
+# files like roles/productivity/tasks/vaultwarden_tasks.yml stay trackable.
+**/vault.yml
+**/vault_*.yml
 
 # Traefik dynamic routers template — contains real internal hostnames that
 # reveal the local network topology. Committed counterpart:

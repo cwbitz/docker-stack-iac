@@ -1,0 +1,28 @@
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:{{ dev_gitlab_version }}
+    container_name: gitlab
+    restart: unless-stopped
+    shm_size: "256m"
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./etc:/etc/gitlab
+      - gitlab_data:/var/opt/gitlab
+      - gitlab_logs:/var/log/gitlab
+    networks:
+      - ingress_net
+      - egress_net
+
+volumes:
+  gitlab_data:
+    name: gitlab_data
+  gitlab_logs:
+    name: gitlab_logs
+
+networks:
+  ingress_net:
+    external: true
+  egress_net:
+    external: true
+

@@ -1,0 +1,35 @@
+---
+# ==============================================================================
+# Task: Deploy GitLab CE (roles/dev/tasks/gitlab_tasks.yml)
+# ==============================================================================
+# Self-hosted Git. Deliberately keeps GitLab's bundled Postgres/Redis inside
+# the container (omnibus install — wiring external DBs is fragile and unsupported
+# by the docker image). Config rendered to gitlab.rb; egress for clone/push.
+# Git over SSH is not exposed (HTTPS-only) to keep the Traefik-only edge posture.
+# /etc/gitlab is bind-mounted as a directory so runtime-generated
+# gitlab-secrets.json survives container recreation; the backup staging script
+# (roles/backup) tars it together with the native gitlab-backup output.
+
+- name: "[GitLab] Provision per-host secrets in the encrypted vault"
+  tags: [gitlab]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "gitlab"
+    infra_host_secrets_vault_file: "vault_gitlab.yml"
+    infra_host_secrets_list:
+      - var: "vault_gitlab_root_password"
+        type: "base64"
+        length: 24
+
+- name: "[GitLab] Deploy GitLab CE stack"
+  tags: [gitlab]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "gitlab"
+    infra_stack_subdirs:
+      - "etc"
+    infra_stack_files:
+      - src: "gitlab/gitlab.rb.j2"
+        dest: "etc/gitlab.rb"
+        mode: "0600"
+

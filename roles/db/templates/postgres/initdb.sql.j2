@@ -1,30 +1,25 @@
 -- ==============================================================================
--- Shared Postgres initialisation (runs ONCE on first container init via
--- /docker-entrypoint-initdb.d). Creates one dedicated role + database per
--- consuming application. Passwords are rendered from the per-host encrypted
--- vault at deploy time.
--- netbox is granted CREATEDB inline (NetBox requires it to install its own
--- extensions).
+-- Shared Postgres initialisation (idempotent, data-driven from db_pg_apps).
+-- Runs BOTH:
+--   1) On first container init via /docker-entrypoint-initdb.d (fresh volume)
+--   2) On every deploy as the convergent ensure task (docker exec psql, stdin)
+-- so roles/databases converge whether the postgres_data volume is fresh or
+-- pre-existing — no manual CREATE ROLE/DATABASE is ever required.
+-- Both roles and databases use the \gexec "create-if-missing" pattern: psql
+-- executes the pending SELECT's output as SQL only when it returns a row, and
+-- echoes the resulting CREATE ROLE/CREATE DATABASE command tag to stdout
+-- (used for change detection). CREATE DATABASE cannot run inside a
+-- transaction/function, which is why \gexec is used instead of a DO block.
+-- netbox is granted CREATEDB inline (it installs its own extensions).
 -- ==============================================================================
+{% for app in db_pg_apps %}
 
-CREATE ROLE authentik LOGIN PASSWORD '{{ vault_db_pg_authentik_password }}';
-CREATE DATABASE authentik OWNER authentik;
+SELECT 'CREATE ROLE {{ app.name }} LOGIN{% if app.createdb | default(false) %} CREATEDB{% endif %} PASSWORD ' || quote_literal('{{ vars['vault_db_pg_' ~ app.name ~ '_password'] }}')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ app.name }}')
+\gexec
 
-CREATE ROLE netbox LOGIN CREATEDB PASSWORD '{{ vault_db_pg_netbox_password }}';
-CREATE DATABASE netbox OWNER netbox;
-
-CREATE ROLE n8n LOGIN PASSWORD '{{ vault_db_pg_n8n_password }}';
-CREATE DATABASE n8n OWNER n8n;
-
-CREATE ROLE pangolin LOGIN PASSWORD '{{ vault_db_pg_pangolin_password }}';
-CREATE DATABASE pangolin OWNER pangolin;
-
-CREATE ROLE netbird LOGIN PASSWORD '{{ vault_db_pg_netbird_password }}';
-CREATE DATABASE netbird OWNER netbird;
-
-CREATE ROLE seerr LOGIN PASSWORD '{{ vault_db_pg_seerr_password }}';
-CREATE DATABASE seerr OWNER seerr;
-
-CREATE ROLE vaultwarden LOGIN PASSWORD '{{ vault_db_pg_vaultwarden_password }}';
-CREATE DATABASE vaultwarden OWNER vaultwarden;
+SELECT 'CREATE DATABASE {{ app.name }} OWNER {{ app.name }}'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '{{ app.name }}')
+\gexec
+{% endfor %}
 

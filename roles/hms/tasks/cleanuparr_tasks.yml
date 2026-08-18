@@ -1,0 +1,12 @@
+---
+# ==============================================================================
+# Task: Deploy Cleanuparr (roles/hms/tasks/cleanuparr_tasks.yml)
+# ==============================================================================
+# stale-media cleanup; hms_net only.
+
+- name: "[Cleanuparr] Deploy Cleanuparr stack"
+  tags: [cleanuparr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "cleanuparr"
+
