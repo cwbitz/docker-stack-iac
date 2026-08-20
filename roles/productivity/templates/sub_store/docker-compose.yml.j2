@@ -6,6 +6,13 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sub_store.rule=Host(`sub-store.{{ domain_name }}`)"
+      - "traefik.http.routers.sub_store.entrypoints=websecure"
+      - "traefik.http.routers.sub_store.tls.certresolver=cloudflare"
+      - "traefik.http.routers.sub_store.middlewares=chain-private@file"
+      - "traefik.http.services.sub_store.loadbalancer.server.port=3001"
     environment:
       SUB_STORE_BACKEND_API_PORT: "3001"
     volumes:

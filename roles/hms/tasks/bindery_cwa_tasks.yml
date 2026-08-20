@@ -1,0 +1,29 @@
+---
+# ==============================================================================
+# Task: Deploy Bindery for Calibre-Web-Automated (roles/hms/tasks/bindery_cwa_tasks.yml)
+# ==============================================================================
+# Dedicated bindery instance that hands ebooks off to Calibre-Web-Automated
+# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
+# cwa.ingest_path: Bindery owns its library and copies finished
+# ebooks into the CWA ingest directory for CWA's auto-ingest watcher. The
+# downloads and media-library subfolders are created here. cwa.ingest_path is a
+# SQLite/web-UI setting configured after first boot (see AGENTS.md); this stack
+# only provides the mounts and env.
+
+- name: "[BinderyCwa] Ensure bindery downloads and library subfolders exist"
+  tags: [bindery_cwa]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}"
+
+- name: "[BinderyCwa] Deploy Bindery (CWA) stack"
+  tags: [bindery_cwa]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "bindery-cwa"

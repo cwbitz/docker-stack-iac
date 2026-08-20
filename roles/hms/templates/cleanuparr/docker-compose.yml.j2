@@ -8,10 +8,18 @@ services:
     environment:
       TZ: "{{ sys_timezone }}"
       CRON_SCHEDULE: "@daily"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cleanuparr.rule=Host(`cleanuparr.{{ domain_name }}`)"
+      - "traefik.http.routers.cleanuparr.entrypoints=websecure"
+      - "traefik.http.routers.cleanuparr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.cleanuparr.middlewares=chain-private@file"
+      - "traefik.http.services.cleanuparr.loadbalancer.server.port=11011"
     volumes:
       - cleanuparr_data:/data
     networks:
       - hms_net
+      - ingress_net
 
 volumes:
   cleanuparr_data:
@@ -19,5 +27,7 @@ volumes:
 
 networks:
   hms_net:
+    external: true
+  ingress_net:
     external: true
 

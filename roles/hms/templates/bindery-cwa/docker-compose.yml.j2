@@ -1,0 +1,38 @@
+services:
+  bindery-cwa:
+    image: ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
+    container_name: bindery-cwa
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      BINDERY_PORT: "{{ hms_bindery_instances['cwa'].container_port }}"
+      BINDERY_DATA_DIR: /config
+      BINDERY_DOWNLOAD_DIR: /downloads
+      BINDERY_LIBRARY_DIR: "{{ hms_bindery_instances['cwa'].library_dir }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bindery-cwa.rule=Host(`{{ hms_bindery_instances['cwa'].subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.bindery-cwa.entrypoints=websecure"
+      - "traefik.http.routers.bindery-cwa.tls.certresolver=cloudflare"
+      - "traefik.http.routers.bindery-cwa.middlewares=chain-private@file"
+      - "traefik.http.services.bindery-cwa.loadbalancer.server.port={{ hms_bindery_instances['cwa'].container_port }}"
+    volumes:
+      - {{ hms_bindery_instances['cwa'].config_volume }}:/config
+      - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:/downloads"
+      - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}:{{ hms_bindery_instances['cwa'].library_dir }}"
+      - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:{{ hms_bindery_instances['cwa'].cwa_ingest_dir }}"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  {{ hms_bindery_instances['cwa'].config_volume }}:
+    name: {{ hms_bindery_instances['cwa'].config_volume }}
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

@@ -1,5 +1,13 @@
 # roles/productivity/defaults/main.yml
 ---
+# Optional-image switches. Every productivity app is optional; defaults keep
+# the current baseline (all apps deployed). These are all DB consumers of the
+# mandatory shared layer (roles/db/), never dependencies of other images.
+productivity_vaultwarden_enabled: true
+productivity_n8n_enabled: true
+productivity_substore_enabled: true
+productivity_nextcloud_enabled: true
+
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
 # The authoritative tag set is the project-wide Image version baseline table in

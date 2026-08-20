@@ -1,5 +1,17 @@
 # roles/infra/defaults/main.yml
 ---
+# Optional-image switches. The core gateway/security/auth layer is mandatory
+# (socket_proxy, crowdsec, traefik, authentik — always deployed, no toggle).
+# The panels below are optional and can be turned off per inventory. Defaults
+# keep the current baseline (all components deployed). Optional components are
+# never hard-dependencies of other images: lgtm/alloy consumes socket_proxy +
+# traefik + crowdsec (all mandatory) but nothing depends on it back.
+infra_lgtm_enabled: true
+infra_glance_enabled: true
+infra_dockhand_enabled: true
+infra_arcane_enabled: true
+infra_netbird_enabled: true
+
 infra_traefik_log_level: "INFO"
 
 # Docker socket proxy (read-only gateway to the Docker API). Pinned to the

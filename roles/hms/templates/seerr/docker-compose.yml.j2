@@ -6,6 +6,13 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.seerr.rule=Host(`seerr.{{ domain_name }}`)"
+      - "traefik.http.routers.seerr.entrypoints=websecure"
+      - "traefik.http.routers.seerr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.seerr.middlewares=chain-private@file"
+      - "traefik.http.services.seerr.loadbalancer.server.port=5055"
     volumes:
       - seerr_config:/app/config
     networks:

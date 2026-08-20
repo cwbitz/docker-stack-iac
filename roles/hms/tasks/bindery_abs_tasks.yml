@@ -1,0 +1,29 @@
+---
+# ==============================================================================
+# Task: Deploy Bindery for Audiobookshelf (roles/hms/tasks/bindery_abs_tasks.yml)
+# ==============================================================================
+# Dedicated bindery instance that hands audiobooks off to Audiobookshelf
+# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
+# external drop mode: Bindery drops finished audiobooks into the downloads dir
+# for ABS's library/watch, and BINDERY_LIBRARY_DIR points at ABS's media library
+# for scan-reconciliation. The downloads and media-library subfolders are created
+# here. import.mode=external and import.drop_folder are SQLite/web-UI settings
+# configured after first boot (see AGENTS.md); this stack only provides mounts/env.
+
+- name: "[BinderyAbs] Ensure bindery downloads and library subfolders exist"
+  tags: [bindery_abs]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ hms_bindery_instances['abs'].library_subdir }}"
+
+- name: "[BinderyAbs] Deploy Bindery (ABS) stack"
+  tags: [bindery_abs]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "bindery-abs"

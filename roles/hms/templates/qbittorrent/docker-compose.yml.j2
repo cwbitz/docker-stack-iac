@@ -9,6 +9,13 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.qbittorrent.rule=Host(`qbittorrent.{{ domain_name }}`)"
+      - "traefik.http.routers.qbittorrent.entrypoints=websecure"
+      - "traefik.http.routers.qbittorrent.tls.certresolver=cloudflare"
+      - "traefik.http.routers.qbittorrent.middlewares=chain-private@file"
+      - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
     volumes:
       - qbittorrent_config:/config
       - "{{ downloads_storage_root }}:/downloads"

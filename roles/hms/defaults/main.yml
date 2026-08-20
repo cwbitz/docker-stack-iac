@@ -4,6 +4,37 @@
 # they are overridable per inventory/environment without editing templates.
 # The authoritative tag set is the project-wide Image version baseline table in
 # AGENTS.md; defaults here match that baseline (validated stable set).
+
+# ------------------------------------------------------------------------------
+# Optional-image switches. Core infra (socket_proxy/crowdsec/traefik/authentik
+# + the shared db layer) is always deployed; every hms app below is optional and
+# can be turned off per inventory. Defaults keep the current baseline (all apps
+# deployed). Optional apps are never hard-dependencies of other apps: recyclarr
+# renders sonarr/radarr config only for enabled apps, and seerr/bazarr/
+# cleanuparr/prowlarr connect to the arrs at runtime via their own UIs, not
+# through rendered compose/config files.
+# ------------------------------------------------------------------------------
+hms_immich_enabled: true
+hms_seerr_enabled: true
+hms_sonarr_enabled: true
+hms_radarr_enabled: true
+hms_whisparr_enabled: true
+hms_lidarr_enabled: true
+hms_prowlarr_enabled: true
+hms_bazarr_enabled: true
+hms_recyclarr_enabled: true
+hms_cleanuparr_enabled: true
+hms_flaresolverr_enabled: true
+hms_qbittorrent_enabled: true
+hms_sabnzbd_enabled: true
+hms_jellyfin_enabled: true
+hms_bindery_cwa_enabled: true
+hms_calibre_web_automated_enabled: true
+hms_bindery_abs_enabled: true
+hms_audiobookshelf_enabled: true
+hms_bindery_st_enabled: true
+hms_storyteller_enabled: true
+
 hms_seerr_version: "v3.4.1"
 hms_radarr_version: "6.3.0.10514-ls313"
 hms_sonarr_version: "4.0.19.2979-ls321"
@@ -29,3 +60,74 @@ hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 # default; enable only when you want the torrent client on the physical LAN).
 hms_qbittorrent_use_macvlan: true
 
+# ------------------------------------------------------------------------------
+# 4K companion instances (all disabled by default).
+#
+# Each arr-style app can run a second, isolated instance for 4K content. The
+# companion mounts ONLY the 4K subfolder of the media/downloads roots
+# (<root>/4k:/media and <root>/4k:/downloads) — isolation is enforced at the
+# mount level, so the 4K instance physically cannot scan/import the 1080p
+# library even if its UI root folder is misconfigured. The 4K subfolders are
+# created by the playbook (owner/group = sys_puid/sys_pgid) before the stack
+# deploys — no manual host-side setup. In the 4K instance UI, the root folder
+# is simply /media and the download client must use a separate category/save
+# path under <downloads_root>/4k. Main + 4K instances both feed the same
+# Jellyfin library (the main instance sees the whole tree, including /4k).
+#
+# Enabling an entry here deploys a separate compose project `<key>-4k` with
+# volume name `<key>_4k_config` and renders the matching recyclarr section.
+hms_4k_instances:
+  sonarr:
+    enabled: false
+    container_port: 8989
+    config_volume: sonarr_4k_config
+    subdomain: sonarr-4k
+    media_subdir: "4k"
+    downloads_subdir: "4k"
+  radarr:
+    enabled: false
+    container_port: 7878
+    config_volume: radarr_4k_config
+    subdomain: radarr-4k
+    media_subdir: "4k"
+    downloads_subdir: "4k"
+
+# ------------------------------------------------------------------------------
+# Bindery per-tool instances.
+#
+# Each entry maps a bindery instance to the external tool it hands downloaded
+# books off to (strict one-to-one). One bindery instance == one import.drop_folder
+# == one external tool. The downloads subdir is where the download client lands
+# completed files for that tool's content type; BINDERY_LIBRARY_DIR (library_dir,
+# mounted from the external tool's media library) is where Bindery scans for
+# scan-reconciliation. bindery-cwa additionally mounts the CWA ingest directory
+# (cwa.ingest_path target) so Bindery can copy finished ebooks to CWA's auto-ingest
+# watcher; bindery-abs/bindery-st mount their downloads dir as the external-drop
+# target. import.mode/drop_folder/cwa.ingest_path/drop_pair_gating are SQLite/
+# web-UI settings configured after first boot (see AGENTS.md).
+hms_bindery_instances:
+  cwa:
+    enabled: false
+    container_port: 8787
+    subdomain: bindery-cwa
+    config_volume: bindery_cwa_data
+    downloads_subdir: "calibre-web-automated"
+    library_dir: /books
+    library_subdir: "calibre-web-automated"
+    cwa_ingest_dir: /cwa-ingest
+  abs:
+    enabled: false
+    container_port: 8787
+    subdomain: bindery-abs
+    config_volume: bindery_abs_data
+    downloads_subdir: "audiobookshelf"
+    library_dir: /books
+    library_subdir: "audiobookshelf"
+  st:
+    enabled: false
+    container_port: 8787
+    subdomain: bindery-st
+    config_volume: bindery_st_data
+    downloads_subdir: "storyteller"
+    library_dir: /books
+    library_subdir: "storyteller"

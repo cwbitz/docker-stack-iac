@@ -1,0 +1,40 @@
+---
+# ==============================================================================
+# Task: Deploy Radarr 4K companion (roles/hms/tasks/radarr_4k_tasks.yml)
+# ==============================================================================
+# Optional second Radarr instance for 4K content (hms_4k_instances.radarr).
+# Mounts ONLY the 4K subfolders (<media>/4k and <downloads>/4k) so isolation is
+# enforced at the mount level — it cannot see the 1080p library. The subfolders
+# are created here (owner/group = sys_puid/sys_pgid) before the stack deploys.
+# Use a separate download-client category/save path under <downloads>/4k.
+# The provisioned key is pre-shared with recyclarr (rendered into recyclarr.yml
+# as a radarr-4k section).
+
+- name: "[Radarr4k] Ensure 4K media/downloads subfolders exist"
+  tags: [radarr, radarr_4k]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/{{ hms_4k_instances['radarr'].media_subdir }}"
+    - "{{ downloads_storage_root }}/{{ hms_4k_instances['radarr'].downloads_subdir }}"
+
+- name: "[Radarr4k] Provision per-host 4K API key in the encrypted vault"
+  tags: [radarr, radarr_4k]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  vars:
+    infra_host_secrets_component: "radarr"
+    infra_host_secrets_vault_file: "vault_radarr.yml"
+    infra_host_secrets_list:
+      - var: "vault_radarr_4k_api_key"
+        type: "base64"
+        length: 32
+
+- name: "[Radarr4k] Deploy Radarr 4K stack"
+  tags: [radarr, radarr_4k]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "radarr-4k"

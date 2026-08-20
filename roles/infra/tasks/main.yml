@@ -24,26 +24,31 @@
   ansible.builtin.include_tasks: authentik_tasks.yml
   tags: [authentik]
 
-# 5. Observability Stack
+# 5. Observability Stack (optional)
 - name: "[Infra] Deploy LGTM Stack"
   ansible.builtin.include_tasks: lgtm_tasks.yml
   tags: [lgtm]
+  when: infra_lgtm_enabled
 
-# 6. Dashboards & Management Panels
+# 6. Dashboards & Management Panels (optional)
 - name: "[Infra] Deploy Glance Dashboard"
   ansible.builtin.include_tasks: glance_tasks.yml
   tags: [glance]
+  when: infra_glance_enabled
 
 - name: "[Infra] Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml
   tags: [dockhand]
+  when: infra_dockhand_enabled
 
 - name: "[Infra] Deploy Arcane Management Panel"
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
+  when: infra_arcane_enabled
 
-# 7. Mesh VPN Agent (host joins the NetBird mesh)
+# 7. Mesh VPN Agent (host joins the NetBird mesh) (optional)
 - name: "[Infra] Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
+  when: infra_netbird_enabled
 

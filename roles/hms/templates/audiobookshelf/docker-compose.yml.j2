@@ -7,6 +7,13 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.audiobookshelf.rule=Host(`audiobookshelf.{{ domain_name }}`)"
+      - "traefik.http.routers.audiobookshelf.entrypoints=websecure"
+      - "traefik.http.routers.audiobookshelf.tls.certresolver=cloudflare"
+      - "traefik.http.routers.audiobookshelf.middlewares=chain-private@file"
+      - "traefik.http.services.audiobookshelf.loadbalancer.server.port=13378"
     volumes:
       - abs_config:/config
       - abs_metadata:/metadata

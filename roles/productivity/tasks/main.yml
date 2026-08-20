@@ -9,25 +9,29 @@
 # backend_net, with matching per-app credentials from vault_db.yml.
 # Developer tooling (netbox/gitlab/infisical) lives in roles/dev/.
 
-# Vaultwarden (password manager, shared Postgres)
+# Vaultwarden (password manager, shared Postgres) (optional)
 - name: "[Productivity] Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
+  when: productivity_vaultwarden_enabled
 
-# n8n (workflow automation, shared Postgres + Valkey)
+# n8n (workflow automation, shared Postgres + Valkey) (optional)
 - name: "[Productivity] Deploy n8n"
   ansible.builtin.include_tasks: n8n_tasks.yml
   tags: [n8n]
+  when: productivity_n8n_enabled
 
 # NetBird (mesh VPN agent) lives in roles/infra/ — see infra main.yml.
 
-# Sub-Store (subscription management, file-based)
+# Sub-Store (subscription management, file-based) (optional)
 - name: "[Productivity] Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml
   tags: [sub_store]
+  when: productivity_substore_enabled
 
-# Nextcloud (self-hosted file sync, shared Postgres + Valkey, cron + imaginary sidecars)
+# Nextcloud (self-hosted file sync, shared Postgres + Valkey, cron + imaginary sidecars) (optional)
 - name: "[Productivity] Deploy Nextcloud"
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
+  when: productivity_nextcloud_enabled
 

@@ -1,0 +1,37 @@
+services:
+  bindery-abs:
+    image: ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
+    container_name: bindery-abs
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      BINDERY_PORT: "{{ hms_bindery_instances['abs'].container_port }}"
+      BINDERY_DATA_DIR: /config
+      BINDERY_DOWNLOAD_DIR: /downloads
+      BINDERY_LIBRARY_DIR: "{{ hms_bindery_instances['abs'].library_dir }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bindery-abs.rule=Host(`{{ hms_bindery_instances['abs'].subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.bindery-abs.entrypoints=websecure"
+      - "traefik.http.routers.bindery-abs.tls.certresolver=cloudflare"
+      - "traefik.http.routers.bindery-abs.middlewares=chain-private@file"
+      - "traefik.http.services.bindery-abs.loadbalancer.server.port={{ hms_bindery_instances['abs'].container_port }}"
+    volumes:
+      - {{ hms_bindery_instances['abs'].config_volume }}:/config
+      - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}:/downloads"
+      - "{{ media_storage_root }}/{{ hms_bindery_instances['abs'].library_subdir }}:{{ hms_bindery_instances['abs'].library_dir }}"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  {{ hms_bindery_instances['abs'].config_volume }}:
+    name: {{ hms_bindery_instances['abs'].config_volume }}
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

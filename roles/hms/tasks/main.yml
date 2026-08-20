@@ -11,75 +11,124 @@
 # (roles/db/, vault_db.yml); the linuxserver apps store state in named
 # volumes (PUID/PGID = sys_puid/pgid).
 
+- name: "[HMS] Derive enabled 4K instances"
+  ansible.builtin.set_fact:
+    hms_4k_enabled: "{{ hms_4k_instances | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+  tags: [hms, sonarr, radarr, sonarr_4k, radarr_4k, recyclarr]
+
 - name: "[HMS] Deploy Seerr"
   ansible.builtin.include_tasks: seerr_tasks.yml
   tags: [seerr]
+  when: hms_seerr_enabled
 
 - name: "[HMS] Deploy Radarr"
   ansible.builtin.include_tasks: radarr_tasks.yml
   tags: [radarr]
+  when: hms_radarr_enabled
 
 - name: "[HMS] Deploy Sonarr"
   ansible.builtin.include_tasks: sonarr_tasks.yml
   tags: [sonarr]
+  when: hms_sonarr_enabled
+
+- name: "[HMS] Deploy Sonarr 4K companion"
+  ansible.builtin.include_tasks: sonarr_4k_tasks.yml
+  tags: [sonarr, sonarr_4k]
+  when:
+    - hms_sonarr_enabled
+    - "'sonarr' in hms_4k_enabled"
+
+- name: "[HMS] Deploy Radarr 4K companion"
+  ansible.builtin.include_tasks: radarr_4k_tasks.yml
+  tags: [radarr, radarr_4k]
+  when:
+    - hms_radarr_enabled
+    - "'radarr' in hms_4k_enabled"
 
 - name: "[HMS] Deploy Whisparr"
   ansible.builtin.include_tasks: whisparr_tasks.yml
   tags: [whisparr]
+  when: hms_whisparr_enabled
 
 - name: "[HMS] Deploy Lidarr"
   ansible.builtin.include_tasks: lidarr_tasks.yml
   tags: [lidarr]
+  when: hms_lidarr_enabled
 
 - name: "[HMS] Deploy Prowlarr"
   ansible.builtin.include_tasks: prowlarr_tasks.yml
   tags: [prowlarr]
+  when: hms_prowlarr_enabled
 
 - name: "[HMS] Deploy Bazarr"
   ansible.builtin.include_tasks: bazarr_tasks.yml
   tags: [bazarr]
+  when: hms_bazarr_enabled
 
 - name: "[HMS] Deploy Recyclarr"
   ansible.builtin.include_tasks: recyclarr_tasks.yml
   tags: [recyclarr]
+  when:
+    - hms_recyclarr_enabled
+    - hms_sonarr_enabled or hms_radarr_enabled
 
 - name: "[HMS] Deploy Cleanuparr"
   ansible.builtin.include_tasks: cleanuparr_tasks.yml
   tags: [cleanuparr]
+  when: hms_cleanuparr_enabled
 
 - name: "[HMS] Deploy FlareSolverr"
   ansible.builtin.include_tasks: flaresolverr_tasks.yml
   tags: [flaresolverr]
+  when: hms_flaresolverr_enabled
 
 - name: "[HMS] Deploy qBittorrent"
   ansible.builtin.include_tasks: qbittorrent_tasks.yml
   tags: [qbittorrent]
+  when: hms_qbittorrent_enabled
 
 - name: "[HMS] Deploy SABnzbd"
   ansible.builtin.include_tasks: sabnzbd_tasks.yml
   tags: [sabnzbd]
+  when: hms_sabnzbd_enabled
 
 - name: "[HMS] Deploy Jellyfin"
   ansible.builtin.include_tasks: jellyfin_tasks.yml
   tags: [jellyfin]
+  when: hms_jellyfin_enabled
 
 - name: "[HMS] Deploy AudioBookShelf"
   ansible.builtin.include_tasks: audiobookshelf_tasks.yml
   tags: [audiobookshelf]
+  when: hms_audiobookshelf_enabled
 
 - name: "[HMS] Deploy Storyteller"
   ansible.builtin.include_tasks: storyteller_tasks.yml
   tags: [storyteller]
+  when: hms_storyteller_enabled
 
 - name: "[HMS] Deploy Calibre-Web-Automated"
   ansible.builtin.include_tasks: calibre_web_automated_tasks.yml
   tags: [calibre_web_automated]
+  when: hms_calibre_web_automated_enabled
 
-- name: "[HMS] Deploy Bindery"
-  ansible.builtin.include_tasks: bindery_tasks.yml
-  tags: [bindery]
+- name: "[HMS] Deploy Bindery (CWA)"
+  ansible.builtin.include_tasks: bindery_cwa_tasks.yml
+  tags: [bindery_cwa]
+  when: hms_bindery_cwa_enabled
+
+- name: "[HMS] Deploy Bindery (ABS)"
+  ansible.builtin.include_tasks: bindery_abs_tasks.yml
+  tags: [bindery_abs]
+  when: hms_bindery_abs_enabled
+
+- name: "[HMS] Deploy Bindery (Storyteller)"
+  ansible.builtin.include_tasks: bindery_st_tasks.yml
+  tags: [bindery_st]
+  when: hms_bindery_st_enabled
 
 - name: "[HMS] Deploy Immich"
   ansible.builtin.include_tasks: immich_tasks.yml
   tags: [immich]
+  when: hms_immich_enabled
 

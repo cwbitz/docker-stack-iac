@@ -6,6 +6,13 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.n8n.rule=Host(`n8n.{{ domain_name }}`)"
+      - "traefik.http.routers.n8n.entrypoints=websecure"
+      - "traefik.http.routers.n8n.tls.certresolver=cloudflare"
+      - "traefik.http.routers.n8n.middlewares=chain-private@file"
+      - "traefik.http.services.n8n.loadbalancer.server.port=5678"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
       start_period: 30s

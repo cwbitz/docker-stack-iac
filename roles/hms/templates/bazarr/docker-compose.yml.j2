@@ -9,6 +9,13 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bazarr.rule=Host(`bazarr.{{ domain_name }}`)"
+      - "traefik.http.routers.bazarr.entrypoints=websecure"
+      - "traefik.http.routers.bazarr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.bazarr.middlewares=chain-private@file"
+      - "traefik.http.services.bazarr.loadbalancer.server.port=6767"
     volumes:
       - bazarr_config:/config
       - "{{ media_storage_root }}:/media"

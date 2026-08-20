@@ -8,17 +8,20 @@
 # gitlab-ce bundles its own database inside the image (documented in the
 # component files). Wired into site.yml as a phase after productivity.
 
-# NetBox (IPAM/DCIM, shared Postgres + Valkey)
+# NetBox (IPAM/DCIM, shared Postgres + Valkey) (optional)
 - name: "[Dev] Deploy NetBox"
   ansible.builtin.include_tasks: netbox_tasks.yml
   tags: [netbox]
+  when: dev_netbox_enabled
 
-# GitLab CE (self-hosted Git, bundled DB)
+# GitLab CE (self-hosted Git, bundled DB) (optional)
 - name: "[Dev] Deploy GitLab CE"
   ansible.builtin.include_tasks: gitlab_tasks.yml
   tags: [gitlab]
+  when: dev_gitlab_enabled
 
-# Infisical (self-hosted secret management, shared Postgres + in-stack Redis)
+# Infisical (self-hosted secret management, shared Postgres + in-stack Redis) (optional)
 - name: "[Dev] Deploy Infisical"
   ansible.builtin.include_tasks: infisical_tasks.yml
   tags: [infisical]
+  when: dev_infisical_enabled

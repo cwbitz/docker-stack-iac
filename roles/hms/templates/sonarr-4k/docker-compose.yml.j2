@@ -1,0 +1,35 @@
+services:
+  sonarr-4k:
+    image: ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}
+    container_name: sonarr-4k
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sonarr-4k.rule=Host(`sonarr-4k.{{ domain_name }}`)"
+      - "traefik.http.routers.sonarr-4k.entrypoints=websecure"
+      - "traefik.http.routers.sonarr-4k.tls.certresolver=cloudflare"
+      - "traefik.http.routers.sonarr-4k.middlewares=chain-private@file"
+      - "traefik.http.services.sonarr-4k.loadbalancer.server.port={{ hms_4k_instances['sonarr'].container_port }}"
+    volumes:
+      - sonarr_4k_config:/config
+      - "{{ media_storage_root }}/{{ hms_4k_instances['sonarr'].media_subdir }}:/media"
+      - "{{ downloads_storage_root }}/{{ hms_4k_instances['sonarr'].downloads_subdir }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  sonarr_4k_config:
+    name: sonarr_4k_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

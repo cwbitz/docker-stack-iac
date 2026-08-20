@@ -9,6 +9,13 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sabnzbd.rule=Host(`sabnzbd.{{ domain_name }}`)"
+      - "traefik.http.routers.sabnzbd.entrypoints=websecure"
+      - "traefik.http.routers.sabnzbd.tls.certresolver=cloudflare"
+      - "traefik.http.routers.sabnzbd.middlewares=chain-private@file"
+      - "traefik.http.services.sabnzbd.loadbalancer.server.port=8080"
     volumes:
       - sabnzbd_config:/config
       - "{{ downloads_storage_root }}:/downloads"

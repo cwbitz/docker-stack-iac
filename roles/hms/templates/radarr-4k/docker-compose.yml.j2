@@ -1,0 +1,35 @@
+services:
+  radarr-4k:
+    image: ghcr.io/linuxserver/radarr:{{ hms_radarr_version }}
+    container_name: radarr-4k
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TZ: "{{ sys_timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.radarr-4k.rule=Host(`radarr-4k.{{ domain_name }}`)"
+      - "traefik.http.routers.radarr-4k.entrypoints=websecure"
+      - "traefik.http.routers.radarr-4k.tls.certresolver=cloudflare"
+      - "traefik.http.routers.radarr-4k.middlewares=chain-private@file"
+      - "traefik.http.services.radarr-4k.loadbalancer.server.port={{ hms_4k_instances['radarr'].container_port }}"
+    volumes:
+      - radarr_4k_config:/config
+      - "{{ media_storage_root }}/{{ hms_4k_instances['radarr'].media_subdir }}:/media"
+      - "{{ downloads_storage_root }}/{{ hms_4k_instances['radarr'].downloads_subdir }}:/downloads"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  radarr_4k_config:
+    name: radarr_4k_config
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

@@ -1,0 +1,31 @@
+---
+# ==============================================================================
+# Task: Deploy Bindery for Storyteller (roles/hms/tasks/bindery_st_tasks.yml)
+# ==============================================================================
+# Dedicated bindery instance that hands paired ebook+audiobook off to Storyteller
+# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
+# external drop mode with drop_pair_gating so ebook+audiobook land together in
+# Storyteller's watch folder; BINDERY_LIBRARY_DIR points at Storyteller's media
+# library for scan-reconciliation. The downloads and media-library subfolders are
+# created here. import.mode=external, import.drop_folder and import.drop_pair_gating
+# (no UI — set via PUT /api/v1/setting/import.drop_pair_gating) are SQLite/web-UI
+# settings configured after first boot (see AGENTS.md); this stack only provides
+# mounts and env.
+
+- name: "[BinderySt] Ensure bindery downloads and library subfolders exist"
+  tags: [bindery_st]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['st'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ hms_bindery_instances['st'].library_subdir }}"
+
+- name: "[BinderySt] Deploy Bindery (Storyteller) stack"
+  tags: [bindery_st]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "bindery-st"
