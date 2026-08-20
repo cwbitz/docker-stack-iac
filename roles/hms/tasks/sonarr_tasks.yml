@@ -7,6 +7,18 @@
 # which renders it into recyclarr.yml — paste the same key into the Sonarr UI
 # once (Settings > General).
 
+- name: "[Sonarr] Ensure tvshows media/downloads subfolders exist"
+  tags: [sonarr]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/tvshows"
+    - "{{ downloads_storage_root }}/tvshows"
+
 - name: "[Sonarr] Provision per-host API key in the encrypted vault"
   tags: [sonarr]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"

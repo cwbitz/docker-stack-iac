@@ -7,6 +7,18 @@
 # which renders it into recyclarr.yml — paste the same key into the Radarr UI
 # once (Settings > General).
 
+- name: "[Radarr] Ensure movies media/downloads subfolders exist"
+  tags: [radarr]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/movies"
+    - "{{ downloads_storage_root }}/movies"
+
 - name: "[Radarr] Provision per-host API key in the encrypted vault"
   tags: [radarr]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"

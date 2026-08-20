@@ -50,6 +50,11 @@
   tags: [whisparr]
   when: hms_whisparr_enabled
 
+- name: "[HMS] Deploy SubGen"
+  ansible.builtin.include_tasks: subgen_tasks.yml
+  tags: [subgen]
+  when: hms_subgen_enabled
+
 - name: "[HMS] Deploy Lidarr"
   ansible.builtin.include_tasks: lidarr_tasks.yml
   tags: [lidarr]
@@ -126,6 +131,16 @@
   ansible.builtin.include_tasks: bindery_st_tasks.yml
   tags: [bindery_st]
   when: hms_bindery_st_enabled
+
+- name: "[HMS] Deploy Navidrome"
+  ansible.builtin.include_tasks: navidrome_tasks.yml
+  tags: [navidrome]
+  when: hms_navidrome_enabled
+
+- name: "[HMS] Deploy Feishin"
+  ansible.builtin.include_tasks: feishin_tasks.yml
+  tags: [feishin]
+  when: hms_feishin_enabled
 
 - name: "[HMS] Deploy Immich"
   ansible.builtin.include_tasks: immich_tasks.yml

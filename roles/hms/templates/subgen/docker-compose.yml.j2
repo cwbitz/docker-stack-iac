@@ -1,0 +1,30 @@
+services:
+  subgen:
+    image: mccloud/subgen:{{ hms_subgen_version }}
+    container_name: subgen
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      PUID: "{{ sys_puid }}"
+      PGID: "{{ sys_pgid }}"
+      TRANSCRIBE_DEVICE: cpu
+      WHISPER_MODEL: medium
+      CONCURRENT_TRANSCRIPTIONS: "1"
+      TRANSCRIBE_FOLDERS: /media/nsfw
+      MONITOR: "true"
+      TRANSCRIBE_OR_TRANSLATE: transcribe
+    volumes:
+      - subgen_data:/subgen/models
+      - "{{ media_storage_root }}/nsfw:/media/nsfw"
+    networks:
+      - hms_net
+
+volumes:
+  subgen_data:
+    name: subgen_data
+
+networks:
+  hms_net:
+    external: true

@@ -1,0 +1,28 @@
+services:
+  feishin:
+    image: ghcr.io/jeffvli/feishin:{{ hms_feishin_version }}
+    container_name: feishin
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SERVER_NAME: navidrome
+      SERVER_TYPE: navidrome
+      SERVER_URL: "{% if hms_navidrome_enabled %}http://navidrome:4533{% endif %}"
+      ANALYTICS_DISABLED: "true"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.feishin.rule=Host(`feishin.{{ domain_name }}`)"
+      - "traefik.http.routers.feishin.entrypoints=websecure"
+      - "traefik.http.routers.feishin.tls.certresolver=cloudflare"
+      - "traefik.http.routers.feishin.middlewares=chain-private@file"
+      - "traefik.http.services.feishin.loadbalancer.server.port=9180"
+    networks:
+      - hms_net
+      - ingress_net
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

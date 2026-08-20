@@ -50,6 +50,8 @@ backup_named_volumes:
   - jellyfin_config
   - abs_config
   - abs_metadata
+  - navidrome_data
+  - subgen_data
   - cwa_config
   - cwa_library
   - netbird_config

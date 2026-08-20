@@ -1,11 +1,13 @@
 # roles/hms/defaults/main.yml
 ---
+# ==============================================================================
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
 # The authoritative tag set is the project-wide Image version baseline table in
 # AGENTS.md; defaults here match that baseline (validated stable set).
+# ==============================================================================
 
-# ------------------------------------------------------------------------------
+# ==============================================================================
 # Optional-image switches. Core infra (socket_proxy/crowdsec/traefik/authentik
 # + the shared db layer) is always deployed; every hms app below is optional and
 # can be turned off per inventory. Defaults keep the current baseline (all apps
@@ -13,21 +15,39 @@
 # renders sonarr/radarr config only for enabled apps, and seerr/bazarr/
 # cleanuparr/prowlarr connect to the arrs at runtime via their own UIs, not
 # through rendered compose/config files.
+# ==============================================================================
+
 # ------------------------------------------------------------------------------
-hms_immich_enabled: true
-hms_seerr_enabled: true
-hms_sonarr_enabled: true
-hms_radarr_enabled: true
-hms_whisparr_enabled: true
-hms_lidarr_enabled: true
+# Shared download clients & indexer
+# ------------------------------------------------------------------------------
+hms_qbittorrent_enabled: true
+hms_sabnzbd_enabled: true
 hms_prowlarr_enabled: true
+hms_flaresolverr_enabled: true
+
+# ------------------------------------------------------------------------------
+# Video/TV&movies stack
+# ------------------------------------------------------------------------------
+hms_jellyfin_enabled: true
 hms_bazarr_enabled: true
 hms_recyclarr_enabled: true
 hms_cleanuparr_enabled: true
-hms_flaresolverr_enabled: true
-hms_qbittorrent_enabled: true
-hms_sabnzbd_enabled: true
-hms_jellyfin_enabled: true
+hms_seerr_enabled: true
+hms_radarr_enabled: true
+hms_sonarr_enabled: true
+hms_whisparr_enabled: true
+hms_subgen_enabled: true
+
+# ------------------------------------------------------------------------------
+# Music streaming stack
+# ------------------------------------------------------------------------------
+hms_lidarr_enabled: true
+hms_navidrome_enabled: true
+hms_feishin_enabled: true
+
+# ------------------------------------------------------------------------------
+# Book servers + their per-tool bindery instances
+# ------------------------------------------------------------------------------
 hms_bindery_cwa_enabled: true
 hms_calibre_web_automated_enabled: true
 hms_bindery_abs_enabled: true
@@ -35,32 +55,67 @@ hms_audiobookshelf_enabled: true
 hms_bindery_st_enabled: true
 hms_storyteller_enabled: true
 
+# ------------------------------------------------------------------------------
+# Photo stack
+# ------------------------------------------------------------------------------
+hms_immich_enabled: true
+
+# ==============================================================================
+# Image version tags. Every image flows through these role-default vars (the
+# authoritative set is the Image version baseline table in AGENTS.md); keep them
+# in sync when touching any image tag.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Shared download clients & indexer (matches enable-block order above)
+# ------------------------------------------------------------------------------
+hms_qbittorrent_version: "5.2.3_v2.0.14-ls472"
+hms_sabnzbd_version: "version-5.1.0"
+hms_prowlarr_version: "2.5.2.5491-ls156"
+hms_flaresolverr_version: "v3.5.0"
+
+# ------------------------------------------------------------------------------
+# Video/TV&movies stack (matches enable-block order above)
+# ------------------------------------------------------------------------------
+hms_jellyfin_version: "10.11.11"
+hms_bazarr_version: "1.6.0"
+hms_recyclarr_version: "8.7.1"
+hms_cleanuparr_version: "2.10.5"
 hms_seerr_version: "v3.4.1"
 hms_radarr_version: "6.3.0.10514-ls313"
 hms_sonarr_version: "4.0.19.2979-ls321"
 hms_whisparr_version: "v3-3.1.0.2116"
+hms_subgen_version: "2026.07.3"
+
+# ------------------------------------------------------------------------------
+# Music streaming stack (matches enable-block order above)
+# ------------------------------------------------------------------------------
 hms_lidarr_version: "3.1.0.4875-ls39"
-hms_prowlarr_version: "2.5.2.5491-ls156"
-hms_bazarr_version: "1.6.0"
-hms_recyclarr_version: "8.7.1"
-hms_cleanuparr_version: "2.10.5"
-hms_flaresolverr_version: "v3.5.0"
-hms_qbittorrent_version: "5.2.3_v2.0.14-ls472"
-hms_sabnzbd_version: "version-5.1.0"
-hms_jellyfin_version: "10.11.11"
+hms_navidrome_version: "v0.63.2"
+hms_feishin_version: "1.15.1"
+
+# ------------------------------------------------------------------------------
+# Book servers + bindery instances (matches enable-block order above)
+# ------------------------------------------------------------------------------
+hms_bindery_version: "v1.31.0"
+hms_calibre_web_automated_version: "v4.0.6"
 hms_audiobookshelf_version: "2.36.0"
 hms_storyteller_version: "web-v2.14.20"
-hms_calibre_web_automated_version: "v4.0.6"
-hms_bindery_version: "v1.31.0"
+
+# ------------------------------------------------------------------------------
+# Photo stack (matches enable-block order above)
+# ------------------------------------------------------------------------------
 hms_immich_server_version: "v3.1.0"
 hms_immich_ml_version: "v3.1.0"
 hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 
+# ==============================================================================
 # qBittorrent optionally binds a real LAN address via macvlan_net (disabled by
 # default; enable only when you want the torrent client on the physical LAN).
+# ==============================================================================
 hms_qbittorrent_use_macvlan: true
 
-# ------------------------------------------------------------------------------
+# ==============================================================================
 # 4K companion instances (all disabled by default).
 #
 # Each arr-style app can run a second, isolated instance for 4K content. The
@@ -76,6 +131,7 @@ hms_qbittorrent_use_macvlan: true
 #
 # Enabling an entry here deploys a separate compose project `<key>-4k` with
 # volume name `<key>_4k_config` and renders the matching recyclarr section.
+# ==============================================================================
 hms_4k_instances:
   sonarr:
     enabled: false
@@ -92,7 +148,7 @@ hms_4k_instances:
     media_subdir: "4k"
     downloads_subdir: "4k"
 
-# ------------------------------------------------------------------------------
+# ==============================================================================
 # Bindery per-tool instances.
 #
 # Each entry maps a bindery instance to the external tool it hands downloaded
@@ -105,6 +161,7 @@ hms_4k_instances:
 # watcher; bindery-abs/bindery-st mount their downloads dir as the external-drop
 # target. import.mode/drop_folder/cwa.ingest_path/drop_pair_gating are SQLite/
 # web-UI settings configured after first boot (see AGENTS.md).
+# ==============================================================================
 hms_bindery_instances:
   cwa:
     enabled: false

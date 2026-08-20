@@ -2,11 +2,23 @@
 # ==============================================================================
 # Task: Deploy Whisparr (roles/hms/tasks/whisparr_tasks.yml)
 # ==============================================================================
-# adult content; hms_net + ingress_net.
+# adult content; hms_net + ingress_net. The nsfw media/downloads subfolders are
+# created here. Whisparr API key is set manually in the UI (not auto-generated).
+
+- name: "[Whisparr] Ensure nsfw media/downloads subfolders exist"
+  tags: [whisparr]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/nsfw"
+    - "{{ downloads_storage_root }}/nsfw"
 
 - name: "[Whisparr] Deploy Whisparr stack"
   tags: [whisparr]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
   vars:
     infra_stack_name: "whisparr"
-

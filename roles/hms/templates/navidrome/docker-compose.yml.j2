@@ -1,0 +1,33 @@
+services:
+  navidrome:
+    image: ghcr.io/navidrome/navidrome:{{ hms_navidrome_version }}
+    container_name: navidrome
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      ND_LOGLEVEL: info
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.navidrome.rule=Host(`music.{{ domain_name }}`)"
+      - "traefik.http.routers.navidrome.entrypoints=websecure"
+      - "traefik.http.routers.navidrome.tls.certresolver=cloudflare"
+      - "traefik.http.routers.navidrome.middlewares=chain-private@file"
+      - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
+    volumes:
+      - navidrome_data:/data
+      - "{{ media_storage_root }}/music:/music:ro"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  navidrome_data:
+    name: navidrome_data
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

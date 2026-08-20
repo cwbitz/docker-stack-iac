@@ -2,7 +2,20 @@
 # ==============================================================================
 # Task: Deploy Lidarr (roles/hms/tasks/lidarr_tasks.yml)
 # ==============================================================================
-# music; hms_net + ingress_net.
+# music; hms_net + ingress_net. The music media/downloads subfolders are created
+# here (Navidrome scans media/music read-only).
+
+- name: "[Lidarr] Ensure music media/downloads subfolders exist"
+  tags: [lidarr]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/music"
+    - "{{ downloads_storage_root }}/music"
 
 - name: "[Lidarr] Deploy Lidarr stack"
   tags: [lidarr]

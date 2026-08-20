@@ -1,0 +1,23 @@
+---
+# ==============================================================================
+# Task: Deploy Navidrome (roles/hms/tasks/navidrome_tasks.yml)
+# ==============================================================================
+# Navidrome is a self-hosted Subsonic-compatible music streaming server. It
+# scans the music library (media/music, read-only) and serves it over the
+# Subsonic API. /data (named volume) holds the DB + cache. The music library
+# subfolder is created here; indexers/import tools write into it.
+
+- name: "[Navidrome] Ensure music library subfolder exists"
+  tags: [navidrome]
+  ansible.builtin.file:
+    path: "{{ media_storage_root }}/music"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+
+- name: "[Navidrome] Deploy Navidrome stack"
+  tags: [navidrome]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "navidrome"

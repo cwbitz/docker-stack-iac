@@ -1,0 +1,25 @@
+---
+# ==============================================================================
+# Task: Deploy SubGen (roles/hms/tasks/subgen_tasks.yml)
+# ==============================================================================
+# SubGen (mccloud/subgen) generates subtitles with OpenAI Whisper for media that
+# has no external subtitles (e.g. Whisparr/nsfw content). Deployed in folder-watch
+# mode: it recursively scans TRANSCRIBE_FOLDERS (/media/nsfw) and monitors for new
+# files, generating .srt alongside each video. It binds the nsfw media library
+# directly, so it does not need Bazarr or arr integration (Bazarr does not support
+# Whisparr). Runs on hms_net only (no UI exposed).
+
+- name: "[Subgen] Ensure nsfw media subfolder exists"
+  tags: [subgen]
+  ansible.builtin.file:
+    path: "{{ media_storage_root }}/nsfw"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0770"
+
+- name: "[Subgen] Deploy SubGen stack"
+  tags: [subgen]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "subgen"
