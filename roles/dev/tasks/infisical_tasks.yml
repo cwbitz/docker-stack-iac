@@ -39,3 +39,4 @@
       - src: "infisical/redis.conf.j2"
         dest: "redis.conf"
         mode: "0600"
+

@@ -25,3 +25,4 @@
   ansible.builtin.include_tasks: infisical_tasks.yml
   tags: [infisical]
   when: dev_infisical_enabled
+

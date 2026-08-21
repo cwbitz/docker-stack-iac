@@ -38,3 +38,4 @@ roles/infra/templates/traefik/dynamic/routers.yml.j2
 
 # Ansible Galaxy transient files (downloaded collection tarballs)
 galaxy-install-*.tmp
+

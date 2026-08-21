@@ -27,3 +27,4 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
   vars:
     infra_stack_name: "bindery-abs"
+
