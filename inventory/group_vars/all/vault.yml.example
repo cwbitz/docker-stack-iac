@@ -64,9 +64,6 @@ vault_hosts:
   local_node_01:
     hostname: "CHANGE_ME_LOCAL_HOSTNAME"
     ip: "CHANGE_ME_LOCAL_IP"
-  remote_node_01:
-    hostname: "CHANGE_ME_REMOTE_HOSTNAME"
-    ip: "CHANGE_ME_REMOTE_IP"
 
 # ------------------------------------------------------------------------------
 # 5. LAN & Internal Networking

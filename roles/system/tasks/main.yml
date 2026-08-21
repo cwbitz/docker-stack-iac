@@ -24,7 +24,7 @@
     cache_valid_time: 3600
   tags: [packages]
 
-# Include security hardening modules only when enable_security is true (e.g., remote-nodes)
+# Include security hardening modules only when enable_security is true (per-host user-managed)
 - name: "[System] Include security hardening tasks"
   ansible.builtin.include_tasks: security.yml
   when: enable_security | default(false)

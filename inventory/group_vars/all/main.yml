@@ -69,7 +69,7 @@ ansible_ssh_private_key_file: >-
 default_app_config_root: "/home/{{ sys_user }}/stacks"
 
 # Data roots for media stacks (host_vars override per node,
-# e.g. local-node-01 points them at its big disk under /mnt/data).
+# e.g. local_node_01 points them at its big disk under /mnt/data).
 data_path: "/home/{{ sys_user }}/data"
 media_storage_root: "{{ data_path }}/media"
 downloads_storage_root: "{{ data_path }}/downloads"
