@@ -27,3 +27,14 @@
 # reveal the local network topology. Committed counterpart:
 #   roles/infra/templates/traefik/dynamic/routers.yml.j2.example
 roles/infra/templates/traefik/dynamic/routers.yml.j2
+
+# Project-local Ansible runtime environment (collections/modules/roles installed
+# via ansible-galaxy into .ansible/). Never commit installed collections.
+.ansible/
+
+# Rendered .env files would contain rendered secrets (SECRET=, DB_PASSWORD=).
+# Only the .env.j2 templates are tracked; a stray .env must never be committed.
+**/.env
+
+# Ansible Galaxy transient files (downloaded collection tarballs)
+galaxy-install-*.tmp

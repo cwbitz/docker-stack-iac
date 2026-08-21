@@ -41,6 +41,13 @@ ssh_key_type_prefixes:
   - "id_rsa"
   - "id_ecdsa"
 
+# Separators accepted between the key-type prefix and the key name when
+# auto-discovering keys (e.g. id_ed25519_<name>, id_ed25519.<name>).
+ssh_key_name_separators:
+  - "_"
+  - "."
+  - "-"
+
 # SSH key basename used for private key resolution. Defaults to the inventory
 # name; override per host in inventory/hosts.yml via
 # ssh_key_name: "{{ vault_hosts.<alias>.hostname }}" when the on-disk key is
@@ -61,12 +68,10 @@ ansible_ssh_private_key_file: >-
     if (ssh_key_file | default('') | length > 0)
     else lookup(
       'ansible.builtin.first_found',
-      params=dict(
-        files=(
-          ssh_key_type_prefixes | map('regex_replace', '^(.*)$', '\1_' ~ ssh_key_name) | list
-        ) + ssh_key_type_prefixes,
-        paths=[ssh_key_base_dir]
-      ),
+      (ssh_key_type_prefixes | product(ssh_key_name_separators)
+        | map('join') | map('regex_replace', '$', ssh_key_name) | list)
+        + ssh_key_type_prefixes,
+      paths=[ssh_key_base_dir],
       errors='ignore'
     )
   }}

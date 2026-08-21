@@ -55,7 +55,6 @@ Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-set
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` (+ optional `vault_netbird_management_url`) | NetBird mesh join credentials (required to join) |
-| `vault_seerr_tmdb_api_key` | TMDB API key, set in the Seerr web UI |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | Backup repository targets; all empty = backup phase skipped |
 
 ### Per-host (`inventory/host_vars/<alias>/main.yml`)
@@ -68,7 +67,7 @@ Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-set
 
 - Ansible core 2.19+ with Python 3, plus `ansible-galaxy install -r requirements.yml`.
 - `openssl`; the vault password file `~/.ansible/vault_pass` (required when the vault is encrypted).
-- One SSH private key per host (`~/.ssh/id_ed25519_<hostname>`).
+- One SSH private key per host (`~/.ssh/id_ed25519_<hostname>`; the prefix and name may also be joined by `.` or `-`).
 - `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN`).
 
 ---
@@ -105,7 +104,7 @@ ansible-galaxy install -r requirements.yml
 echo -n 'your-vault-password' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/vault_pass
 ```
 
-Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostname>`.
+Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostname>` (the key-type prefix and the name may also be joined by `.` or `-`).
 
 ### Step 2 — Configure the encrypted vault
 
@@ -149,7 +148,6 @@ After the run, **Phase 9 prints any auto-generated credentials** in a copyable f
 | **Authentik** | `akadmin` password is set via the initial-setup flow driven by the bootstrap token. |
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
 | **n8n** | Create the first owner account via the web UI signup. |
-| **Seerr** | Set the TMDB API key in Settings. |
 
 After topology or variable changes, refresh facts with `ansible-playbook ... --flush-cache` (24h fact cache in `.ansible_cache/`).
 

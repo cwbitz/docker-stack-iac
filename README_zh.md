@@ -55,7 +55,6 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 | 变量 | 用途 / 留空行为 |
 |---|---|
 | `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
-| `vault_seerr_tmdb_api_key` | TMDB API key，在 Seerr Web 界面填写 |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | 备份仓库目标；全部为空则跳过备份阶段 |
 
 ### 每主机（`inventory/host_vars/<alias>/main.yml`）
@@ -68,7 +67,7 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 - Ansible core 2.19+（Python 3），并执行 `ansible-galaxy install -r requirements.yml`。
 - `openssl`；vault 密码文件 `~/.ansible/vault_pass`（vault 加密时必需）。
-- 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`）。
+- 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`；前缀与名称也可以用 `.` 或 `-` 连接）。
 - 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
 
 ---
@@ -105,7 +104,7 @@ ansible-galaxy install -r requirements.yml
 echo -n '你的-vault-密码' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/vault_pass
 ```
 
-为每台托管主机在 `~/.ssh/id_ed25519_<真实主机名>` 安装一个 SSH 私钥。
+为每台托管主机在 `~/.ssh/id_ed25519_<真实主机名>` 安装一个 SSH 私钥（前缀与名称也可以用 `.` 或 `-` 连接）。
 
 ### 第二步：配置加密 vault
 
@@ -149,7 +148,6 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 | **Authentik** | `akadmin` 密码经 bootstrap token 引导的初始化流程设置。 |
 | **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
 | **n8n** | 经 web UI 注册创建首个 owner 账号。 |
-| **Seerr** | 在 Settings 中设置 TMDB API key。 |
 
 拓扑或变量变更后，用 `ansible-playbook ... --flush-cache` 刷新事实缓存（24 小时 jsonfile 缓存于 `.ansible_cache/`）。
 

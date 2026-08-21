@@ -136,9 +136,6 @@ vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 vault_netbird_management_url: "CHANGE_ME_NETBIRD_MANAGEMENT_URL"
 
-# Seerr TMDB API key (register one at themoviedb.org)
-vault_seerr_tmdb_api_key: "CHANGE_ME_SEERR_TMDB_API_KEY"
-
 # Borgmatic repository targets (all empty by default = backup disabled; the
 # whole backup phase is skipped until at least one target is configured).
 # Local repo: container-side path inside the borgmatic container, backed by the
