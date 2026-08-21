@@ -6,6 +6,39 @@
 # Attaches backend_net (db), ingress_net (Traefik web route) and egress_net
 # (backend_net has no egress; Vaultwarden needs outbound).
 
+- name: "[Vaultwarden] Provide the admin panel password"
+  tags: [vaultwarden]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/bootstrap_secret/main.yml"
+  vars:
+    bootstrap_secret_user: "{{ vault_vaultwarden_admin_password | default('') }}"
+    bootstrap_secret_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
+
+# Derive the ADMIN_TOKEN Argon2id PHC hash from the plaintext admin pass
+# (bootstrap_secret) in a throwaway debian container on this host. The salt is
+# derived from the pass (sha256) so the hash is deterministic and the rendered
+# .env does not churn between deploys.
+- name: "[Vaultwarden] Derive admin token hash from the admin pass"
+  tags: [vaultwarden]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    printf '%s' "$VW_ADMIN_PASS" | docker run --rm -i debian:bookworm-slim sh -c '
+      apt-get update -qq >/dev/null 2>&1 &&
+      apt-get install -y -qq argon2 >/dev/null 2>&1 &&
+      PASS=$(cat) &&
+      SALT=$(printf "%s" "$PASS" | sha256sum | cut -c1-32) &&
+      printf "%s" "$PASS" | argon2 "$SALT" -id -t 3 -m 16 -p 4 -e | tr -d "\n"'
+  environment:
+    VW_ADMIN_PASS: "{{ bootstrap_secret }}"
+  register: productivity_vaultwarden_admin_hash_cmd
+  changed_when: false
+  when: bootstrap_secret | default('') | length > 0
+
+- name: "[Vaultwarden] Set admin token hash fact"
+  tags: [vaultwarden]
+  ansible.builtin.set_fact:
+    productivity_vaultwarden_admin_token_hash: "{{ productivity_vaultwarden_admin_hash_cmd.stdout | trim }}"
+  when: bootstrap_secret | default('') | length > 0
+
 - name: "[Vaultwarden] Deploy Vaultwarden stack"
   tags: [vaultwarden]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"

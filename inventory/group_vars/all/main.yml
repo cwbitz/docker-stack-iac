@@ -47,10 +47,19 @@ ssh_key_type_prefixes:
 # named after the real hostname.
 ssh_key_name: "{{ inventory_hostname }}"
 
-# Dynamic private key path resolution per target inventory host
+# Optional explicit SSH credential overrides (set per host in host_vars/).
+# ssh_key_file: full path to a private key, wins over auto-discovery below.
+# ssh_password: SSH password fallback, used only when no private key applies.
+ssh_key_file: ""
+ssh_password: ""
+
+# Dynamic private key path resolution per target inventory host:
+# an explicit ssh_key_file wins; otherwise auto-discover under ssh_key_base_dir.
 ansible_ssh_private_key_file: >-
   {{
-    lookup(
+    ssh_key_file
+    if (ssh_key_file | default('') | length > 0)
+    else lookup(
       'ansible.builtin.first_found',
       params=dict(
         files=(
@@ -61,6 +70,9 @@ ansible_ssh_private_key_file: >-
       errors='ignore'
     )
   }}
+
+# SSH password fallback (empty = key-only auth). Used only when no key is in effect.
+ansible_password: "{{ ssh_password | default('') }}"
 
 # ------------------------------------------------------------------------------
 # 3. Storage & Directory Policy
@@ -115,16 +127,12 @@ docker_network_macvlan_gateway: "{{ vault_macvlan_gateway }}"
 # ------------------------------------------------------------------------------
 # 5. Runtime & Cloud Provider Credentials
 # ------------------------------------------------------------------------------
-# Maximum execution timeout in seconds for container image pull operations
-docker_pull_timeout: 600
-
 # Global domain & Cloudflare DNS-01 API integrations (mapped from Vault)
 domain_name: "{{ vault_domain_name }}"
 admin_email: "{{ vault_admin_email }}"
 cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
 
-# Functional aliases derived from primary admin identity
-cloudflare_email: "{{ admin_email }}"
+# ACME email alias for Let's Encrypt (derived from the primary admin identity)
 acme_email: "{{ admin_email }}"
 
 # Arcane Docker management panel secrets (mapped from Vault)

@@ -4,15 +4,16 @@
 # Description: Orchestrates server baseline initialization and container infrastructure.
 # ==============================================================================
 
-# Preflight: runs locally on every full (untagged) run. All matching is done at
-# RUNTIME against host addresses (ansible_host), never hardcoded hostnames:
-#   1. Detects the LAN IP of the machine running Ansible. If it equals any
-#      managed_nodes host's ansible_host, that host is switched to the LOCAL
-#      connection for this run (no SSH keys needed on-box) via add_host.
-#   2. If that happens while OTHER managed hosts are also in scope, pauses to
-#      confirm — running the project on a target instead of the control node
-#      usually means the box lacks the SSH keys needed for the remaining hosts.
-#   3. Pauses when the same host address would be targeted more than once within
+# Preflight: runs locally on every full (untagged) run.
+#   1. Detects this machine's IP addresses (hostname -I, all interfaces). If one
+#      equals any managed_nodes host's ansible_host, that host is switched to the
+#      LOCAL connection for this run (no SSH keys needed on-box) via add_host.
+#   2. If detection fails (no IPs) it pauses; if the IPs match no managed host it
+#      prints a note that SSH mode is in effect.
+#   3. If the local machine is a managed host while OTHER managed hosts are also
+#      in scope, pauses to confirm — running the project on a target instead of
+#      the control node usually means the box lacks the SSH keys for the rest.
+#   4. Pauses when the same host address would be targeted more than once within
 #      the effective scope (local_host is gated out whenever managed_nodes is
 #      non-empty, same rule as the per-play gate).
 - name: "Preflight: detect self-targeting and duplicate addresses"
@@ -21,24 +22,45 @@
   gather_facts: false
   run_once: true
   tasks:
-    - name: Detect the local machine LAN IP
-      ansible.builtin.setup:
-        gather_subset: ['network']
-      register: preflight_local_setup
+    - name: Detect the local machine IP addresses
+      ansible.builtin.command: hostname -I
+      register: preflight_local_ips_cmd
+      changed_when: false
 
     - name: Compute scope facts
       ansible.builtin.set_fact:
+        preflight_local_ip_list: "{{ (preflight_local_ips_cmd.stdout | default('')).split() }}"
         preflight_managed_hosts: "{{ groups['managed_nodes'] | default([]) | list }}"
-        preflight_local_ip: "{{ preflight_local_setup.ansible_facts.ansible_default_ipv4.address | default('') }}"
         preflight_ssh_present: "{{ (groups['managed_nodes'] | default([]) | length) > 0 }}"
         preflight_nonlocal_batch: >-
           {{ (ansible_play_hosts | difference(groups['local_host'] | default([]))) | length > 0 }}
 
-    - name: Find managed hosts whose address equals the local LAN IP
+    - name: Pause when the local IP detection failed
+      ansible.builtin.pause:
+        prompt: >-
+          WARNING: could not determine this machine's IP addresses (hostname -I
+          returned nothing). The auto-local fallback is disabled, so managed hosts
+          will be reached over SSH. If this box IS a deployment target, re-run
+          with --limit local_host.
+      when: preflight_local_ip_list | length == 0
+
+    - name: Find managed hosts whose address equals a local interface IP
       ansible.builtin.set_fact:
         preflight_matched_hosts: "{{ preflight_matched_hosts | default([]) + [item] }}"
       loop: "{{ preflight_managed_hosts }}"
-      when: (hostvars[item].ansible_host | default('')) == preflight_local_ip
+      when: (hostvars[item].ansible_host | default('')) in preflight_local_ip_list
+
+    - name: Note when the local IPs match no managed host
+      ansible.builtin.debug:
+        msg: >-
+          This machine's IPs ({{ preflight_local_ip_list | join(', ') }}) match no
+          managed_nodes host address; managed hosts will be reached over SSH. If this
+          box IS a deployment target, verify vault_hosts.<alias>.ip or use
+          --limit local_host.
+      when: >-
+        (preflight_local_ip_list | length) > 0
+        and (preflight_matched_hosts | default([]) | length) == 0
+        and preflight_ssh_present
 
     - name: Compute the other managed hosts still in scope
       ansible.builtin.set_fact:
@@ -51,7 +73,7 @@
       ansible.builtin.pause:
         prompt: >-
           WARNING: the machine running Ansible IS a managed host
-          ({{ preflight_matched_hosts | join(', ') }}, LAN IP {{ preflight_local_ip }})
+          ({{ preflight_matched_hosts | join(', ') }}, IPs {{ preflight_local_ip_list | join(', ') }})
           and will be deployed via the local connection. The remaining managed hosts
           in scope ({{ preflight_other_managed | join(', ') }}) still require their SSH
           keys present on THIS machine — this likely means the project was run on a
@@ -227,4 +249,118 @@
   roles:
     - role: backup
       tags: [backup]
+
+# Phase 9: Print auto-generated bootstrap credentials
+# One-time auto-generated credentials (when the matching vault var was left
+# empty) are printed here in a copyable format, instead of hunting through logs.
+- name: Print auto-generated bootstrap credentials
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Slurp the GitLab auto-generated root password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/gitlab/etc/initial_root_password"
+      register: gitlab_root_pw
+      failed_when: false
+      when: vault_gitlab_root_password | default('') | length == 0
+
+    - name: Print GitLab auto-generated root password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          GITLAB AUTO-GENERATED ROOT PASSWORD ({{ inventory_hostname }})
+          user: root
+          password: {{ gitlab_root_pw.content | b64decode | trim }}
+          login: https://gitlab.{{ domain_name }}
+          Save it now, or log in and change it in the web UI after first login.
+          ============================================================
+      when: >-
+        (vault_gitlab_root_password | default('') | length == 0)
+        and (gitlab_root_pw.content is defined)
+
+    - name: Slurp the NetBox auto-generated superuser password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/netbox/.bootstrap_password"
+      register: netbox_superuser_pw
+      failed_when: false
+      when: vault_netbox_superuser_password | default('') | length == 0
+
+    - name: Print NetBox auto-generated superuser password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          NETBOX AUTO-GENERATED SUPERUSER PASSWORD ({{ inventory_hostname }})
+          user: admin
+          password: {{ netbox_superuser_pw.content | b64decode | trim }}
+          login: https://netbox.{{ domain_name }}
+          Save it now, or log in and change it in the web UI after first login.
+          ============================================================
+      when: >-
+        (vault_netbox_superuser_password | default('') | length == 0)
+        and (netbox_superuser_pw.content is defined)
+
+    - name: Slurp the Vaultwarden auto-generated admin password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
+      register: vaultwarden_admin_pw
+      failed_when: false
+      when: vault_vaultwarden_admin_password | default('') | length == 0
+
+    - name: Print Vaultwarden auto-generated admin password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          VAULTWARDEN AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
+          admin panel: https://vault.{{ domain_name }}/admin
+          password: {{ vaultwarden_admin_pw.content | b64decode | trim }}
+          Save it now; it is the only way to create the first user (Invite User).
+          ============================================================
+      when: >-
+        (vault_vaultwarden_admin_password | default('') | length == 0)
+        and (vaultwarden_admin_pw.content is defined)
+
+    - name: Slurp the Nextcloud auto-generated admin password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+      register: nextcloud_admin_pw
+      failed_when: false
+      when: vault_nextcloud_admin_password | default('') | length == 0
+
+    - name: Print Nextcloud auto-generated admin password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          NEXTCLOUD AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
+          user: admin
+          password: {{ nextcloud_admin_pw.content | b64decode | trim }}
+          login: https://nextcloud.{{ domain_name }}
+          Save it now, or log in and change it in the web UI after first login.
+          ============================================================
+      when: >-
+        (vault_nextcloud_admin_password | default('') | length == 0)
+        and (nextcloud_admin_pw.content is defined)
+
+    - name: Check whether the qBittorrent stack is deployed here
+      ansible.builtin.stat:
+        path: "{{ default_app_config_root }}/qbittorrent/docker-compose.yml"
+      register: qbit_compose_file
+
+    - name: Retrieve the qBittorrent auto-generated WebUI password
+      ansible.builtin.shell: set -o pipefail; docker logs qbittorrent 2>&1 | grep -m1 -iE 'password has been set|admin password'
+      become: true
+      register: qbit_webui_pw
+      failed_when: false
+      changed_when: false
+      when: qbit_compose_file.stat.exists
+
+    - name: Print qBittorrent WebUI password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          QBITTORRENT WEBUI ({{ inventory_hostname }})
+          {{ qbit_webui_pw.stdout | trim }}
+          login: https://qbittorrent.{{ domain_name }}
+          Save it now, or log in and change it in the web UI after first login.
+          ============================================================
+      when: qbit_compose_file.stat.exists and qbit_webui_pw.rc == 0
 

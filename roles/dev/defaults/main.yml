@@ -1,12 +1,12 @@
 # roles/dev/defaults/main.yml
 ---
-# Optional-image switches. Every dev tool is optional; defaults keep the
-# current baseline (all tools deployed). netbox/infisical consume the mandatory
+# Optional-image switches. Every dev tool is optional and defaults OFF; enable
+# them per host in host_vars/<alias>/main.yml. netbox/infisical consume the mandatory
 # shared db layer; gitlab is fully standalone. None is a dependency of another
 # image.
-dev_netbox_enabled: true
-dev_gitlab_enabled: true
-dev_infisical_enabled: true
+dev_netbox_enabled: false
+dev_gitlab_enabled: false
+dev_infisical_enabled: false
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
@@ -16,3 +16,4 @@ dev_netbox_version: "v4.6.8-5.0.2"
 dev_gitlab_version: "19.2.2-ce.0"
 dev_infisical_version: "0.162.20"
 dev_infisical_redis_version: "7-alpine"
+

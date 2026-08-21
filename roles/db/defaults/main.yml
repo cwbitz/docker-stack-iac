@@ -16,7 +16,6 @@ db_postgres_shared_buffers: "512MB"
 
 # Container names act as stable service names on backend_net (DNS resolution).
 db_postgres_container: "db_postgres"
-db_valkey_container: "db_valkey"
 
 # Postgres consuming applications: one dedicated role + database per app, all
 # sharing the single instance. The role/database SQL is rendered from this list

@@ -33,6 +33,18 @@
     group: "33"
     mode: "0750"
 
+- name: "[Nextcloud] Provide the initial admin password"
+  tags: [nextcloud]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/bootstrap_secret/main.yml"
+  vars:
+    bootstrap_secret_user: "{{ vault_productivity_nextcloud_admin_password | default('') }}"
+    bootstrap_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+
+- name: "[Nextcloud] Set admin password fact"
+  tags: [nextcloud]
+  ansible.builtin.set_fact:
+    productivity_nextcloud_admin_password: "{{ bootstrap_secret | default('') }}"
+
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"

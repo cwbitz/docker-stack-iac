@@ -6,6 +6,10 @@
 # AGENTS.md; defaults here match that baseline (validated stable set).
 backup_borgmatic_version: "2.1.7"
 
+# Backup phase enable switch (off by default; set true per host in host_vars).
+# Deploying still requires at least one vault_borgmatic_*_repo to be configured.
+backup_enabled: false
+
 # Local time (HH:MM) the host systemd timer triggers the backup run
 # (staging_tasks.yml renders it into borgmatic-backup.timer).
 backup_schedule_time: "02:30"
@@ -69,3 +73,4 @@ backup_named_volumes:
   - storyteller_data
   # hms - photo stack
   - immich_db_dump
+

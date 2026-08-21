@@ -2,15 +2,15 @@
 ---
 # Optional-image switches. The core gateway/security/auth layer is mandatory
 # (socket_proxy, crowdsec, traefik, authentik — always deployed, no toggle).
-# The panels below are optional and can be turned off per inventory. Defaults
-# keep the current baseline (all components deployed). Optional components are
+# The panels below are optional and default OFF; enable them per host in
+# host_vars/<alias>/main.yml. Optional components are
 # never hard-dependencies of other images: lgtm/alloy consumes socket_proxy +
 # traefik + crowdsec (all mandatory) but nothing depends on it back.
-infra_lgtm_enabled: true
-infra_glance_enabled: true
-infra_dockhand_enabled: true
-infra_arcane_enabled: true
-infra_netbird_enabled: true
+infra_lgtm_enabled: false
+infra_glance_enabled: false
+infra_dockhand_enabled: false
+infra_arcane_enabled: false
+infra_netbird_enabled: false
 
 infra_traefik_log_level: "INFO"
 
@@ -31,7 +31,6 @@ infra_traefik_acme_env: "production"
 infra_traefik_version: "v3.7.10"
 # CrowdSec bouncer runs as a Traefik plugin (maxlerebourg/crowdsec-bouncer-
 # traefik-plugin), downloaded by Traefik at startup into /plugins-storage.
-# Container bouncers (fbonalair/thespad) are deprecated/archived upstream.
 infra_traefik_crowdsec_plugin_version: "v1.7.1"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
@@ -41,10 +40,9 @@ infra_crowdsec_version: "v1.7.8"
 # the container does not widen host exposure.
 infra_crowdsec_metrics_listen_addr: "0.0.0.0"
 
-# Authentik IdP. Authentik 2025.10+ no longer requires Redis (cache/tasks/
-# outpost migrated to Postgres); the redis container was removed accordingly.
-# Its Postgres lives in the shared database layer (roles/db/,
-# postgres:18.6) — no bundled database container here.
+# Authentik IdP. Runs without a Redis container — cache, tasks, outposts and
+# WebSocket all use its Postgres, which lives in the shared database layer
+# (roles/db/, postgres:18.6); no bundled database container here.
 infra_authentik_version: "2026.5.6"
 
 # LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +

@@ -5,9 +5,8 @@
 # Workflow automation sharing the Postgres + Valkey backends (roles/db/).
 # Attaches backend_net (db/valkey), ingress_net (webhook/UI via Traefik) and
 # egress_net (webhooks/credentials need outbound; backend_net has none).
-# Task runners run in-process (default); the external `n8n-runners` image
-# (productivity_n8n_runners_version) is only used when spawning sidecar runner
-# containers, which requires docker-socket access we avoid.
+# Task runners run in-process; external sidecar runner containers are not used
+# (they require docker-socket access).
 
 - name: "[n8n] Provision per-host secrets in the encrypted vault"
   tags: [n8n]

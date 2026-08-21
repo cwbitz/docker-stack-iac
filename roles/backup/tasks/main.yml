@@ -17,15 +17,21 @@
       (local repo, e.g. /mnt/borg-repository) and/or vault_borgmatic_ssh_repo +
       vault_borgmatic_ssh_key_path (SSH remote). Backup stack, staging and
       timer are skipped until then.
-  when: not (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
+  when: >-
+    backup_enabled | default(false)
+    and not (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
 
 - name: "[Backup] Deploy Borgmatic"
   ansible.builtin.include_tasks: borgmatic_tasks.yml
   tags: [borgmatic]
-  when: vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default(''))
+  when: >-
+    backup_enabled | default(false)
+    and (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
 
 - name: "[Backup] Deploy backup staging + scheduling"
   ansible.builtin.include_tasks: staging_tasks.yml
   tags: [staging]
-  when: vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default(''))
+  when: >-
+    backup_enabled | default(false)
+    and (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
 

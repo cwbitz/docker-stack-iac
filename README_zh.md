@@ -1,0 +1,170 @@
+<div align="center">
+
+# Ansible Docker Stack Deployer
+
+简体中文 | [English](README.md)
+
+面向 Debian 主机、用 Docker Compose 部署整套应用栈的 Ansible 控制节点
+
+一个控制节点、多台主机、无需重复配置
+
+[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
+</div>
+
+---
+
+## 项目简介
+
+- **分层幂等部署**：一条 `ansible-playbook site.yml` 驱动九个阶段——系统基线、Docker 与网络、共享数据库、边缘基础设施、生产力、开发工具、媒体（HMS）、备份，以及最终的凭据汇总。
+- **别名化清单**：主机以别名寻址，真实主机名/IP 只存在于加密的 vault 中，仓库永不泄露网络拓扑。
+- **单机友好**：既可在目标机本机部署（`--limit local_host`），也可从控制节点经 SSH 管理；playbook 自动识别适用模式。
+- **凭据自助**：登录密码变量留空即自动生成，并在 Phase 9 汇总中打印一次。
+
+---
+
+## 1. 运行所需变量清单（Checklist）
+
+所有变量位于 `inventory/group_vars/all/vault.yml`（加密；结构与说明见 `vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。
+
+### 核心（必填）
+
+| 变量 | 用途 |
+|---|---|
+| `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | 部署的服务账号与容器 PUID/PGID |
+| `vault_become_pass` | Ansible 在主机上提权用的 sudo 密码 |
+| `vault_domain_name` | 经 Traefik 路由的基域名 |
+| `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
+| `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
+| `vault_hosts` | 清单别名 → 真实主机名 + 管理 IP |
+| `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
+| `vault_openwrt_main_ip` / `vault_openwrt_bypass_ip` / `vault_home_pve1_ip` | Traefik 动态路由使用的基础设施 IP |
+
+### 登录密码（可选——留空则自动生成并在 Phase 9 打印）
+
+| 变量 | 留空行为 |
+|---|---|
+| `vault_gitlab_root_password` | GitLab 自动生成随机 root 密码 |
+| `vault_netbox_superuser_password` | 首次启动自动生成随机 superuser 密码 |
+| `vault_nextcloud_admin_password` | 首次启动自动生成随机管理员密码 |
+| `vault_vaultwarden_admin_password` | 自动生成随机管理面板密码（其 Argon2 哈希派生成 `ADMIN_TOKEN`） |
+
+Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初始化流程）在首次 web 登录时配置，无需变量。
+
+### 其它手动密钥
+
+| 变量 | 用途 / 留空行为 |
+|---|---|
+| `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
+| `vault_seerr_tmdb_api_key` | TMDB API key，在 Seerr Web 界面填写 |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | 备份仓库目标；全部为空则跳过备份阶段 |
+
+### 每主机（`inventory/host_vars/<alias>/main.yml`）
+
+- `data_path` / `media_storage_root` / `downloads_storage_root` —— 数据根目录（按节点覆盖）。
+- `enable_security` / `enable_ssh_key_only` —— 安全加固开关，每主机用户管理。
+- `ssh_key_name`（或 `ssh_key_file` / `ssh_password`）—— SSH 凭据解析。
+
+### 控制节点前置条件
+
+- Ansible core 2.19+（Python 3），并执行 `ansible-galaxy install -r requirements.yml`。
+- `openssl`；vault 密码文件 `~/.ansible/vault_pass`（vault 加密时必需）。
+- 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`）。
+- 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
+
+---
+
+## 2. 数据库与缓存拓扑
+
+项目在 Phase 3 一次性创建**共享**的 Postgres 与 Valkey（`backend_net`，无出网），各应用或接入共享层，或自带存储。
+
+| 组件 | 数据库 | 缓存/队列 | 类型 |
+|---|---|---|---|
+| Authentik | 共享 Postgres（`db_postgres`） | —（无 Redis） | 外部（共享） |
+| NetBox | 共享 Postgres | 共享 Valkey（缓存 + RQ 队列） | 外部（共享） |
+| n8n | 共享 Postgres | 共享 Valkey | 外部（共享） |
+| Nextcloud | 共享 Postgres | 共享 Valkey（内存缓存 + 文件锁） | 外部（共享） |
+| Seerr | 共享 Postgres | — | 外部（共享） |
+| Vaultwarden | 共享 Postgres | — | 外部（共享） |
+| Infisical | 共享 Postgres | **自带独立 Redis**（栈内） | 外部 DB + 自包含 Redis |
+| GitLab | 自带 omnibus Postgres | — | 自包含 |
+| Grafana | 内置 SQLite（`grafana-data` 卷） | — | 自包含 |
+| Immich | 独立 vectorchord Postgres | — | 自包含（自带 Postgres） |
+| Dispatcharr | 内置 Postgres | 内置 Redis（AIO 镜像） | 自包含 |
+| qBittorrent、Sonarr、Radarr、Jellyfin 等 | — | — | 无数据库 |
+
+共享凭据（`vault_db.yml`）按主机自动下发；各应用的角色/数据库由 `db` 角色幂等创建。
+
+---
+
+## 3. 使用流程
+
+### 第一步：准备控制节点
+
+```bash
+ansible-galaxy install -r requirements.yml
+echo -n '你的-vault-密码' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/vault_pass
+```
+
+为每台托管主机在 `~/.ssh/id_ed25519_<真实主机名>` 安装一个 SSH 私钥。
+
+### 第二步：配置加密 vault
+
+```bash
+cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
+ansible-vault edit inventory/group_vars/all/vault.yml
+```
+
+按清单填写核心变量。登录密码变量可留空——部署时会自动生成并打印。
+
+### 第三步：部署
+
+```bash
+# 完整基线（阶段 1–8）+ Phase 9 凭据汇总
+ansible-playbook site.yml
+
+# 单机：直接在目标机上运行 playbook
+ansible-playbook site.yml --limit local_host
+
+# 聚焦运行单一组件（如仅部署 vaultwarden）
+ansible-playbook site.yml --tags vaultwarden --limit <部署机>
+
+# 触碰线上主机前先演练
+ansible-playbook site.yml --tags <tag> --check --diff
+```
+
+preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切换为本地连接，并在可能误部署控制节点自身或重复命中同一节点时暂停确认。
+
+### 第四步：执行结束后的配置（打印/待办）
+
+运行结束后，**Phase 9 以可复制格式打印所有自动生成的凭据**。随后：
+
+| 组件 | 首次登录动作 |
+|---|---|
+| **GitLab** | 以 `root` 登录（打印或自动生成的密码），并在 web UI 修改密码。 |
+| **NetBox** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
+| **Nextcloud** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
+| **Vaultwarden** | 用打印的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
+| **qBittorrent** | 用打印的 WebUI 密码登录，并在 web UI 修改。 |
+| **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
+| **Authentik** | `akadmin` 密码经 bootstrap token 引导的初始化流程设置。 |
+| **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
+| **n8n** | 经 web UI 注册创建首个 owner 账号。 |
+| **Seerr** | 在 Settings 中设置 TMDB API key。 |
+
+拓扑或变量变更后，用 `ansible-playbook ... --flush-cache` 刷新事实缓存（24 小时 jsonfile 缓存于 `.ansible_cache/`）。
+
+---
+
+## 注意事项
+
+- 托管主机仅支持 Debian。
+- Docker 网络由 `docker` 角色（tag `network`）创建：`ingress_net`、`backend_net`（内部）、`egress_net`、`hms_net`、`macvlan_net`。
+- SSH 加固默认值（关闭 host key 校验、pipelining、ControlPersist）是有意为之，请勿"修复"。
+- 手动密钥的每主机覆盖写入 `host_vars/<alias>/vault_*.yml`（创建后自动加载）。
+
+---
+
+## 许可证
+
+本项目基于 MIT 协议发布，详见 `LICENSE`。
+

@@ -9,9 +9,8 @@
 
 # ==============================================================================
 # Optional-image switches. Core infra (socket_proxy/crowdsec/traefik/authentik
-# + the shared db layer) is always deployed; every hms app below is optional and
-# can be turned off per inventory. Defaults keep the current baseline (all apps
-# deployed). Optional apps are never hard-dependencies of other apps: recyclarr
+# + the shared db layer) is always deployed; every hms app below is optional and defaults OFF; enable them per host in
+# host_vars/<alias>/main.yml. Optional apps are never hard-dependencies of other apps: recyclarr
 # renders sonarr/radarr config only for enabled apps, and seerr/bazarr/
 # cleanuparr/prowlarr connect to the arrs at runtime via their own UIs, not
 # through rendered compose/config files.
@@ -20,46 +19,46 @@
 # ------------------------------------------------------------------------------
 # Shared download clients & indexer
 # ------------------------------------------------------------------------------
-hms_qbittorrent_enabled: true
-hms_sabnzbd_enabled: true
-hms_prowlarr_enabled: true
-hms_flaresolverr_enabled: true
+hms_qbittorrent_enabled: false
+hms_sabnzbd_enabled: false
+hms_prowlarr_enabled: false
+hms_flaresolverr_enabled: false
 
 # ------------------------------------------------------------------------------
 # Video/TV&movies stack
 # ------------------------------------------------------------------------------
-hms_jellyfin_enabled: true
-hms_bazarr_enabled: true
-hms_recyclarr_enabled: true
-hms_cleanuparr_enabled: true
-hms_seerr_enabled: true
-hms_radarr_enabled: true
-hms_sonarr_enabled: true
-hms_whisparr_enabled: true
-hms_subgen_enabled: true
+hms_jellyfin_enabled: false
+hms_bazarr_enabled: false
+hms_recyclarr_enabled: false
+hms_cleanuparr_enabled: false
+hms_seerr_enabled: false
+hms_radarr_enabled: false
+hms_sonarr_enabled: false
+hms_whisparr_enabled: false
+hms_subgen_enabled: false
 hms_dispatcharr_enabled: false
 
 # ------------------------------------------------------------------------------
 # Music streaming stack
 # ------------------------------------------------------------------------------
-hms_lidarr_enabled: true
-hms_navidrome_enabled: true
-hms_feishin_enabled: true
+hms_lidarr_enabled: false
+hms_navidrome_enabled: false
+hms_feishin_enabled: false
 
 # ------------------------------------------------------------------------------
 # Book servers + their per-tool bindery instances
 # ------------------------------------------------------------------------------
-hms_bindery_cwa_enabled: true
-hms_calibre_web_automated_enabled: true
-hms_bindery_abs_enabled: true
-hms_audiobookshelf_enabled: true
-hms_bindery_st_enabled: true
-hms_storyteller_enabled: true
+hms_bindery_cwa_enabled: false
+hms_calibre_web_automated_enabled: false
+hms_bindery_abs_enabled: false
+hms_audiobookshelf_enabled: false
+hms_bindery_st_enabled: false
+hms_storyteller_enabled: false
 
 # ------------------------------------------------------------------------------
 # Photo stack
 # ------------------------------------------------------------------------------
-hms_immich_enabled: true
+hms_immich_enabled: false
 
 # ==============================================================================
 # Image version tags. Every image flows through these role-default vars (the
@@ -204,3 +203,4 @@ hms_bindery_instances:
     downloads_subdir: "storyteller"
     library_dir: /books
     library_subdir: "storyteller"
+

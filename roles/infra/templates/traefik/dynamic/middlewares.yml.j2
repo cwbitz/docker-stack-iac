@@ -10,8 +10,8 @@ http:
     # --------------------------------------------------------------------------
     # 1. Base Security Headers
     # --------------------------------------------------------------------------
-    # Modern security headers. CSP is deliberately limited to frame-ancestors
-    # (clickjacking) so individual apps may still define their own full CSP.
+    # Modern security headers. CSP is limited to frame-ancestors (clickjacking);
+    # individual apps may still define their own full CSP.
     secure-headers:
       headers:
         customFrameOptionsValue: "SAMEORIGIN"
@@ -70,9 +70,8 @@ http:
           crowdsecLapiKeyFile: /etc/traefik/crowdsec/bouncer_key
 
     # Authentik Identity Provider (SSO)
-    # Authorization is intentionally NOT forwarded: Authentik's own JWT in the
-    # Authorization header breaks backends that expect their own token format.
-    # Add X-authentik-jwt per-app only if the backend verifies it.
+    # The Authorization header is not forwarded to backends; add
+    # X-authentik-jwt per-app only if the backend verifies it.
     auth-authentik:
       forwardAuth:
         address: "http://authentik_server:9000/outpost.goauthentik.io/auth/traefik"

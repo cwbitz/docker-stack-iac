@@ -26,7 +26,7 @@ tls:
 http:
   # Backend transport for non-Docker core infra (OpenWrt, PVE) which uses
   # self-signed certificates. Referenced from routers.yml services via
-  # `serversTransport: selfsigned` - scoped instead of a global skip.
+  # `serversTransport: selfsigned`.
   serversTransports:
     selfsigned:
       insecureSkipVerify: true
