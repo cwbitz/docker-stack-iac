@@ -74,6 +74,13 @@ data_path: "/home/{{ sys_user }}/data"
 media_storage_root: "{{ data_path }}/media"
 downloads_storage_root: "{{ data_path }}/downloads"
 
+# Global hardware-acceleration toggle. When true, GPU-capable components (jellyfin,
+# subgen, immich machine-learning, storyteller) auto-detect the host backend by
+# priority (NVIDIA /dev/nvidiactl → AMD /dev/kfd → Intel /dev/dri/renderD128 → CPU)
+# and pull the matching image tag variant + device mounts; when no device is found
+# they fall back to the plain CPU image. When false, all use CPU images.
+hwaccel_enabled: false
+
 # Shared helper modules (roles/_helpers/) reachable from every role. Included
 # via {{ shared_helpers_dir }}/<module>/main.yml (e.g. deploy_compose_stack.yml,
 # host_secrets/main.yml) so infra/productivity/hms/db call them once.

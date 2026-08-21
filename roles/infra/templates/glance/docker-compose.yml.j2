@@ -13,7 +13,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.glance.rule=Host(`glance.{{ domain_name }}`)"
       - "traefik.http.routers.glance.entrypoints=websecure"
-      - "traefik.http.routers.glance.tls.certresolver=cloudflare"
       - "traefik.http.routers.glance.middlewares=chain-sso@file"
       - "traefik.http.services.glance.loadbalancer.server.port=8080"
 

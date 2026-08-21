@@ -2,11 +2,73 @@
 # ==============================================================================
 # Task: Deploy Storyteller (roles/hms/tasks/storyteller_tasks.yml)
 # ==============================================================================
-# book app; hms_net + ingress_net.
+# book app (ebook+audiobook readaloud alignment); hms_net + ingress_net.
+# GPU: when the global hwaccel_enabled is true, the host hardware is auto-detected
+# (NVIDIA/AMD/Intel/CPU) and the matching image tag variant + device mounts are
+# applied; if no device is found it falls back to the CPU image. For NVIDIA, the
+# CUDA variant is auto-selected from the host CUDA driver version (or overridden
+# by hms_storyteller_cuda_variant when non-empty).
+
+- name: "[Storyteller] Detect host GPU for hardware-accelerated alignment"
+  tags: [storyteller, gpu_detect]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+  vars:
+    infra_gpu_detect_prefix: "hms_storyteller"
+  when: hwaccel_enabled
+
+- name: "[Storyteller] Parse detected CUDA version"
+  tags: [storyteller]
+  ansible.builtin.set_fact:
+    hms_storyteller_cuda_major: >-
+      {{ (hms_storyteller_cuda_version | default('0')).split('.')[0] | int }}
+    hms_storyteller_cuda_minor: >-
+      {{ (hms_storyteller_cuda_version | default('0.0')).split('.')[1] | int
+         if ((hms_storyteller_cuda_version | default('0.0')).split('.') | length > 1)
+         else 0 }}
+  when: hwaccel_enabled and hms_storyteller_hwaccel is defined
+        and hms_storyteller_hwaccel == 'nvidia'
+
+- name: "[Storyteller] Resolve CUDA tag variant"
+  tags: [storyteller]
+  ansible.builtin.set_fact:
+    hms_storyteller_resolved_cuda: >-
+      {{
+        hms_storyteller_cuda_variant
+        if hms_storyteller_cuda_variant | length > 0
+        else ('cuda-13.1.0'
+              if (hms_storyteller_cuda_major > 13
+                  or (hms_storyteller_cuda_major == 13 and hms_storyteller_cuda_minor >= 1))
+              else ('cuda-12.9.0'
+                    if hms_storyteller_cuda_major >= 12
+                    else ('cuda-11.8.0'
+                          if (hms_storyteller_cuda_major == 11 and hms_storyteller_cuda_minor >= 8)
+                          else '')))
+      }}
+  when: hwaccel_enabled and hms_storyteller_hwaccel is defined
+        and hms_storyteller_hwaccel == 'nvidia'
+
+- name: "[Storyteller] Resolve GPU image tag suffix"
+  tags: [storyteller]
+  ansible.builtin.set_fact:
+    hms_storyteller_gpu_suffix: >-
+      {{
+        ('-' ~ hms_storyteller_resolved_cuda)
+        if (hwaccel_enabled and hms_storyteller_hwaccel is defined
+            and hms_storyteller_hwaccel == 'nvidia' and hms_storyteller_resolved_cuda | length > 0)
+        else ('-rocm' if (hwaccel_enabled and hms_storyteller_hwaccel
+            is defined and hms_storyteller_hwaccel == 'amd')
+        else ('-sycl' if (hwaccel_enabled and hms_storyteller_hwaccel
+            is defined and hms_storyteller_hwaccel == 'intel')
+        else ''))
+      }}
+
+- name: "[Storyteller] Resolve image tag"
+  tags: [storyteller]
+  ansible.builtin.set_fact:
+    hms_storyteller_image: "registry.gitlab.com/storyteller-platform/storyteller:{{ hms_storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
 
 - name: "[Storyteller] Deploy Storyteller stack"
   tags: [storyteller]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
   vars:
     infra_stack_name: "storyteller"
-

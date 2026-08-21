@@ -1,5 +1,5 @@
 services:
-  app:
+  nextcloud:
     image: nextcloud:{{ productivity_nextcloud_version }}
     container_name: nextcloud_app
     restart: unless-stopped
@@ -10,7 +10,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.nextcloud.rule=Host(`nextcloud.{{ domain_name }}`)"
       - "traefik.http.routers.nextcloud.entrypoints=websecure"
-      - "traefik.http.routers.nextcloud.tls.certresolver=cloudflare"
       - "traefik.http.routers.nextcloud.middlewares=chain-private@file"
       - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
     volumes:
@@ -21,7 +20,7 @@ services:
       - backend_net
       - egress_net
 
-  cron:
+  nextcloud-cron:
     image: nextcloud:{{ productivity_nextcloud_version }}
     container_name: nextcloud_cron
     restart: unless-stopped
@@ -32,7 +31,7 @@ services:
       - backend_net
       - egress_net
 
-  imaginary:
+  nextcloud-imaginary:
     image: ghcr.io/nextcloud-releases/aio-imaginary:{{ productivity_imaginary_version }}
     container_name: nextcloud_imaginary
     restart: unless-stopped
@@ -42,7 +41,7 @@ services:
     networks:
       - backend_net
 
-  push:
+  nextcloud-push:
     image: ghcr.io/nextcloud-releases/notify_push:{{ productivity_notify_push_version }}
     container_name: nextcloud_push
     restart: unless-stopped
@@ -53,8 +52,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.nextcloud-push.rule=Host(`nextcloud.{{ domain_name }}`) && PathPrefix(`/push`)"
       - "traefik.http.routers.nextcloud-push.entrypoints=websecure"
-      - "traefik.http.routers.nextcloud-push.tls.certresolver=cloudflare"
-      - "traefik.http.routers.nextcloud-push.middlewares=strip-push@docker"
+      - "traefik.http.routers.nextcloud-push.middlewares=chain-public@file,strip-push@docker"
       - "traefik.http.middlewares.strip-push.stripprefix.prefixes=/push"
       - "traefik.http.services.nextcloud-push.loadbalancer.server.port=7867"
     networks:
@@ -62,7 +60,7 @@ services:
       - backend_net
       - egress_net
 
-  whiteboard:
+  nextcloud-whiteboard:
     image: ghcr.io/nextcloud-releases/whiteboard:{{ productivity_whiteboard_version }}
     container_name: nextcloud_whiteboard
     restart: unless-stopped
@@ -73,8 +71,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.nextcloud-whiteboard.rule=Host(`nextcloud.{{ domain_name }}`) && PathPrefix(`/whiteboard`)"
       - "traefik.http.routers.nextcloud-whiteboard.entrypoints=websecure"
-      - "traefik.http.routers.nextcloud-whiteboard.tls.certresolver=cloudflare"
-      - "traefik.http.routers.nextcloud-whiteboard.middlewares=strip-whiteboard@docker"
+      - "traefik.http.routers.nextcloud-whiteboard.middlewares=chain-public@file,strip-whiteboard@docker"
       - "traefik.http.middlewares.strip-whiteboard.stripprefix.prefixes=/whiteboard"
       - "traefik.http.services.nextcloud-whiteboard.loadbalancer.server.port=3002"
     networks:

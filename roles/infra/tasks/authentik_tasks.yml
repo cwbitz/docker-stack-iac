@@ -25,9 +25,6 @@
       - var: "vault_authentik_bootstrap_token"
         type: "hex"
         length: 32
-      - var: "vault_authentik_bootstrap_password"
-        type: "base64"
-        length: 24
 
 # ------------------------------------------------------------------------------
 # Authentik deployment

@@ -13,7 +13,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.whisparr.rule=Host(`whisparr.{{ domain_name }}`)"
       - "traefik.http.routers.whisparr.entrypoints=websecure"
-      - "traefik.http.routers.whisparr.tls.certresolver=cloudflare"
       - "traefik.http.routers.whisparr.middlewares=chain-private@file"
       - "traefik.http.services.whisparr.loadbalancer.server.port=6969"
     volumes:

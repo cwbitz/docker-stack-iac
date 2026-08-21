@@ -10,9 +10,8 @@ services:
       ND_LOGLEVEL: info
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.navidrome.rule=Host(`music.{{ domain_name }}`)"
+      - "traefik.http.routers.navidrome.rule=Host(`navidrome.{{ domain_name }}`)"
       - "traefik.http.routers.navidrome.entrypoints=websecure"
-      - "traefik.http.routers.navidrome.tls.certresolver=cloudflare"
       - "traefik.http.routers.navidrome.middlewares=chain-private@file"
       - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
     volumes:

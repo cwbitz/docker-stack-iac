@@ -16,7 +16,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.grafana.rule=Host(`grafana.{{ domain_name }}`)"
       - "traefik.http.routers.grafana.entrypoints=websecure"
-      - "traefik.http.routers.grafana.tls.certresolver=cloudflare"
       - "traefik.http.routers.grafana.middlewares=chain-private@file"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
@@ -41,7 +40,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.prometheus.rule=Host(`prometheus.{{ domain_name }}`)"
       - "traefik.http.routers.prometheus.entrypoints=websecure"
-      - "traefik.http.routers.prometheus.tls.certresolver=cloudflare"
       - "traefik.http.routers.prometheus.middlewares=chain-private@file"
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
 
@@ -94,7 +92,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.tempo.rule=Host(`tempo.{{ domain_name }}`)"
       - "traefik.http.routers.tempo.entrypoints=websecure"
-      - "traefik.http.routers.tempo.tls.certresolver=cloudflare"
       - "traefik.http.routers.tempo.middlewares=chain-private@file"
       - "traefik.http.services.tempo.loadbalancer.server.port=3200"
 
@@ -117,7 +114,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.pyroscope.rule=Host(`pyroscope.{{ domain_name }}`)"
       - "traefik.http.routers.pyroscope.entrypoints=websecure"
-      - "traefik.http.routers.pyroscope.tls.certresolver=cloudflare"
       - "traefik.http.routers.pyroscope.middlewares=chain-private@file"
       - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
 

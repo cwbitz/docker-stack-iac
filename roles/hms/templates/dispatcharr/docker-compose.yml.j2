@@ -1,0 +1,31 @@
+services:
+  dispatcharr:
+    image: ghcr.io/dispatcharr/dispatcharr:{{ hms_dispatcharr_version }}
+    container_name: dispatcharr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ sys_timezone }}"
+      DISPATCHARR_TRUSTED_PROXIES: 172.20.0.0/16
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dispatcharr.rule=Host(`iptv.{{ domain_name }}`)"
+      - "traefik.http.routers.dispatcharr.entrypoints=websecure"
+      - "traefik.http.routers.dispatcharr.middlewares=chain-private@file"
+      - "traefik.http.services.dispatcharr.loadbalancer.server.port=9191"
+    volumes:
+      - dispatcharr_data:/data
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  dispatcharr_data:
+    name: dispatcharr_data
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

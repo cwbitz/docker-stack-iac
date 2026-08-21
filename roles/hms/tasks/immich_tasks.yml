@@ -16,6 +16,33 @@
         type: "base64"
         length: 36
 
+- name: "[Immich] Detect host GPU for machine-learning acceleration"
+  tags: [immich, gpu_detect]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+  vars:
+    infra_gpu_detect_prefix: "hms_immich"
+  when: hwaccel_enabled
+
+- name: "[Immich] Resolve machine-learning GPU image tag suffix"
+  tags: [immich]
+  ansible.builtin.set_fact:
+    hms_immich_ml_gpu_suffix: >-
+      {{
+        ('-cuda')
+        if (hwaccel_enabled and hms_immich_hwaccel is defined
+            and hms_immich_hwaccel == 'nvidia')
+        else ('-rocm' if (hwaccel_enabled and hms_immich_hwaccel
+            is defined and hms_immich_hwaccel == 'amd')
+        else ('-openvino' if (hwaccel_enabled and hms_immich_hwaccel
+            is defined and hms_immich_hwaccel == 'intel')
+        else ''))
+      }}
+
+- name: "[Immich] Resolve machine-learning image tag"
+  tags: [immich]
+  ansible.builtin.set_fact:
+    hms_immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ hms_immich_ml_version }}{{ hms_immich_ml_gpu_suffix }}"
+
 - name: "[Immich] Deploy Immich stack"
   tags: [immich]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"

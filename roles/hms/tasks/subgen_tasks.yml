@@ -8,6 +8,10 @@
 # files, generating .srt alongside each video. It binds the nsfw media library
 # directly, so it does not need Bazarr or arr integration (Bazarr does not support
 # Whisparr). Runs on hms_net only (no UI exposed).
+#
+# GPU: SubGen uses CUDA (NVIDIA, and an experimental amd variant). When the global
+# hwaccel_enabled is true, the host backend is auto-detected and the matching
+# image variant + TRANSCRIBE_DEVICE are applied; otherwise it falls back to CPU.
 
 - name: "[Subgen] Ensure nsfw media subfolder exists"
   tags: [subgen]
@@ -17,6 +21,13 @@
     owner: "{{ sys_puid }}"
     group: "{{ sys_pgid }}"
     mode: "0770"
+
+- name: "[Subgen] Detect host GPU for hardware-accelerated transcription"
+  tags: [subgen, gpu_detect]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+  vars:
+    infra_gpu_detect_prefix: "hms_subgen"
+  when: hwaccel_enabled
 
 - name: "[Subgen] Deploy SubGen stack"
   tags: [subgen]

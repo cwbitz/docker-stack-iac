@@ -55,6 +55,11 @@
   tags: [subgen]
   when: hms_subgen_enabled
 
+- name: "[HMS] Deploy Dispatcharr"
+  ansible.builtin.include_tasks: dispatcharr_tasks.yml
+  tags: [dispatcharr]
+  when: hms_dispatcharr_enabled
+
 - name: "[HMS] Deploy Lidarr"
   ansible.builtin.include_tasks: lidarr_tasks.yml
   tags: [lidarr]

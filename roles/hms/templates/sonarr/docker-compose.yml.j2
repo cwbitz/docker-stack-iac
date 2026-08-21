@@ -9,11 +9,11 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+      SONARR__AUTH__APIKEY: "{{ vault_sonarr_api_key }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sonarr.rule=Host(`sonarr.{{ domain_name }}`)"
       - "traefik.http.routers.sonarr.entrypoints=websecure"
-      - "traefik.http.routers.sonarr.tls.certresolver=cloudflare"
       - "traefik.http.routers.sonarr.middlewares=chain-private@file"
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
     volumes:

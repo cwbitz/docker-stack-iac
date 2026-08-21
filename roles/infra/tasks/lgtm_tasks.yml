@@ -18,9 +18,6 @@
     infra_host_secrets_component: "lgtm"
     infra_host_secrets_vault_file: "vault_lgtm.yml"
     infra_host_secrets_list:
-      - var: "vault_lgtm_grafana_admin_password"
-        type: "base64"
-        length: 24
       - var: "vault_lgtm_grafana_oauth_client_id"
         type: "base64"
         length: 12

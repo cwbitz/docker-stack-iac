@@ -13,7 +13,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.sabnzbd.rule=Host(`sabnzbd.{{ domain_name }}`)"
       - "traefik.http.routers.sabnzbd.entrypoints=websecure"
-      - "traefik.http.routers.sabnzbd.tls.certresolver=cloudflare"
       - "traefik.http.routers.sabnzbd.middlewares=chain-private@file"
       - "traefik.http.services.sabnzbd.loadbalancer.server.port=8080"
     volumes:

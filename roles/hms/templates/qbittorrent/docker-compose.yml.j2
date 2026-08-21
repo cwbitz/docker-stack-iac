@@ -13,17 +13,18 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.qbittorrent.rule=Host(`qbittorrent.{{ domain_name }}`)"
       - "traefik.http.routers.qbittorrent.entrypoints=websecure"
-      - "traefik.http.routers.qbittorrent.tls.certresolver=cloudflare"
       - "traefik.http.routers.qbittorrent.middlewares=chain-private@file"
       - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
     volumes:
       - qbittorrent_config:/config
+      - ./qBittorrent.conf:/config/qBittorrent/qBittorrent.conf
       - "{{ downloads_storage_root }}:/downloads"
     networks:
-      - hms_net
-      - ingress_net
+      hms_net: {}
+      ingress_net:
+        ipv4_address: "{{ hms_qbittorrent_ingress_ip }}"
 {% if hms_qbittorrent_use_macvlan | default(false) %}
-      - macvlan_net
+      macvlan_net: {}
 {% endif %}
 
 volumes:

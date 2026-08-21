@@ -39,7 +39,6 @@ services:
       - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.{{ domain_name }}`)"
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
-      - "traefik.http.routers.traefik-dashboard.tls.certresolver=cloudflare"
       - "traefik.http.routers.traefik-dashboard.middlewares=chain-private@file"
 
 volumes:

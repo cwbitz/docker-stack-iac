@@ -8,13 +8,12 @@ services:
     environment:
       SERVER_NAME: navidrome
       SERVER_TYPE: navidrome
-      SERVER_URL: "{% if hms_navidrome_enabled %}http://navidrome:4533{% endif %}"
+      SERVER_URL: "{% if hms_navidrome_enabled %}https://navidrome.{{ domain_name }}{% endif %}"
       ANALYTICS_DISABLED: "true"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.feishin.rule=Host(`feishin.{{ domain_name }}`)"
       - "traefik.http.routers.feishin.entrypoints=websecure"
-      - "traefik.http.routers.feishin.tls.certresolver=cloudflare"
       - "traefik.http.routers.feishin.middlewares=chain-private@file"
       - "traefik.http.services.feishin.loadbalancer.server.port=9180"
     networks:

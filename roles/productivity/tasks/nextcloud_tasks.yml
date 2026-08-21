@@ -3,9 +3,9 @@
 # Task: Deploy Nextcloud (roles/productivity/tasks/nextcloud_tasks.yml)
 # ==============================================================================
 # Official nextcloud image (apache) sharing the Postgres + Valkey backends
-# (roles/db/, vault_db.yml). Five-service stack: app (web), cron sidecar
-# (same image, /cron.sh background jobs), imaginary (preview generation,
-# ghcr.io/nextcloud-releases/aio-imaginary — Nextcloud's maintained fork of
+# (roles/db/, vault_db.yml). Five-service stack: nextcloud (web), nextcloud-cron
+# sidecar (same image, /cron.sh background jobs), nextcloud-imaginary (preview
+# generation, ghcr.io/nextcloud-releases/aio-imaginary — Nextcloud's maintained fork of
 # h2non/imaginary), notify_push (client push server, instant file-change push
 # to clients instead of polling, via the shared Postgres + Valkey pub/sub) and
 # whiteboard (WebSocket real-time collaboration server). Imaginary is wired via
@@ -20,9 +20,6 @@
     infra_host_secrets_component: "nextcloud"
     infra_host_secrets_vault_file: "vault_nextcloud.yml"
     infra_host_secrets_list:
-      - var: "vault_nextcloud_admin_password"
-        type: "base64"
-        length: 24
       - var: "vault_nextcloud_whiteboard_jwt_secret"
         type: "hex"
         length: 32
@@ -174,7 +171,7 @@
       - "occ"
       - "config:system:set"
       - "preview_imaginary_url"
-      - "--value=http://imaginary:9000"
+      - "--value=http://nextcloud-imaginary:9000"
   register: productivity_nextcloud_occ_preview_url
   until: >-
     (productivity_nextcloud_occ_preview_url is defined)

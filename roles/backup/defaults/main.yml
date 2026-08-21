@@ -16,7 +16,8 @@ backup_schedule_time: "02:30"
 backup_staging_dir: "{{ data_path }}/backup-staging"
 
 # Named docker volumes staged (tarred) into backup_staging_dir before borgmatic
-# runs. Deliberately excluded:
+# runs, ordered to match the canonical container list (infra → db → productivity
+# → dev → hms → backup). Deliberately excluded:
 #   postgres_data / valkey_data / immich_pg_data - covered by the borgmatic
 #     postgresql hook (shared DBs) / immich_db_dump volume (immich's own PG)
 #   immich_ml_cache, nextcloud_app, gitlab_logs, recyclarr_cache,
@@ -27,35 +28,44 @@ backup_staging_dir: "{{ data_path }}/backup-staging"
 # script runs gitlab-backup create first and stages only the resulting backups
 # dir plus /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind.
 backup_named_volumes:
+  # infra
+  - grafana-data
+  - arcane-data
+  # productivity
   - vaultwarden_data
-  - netbox_media
-  - n8n_data
+  - netbird_config
   - substore_data
-  - storyteller_data
+  - n8n_data
+  # dev
+  - netbox_media
+  - infisical_redis_data
+  # hms - shared download clients & indexer
+  - qbittorrent_config
+  - sabnzbd_config
+  - prowlarr_config
+  # hms - video/TV&movies stack
+  - jellyfin_config
+  - bazarr_config
+  - cleanuparr_data
+  - seerr_config
+  - radarr_config
+  - radarr_4k_config
+  - sonarr_config
+  - sonarr_4k_config
+  - whisparr_config
+  - subgen_data
+  - dispatcharr_data
+  # hms - music streaming stack
+  - lidarr_config
+  - navidrome_data
+  # hms - book servers + bindery instances
   - bindery_cwa_data
   - bindery_abs_data
   - bindery_st_data
-  - cleanuparr_data
-  - seerr_config
-  - sonarr_config
-  - sonarr_4k_config
-  - radarr_config
-  - radarr_4k_config
-  - lidarr_config
-  - whisparr_config
-  - prowlarr_config
-  - bazarr_config
-  - sabnzbd_config
-  - qbittorrent_config
-  - jellyfin_config
-  - abs_config
-  - abs_metadata
-  - navidrome_data
-  - subgen_data
   - cwa_config
   - cwa_library
-  - netbird_config
+  - abs_config
+  - abs_metadata
+  - storyteller_data
+  # hms - photo stack
   - immich_db_dump
-  - grafana-data
-  - arcane-data
-  - infisical_redis_data

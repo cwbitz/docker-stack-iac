@@ -9,11 +9,11 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+      SONARR__AUTH__APIKEY: "{{ vault_sonarr_4k_api_key }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sonarr-4k.rule=Host(`sonarr-4k.{{ domain_name }}`)"
       - "traefik.http.routers.sonarr-4k.entrypoints=websecure"
-      - "traefik.http.routers.sonarr-4k.tls.certresolver=cloudflare"
       - "traefik.http.routers.sonarr-4k.middlewares=chain-private@file"
       - "traefik.http.services.sonarr-4k.loadbalancer.server.port={{ hms_4k_instances['sonarr'].container_port }}"
     volumes:

@@ -14,7 +14,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.dockhand.rule=Host(`dockhand.{{ domain_name }}`)"
       - "traefik.http.routers.dockhand.entrypoints=websecure"
-      - "traefik.http.routers.dockhand.tls.certresolver=cloudflare"
       - "traefik.http.routers.dockhand.middlewares=chain-sso@file"
       - "traefik.http.services.dockhand.loadbalancer.server.port=8080"
 

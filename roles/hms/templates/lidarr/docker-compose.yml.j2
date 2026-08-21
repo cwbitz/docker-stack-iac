@@ -13,7 +13,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.lidarr.rule=Host(`lidarr.{{ domain_name }}`)"
       - "traefik.http.routers.lidarr.entrypoints=websecure"
-      - "traefik.http.routers.lidarr.tls.certresolver=cloudflare"
       - "traefik.http.routers.lidarr.middlewares=chain-private@file"
       - "traefik.http.services.lidarr.loadbalancer.server.port=8686"
     volumes:

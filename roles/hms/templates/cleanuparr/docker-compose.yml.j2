@@ -12,7 +12,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.cleanuparr.rule=Host(`cleanuparr.{{ domain_name }}`)"
       - "traefik.http.routers.cleanuparr.entrypoints=websecure"
-      - "traefik.http.routers.cleanuparr.tls.certresolver=cloudflare"
       - "traefik.http.routers.cleanuparr.middlewares=chain-private@file"
       - "traefik.http.services.cleanuparr.loadbalancer.server.port=11011"
     volumes:

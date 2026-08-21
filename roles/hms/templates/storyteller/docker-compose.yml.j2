@@ -1,6 +1,6 @@
 services:
   storyteller:
-    image: registry.gitlab.com/storyteller-platform/storyteller:{{ hms_storyteller_version }}
+    image: {{ hms_storyteller_image }}
     container_name: storyteller
     restart: unless-stopped
     security_opt:
@@ -11,9 +11,29 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.storyteller.rule=Host(`storyteller.{{ domain_name }}`)"
       - "traefik.http.routers.storyteller.entrypoints=websecure"
-      - "traefik.http.routers.storyteller.tls.certresolver=cloudflare"
       - "traefik.http.routers.storyteller.middlewares=chain-private@file"
       - "traefik.http.services.storyteller.loadbalancer.server.port=8001"
+{% if hwaccel_enabled and hms_storyteller_hwaccel is defined and hms_storyteller_hwaccel == 'nvidia' and hms_storyteller_resolved_cuda | default('') | length > 0 %}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+{% elif hwaccel_enabled and hms_storyteller_hwaccel is defined and hms_storyteller_hwaccel == 'amd' %}
+    group_add:
+      - "{{ hms_storyteller_video_gid }}"
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/kfd:/dev/kfd
+{% elif hwaccel_enabled and hms_storyteller_hwaccel is defined and hms_storyteller_hwaccel == 'intel' %}
+    group_add:
+      - "{{ hms_storyteller_render_gid }}"
+      - "{{ hms_storyteller_video_gid }}"
+    devices:
+      - /dev/dri:/dev/dri
+{% endif %}
     volumes:
       - storyteller_data:/data
     networks:
@@ -29,4 +49,3 @@ networks:
     external: true
   ingress_net:
     external: true
-

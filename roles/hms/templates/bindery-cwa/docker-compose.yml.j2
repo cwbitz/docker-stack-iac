@@ -15,7 +15,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.bindery-cwa.rule=Host(`{{ hms_bindery_instances['cwa'].subdomain }}.{{ domain_name }}`)"
       - "traefik.http.routers.bindery-cwa.entrypoints=websecure"
-      - "traefik.http.routers.bindery-cwa.tls.certresolver=cloudflare"
       - "traefik.http.routers.bindery-cwa.middlewares=chain-private@file"
       - "traefik.http.services.bindery-cwa.loadbalancer.server.port={{ hms_bindery_instances['cwa'].container_port }}"
     volumes:

@@ -20,7 +20,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.infisical.rule=Host(`infisical.{{ domain_name }}`)"
       - "traefik.http.routers.infisical.entrypoints=websecure"
-      - "traefik.http.routers.infisical.tls.certresolver=cloudflare"
       - "traefik.http.routers.infisical.middlewares=chain-private@file"
       - "traefik.http.services.infisical.loadbalancer.server.port=8080"
 

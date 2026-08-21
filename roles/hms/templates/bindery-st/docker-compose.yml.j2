@@ -15,7 +15,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.bindery-st.rule=Host(`{{ hms_bindery_instances['st'].subdomain }}.{{ domain_name }}`)"
       - "traefik.http.routers.bindery-st.entrypoints=websecure"
-      - "traefik.http.routers.bindery-st.tls.certresolver=cloudflare"
       - "traefik.http.routers.bindery-st.middlewares=chain-private@file"
       - "traefik.http.services.bindery-st.loadbalancer.server.port={{ hms_bindery_instances['st'].container_port }}"
     volumes:

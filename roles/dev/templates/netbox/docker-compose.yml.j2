@@ -10,7 +10,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.netbox.rule=Host(`netbox.{{ domain_name }}`)"
       - "traefik.http.routers.netbox.entrypoints=websecure"
-      - "traefik.http.routers.netbox.tls.certresolver=cloudflare"
       - "traefik.http.routers.netbox.middlewares=chain-private@file"
       - "traefik.http.services.netbox.loadbalancer.server.port=8001"
     healthcheck:

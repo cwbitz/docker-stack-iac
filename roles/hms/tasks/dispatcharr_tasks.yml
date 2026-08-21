@@ -1,0 +1,15 @@
+---
+# ==============================================================================
+# Task: Deploy Dispatcharr (roles/hms/tasks/dispatcharr_tasks.yml)
+# ==============================================================================
+# Dispatcharr is an IPTV & stream management backend (M3U/Xtream EPG, DVR, VOD,
+# catch-up). The AIO image bundles its own Postgres/Redis and stores state in the
+# /data volume. It exposes a Traefik UI on hms_net + ingress_net; real IPTV
+# sources are imported by the user in the web UI after first boot. It can feed
+# Jellyfin as a live-TV source via HDHomeRun emulation.
+
+- name: "[Dispatcharr] Deploy Dispatcharr stack"
+  tags: [dispatcharr]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "dispatcharr"

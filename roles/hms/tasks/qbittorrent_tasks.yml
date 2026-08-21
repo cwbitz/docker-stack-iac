@@ -9,4 +9,8 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
   vars:
     infra_stack_name: "qbittorrent"
+    infra_stack_files:
+      - src: "qbittorrent/qBittorrent.conf.j2"
+        dest: "qBittorrent.conf"
+        mode: "0600"
 

@@ -13,18 +13,31 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.{{ domain_name }}`)"
       - "traefik.http.routers.jellyfin.entrypoints=websecure"
-      - "traefik.http.routers.jellyfin.tls.certresolver=cloudflare"
       - "traefik.http.routers.jellyfin.middlewares=chain-private@file"
       - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
-{% if hms_jellyfin_render_d128.rc is defined and hms_jellyfin_render_d128.rc == 0 %}
+{% if hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'nvidia' %}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+{% elif hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'amd' %}
     group_add:
-      - "{{ hms_jellyfin_render_d128.stdout }}"
+      - "{{ hms_jellyfin_video_gid }}"
+{% elif hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'intel' %}
+    group_add:
+      - "{{ hms_jellyfin_render_gid }}"
 {% endif %}
     volumes:
       - jellyfin_config:/config
       - jellyfin_cache:/cache
       - "{{ media_storage_root }}:/media:ro"
-{% if hms_jellyfin_render_d128.rc is defined and hms_jellyfin_render_d128.rc == 0 %}
+{% if hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'amd' %}
+      - /dev/dri:/dev/dri
+      - /dev/kfd:/dev/kfd
+{% elif hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'intel' %}
       - /dev/dri/renderD128:/dev/dri/renderD128
 {% endif %}
     networks:
@@ -42,4 +55,3 @@ networks:
     external: true
   ingress_net:
     external: true
-

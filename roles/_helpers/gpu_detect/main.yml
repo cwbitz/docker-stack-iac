@@ -1,0 +1,98 @@
+---
+# ==============================================================================
+# Shared GPU hardware detection helper
+# (roles/_helpers/gpu_detect/main.yml)
+#
+# Detects which hardware-acceleration backend is available on the host and
+# exposes it as a fact so a compose template can auto-select the matching image
+# tag variant + device mounts. Called via include_tasks with a parameter contract:
+#
+#   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+#   vars:
+#     infra_gpu_detect_prefix: "hms_immich"     # fact name prefix
+#
+# Detection priority (first match wins):
+#   1. NVIDIA  -> /dev/nvidiactl  present
+#   2. AMD     -> /dev/kfd        present
+#   3. Intel   -> /dev/dri/renderD128 present
+#   4. CPU     -> none of the above
+#
+# Facts set (using <prefix>_hwaccel etc.):
+#   <prefix>_hwaccel      = "nvidia" | "amd" | "intel" | "cpu"
+#   <prefix>_render_gid   = host render group gid (intel), else ""
+#   <prefix>_video_gid    = host video group gid (intel/amd), else ""
+#   <prefix>_cuda_version = host CUDA version (nvidia only, from nvidia-smi), else ""
+# ==============================================================================
+
+- name: "[GPUDetect] Detect NVIDIA device"
+  tags: [gpu_detect]
+  ansible.builtin.command: stat -c %g /dev/nvidiactl
+  register: gpu_detect_nvidia
+  failed_when: false
+  changed_when: false
+
+- name: "[GPUDetect] Detect NVIDIA CUDA driver version"
+  tags: [gpu_detect]
+  ansible.builtin.command: nvidia-smi --query-gpu=driver_version --format=csv,noheader
+  register: gpu_detect_nvidia_driver
+  failed_when: false
+  changed_when: false
+  when: gpu_detect_nvidia.rc is defined and gpu_detect_nvidia.rc == 0
+
+- name: "[GPUDetect] Resolve NVIDIA CUDA version"
+  tags: [gpu_detect]
+  ansible.builtin.command: nvidia-smi | awk '/CUDA Version/{for(i=1;i<=NF;i++) if($i=="Version:") print $(i+1)}'
+  register: gpu_detect_cuda_version
+  failed_when: false
+  changed_when: false
+  when: gpu_detect_nvidia.rc is defined and gpu_detect_nvidia.rc == 0
+
+- name: "[GPUDetect] Detect AMD kfd device"
+  tags: [gpu_detect]
+  ansible.builtin.command: stat -c %g /dev/kfd
+  register: gpu_detect_amd
+  failed_when: false
+  changed_when: false
+
+- name: "[GPUDetect] Detect Intel renderD128 device"
+  tags: [gpu_detect]
+  ansible.builtin.command: stat -c %g /dev/dri/renderD128
+  register: gpu_detect_intel
+  failed_when: false
+  changed_when: false
+
+- name: "[GPUDetect] Resolve host video group gid"
+  tags: [gpu_detect]
+  ansible.builtin.command: getent group video
+  register: gpu_detect_video_group
+  failed_when: false
+  changed_when: false
+
+- name: "[GPUDetect] Resolve hardware-acceleration backend"
+  tags: [gpu_detect]
+  ansible.builtin.set_fact:
+    "{{ infra_gpu_detect_prefix }}_hwaccel": >-
+      {{
+        'nvidia' if (gpu_detect_nvidia.rc is defined and gpu_detect_nvidia.rc == 0)
+        else ('amd' if (gpu_detect_amd.rc is defined and gpu_detect_amd.rc == 0)
+        else ('intel' if (gpu_detect_intel.rc is defined and gpu_detect_intel.rc == 0)
+        else 'cpu'))
+      }}
+    "{{ infra_gpu_detect_prefix }}_render_gid": >-
+      {{
+        gpu_detect_intel.stdout | default('')
+        if (gpu_detect_intel.rc is defined and gpu_detect_intel.rc == 0) else ''
+      }}
+    "{{ infra_gpu_detect_prefix }}_video_gid": >-
+      {{
+        (gpu_detect_video_group.stdout | default('')).split(':')[2]
+        if (gpu_detect_video_group.rc is defined and gpu_detect_video_group.rc == 0
+            and gpu_detect_video_group.stdout | default('') | length > 0)
+        else ''
+      }}
+    "{{ infra_gpu_detect_prefix }}_cuda_version": >-
+      {{
+        gpu_detect_cuda_version.stdout | default('')
+        if (gpu_detect_cuda_version.rc is defined and gpu_detect_cuda_version.rc == 0)
+        else ''
+      }}

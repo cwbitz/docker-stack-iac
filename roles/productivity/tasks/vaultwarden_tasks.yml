@@ -6,17 +6,6 @@
 # Attaches backend_net (db), ingress_net (Traefik web route) and egress_net
 # (backend_net has no egress; Vaultwarden needs outbound).
 
-- name: "[Vaultwarden] Provision per-host secrets in the encrypted vault"
-  tags: [vaultwarden]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
-  vars:
-    infra_host_secrets_component: "vaultwarden"
-    infra_host_secrets_vault_file: "vault_vaultwarden.yml"
-    infra_host_secrets_list:
-      - var: "vault_vaultwarden_admin_token"
-        type: "base64"
-        length: 32
-
 - name: "[Vaultwarden] Deploy Vaultwarden stack"
   tags: [vaultwarden]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"

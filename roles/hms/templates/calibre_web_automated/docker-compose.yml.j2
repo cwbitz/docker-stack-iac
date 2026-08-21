@@ -13,7 +13,6 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.calibre_web_automated.rule=Host(`calibre-web.{{ domain_name }}`)"
       - "traefik.http.routers.calibre_web_automated.entrypoints=websecure"
-      - "traefik.http.routers.calibre_web_automated.tls.certresolver=cloudflare"
       - "traefik.http.routers.calibre_web_automated.middlewares=chain-private@file"
       - "traefik.http.services.calibre_web_automated.loadbalancer.server.port=8083"
     volumes:

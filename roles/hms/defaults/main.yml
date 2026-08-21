@@ -37,6 +37,7 @@ hms_radarr_enabled: true
 hms_sonarr_enabled: true
 hms_whisparr_enabled: true
 hms_subgen_enabled: true
+hms_dispatcharr_enabled: false
 
 # ------------------------------------------------------------------------------
 # Music streaming stack
@@ -86,6 +87,7 @@ hms_radarr_version: "6.3.0.10514-ls313"
 hms_sonarr_version: "4.0.19.2979-ls321"
 hms_whisparr_version: "v3-3.1.0.2116"
 hms_subgen_version: "2026.07.3"
+hms_dispatcharr_version: "v0.29.0"
 
 # ------------------------------------------------------------------------------
 # Music streaming stack (matches enable-block order above)
@@ -101,6 +103,13 @@ hms_bindery_version: "v1.31.0"
 hms_calibre_web_automated_version: "v4.0.6"
 hms_audiobookshelf_version: "2.36.0"
 hms_storyteller_version: "web-v2.14.20"
+# Storyteller CUDA tag variant. Leave empty to auto-select the highest stable
+# variant compatible with the host CUDA driver version (detected via nvidia-smi
+# when hwaccel_enabled and an NVIDIA GPU is present): cuda-13.1.0 for CUDA 13.1+,
+# cuda-12.9.0 for 12.x/13.0.x, cuda-11.8.0 for 11.x, else CPU fallback. Set
+# explicitly (e.g. "cuda-12.9.0") to override auto-detection, e.g. for an RTX
+# 10-series GPU or a driver whose CUDA version the auto-match would misjudge.
+hms_storyteller_cuda_variant: ""
 
 # ------------------------------------------------------------------------------
 # Photo stack (matches enable-block order above)
@@ -114,6 +123,13 @@ hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 # default; enable only when you want the torrent client on the physical LAN).
 # ==============================================================================
 hms_qbittorrent_use_macvlan: true
+
+# When macvlan is enabled, qBittorrent gets a real LAN IP — its WebUI would
+# otherwise be reachable in clear-text HTTP on the LAN, bypassing the Traefik
+# edge (allowlist/CrowdSec/TLS). To keep the WebUI Traefik-only, bind it to a
+# static ingress_net address (below) via the rendered qBittorrent.conf
+# (WebUI\Address). Must be an unused address inside docker_network_ingress_subnet.
+hms_qbittorrent_ingress_ip: "172.20.0.250"
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).

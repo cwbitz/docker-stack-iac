@@ -10,17 +10,6 @@
 # gitlab-secrets.json survives container recreation; the backup staging script
 # (roles/backup) tars it together with the native gitlab-backup output.
 
-- name: "[GitLab] Provision per-host secrets in the encrypted vault"
-  tags: [gitlab]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
-  vars:
-    infra_host_secrets_component: "gitlab"
-    infra_host_secrets_vault_file: "vault_gitlab.yml"
-    infra_host_secrets_list:
-      - var: "vault_gitlab_root_password"
-        type: "base64"
-        length: 24
-
 - name: "[GitLab] Deploy GitLab CE stack"
   tags: [gitlab]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"

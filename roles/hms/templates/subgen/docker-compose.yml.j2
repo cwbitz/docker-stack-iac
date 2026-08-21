@@ -1,6 +1,6 @@
 services:
   subgen:
-    image: mccloud/subgen:{{ hms_subgen_version }}
+    image: mccloud/subgen:{{ 'amd' if (hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'amd') else hms_subgen_version }}
     container_name: subgen
     restart: unless-stopped
     security_opt:
@@ -9,7 +9,7 @@ services:
       TZ: "{{ sys_timezone }}"
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TRANSCRIBE_DEVICE: cpu
+      TRANSCRIBE_DEVICE: {{ 'cuda' if (hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel in ['nvidia', 'amd']) else 'cpu' }}
       WHISPER_MODEL: medium
       CONCURRENT_TRANSCRIPTIONS: "1"
       TRANSCRIBE_FOLDERS: /media/nsfw
@@ -18,6 +18,21 @@ services:
     volumes:
       - subgen_data:/subgen/models
       - "{{ media_storage_root }}/nsfw:/media/nsfw"
+{% if hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'nvidia' %}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+{% elif hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'amd' %}
+    group_add:
+      - "{{ hms_subgen_video_gid }}"
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/kfd:/dev/kfd
+{% endif %}
     networks:
       - hms_net
 

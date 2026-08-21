@@ -9,11 +9,11 @@ services:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TZ: "{{ sys_timezone }}"
+      RADARR__AUTH__APIKEY: "{{ vault_radarr_4k_api_key }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.radarr-4k.rule=Host(`radarr-4k.{{ domain_name }}`)"
       - "traefik.http.routers.radarr-4k.entrypoints=websecure"
-      - "traefik.http.routers.radarr-4k.tls.certresolver=cloudflare"
       - "traefik.http.routers.radarr-4k.middlewares=chain-private@file"
       - "traefik.http.services.radarr-4k.loadbalancer.server.port={{ hms_4k_instances['radarr'].container_port }}"
     volumes:
