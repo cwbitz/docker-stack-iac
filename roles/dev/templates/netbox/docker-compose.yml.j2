@@ -11,9 +11,9 @@ services:
       - "traefik.http.routers.netbox.rule=Host(`netbox.{{ domain_name }}`)"
       - "traefik.http.routers.netbox.entrypoints=websecure"
       - "traefik.http.routers.netbox.middlewares=chain-private@file"
-      - "traefik.http.services.netbox.loadbalancer.server.port=8001"
+      - "traefik.http.services.netbox.loadbalancer.server.port=8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/login/"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/login/"]
       start_period: 60s
       interval: 30s
       retries: 5

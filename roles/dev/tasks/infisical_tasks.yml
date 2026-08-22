@@ -39,4 +39,6 @@
       - src: "infisical/redis.conf.j2"
         dest: "redis.conf"
         mode: "0600"
+        owner: "999"
+        group: "999"
 

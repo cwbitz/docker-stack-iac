@@ -14,6 +14,6 @@ dev_infisical_enabled: false
 # AGENTS.md; defaults here match that baseline (validated stable set).
 dev_netbox_version: "v4.6.8-5.0.2"
 dev_gitlab_version: "19.2.2-ce.0"
-dev_infisical_version: "0.162.20"
+dev_infisical_version: "v0.162.20"
 dev_infisical_redis_version: "7-alpine"
 
