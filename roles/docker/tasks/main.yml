@@ -50,7 +50,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: restart docker
+  notify: Restart docker
   tags: [config]
 
 - name: "[Docker] Ensure user is added to the docker group"
@@ -75,26 +75,25 @@
     ipam_config:
       - subnet: "{{ item.subnet }}"
   loop:
-    - name: "{{ docker_network_ingress_name }}"
-      subnet: "{{ docker_network_ingress_subnet }}"
-    - name: "{{ docker_network_backend_name }}"
-      subnet: "{{ docker_network_backend_subnet }}"
+    - name: "ingress_net"
+      subnet: "172.20.0.0/16"
+    - name: "backend_net"
+      subnet: "172.21.0.0/16"
       internal: true
-    - name: "{{ docker_network_egress_name }}"
-      subnet: "{{ docker_network_egress_subnet }}"
-    - name: "{{ docker_network_hms_name }}"
-      subnet: "{{ docker_network_hms_subnet }}"
+    - name: "hms_net"
+      subnet: "172.22.0.0/16"
+    - name: "egress_net"
+      subnet: "172.23.0.0/16"
   tags: [network]
 
 - name: "[Docker] Ensure physical LAN macvlan network exists"
   community.docker.docker_network:
-    name: "{{ docker_network_macvlan_name }}"
+    name: "macvlan_net"
     driver: macvlan
     driver_options:
       parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
     ipam_config:
-      - subnet: "{{ docker_network_macvlan_subnet }}"
-        gateway: "{{ docker_network_macvlan_gateway }}"
-  when: docker_network_macvlan_subnet is defined
+      - subnet: "{{ vault_macvlan_subnet }}"
+        gateway: "{{ vault_macvlan_gateway }}"
+  when: vault_macvlan_subnet is defined and vault_macvlan_subnet | length > 0
   tags: [network]
-

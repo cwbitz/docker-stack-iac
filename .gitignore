@@ -14,9 +14,9 @@
 
 # Ignore ALL Ansible Vault credential/secret files recursively.
 # This covers:
-#   - inventory/group_vars/all/vault.yml      (global real secrets + topology)
-#   - inventory/host_vars/*/vault_arcane.yml  (per-host generated secrets)
-# The committed schema reference is inventory/group_vars/all/vault.yml.example.
+#   - inventory/host_vars/<alias>/vault.yml     (per-host real secrets + topology)
+#   - inventory/host_vars/<alias>/vault_*.yml   (per-host generated secrets)
+# The committed schema reference is inventory/host_vars/vault.yml.example.
 # NEVER commit a vault*.yml file (even encrypted) to eliminate brute-force risk.
 # Note: scoped to vault.yml + vault_*.yml (NOT vault*.yml) so application task
 # files like roles/productivity/tasks/vaultwarden_tasks.yml stay trackable.

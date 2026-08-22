@@ -127,8 +127,9 @@ hms_qbittorrent_use_macvlan: true
 # otherwise be reachable in clear-text HTTP on the LAN, bypassing the Traefik
 # edge (allowlist/CrowdSec/TLS). To keep the WebUI Traefik-only, bind it to a
 # static ingress_net address (below) via the rendered qBittorrent.conf
-# (WebUI\Address). Must be an unused address inside docker_network_ingress_subnet.
-hms_qbittorrent_ingress_ip: "172.20.0.250"
+# (WebUI\Address). Must be an unused address inside the ingress_net subnet
+# (172.20.0.0/16).
+hms_qbittorrent_ingress_ip: "172.20.0.96"
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).

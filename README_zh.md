@@ -24,7 +24,7 @@
 
 ## 1. 运行所需变量清单（Checklist）
 
-所有变量位于 `inventory/group_vars/all/vault.yml`（加密；结构与说明见 `vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。
+所有变量位于 `inventory/host_vars/<alias>/vault.yml`（加密；结构与说明见 `inventory/host_vars/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<alias>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/managed_nodes/ssh.yml`（无需用户维护）。
 
 ### 核心（必填）
 
@@ -59,9 +59,14 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 ### 每主机（`inventory/host_vars/<alias>/main.yml`）
 
-- `data_path` / `media_storage_root` / `downloads_storage_root` —— 数据根目录（按节点覆盖）。
+用户维护的唯一 per-host 文件。同时包含每节点设置与共享值（每节点重复，不再有 `group_vars/all/main.yml`）：
+
+- `sys_timezone` / `sys_user` / `sys_puid` / `sys_pgid` —— 系统身份。
+- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
 - `enable_security` / `enable_ssh_key_only` —— 安全加固开关，每主机用户管理。
 - `ssh_key_name`（或 `ssh_key_file` / `ssh_password`）—— SSH 凭据解析。
+- `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` —— 运行时 vault 别名。
+- `<role>_<component>_enabled` —— 可选组件开关（默认关闭）。
 
 ### 控制节点前置条件
 
@@ -109,8 +114,8 @@ echo -n '你的-vault-密码' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/va
 ### 第二步：配置加密 vault
 
 ```bash
-cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
-ansible-vault edit inventory/group_vars/all/vault.yml
+cp inventory/host_vars/vault.yml.example inventory/host_vars/<alias>/vault.yml
+ansible-vault edit inventory/host_vars/<alias>/vault.yml
 ```
 
 按清单填写核心变量。登录密码变量可留空——部署时会自动生成并打印。
@@ -145,6 +150,7 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 | **Vaultwarden** | 用打印的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
 | **qBittorrent** | 用打印的 WebUI 密码登录，并在 web UI 修改。 |
 | **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
+| **Arcane** | 默认 `arcane`/`arcane-admin`，首次登录强制改密。 |
 | **Authentik** | `akadmin` 密码经 bootstrap token 引导的初始化流程设置。 |
 | **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
 | **n8n** | 经 web UI 注册创建首个 owner 账号。 |

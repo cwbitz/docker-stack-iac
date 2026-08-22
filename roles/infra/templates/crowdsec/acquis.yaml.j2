@@ -11,7 +11,10 @@ labels:
 ---
 # Container logs (incl. Traefik) via the Docker Engine API through socket_proxy.
 # DOCKER_HOST=tcp://socket_proxy:2375 is set on the crowdsec container.
+# container_name_regexp matches every container by name (v1.7 docker datasource).
 source: docker
+container_name_regexp:
+  - ".*"
 labels:
   type: docker
 

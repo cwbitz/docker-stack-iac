@@ -21,6 +21,8 @@
   connection: local
   gather_facts: false
   run_once: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   tasks:
     - name: Detect the local machine IP addresses
       ansible.builtin.command: hostname -I
@@ -124,14 +126,19 @@
 - name: Apply core system baseline configuration
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: system
       tags: [system]
@@ -140,14 +147,19 @@
 - name: Install Docker Engine and setup global bridge networks
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: docker
       tags: [docker]
@@ -158,14 +170,19 @@
 - name: Deploy shared database layer
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: db
       tags: [db]
@@ -174,14 +191,19 @@
 - name: Deploy container infrastructure stacks
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: infra
       tags: [infra]
@@ -190,14 +212,19 @@
 - name: Deploy productivity stacks
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: productivity
       tags: [productivity]
@@ -206,14 +233,19 @@
 - name: Deploy developer tooling stacks
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: dev
       tags: [dev]
@@ -222,14 +254,19 @@
 - name: Deploy HMS media stacks
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: hms
       tags: [hms]
@@ -238,14 +275,19 @@
 - name: Deploy host-level backups
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
   pre_tasks:
     - name: "Gate: skip local_host when SSH-managed hosts are present"
       ansible.builtin.meta: end_host
       when: >-
         (inventory_hostname in (groups['local_host'] | default([])))
         and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts | difference(groups['local_host'] | default([])) | length) > 0
+        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
+      tags: [always]
+
+    - name: "Gate: gather facts on surviving hosts"
+      ansible.builtin.setup:
+      tags: [always]
   roles:
     - role: backup
       tags: [backup]
@@ -339,6 +381,23 @@
       when: >-
         (vault_nextcloud_admin_password | default('') | length == 0)
         and (nextcloud_admin_pw.content is defined)
+
+    - name: Check whether the Arcane stack is deployed here
+      ansible.builtin.stat:
+        path: "{{ default_app_config_root }}/arcane/docker-compose.yml"
+      register: arcane_compose_file
+
+    - name: Print Arcane default administrator credentials
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          ARCANE DEFAULT ADMIN ({{ inventory_hostname }})
+          username: arcane
+          password: arcane-admin
+          login: https://arcane.{{ domain_name }}
+          The UI forces a password change on first login.
+          ============================================================
+      when: arcane_compose_file.stat.exists
 
     - name: Check whether the qBittorrent stack is deployed here
       ansible.builtin.stat:

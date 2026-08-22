@@ -20,4 +20,6 @@
       - src: "valkey/valkey.conf.j2"
         dest: "valkey.conf"
         mode: "0600"
+        owner: "999"
+        group: "999"
 

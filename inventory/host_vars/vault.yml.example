@@ -1,24 +1,24 @@
 ---
 # ==============================================================================
-# Ansible Vault Variables Template (inventory/group_vars/all/vault.yml.example)
+# Ansible Vault Variables Template (inventory/host_vars/vault.yml.example)
 # ==============================================================================
 # Usage Instructions
 # ------------------
-# 1. Create the real vault file:
-#      cp vault.yml.example vault.yml
+# 1. Create the real vault file for each host (the encrypted per-host vault):
+#      cp vault.yml.example host_vars/<alias>/vault.yml
 # 2. Replace every "<CHANGE_ME_...>" placeholder with your actual values.
 #    Real hostnames / internal IPs / passwords / tokens exist ONLY in the local
 #    vault.yml. All values in this example are redacted placeholders — it is
 #    provided for structure and schema reference only.
 # 3. Encrypt the vault file (vault.yml remains gitignored; NEVER commit the
 #    plaintext):
-#      ansible-vault encrypt inventory/group_vars/all/vault.yml
+#      ansible-vault encrypt inventory/host_vars/<alias>/vault.yml
 # 4. To edit later, decrypt, modify, then re-encrypt:
-#      ansible-vault edit inventory/group_vars/all/vault.yml
+#      ansible-vault edit inventory/host_vars/<alias>/vault.yml
 #    (edit handles decryption and re-encryption automatically)
 #
 # vault.yml is the SINGLE SOURCE OF TRUTH: real IPs/hostnames in
-# inventory/hosts.yml and group_vars/all/main.yml are referenced via
+# inventory/hosts.yml and host_vars/<alias>/main.yml are referenced via
 # {{ vault_* }}. Any new real value must be added to vault.yml first and
 # registered here as a placeholder (keep the framework in sync).
 #

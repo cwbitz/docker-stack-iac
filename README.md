@@ -24,7 +24,7 @@ One control node, many hosts, zero repeated setup
 
 ## 1. Variables Checklist (required to run)
 
-Everything below lives in `inventory/group_vars/all/vault.yml` (encrypted; schema in `vault.yml.example`). Real hostnames/IPs are referenced only via `{{ vault_* }}`.
+Everything below lives in `inventory/host_vars/<alias>/vault.yml` (encrypted; schema in `inventory/host_vars/vault.yml.example`). Real hostnames/IPs are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<alias>/main.yml` (single per-host file); there is no `group_vars/all` — internal SSH key resolution lives in `group_vars/managed_nodes/ssh.yml` (not user-maintained).
 
 ### Core (must fill)
 
@@ -59,9 +59,14 @@ Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-set
 
 ### Per-host (`inventory/host_vars/<alias>/main.yml`)
 
-- `data_path` / `media_storage_root` / `downloads_storage_root` — data roots (override per node).
+The single per-host file the user maintains. It holds both per-node settings and the shared values (repeated per node — there is no `group_vars/all/main.yml` anymore):
+
+- `sys_timezone` / `sys_user` / `sys_puid` / `sys_pgid` — system identity.
+- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
 - `enable_security` / `enable_ssh_key_only` — hardening posture, user-managed per host.
 - `ssh_key_name` (or `ssh_key_file` / `ssh_password`) — SSH credential resolution.
+- `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` — runtime aliases over the vault.
+- `<role>_<component>_enabled` — optional component switches (default off).
 
 ### Control-node prerequisites
 
@@ -109,8 +114,8 @@ Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostnam
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
-ansible-vault edit inventory/group_vars/all/vault.yml
+cp inventory/host_vars/vault.yml.example inventory/host_vars/<alias>/vault.yml
+ansible-vault edit inventory/host_vars/<alias>/vault.yml
 ```
 
 Fill the core variables from the checklist. Login-password variables may be left empty — the deploy auto-generates and prints them.
@@ -145,6 +150,7 @@ After the run, **Phase 9 prints any auto-generated credentials** in a copyable f
 | **Vaultwarden** | Use the printed admin password at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
 | **qBittorrent** | Log in with the printed WebUI password; change it in the web UI. |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
+| **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
 | **Authentik** | `akadmin` password is set via the initial-setup flow driven by the bootstrap token. |
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
 | **n8n** | Create the first owner account via the web UI signup. |

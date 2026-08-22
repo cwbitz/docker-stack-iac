@@ -40,8 +40,8 @@
   ansible.builtin.template:
     src: "{{ item.src }}"
     dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.dest }}"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ item.get('owner', sys_user) }}"
+    group: "{{ item.get('group', sys_user) }}"
     mode: "{{ item.mode }}"
   when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
   loop: "{{ infra_stack_files | default([]) }}"
@@ -60,4 +60,3 @@
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: present
-

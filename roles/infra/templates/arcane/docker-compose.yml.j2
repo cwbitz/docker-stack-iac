@@ -13,8 +13,8 @@ services:
       - APP_URL=https://arcane.{{ domain_name }}
       - PUID={{ sys_puid }}
       - PGID={{ sys_pgid }}
-      - ENCRYPTION_KEY={{ arcane_encryption_key }}
-      - JWT_SECRET={{ arcane_jwt_secret }}
+      - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
+      - JWT_SECRET={{ vault_arcane_jwt_secret }}
       - TZ={{ sys_timezone }}
     networks:
       - ingress_net
