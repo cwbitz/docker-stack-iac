@@ -18,3 +18,8 @@ prometheus_monitoring['enable'] = false
 gitlab_rails['prometheus_monitoring_enable'] = false
 registry['enable'] = false
 
+# TLS is terminated by the edge Traefik (Cloudflare DNS-01); disable GitLab's
+# built-in Let's Encrypt client (it would try HTTP-01 against an external_url
+# whose A record does not point at this box).
+letsencrypt['enable'] = false
+
