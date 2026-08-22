@@ -13,7 +13,8 @@ services:
       - "traefik.http.routers.sub_store.middlewares=chain-private@file"
       - "traefik.http.services.sub_store.loadbalancer.server.port=3001"
     environment:
-      SUB_STORE_BACKEND_API_PORT: "3001"
+      SUB_STORE_BACKEND_API_PORT: "3000"
+      SUB_STORE_FRONTEND_PORT: "3001"
     volumes:
       - substore_data:/opt/sub-store
     networks:

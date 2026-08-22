@@ -24,13 +24,13 @@
         type: "hex"
         length: 32
 
-- name: "[Nextcloud] Ensure data directory exists (www-data owns it)"
+- name: "[Nextcloud] Ensure data directory exists"
   tags: [nextcloud]
   ansible.builtin.file:
     path: "{{ data_path }}/nextcloud"
     state: directory
-    owner: "33"
-    group: "33"
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
     mode: "0750"
 
 - name: "[Nextcloud] Provide the initial admin password"
@@ -54,6 +54,9 @@
       - src: "nextcloud/.env.j2"
         dest: ".env"
         mode: "0600"
+      - src: "nextcloud/entrypoint-wrapper.sh.j2"
+        dest: "entrypoint-wrapper.sh"
+        mode: "0700"
 
 # First boot runs occ maintenance:install (admin creds from .env), which can
 # take a minute; retry until the container answers an occ config call.
@@ -61,7 +64,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -83,7 +86,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -102,7 +105,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -120,7 +123,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -137,7 +140,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -157,7 +160,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -177,7 +180,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -196,7 +199,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: www-data
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv:
       - "php"
       - "occ"

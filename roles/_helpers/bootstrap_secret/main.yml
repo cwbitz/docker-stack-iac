@@ -14,17 +14,20 @@
 # ==============================================================================
 
 - name: "[BootstrapSecret] Use the user-provided secret"
+  tags: [always]
   ansible.builtin.set_fact:
     bootstrap_secret: "{{ bootstrap_secret_user }}"
   when: bootstrap_secret_user | default('') | length > 0
 
 - name: "[BootstrapSecret] Check the persisted secret file"
+  tags: [always]
   ansible.builtin.stat:
     path: "{{ bootstrap_secret_path }}"
   register: bootstrap_secret_file
   when: bootstrap_secret_user | default('') | length == 0
 
 - name: "[BootstrapSecret] Read the persisted secret"
+  tags: [always]
   ansible.builtin.slurp:
     src: "{{ bootstrap_secret_path }}"
   register: bootstrap_secret_read
@@ -33,6 +36,7 @@
     and bootstrap_secret_file.stat.exists
 
 - name: "[BootstrapSecret] Set fact from the persisted secret"
+  tags: [always]
   ansible.builtin.set_fact:
     bootstrap_secret: "{{ bootstrap_secret_read.content | b64decode | trim }}"
   when: >-
@@ -40,6 +44,7 @@
     and bootstrap_secret_file.stat.exists
 
 - name: "[BootstrapSecret] Generate a random secret"
+  tags: [always]
   ansible.builtin.command: openssl rand -hex 16
   register: bootstrap_secret_gen
   changed_when: false
@@ -48,6 +53,7 @@
     and not bootstrap_secret_file.stat.exists
 
 - name: "[BootstrapSecret] Persist the generated secret (0600)"
+  tags: [always]
   ansible.builtin.copy:
     content: "{{ bootstrap_secret_gen.stdout }}\n"
     dest: "{{ bootstrap_secret_path }}"
@@ -59,6 +65,7 @@
     and not bootstrap_secret_file.stat.exists
 
 - name: "[BootstrapSecret] Set fact from the generated secret"
+  tags: [always]
   ansible.builtin.set_fact:
     bootstrap_secret: "{{ bootstrap_secret_gen.stdout }}"
   when: >-

@@ -55,10 +55,11 @@ infra_lgtm_pyroscope_version: "2.2.1"
 infra_lgtm_alloy_version: "v1.18.1"
 infra_lgtm_node_exporter_version: "v1.12.1"
 
-# LGTM retention windows (sane defaults, adjustable per inventory)
+# LGTM retention windows (sane defaults, adjustable per inventory).
+# Note: Tempo 3.x removed the compactor block; its retention uses the built-in
+# default (block_retention 336h).
 infra_lgtm_retention_prometheus: "30d"
 infra_lgtm_retention_loki: "720h"
-infra_lgtm_retention_tempo: "336h"
 infra_lgtm_retention_pyroscope: "720h"
 
 # Management panels (pinned to the Image version baseline)
