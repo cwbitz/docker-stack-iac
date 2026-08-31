@@ -68,7 +68,7 @@
       ansible.builtin.command: >-
         ansible-vault encrypt
         --encrypt-vault-id default
-        --vault-password-file {{ lookup('ansible.builtin.env', 'HOME') }}/.ansible/vault_pass
+        --vault-password-file {{ lookup('ansible.builtin.env', 'HOME') }}/.config/projects/ansible-docker-stack-deployer/vault_pass
         --output {{ playbook_dir }}/inventory/host_vars/{{ target_host }}/{{ infra_host_secrets_vault_file }}
         /tmp/{{ infra_host_secrets_vault_file | replace('.yml', '') }}_{{ target_host }}.yml
       changed_when: true

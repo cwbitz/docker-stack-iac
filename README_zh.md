@@ -71,7 +71,7 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 ### 控制节点前置条件
 
 - Ansible core 2.19+（Python 3），并执行 `ansible-galaxy install -r requirements.yml`。
-- `openssl`；vault 密码文件 `~/.ansible/vault_pass`（vault 加密时必需）。
+- `openssl`；vault 密码文件 `~/.config/projects/ansible-docker-stack-deployer/vault_pass`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
 - 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`；前缀与名称也可以用 `.` 或 `-` 连接）。
 - 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
 
@@ -105,8 +105,8 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 ### 第一步：准备控制节点
 
 ```bash
-ansible-galaxy install -r requirements.yml
-echo -n '你的-vault-密码' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/vault_pass
+make ans-deps
+make ans-vault-init   # 若缺失则生成 ~/.config/projects/ansible-docker-stack-deployer/vault_pass
 ```
 
 为每台托管主机在 `~/.ssh/id_ed25519_<真实主机名>` 安装一个 SSH 私钥（前缀与名称也可以用 `.` 或 `-` 连接）。
@@ -114,29 +114,51 @@ echo -n '你的-vault-密码' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/va
 ### 第二步：配置加密 vault
 
 ```bash
-cp inventory/host_vars/vault.yml.example inventory/host_vars/<alias>/vault.yml
-ansible-vault edit inventory/host_vars/<alias>/vault.yml
+make ans-vault-new HOST=<alias>   # 从示例创建该主机的加密 vault
+make ans-vault-edit HOST=<alias>  # 填写变量（vi）
 ```
 
-按清单填写核心变量。登录密码变量可留空——部署时会自动生成并打印。
+按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<alias>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。
 
 ### 第三步：部署
 
 ```bash
 # 完整基线（阶段 1–8）+ Phase 9 凭据汇总
-ansible-playbook site.yml
+make ans-site
 
 # 单机：直接在目标机上运行 playbook
 ansible-playbook site.yml --limit local_host
 
 # 聚焦运行单一组件（如仅部署 vaultwarden）
+make ans-tags TAGS=vaultwarden
 ansible-playbook site.yml --tags vaultwarden --limit <部署机>
 
 # 触碰线上主机前先演练
+make ans-check TAGS=<tag>
 ansible-playbook site.yml --tags <tag> --check --diff
 ```
 
 preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切换为本地连接，并在可能误部署控制节点自身或重复命中同一节点时暂停确认。
+
+### Makefile 目标
+
+`make` 封装了常用工作流，且所有部署/lint 目标都依赖 `ans-vault-init`，确保 vault 密码始终就位。完整列表见 `make help`：
+
+| 目标 | 用途 |
+|---|---|
+| `ans-vault-init` / `new` / `edit` / `view` / `rekey` | 生成/迁移 vault 密码、创建/编辑/查看每主机 vault、轮换密码 |
+| `ans-deps` | 从 `requirements.yml` 安装集合 |
+| `ans-lint` | `--syntax-check site.yml` + `ansible-lint` |
+| `ans-check` | 演练 `--check --diff`（可选 `TAGS=...`） |
+| `ans-site` | 完整基线部署（阶段 1–9） |
+| `ans-tags` | 聚焦部署：`make ans-tags TAGS=traefik,postgres` |
+| `ans-system` … `ans-backup` | 按阶段部署（`--tags <phase>`） |
+| `ans-creds` | 重新打印 Phase 9 自动生成的引导凭据 |
+| `ans-flush` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
+| `ans-vars` | 打印已解析的每主机变量（`HOST=<alias>`，含解密后的 vault 值） |
+| `ans-tags-list` | 列出 `roles` + `site.yml` 中所有组件 tag |
+| `ans-ping` | 连通性检查 `managed_nodes` |
+| `clean` | 删除 `.ansible_cache/` 与 `*.retry` |
 
 ### 第四步：执行结束后的配置（打印/待办）
 

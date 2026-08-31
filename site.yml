@@ -295,9 +295,11 @@
 # Phase 9: Print auto-generated bootstrap credentials
 # One-time auto-generated credentials (when the matching vault var was left
 # empty) are printed here in a copyable format, instead of hunting through logs.
+# Tagged [creds] so it can be re-run standalone via `make ans-creds`.
 - name: Print auto-generated bootstrap credentials
   hosts: all
   gather_facts: false
+  tags: [creds]
   tasks:
     - name: Slurp the GitLab auto-generated root password
       ansible.builtin.slurp:

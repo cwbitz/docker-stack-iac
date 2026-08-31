@@ -71,7 +71,7 @@ The single per-host file the user maintains. It holds both per-node settings and
 ### Control-node prerequisites
 
 - Ansible core 2.19+ with Python 3, plus `ansible-galaxy install -r requirements.yml`.
-- `openssl`; the vault password file `~/.ansible/vault_pass` (required when the vault is encrypted).
+- `openssl`; the vault password file `~/.config/projects/ansible-docker-stack-deployer/vault_pass`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
 - One SSH private key per host (`~/.ssh/id_ed25519_<hostname>`; the prefix and name may also be joined by `.` or `-`).
 - `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN`).
 
@@ -105,8 +105,8 @@ Shared credentials (`vault_db.yml`) are provisioned automatically per host; per-
 ### Step 1 — Prepare the control node
 
 ```bash
-ansible-galaxy install -r requirements.yml
-echo -n 'your-vault-password' > ~/.ansible/vault_pass && chmod 600 ~/.ansible/vault_pass
+make ans-deps
+make ans-vault-init   # generates ~/.config/projects/ansible-docker-stack-deployer/vault_pass if missing
 ```
 
 Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostname>` (the key-type prefix and the name may also be joined by `.` or `-`).
@@ -114,29 +114,51 @@ Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostnam
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-cp inventory/host_vars/vault.yml.example inventory/host_vars/<alias>/vault.yml
-ansible-vault edit inventory/host_vars/<alias>/vault.yml
+make ans-vault-new HOST=<alias>   # creates the encrypted per-host vault from the example
+make ans-vault-edit HOST=<alias>  # fill the variables (vi)
 ```
 
-Fill the core variables from the checklist. Login-password variables may be left empty — the deploy auto-generates and prints them.
+Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<alias>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
 
 ### Step 3 — Deploy
 
 ```bash
 # Full baseline (phases 1–8) + Phase 9 credential summary
-ansible-playbook site.yml
+make ans-site
 
 # Single-box: run the playbook ON the target host itself
 ansible-playbook site.yml --limit local_host
 
 # Focused run on one component (e.g. deploy only vaultwarden)
+make ans-tags TAGS=vaultwarden
 ansible-playbook site.yml --tags vaultwarden --limit <deploy-host>
 
 # Dry-run before touching a live host
+make ans-check TAGS=<tag>
 ansible-playbook site.yml --tags <tag> --check --diff
 ```
 
 The preflight play (Phase 0) detects the machine's LAN IP, switches the matched managed host to the local connection, and pauses when it would deploy the control node itself or target the same node twice.
+
+### Makefile targets
+
+`make` wraps the common workflows so the vault password is always in place first (every deploy/lint target depends on `ans-vault-init`). Run `make help` for the full list:
+
+| Target | Purpose |
+|---|---|
+| `ans-vault-init` / `new` / `edit` / `view` / `rekey` | Generate/migrate the vault password, create/edit/view per-host vaults, rotate the password |
+| `ans-deps` | Install collections from `requirements.yml` |
+| `ans-lint` | `--syntax-check site.yml` + `ansible-lint` |
+| `ans-check` | Dry-run `--check --diff` (optional `TAGS=...`) |
+| `ans-site` | Full baseline deploy (phases 1–9) |
+| `ans-tags` | Focused deploy: `make ans-tags TAGS=traefik,postgres` |
+| `ans-system` … `ans-backup` | Per-phase deploys (`--tags <phase>`) |
+| `ans-creds` | Re-print Phase 9 auto-generated bootstrap credentials |
+| `ans-flush` | Bypass the 24h fact cache (optional `TAGS=...`) |
+| `ans-vars` | Print resolved per-host vars (`HOST=<alias>`, includes decrypted vault values) |
+| `ans-tags-list` | List all component tags from `roles` + `site.yml` |
+| `ans-ping` | Connectivity check of `managed_nodes` |
+| `clean` | Remove `.ansible_cache/` and `*.retry` |
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
