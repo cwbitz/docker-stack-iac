@@ -43,23 +43,6 @@ services:
       - "traefik.http.routers.prometheus.middlewares=chain-private@file"
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
 
-  node_exporter:
-    image: ghcr.io/prometheus/node-exporter:{{ infra_lgtm_node_exporter_version }}
-    container_name: node_exporter
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    command:
-      - "--path.procfs=/host/proc"
-      - "--path.sysfs=/host/sys"
-      - "--path.rootfs=/host/root"
-    volumes:
-      - /proc:/host/proc:ro
-      - /sys:/host/sys:ro
-      - /:/host/root:ro
-    networks:
-      - backend_net
-
   loki:
     image: grafana/loki:{{ infra_lgtm_loki_version }}
     container_name: loki
