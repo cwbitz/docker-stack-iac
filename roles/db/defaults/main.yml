@@ -4,8 +4,10 @@
 # database/broker across infra, productivity and hms roles. Only attach
 # backend_net: it is internal-only (no egress) and reachable by apps on the
 # backend network. Image tags flow through these role-default vars so they stay
-# overridable per inventory; values match the Image version baseline in AGENTS.md.
+# overridable per inventory.
+# renovate: datasource=docker depName=postgres
 db_postgres_version: "18.6"
+# renovate: datasource=docker depName=valkey/valkey
 db_valkey_version: "9.1.1"
 
 # Tuned via the rendered postgresql.conf (mounted read-only and selected with

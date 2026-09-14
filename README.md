@@ -70,7 +70,7 @@ The single per-host file the user maintains. It holds both per-node settings and
 
 ### Control-node prerequisites
 
-- Ansible core 2.19+ with Python 3, plus `ansible-galaxy install -r requirements.yml`.
+- Ansible core 2.19+ with Python 3: `python3 -m pip install -r requirements.txt` (or `make ans-deps-pip`), then `ansible-galaxy install -r requirements.yml` (or `make ans-deps`).
 - `openssl`; the vault password file `~/.config/projects/ansible-docker-stack-deployer/vault_pass`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
 - One SSH private key per host (`~/.ssh/id_ed25519_<hostname>`; the prefix and name may also be joined by `.` or `-`).
 - `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN`).
@@ -178,6 +178,14 @@ After the run, **Phase 9 prints any auto-generated credentials** in a copyable f
 | **n8n** | Create the first owner account via the web UI signup. |
 
 After topology or variable changes, refresh facts with `ansible-playbook ... --flush-cache` (24h fact cache in `.ansible_cache/`).
+
+---
+
+## Versioning & dependency updates
+
+- Container image tags are pinned in role-default `*_version` vars and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
+- `ansible-core` (`requirements.txt`) and the Galaxy collections (`requirements.yml`) are tracked the same way.
+- Releases are cut by release-please from Conventional Commits on `main`; tags are `vX.Y.Z`.
 
 ---
 

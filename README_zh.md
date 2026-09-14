@@ -70,7 +70,7 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 ### 控制节点前置条件
 
-- Ansible core 2.19+（Python 3），并执行 `ansible-galaxy install -r requirements.yml`。
+- Ansible core 2.19+（Python 3）：`python3 -m pip install -r requirements.txt`（或 `make ans-deps-pip`），再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
 - `openssl`；vault 密码文件 `~/.config/projects/ansible-docker-stack-deployer/vault_pass`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
 - 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`；前缀与名称也可以用 `.` 或 `-` 连接）。
 - 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
@@ -178,6 +178,14 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 | **n8n** | 经 web UI 注册创建首个 owner 账号。 |
 
 拓扑或变量变更后，用 `ansible-playbook ... --flush-cache` 刷新事实缓存（24 小时 jsonfile 缓存于 `.ansible_cache/`）。
+
+---
+
+## 版本与依赖更新
+
+- 容器镜像 tag 固定在角色默认的 `*_version` 变量中，由 Renovate（Mend GitHub App，`renovate.json`）保持更新；每个变量上方有 `# renovate:` 注解。无状态/patch 更新自动合并，有状态/涉及迁移的组件需人工审核。
+- `ansible-core`（`requirements.txt`）与 Galaxy collections（`requirements.yml`）同样纳入跟踪。
+- 版本由 release-please 依据 `main` 上的 Conventional Commits 自动发布，tag 形如 `vX.Y.Z`。
 
 ---
 

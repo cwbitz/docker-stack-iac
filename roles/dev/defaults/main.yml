@@ -10,10 +10,14 @@ dev_infisical_enabled: false
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
-# The authoritative tag set is the project-wide Image version baseline table in
-# AGENTS.md; defaults here match that baseline (validated stable set).
+# Renovate tracks each tag via the # renovate: annotation above the var (see
+# renovate.json and the Image version baseline table in AGENTS.md).
+# renovate: datasource=docker depName=ghcr.io/netbox-community/netbox versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\.\d+\.\d+$
 dev_netbox_version: "v4.6.8-5.0.2"
+# renovate: datasource=docker depName=gitlab/gitlab-ce
 dev_gitlab_version: "19.2.2-ce.0"
+# renovate: datasource=docker depName=infisical/infisical
 dev_infisical_version: "v0.162.20"
+# renovate: datasource=docker depName=redis
 dev_infisical_redis_version: "7-alpine"
 

@@ -1,0 +1,5 @@
+# Control-node Python dependencies. Pin ansible-core so Renovate (pip_requirements
+# manager) tracks it; install with `python3 -m pip install -r requirements.txt`
+# (preferably inside a virtualenv). The Debian control node prerequisites are
+# listed in AGENTS.md.
+ansible-core==2.19.11

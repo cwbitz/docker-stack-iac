@@ -11,7 +11,7 @@ mkdir -p "$STAGING"
 # Tar each configured named volume (skip ones not yet created)
 {% for vol in backup_named_volumes %}
 if docker volume inspect {{ vol }} >/dev/null 2>&1; then
-    docker run --rm -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine \
+    docker run --rm -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine:{{ backup_alpine_version }} \
         tar czf "/out/{{ vol }}.tar.gz" -C /v .
 fi
 {% endfor %}
@@ -20,7 +20,7 @@ fi
 # /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind
 if docker container inspect gitlab >/dev/null 2>&1; then
     docker exec gitlab gitlab-backup create
-    docker run --rm -v gitlab_data:/v:ro -v "$STAGING:/out" alpine \
+    docker run --rm -v gitlab_data:/v:ro -v "$STAGING:/out" alpine:{{ backup_alpine_version }} \
         tar czf /out/gitlab-backups.tar.gz -C /v backups
     if [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
         tar czf "$STAGING/gitlab-etc.tar.gz" -C "{{ default_app_config_root }}/gitlab/etc" .

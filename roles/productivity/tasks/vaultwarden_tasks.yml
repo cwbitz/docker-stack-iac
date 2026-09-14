@@ -21,7 +21,7 @@
   tags: [vaultwarden]
   ansible.builtin.shell: |
     set -euo pipefail
-    printf '%s' "$VW_ADMIN_PASS" | docker run --rm -i debian:bookworm-slim sh -c '
+    printf '%s' "$VW_ADMIN_PASS" | docker run --rm -i debian:{{ productivity_vaultwarden_bootstrap_version }} sh -c '
       apt-get update -qq >/dev/null 2>&1 &&
       apt-get install -y -qq argon2 >/dev/null 2>&1 &&
       PASS=$(cat) &&

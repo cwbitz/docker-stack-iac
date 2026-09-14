@@ -1,0 +1,97 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits"
+  ],
+  "labels": ["dependencies"],
+  "osvVulnerabilityAlerts": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Image tags flow through role-default *_version vars (see the # renovate: annotation above each var)",
+      "managerFilePatterns": [
+        "/^roles\\/[^/]+\\/defaults\\/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+\\w+_version:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}docker{{/if}}"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Stateful / migration-heavy components: never automerge, always manual review",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "postgres",
+        "valkey/valkey",
+        "ghcr.io/goauthentik/server",
+        "ghcr.io/netbox-community/netbox",
+        "gitlab/gitlab-ce",
+        "infisical/infisical",
+        "redis",
+        "nextcloud",
+        "ghcr.io/nextcloud-releases/aio-imaginary",
+        "ghcr.io/nextcloud-releases/notify_push",
+        "ghcr.io/nextcloud-releases/whiteboard",
+        "ghcr.io/immich-app/immich-server",
+        "ghcr.io/immich-app/immich-machine-learning",
+        "ghcr.io/immich-app/postgres",
+        "ghcr.io/dispatcharr/dispatcharr",
+        "registry.gitlab.com/storyteller-platform/storyteller",
+        "crowdsecurity/crowdsec",
+        "traefik",
+        "ghcr.io/borgmatic-collective/borgmatic",
+        "mccloud/subgen"
+      ],
+      "automerge": false,
+      "addLabels": ["review-required"]
+    },
+    {
+      "description": "Applications: automerge patch updates only (minor/major stay manual)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "ghcr.io/linuxserver/radarr",
+        "ghcr.io/linuxserver/sonarr",
+        "ghcr.io/linuxserver/lidarr",
+        "ghcr.io/linuxserver/prowlarr",
+        "ghcr.io/linuxserver/bazarr",
+        "ghcr.io/hotio/whisparr",
+        "ghcr.io/linuxserver/qbittorrent",
+        "ghcr.io/linuxserver/sabnzbd",
+        "ghcr.io/crocodilestick/calibre-web-automated",
+        "ghcr.io/vavallee/bindery",
+        "ghcr.io/advplyr/audiobookshelf",
+        "ghcr.io/seerr-team/seerr",
+        "ghcr.io/jellyfin/jellyfin",
+        "grafana/grafana",
+        "ghcr.io/prometheus/prometheus",
+        "grafana/loki",
+        "grafana/tempo"
+      ],
+      "matchUpdateTypes": ["patch", "digest", "pin"],
+      "automerge": true
+    },
+    {
+      "description": "Stateless / low-risk services: automerge minor and patch updates",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "ghcr.io/recyclarr/recyclarr",
+        "ghcr.io/cleanuparr/cleanuparr",
+        "ghcr.io/flaresolverr/flaresolverr",
+        "glanceapp/glance",
+        "fnsys/dockhand",
+        "ghcr.io/getarcaneapp/manager",
+        "grafana/alloy",
+        "grafana/pyroscope",
+        "ghcr.io/jeffvli/feishin",
+        "ghcr.io/navidrome/navidrome",
+        "xream/sub-store"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "automerge": true
+    }
+  ]
+}

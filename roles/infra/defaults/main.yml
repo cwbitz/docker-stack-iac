@@ -14,8 +14,8 @@ infra_netbird_enabled: false
 
 infra_traefik_log_level: "INFO"
 
-# Docker socket proxy (read-only gateway to the Docker API). Pinned to the
-# Image version baseline: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0.
+# Docker socket proxy (read-only gateway to the Docker API).
+# renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
 infra_socket_proxy_version: "v0.5.0"
 
 infra_traefik_acme_ca_servers:
@@ -28,12 +28,15 @@ infra_traefik_acme_env: "production"
 # they are overridable per inventory/environment without editing templates.
 # The authoritative tag set is the project-wide Image version baseline table in
 # AGENTS.md; defaults here match that baseline (validated stable set).
+# renovate: datasource=docker depName=traefik
 infra_traefik_version: "v3.7.10"
 # CrowdSec bouncer runs as a Traefik plugin (maxlerebourg/crowdsec-bouncer-
 # traefik-plugin), downloaded by Traefik at startup into /plugins-storage.
+# renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
 infra_traefik_crowdsec_plugin_version: "v1.7.1"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
+# renovate: datasource=docker depName=crowdsecurity/crowdsec
 infra_crowdsec_version: "v1.7.8"
 # CrowdSec Prometheus /metrics listener. The container only exposes its attached
 # Docker networks (6060 is not published to the host), so binding 0.0.0.0 inside
@@ -42,18 +45,25 @@ infra_crowdsec_metrics_listen_addr: "0.0.0.0"
 
 # Authentik IdP. Runs without a Redis container — cache, tasks, outposts and
 # WebSocket all use its Postgres, which lives in the shared database layer
-# (roles/db/, postgres:18.6); no bundled database container here.
+# (roles/db/); no bundled database container here.
+# renovate: datasource=docker depName=ghcr.io/goauthentik/server
 infra_authentik_version: "2026.5.6"
 
 # LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +
-# Alloy). Pinned to the Image version baseline. Host OS metrics come from a
-# node-exporter installed directly on the Docker host (systemd service, not a
-# container), scraped by Prometheus at DOCKER_HOST_IP:9100.
+# Alloy). Host OS metrics come from a node-exporter installed directly on the
+# Docker host (systemd service, not a container), scraped by Prometheus at
+# DOCKER_HOST_IP:9100.
+# renovate: datasource=docker depName=grafana/grafana
 infra_lgtm_grafana_version: "13.1.3"
+# renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
 infra_lgtm_prometheus_version: "v3.13.2"
+# renovate: datasource=docker depName=grafana/loki
 infra_lgtm_loki_version: "3.7.6"
+# renovate: datasource=docker depName=grafana/tempo
 infra_lgtm_tempo_version: "3.0.3"
+# renovate: datasource=docker depName=grafana/pyroscope
 infra_lgtm_pyroscope_version: "2.2.1"
+# renovate: datasource=docker depName=grafana/alloy
 infra_lgtm_alloy_version: "v1.18.1"
 
 # LGTM retention windows (sane defaults, adjustable per inventory).
@@ -63,11 +73,15 @@ infra_lgtm_retention_prometheus: "30d"
 infra_lgtm_retention_loki: "720h"
 infra_lgtm_retention_pyroscope: "720h"
 
-# Management panels (pinned to the Image version baseline)
+# Management panels
+# renovate: datasource=docker depName=glanceapp/glance
 infra_glance_version: "v0.8.5"
+# renovate: datasource=docker depName=fnsys/dockhand
 infra_dockhand_version: "v1.0.42"
+# renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
 infra_arcane_version: "v2.8.0"
 
-# Mesh VPN client agent (pinned to the Image version baseline)
+# Mesh VPN client agent
+# renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
 infra_netbird_version: "0.77.0"
 

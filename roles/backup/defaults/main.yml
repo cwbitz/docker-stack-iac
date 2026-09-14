@@ -2,9 +2,15 @@
 ---
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
-# The authoritative tag set is the project-wide Image version baseline table in
-# AGENTS.md; defaults here match that baseline (validated stable set).
+# Renovate tracks each tag via the # renovate: annotation above the var (see
+# renovate.json and the Image version baseline table in AGENTS.md).
+# renovate: datasource=docker depName=ghcr.io/borgmatic-collective/borgmatic
 backup_borgmatic_version: "2.1.7"
+
+# Throwaway alpine container used by the host staging script to tar named docker
+# volumes (stage-backup-volumes.sh.j2). Pinned so Renovate tracks it.
+# renovate: datasource=docker depName=alpine
+backup_alpine_version: "3.24"
 
 # Backup phase enable switch (off by default; set true per host in host_vars).
 # Deploying still requires at least one vault_borgmatic_*_repo to be configured.
