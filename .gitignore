@@ -39,3 +39,6 @@ roles/infra/templates/traefik/dynamic/routers.yml.j2
 # Ansible Galaxy transient files (downloaded collection tarballs)
 galaxy-install-*.tmp
 
+# mise per-machine local overrides (project pin lives in the committed mise.toml)
+mise.local.toml
+

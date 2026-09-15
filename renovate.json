@@ -22,6 +22,12 @@
   ],
   "packageRules": [
     {
+      "description": "Toolchain / CI dependencies (mise, pip, Galaxy, GitHub Actions): manual review, never automerge",
+      "matchManagers": ["mise", "pip_requirements", "ansible-galaxy", "github-actions"],
+      "automerge": false,
+      "addLabels": ["review-required"]
+    },
+    {
       "description": "Stateful / migration-heavy components: never automerge, always manual review",
       "matchDatasources": ["docker"],
       "matchPackageNames": [

@@ -1,0 +1,8 @@
+# Control-node toolchain. mise discovers this file by walking up from the
+# project directory; `mise install` installs the pinned versions and
+# jdx/mise-action uses it in CI. The playbook itself runs with whatever
+# ansible-core is on PATH (any install method), and the site.yml preflight
+# validates the engine against the supported range (see inventory/hosts.yml).
+[tools]
+python = "3.11"
+ansible-core = "2.19.11"

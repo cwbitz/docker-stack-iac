@@ -70,7 +70,7 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 ### 控制节点前置条件
 
-- Ansible core 2.19+（Python 3）：`python3 -m pip install -r requirements.txt`（或 `make ans-deps-pip`），再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
+- Ansible core 处于支持范围（pin 在 `mise.toml`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `mise install`（或 `make ans-deps-mise`）安装 pin 的工具链；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
 - `openssl`；vault 密码文件 `~/.config/projects/ansible-docker-stack-deployer/vault_pass`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
 - 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`；前缀与名称也可以用 `.` 或 `-` 连接）。
 - 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
@@ -148,6 +148,7 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 |---|---|
 | `ans-vault-init` / `new` / `edit` / `view` / `rekey` | 生成/迁移 vault 密码、创建/编辑/查看每主机 vault、轮换密码 |
 | `ans-deps` | 从 `requirements.yml` 安装集合 |
+| `ans-deps-mise` | 按 `mise.toml` 安装 pin 的控制节点工具链（`mise install`） |
 | `ans-lint` | `--syntax-check site.yml` + `ansible-lint` |
 | `ans-check` | 演练 `--check --diff`（可选 `TAGS=...`） |
 | `ans-site` | 完整基线部署（阶段 1–9） |
@@ -184,7 +185,7 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 ## 版本与依赖更新
 
 - 容器镜像 tag 固定在角色默认的 `*_version` 变量中，由 Renovate（Mend GitHub App，`renovate.json`）保持更新；每个变量上方有 `# renovate:` 注解。无状态/patch 更新自动合并，有状态/涉及迁移的组件需人工审核。
-- `ansible-core`（`requirements.txt`）与 Galaxy collections（`requirements.yml`）同样纳入跟踪。
+- `ansible-core`/`python`（`mise.toml`）与 `ansible-lint`（`ci/requirements.txt`）同样纳入跟踪，Galaxy collections（`requirements.yml`）亦然；工具链/CI 更新标记为 `review-required`。
 - 版本由 release-please 依据 `main` 上的 Conventional Commits 自动发布，tag 形如 `vX.Y.Z`。
 
 ---

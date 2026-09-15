@@ -22,7 +22,7 @@ export ANSIBLE_VAULT_PASSWORD_FILE := $(VAULT_PASS)
 
 .PHONY: help \
         ans-vault-init ans-vault-new ans-vault-edit ans-vault-view ans-vault-rekey \
-        ans-deps ans-deps-pip ans-lint ans-check \
+        ans-deps ans-deps-mise ans-lint ans-check \
         ans-site ans-tags ans-system ans-docker ans-db ans-infra \
         ans-productivity ans-dev ans-hms ans-backup \
         ans-creds ans-flush ans-vars ans-tags-list ans-ping \
@@ -83,8 +83,8 @@ ans-vault-view: ans-vault-init ## View decrypted per-host vault (read-only) (HOS
 ans-deps: ## Install collections from requirements.yml
 	ansible-galaxy install -r requirements.yml
 
-ans-deps-pip: ## Install pinned control-node Python deps (ansible-core) from requirements.txt
-	python3 -m pip install -r requirements.txt
+ans-deps-mise: ## Install the pinned control-node toolchain (python, ansible-core) via mise
+	mise install
 
 ans-lint: ans-vault-init ## Syntax-check site.yml + ansible-lint
 	ansible-playbook --syntax-check site.yml

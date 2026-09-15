@@ -4,7 +4,10 @@
 # Description: Orchestrates server baseline initialization and container infrastructure.
 # ==============================================================================
 
-# Preflight: runs locally on every full (untagged) run.
+# Preflight: runs locally on the control node.
+#   0. Validates the running ansible-core engine against the supported range
+#      (any install method), failing fast with install hints otherwise. Tagged
+#      [always], so it runs on focused runs too.
 #   1. Detects this machine's IP addresses (hostname -I, all interfaces). If one
 #      equals any managed_nodes host's ansible_host, that host is switched to the
 #      LOCAL connection for this run (no SSH keys needed on-box) via add_host.
@@ -24,6 +27,55 @@
   vars:
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   tasks:
+    - name: "[Preflight] Read the running ansible-core version"
+      tags: [always]
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "-c"
+          - "import importlib.metadata as m; print(m.version('ansible-core'))"
+      register: preflight_ansible_core_cmd
+      changed_when: false
+      failed_when: false
+
+    - name: "[Preflight] Resolve the ansible-core version"
+      tags: [always]
+      ansible.builtin.set_fact:
+        preflight_ansible_core_version: >-
+          {{ (preflight_ansible_core_cmd.stdout | default('') | trim)
+             if (preflight_ansible_core_cmd.rc | default(1)) == 0
+             else 'unknown' }}
+
+    - name: "[Preflight] Verify the ansible-core version is supported"
+      tags: [always]
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_core_allow_untested | bool) or
+            (preflight_ansible_core_version != 'unknown'
+             and preflight_ansible_core_version is version(ansible_core_min_version, '>=')
+             and preflight_ansible_core_version is version(ansible_core_max_version, '<'))
+        fail_msg: |-
+          Unsupported ansible-core: {{ preflight_ansible_core_version }}.
+          Supported range: >= {{ ansible_core_min_version }}, < {{ ansible_core_max_version }}.
+          Fix with one of:
+            mise install                       (project pin in mise.toml)
+            pipx install "ansible-core>=2.19,<2.20"
+            pip install "ansible-core>=2.19,<2.20"
+          To deliberately run an untested engine: -e ansible_core_allow_untested=true
+
+    - name: "[Preflight] Warn when bypassing the ansible-core version check"
+      tags: [always]
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: ansible-core {{ preflight_ansible_core_version }} is outside the
+          supported range but ansible_core_allow_untested=true.
+      when: >-
+        (ansible_core_allow_untested | bool) and
+        (preflight_ansible_core_version == 'unknown'
+         or preflight_ansible_core_version is version(ansible_core_min_version, '<')
+         or preflight_ansible_core_version is version(ansible_core_max_version, '>='))
+
     - name: Detect the local machine IP addresses
       ansible.builtin.command: hostname -I
       register: preflight_local_ips_cmd
