@@ -214,4 +214,3 @@
     and productivity_nextcloud_occ_preview_provider.rc == 0
   retries: 30
   delay: 10
-

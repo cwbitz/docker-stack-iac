@@ -21,4 +21,3 @@
       - src: "gitlab/gitlab.rb.j2"
         dest: "etc/gitlab.rb"
         mode: "0600"
-

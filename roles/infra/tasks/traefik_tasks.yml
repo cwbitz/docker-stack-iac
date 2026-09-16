@@ -29,4 +29,3 @@
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
-

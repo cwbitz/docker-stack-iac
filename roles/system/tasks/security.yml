@@ -112,4 +112,3 @@
   changed_when: false
   when: (enable_ssh_key_only | default(false)) and (system_rollback_job is changed)
   tags: [ssh]
-

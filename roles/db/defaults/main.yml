@@ -33,4 +33,3 @@ db_pg_apps:
   - name: "seerr"
   - name: "vaultwarden"
   - name: "infisical"
-

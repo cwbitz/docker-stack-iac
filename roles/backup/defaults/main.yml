@@ -79,4 +79,3 @@ backup_named_volumes:
   - storyteller_data
   # hms - photo stack
   - immich_db_dump
-

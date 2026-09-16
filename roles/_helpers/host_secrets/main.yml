@@ -87,4 +87,3 @@
   ansible.builtin.include_vars:
     file: "{{ playbook_dir }}/inventory/host_vars/{{ inventory_hostname }}/{{ infra_host_secrets_vault_file }}"
   when: infra_host_secrets_missing | length > 0
-

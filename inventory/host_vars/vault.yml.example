@@ -147,4 +147,3 @@ vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
 # Host path to the SSH private key used to reach the remote repo; mounted
 # read-only into the borgmatic container at /root/.ssh/id_ed25519
 vault_borgmatic_ssh_key_path: "CHANGE_ME_BORGMATIC_SSH_KEY_PATH"
-

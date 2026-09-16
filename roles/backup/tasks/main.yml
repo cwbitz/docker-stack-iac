@@ -34,4 +34,3 @@
   when: >-
     backup_enabled | default(false)
     and (vault_borgmatic_local_repo | default('') or (vault_borgmatic_ssh_repo | default('') and vault_borgmatic_ssh_key_path | default('')))
-

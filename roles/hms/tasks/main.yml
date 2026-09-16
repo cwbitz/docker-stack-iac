@@ -151,4 +151,3 @@
   ansible.builtin.include_tasks: immich_tasks.yml
   tags: [immich]
   when: hms_immich_enabled
-

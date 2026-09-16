@@ -61,4 +61,3 @@
 - name: "[DB] Deploy shared Valkey stack"
   ansible.builtin.include_tasks: valkey_tasks.yml
   tags: [valkey]
-

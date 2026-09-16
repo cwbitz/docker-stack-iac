@@ -476,4 +476,3 @@
           Save it now, or log in and change it in the web UI after first login.
           ============================================================
       when: qbit_compose_file.stat.exists and qbit_webui_pw.rc == 0
-

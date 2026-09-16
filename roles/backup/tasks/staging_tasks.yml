@@ -54,4 +54,3 @@
     name: borgmatic-backup.timer
     enabled: true
     state: started
-

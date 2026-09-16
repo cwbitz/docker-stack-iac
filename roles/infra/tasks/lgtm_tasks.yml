@@ -62,4 +62,3 @@
       - src: "lgtm/config.alloy.j2"
         dest: "alloy/config.alloy"
         mode: "0644"
-

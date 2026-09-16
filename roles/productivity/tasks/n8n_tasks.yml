@@ -28,4 +28,3 @@
       - src: "n8n/.env.j2"
         dest: ".env"
         mode: "0600"
-

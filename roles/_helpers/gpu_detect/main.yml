@@ -96,4 +96,3 @@
         if (gpu_detect_cuda_version.rc is defined and gpu_detect_cuda_version.rc == 0)
         else ''
       }}
-

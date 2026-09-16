@@ -63,4 +63,3 @@ http:
         serversTransport: "selfsigned"
         servers:
           - url: "https://{{ vault_example_service_ip }}"
-

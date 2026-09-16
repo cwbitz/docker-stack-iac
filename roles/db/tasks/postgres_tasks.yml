@@ -52,4 +52,3 @@
     executable: /bin/bash
   register: db_postgres_ensure
   changed_when: "'CREATE ROLE' in db_postgres_ensure.stdout or 'CREATE DATABASE' in db_postgres_ensure.stdout"
-

@@ -5,4 +5,3 @@ collections:
     version: "11.4.2"
   - name: ansible.posix
     version: "2.1.0"
-

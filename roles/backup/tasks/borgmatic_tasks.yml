@@ -74,4 +74,3 @@
   register: backup_borgmatic_init
   failed_when: backup_borgmatic_init.rc != 0
   when: backup_borgmatic_repo_probe.rc != 0
-

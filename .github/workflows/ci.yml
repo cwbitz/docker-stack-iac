@@ -29,4 +29,3 @@ jobs:
         run: ansible-lint site.yml
       - name: Playbook syntax check
         run: ansible-playbook --syntax-check site.yml
-

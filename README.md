@@ -202,4 +202,3 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 ## License
 
 This project is licensed under MIT. See `LICENSE`.
-

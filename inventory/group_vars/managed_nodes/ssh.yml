@@ -62,4 +62,3 @@ ansible_ssh_private_key_file: >-
 
 # SSH password fallback (empty = key-only auth). Used only when no key is in effect.
 ansible_password: "{{ ssh_password | default('') }}"
-

@@ -51,4 +51,3 @@
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
   when: infra_netbird_enabled
-

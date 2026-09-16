@@ -15,4 +15,3 @@
       - src: "sub_store/.env.j2"
         dest: ".env"
         mode: "0644"
-

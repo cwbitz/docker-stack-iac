@@ -48,4 +48,3 @@
       - src: "vaultwarden/.env.j2"
         dest: ".env"
         mode: "0600"
-

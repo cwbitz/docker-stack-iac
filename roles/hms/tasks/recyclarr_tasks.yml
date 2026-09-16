@@ -13,4 +13,3 @@
       - src: "recyclarr/recyclarr.yml.j2"
         dest: "recyclarr.yml"
         mode: "0600"
-

@@ -34,4 +34,3 @@
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
   when: productivity_nextcloud_enabled
-

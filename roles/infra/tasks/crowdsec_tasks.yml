@@ -38,4 +38,3 @@
       - src: "crowdsec/config.yaml.local.j2"
         dest: "config.yaml.local"
         mode: "0644"
-

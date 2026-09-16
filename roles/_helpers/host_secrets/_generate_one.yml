@@ -81,4 +81,3 @@
         path: "/tmp/{{ infra_host_secrets_vault_file | replace('.yml', '') }}_{{ target_host }}.yml"
         state: absent
       no_log: true
-

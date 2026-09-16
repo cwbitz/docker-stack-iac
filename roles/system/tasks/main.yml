@@ -29,4 +29,3 @@
   ansible.builtin.include_tasks: security.yml
   when: enable_security | default(false)
   tags: [security]
-

@@ -80,4 +80,3 @@
   when: >-
     (bootstrap_secret_user | default('') | length == 0)
     and not bootstrap_secret_file.stat.exists
-

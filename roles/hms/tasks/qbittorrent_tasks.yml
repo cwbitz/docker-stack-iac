@@ -13,4 +13,3 @@
       - src: "qbittorrent/qBittorrent.conf.j2"
         dest: "qBittorrent.conf"
         mode: "0600"
-
