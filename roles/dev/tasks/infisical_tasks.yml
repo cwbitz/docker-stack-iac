@@ -3,7 +3,7 @@
 # Task: Deploy Infisical (roles/dev/tasks/infisical_tasks.yml)
 # ==============================================================================
 # Self-hosted secret management + dynamic CI/CD credentials. Shares the Postgres
-# backend (roles/db/, vault_db.yml) on backend_net. Runs its OWN dedicated Redis
+# backend (roles/db/, vault_generated.yml) on backend_net. Runs its OWN dedicated Redis
 # container in-stack (Infisical requires a Redis 6/7 instance it owns for the
 # persistent job queue - the shared valkey is not used). Traefik-exposed via
 # docker labels, chain-private@file (own auth, LAN/VPN + CrowdSec). First admin
@@ -15,7 +15,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "infisical"
-    infra_host_secrets_vault_file: "vault_infisical.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_infisical_encryption_key"
         type: "hex"

@@ -27,7 +27,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "radarr"
-    infra_host_secrets_vault_file: "vault_radarr.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_radarr_4k_api_key"
         type: "base64"

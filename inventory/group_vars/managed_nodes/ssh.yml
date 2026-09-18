@@ -1,64 +1,29 @@
 ---
 # ==============================================================================
-# SSH Key Resolution & Connection Credentials (inventory/group_vars/managed_nodes/ssh.yml)
+# SSH Connection Credentials (inventory/group_vars/managed_nodes/ssh.yml)
 # ==============================================================================
 # Control-node SSH credential resolution shared by every SSH-managed host (the
 # managed_nodes group). Loaded automatically by Ansible for that group only.
 # Per-host overrides live in host_vars/ or hosts.yml and win over these group
 # defaults.
 
-# Dynamically resolve SSH key directory on the control node (WSL2/Linux) via $HOME
-ssh_key_base_dir: >-
-  {{
-    (
-      lookup('ansible.builtin.pipe',
-        'wslpath "$(cmd.exe /c "echo %USERPROFILE%" 2>/dev/null)"',
-        errors='ignore'
-      ) | trim ~ '/.ssh'
-    ) if (lookup('ansible.builtin.env', 'WSL_DISTRO_NAME', default='') != '')
-    else (lookup('ansible.builtin.env', 'HOME') ~ '/.ssh')
-  }}
-
-# Ordered preference list for SSH key types on control host
-ssh_key_type_prefixes:
-  - "id_ed25519"
-  - "id_rsa"
-  - "id_ecdsa"
-
-# Separators accepted between the key-type prefix and the key name when
-# auto-discovering keys (e.g. id_ed25519_<name>, id_ed25519.<name>).
-ssh_key_name_separators:
-  - "_"
-  - "."
-  - "-"
-
-# SSH key basename used for private key resolution. Defaults to the inventory
-# name; override per host in inventory/hosts.yml via
-# ssh_key_name: "{{ vault_hosts.<alias>.hostname }}" when the on-disk key is
-# named after the real hostname.
-ssh_key_name: "{{ inventory_hostname }}"
-
-# Optional explicit SSH credential overrides (set per host in host_vars/).
-# ssh_key_file: full path to a private key, wins over auto-discovery below.
-# ssh_password: SSH password fallback, used only when no private key applies.
-ssh_key_file: ""
-ssh_password: ""
-
-# Dynamic private key path resolution per target inventory host:
-# an explicit ssh_key_file wins; otherwise auto-discover under ssh_key_base_dir.
-ansible_ssh_private_key_file: >-
-  {{
-    ssh_key_file
-    if (ssh_key_file | default('') | length > 0)
-    else lookup(
-      'ansible.builtin.first_found',
-      (ssh_key_type_prefixes | product(ssh_key_name_separators)
-        | map('join') | map('regex_replace', '$', ssh_key_name) | list)
-        + ssh_key_type_prefixes,
-      paths=[ssh_key_base_dir],
-      errors='ignore'
-    )
-  }}
+# Explicit control-node PUBLIC key path for this host. Set per host in
+# inventory/hosts.yml from the encrypted vault
+# (ssh_pubkey_file: "{{ vault_hosts.<alias>.ssh_pubkey_file }}"). The private
+# key is the same path minus the trailing '.pub'; there is no hostname-based
+# auto-discovery. '~' is expanded by Ansible before use.
+ssh_pubkey_file: ""
 
 # SSH password fallback (empty = key-only auth). Used only when no key is in effect.
+ssh_password: ""
+
+# Private key path derived from the explicit public key path ('.pub' stripped).
+ansible_ssh_private_key_file: >-
+  {{
+    ssh_pubkey_file | default('') | regex_replace('\.pub$', '')
+    if (ssh_pubkey_file | default('') | length > 0)
+    else ''
+  }}
+
+# Ansible connection password: the ssh_password fallback above.
 ansible_password: "{{ ssh_password | default('') }}"

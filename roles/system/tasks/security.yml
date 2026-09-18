@@ -50,22 +50,24 @@
 # SSH Key-Only Hardening with 3-Layer Defense Mechanism
 # ------------------------------------------------------------------------------
 
-# Level 1: Push Windows/WSL2 SSH public key dynamically using configured key prefixes
+# Level 1: Install the explicitly configured control-node public key on target
+- name: "[Security] Assert a control node SSH public key is configured"
+  ansible.builtin.assert:
+    that:
+      - ssh_pubkey_file | default('') | length > 0
+    fail_msg: >-
+      enable_ssh_key_only is true but ssh_pubkey_file is empty. Set
+      vault_hosts.<alias>.ssh_pubkey_file in the per-host vault to the
+      control-node path of this host's PUBLIC key (the private key is the same
+      path minus the trailing '.pub').
+  when: enable_ssh_key_only | default(false)
+  tags: [ssh]
+
 - name: "[Security] Ensure control node SSH public key is present on target"
   ansible.posix.authorized_key:
     user: "{{ ansible_user | default('root') }}"
     state: present
-    key: "{{ lookup('ansible.builtin.first_found', key_search_paths) }}"
-  vars:
-    key_search_paths:
-      files: >-
-        {{
-          (ssh_key_type_prefixes | product(ssh_key_name_separators)
-            | map('join') | map('regex_replace', '$', ssh_key_name ~ '.pub') | list)
-          + (ssh_key_type_prefixes | map('regex_replace', '$', '.pub') | list)
-        }}
-      paths:
-        - "{{ ssh_key_base_dir }}"
+    key: "{{ lookup('ansible.builtin.file', ssh_pubkey_file) }}"
   when: enable_ssh_key_only | default(false)
   tags: [ssh]
 

@@ -4,22 +4,12 @@
 # Description: Orchestrates server baseline initialization and container infrastructure.
 # ==============================================================================
 
-# Preflight: runs locally on the control node.
-#   0. Validates the running ansible-core engine against the supported range
-#      (any install method), failing fast with install hints otherwise. Tagged
-#      [always], so it runs on focused runs too.
-#   1. Detects this machine's IP addresses (hostname -I, all interfaces). If one
-#      equals any managed_nodes host's ansible_host, that host is switched to the
-#      LOCAL connection for this run (no SSH keys needed on-box) via add_host.
-#   2. If detection fails (no IPs) it pauses; if the IPs match no managed host it
-#      prints a note that SSH mode is in effect.
-#   3. If the local machine is a managed host while OTHER managed hosts are also
-#      in scope, pauses to confirm — running the project on a target instead of
-#      the control node usually means the box lacks the SSH keys for the rest.
-#   4. Pauses when the same host address would be targeted more than once within
-#      the effective scope (local_host is gated out whenever managed_nodes is
-#      non-empty, same rule as the per-play gate).
-- name: "Preflight: detect self-targeting and duplicate addresses"
+# Preflight: runs locally on the control node. This project is always driven
+# from the control node; managed hosts are reached over SSH (there is no on-box
+# execution mode). The preflight validates the running ansible-core engine
+# against the supported range (any install method), failing fast with install
+# hints otherwise. Tagged [always], so it runs on focused runs too.
+- name: "Preflight: validate the ansible-core engine"
   hosts: all
   connection: local
   gather_facts: false
@@ -76,119 +66,13 @@
          or preflight_ansible_core_version is version(ansible_core_min_version, '<')
          or preflight_ansible_core_version is version(ansible_core_max_version, '>='))
 
-    - name: Detect the local machine IP addresses
-      ansible.builtin.command: hostname -I
-      register: preflight_local_ips_cmd
-      changed_when: false
-
-    - name: Compute scope facts
-      ansible.builtin.set_fact:
-        preflight_local_ip_list: "{{ (preflight_local_ips_cmd.stdout | default('')).split() }}"
-        preflight_managed_hosts: "{{ groups['managed_nodes'] | default([]) | list }}"
-        preflight_ssh_present: "{{ (groups['managed_nodes'] | default([]) | length) > 0 }}"
-        preflight_nonlocal_batch: >-
-          {{ (ansible_play_hosts | difference(groups['local_host'] | default([]))) | length > 0 }}
-
-    - name: Pause when the local IP detection failed
-      ansible.builtin.pause:
-        prompt: >-
-          WARNING: could not determine this machine's IP addresses (hostname -I
-          returned nothing). The auto-local fallback is disabled, so managed hosts
-          will be reached over SSH. If this box IS a deployment target, re-run
-          with --limit local_host.
-      when: preflight_local_ip_list | length == 0
-
-    - name: Find managed hosts whose address equals a local interface IP
-      ansible.builtin.set_fact:
-        preflight_matched_hosts: "{{ preflight_matched_hosts | default([]) + [item] }}"
-      loop: "{{ preflight_managed_hosts }}"
-      when: (hostvars[item].ansible_host | default('')) in preflight_local_ip_list
-
-    - name: Note when the local IPs match no managed host
-      ansible.builtin.debug:
-        msg: >-
-          This machine's IPs ({{ preflight_local_ip_list | join(', ') }}) match no
-          managed_nodes host address; managed hosts will be reached over SSH. If this
-          box IS a deployment target, verify vault_hosts.<alias>.ip or use
-          --limit local_host.
-      when: >-
-        (preflight_local_ip_list | length) > 0
-        and (preflight_matched_hosts | default([]) | length) == 0
-        and preflight_ssh_present
-
-    - name: Compute the other managed hosts still in scope
-      ansible.builtin.set_fact:
-        preflight_other_managed: >-
-          {{ preflight_managed_hosts
-             | intersect(ansible_play_hosts)
-             | difference(preflight_matched_hosts | default([])) }}
-
-    - name: Confirm when running on a managed host alongside other managed hosts
-      ansible.builtin.pause:
-        prompt: >-
-          WARNING: the machine running Ansible IS a managed host
-          ({{ preflight_matched_hosts | join(', ') }}, IPs {{ preflight_local_ip_list | join(', ') }})
-          and will be deployed via the local connection. The remaining managed hosts
-          in scope ({{ preflight_other_managed | join(', ') }}) still require their SSH
-          keys present on THIS machine — this likely means the project was run on a
-          target box instead of the control node. Press ENTER to continue anyway, or
-          Ctrl-C to abort and re-run on the control node.
-      when: >-
-        (preflight_matched_hosts | default([]) | length) > 0
-        and (preflight_other_managed | default([]) | length) > 0
-
-    - name: Compute the effective host scope
-      ansible.builtin.set_fact:
-        preflight_effective_hosts: >-
-          {{ ansible_play_hosts | difference(groups['local_host'] | default([]))
-             if (preflight_ssh_present and preflight_nonlocal_batch)
-             else ansible_play_hosts }}
-
-    - name: Compute effective host addresses
-      ansible.builtin.set_fact:
-        preflight_effective_ips: >-
-          {{ preflight_effective_hosts
-             | map('extract', hostvars, 'ansible_host')
-             | reject('none')
-             | list }}
-
-    - name: Confirm scope when the same address would be targeted more than once
-      ansible.builtin.pause:
-        prompt: >-
-          WARNING: the same host address would be targeted more than once
-          ({{ preflight_effective_ips | unique | join(', ') }}). Press ENTER to
-          run on all targeted hosts anyway, or Ctrl-C to abort and re-run with
-          --limit.
-      when: (preflight_effective_ips | length) != (preflight_effective_ips | unique | length)
-
-    - name: Convert matched hosts to the local connection for this run
-      ansible.builtin.add_host:
-        name: "{{ item }}"
-        ansible_connection: local
-        ansible_host: "127.0.0.1"
-      loop: "{{ preflight_matched_hosts | default([]) }}"
-
-# Per-play gate: local_host (the machine Ansible runs on) is deployed on-box by
-# default ONLY when there are no SSH-managed hosts (empty managed_nodes
-# groups). Once at least one SSH-managed host exists, local_host is excluded from
-# a broader run unless it is the sole explicit target (`--limit local_host`).
-# Each phase carries the same pre_tasks gate so the exclusion holds across plays.
-
 # Phase 1: System Baseline Initialization
 - name: Apply core system baseline configuration
   hosts: all
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -201,15 +85,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -224,15 +100,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -245,15 +113,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -266,15 +126,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -287,15 +139,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -308,15 +152,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -329,15 +165,7 @@
   become: true
   gather_facts: false
   pre_tasks:
-    - name: "Gate: skip local_host when SSH-managed hosts are present"
-      ansible.builtin.meta: end_host
-      when: >-
-        (inventory_hostname in (groups['local_host'] | default([])))
-        and ((groups['managed_nodes'] | default([]) | length)) > 0
-        and (ansible_play_hosts_all | difference(groups['local_host'] | default([])) | length) > 0
-      tags: [always]
-
-    - name: "Gate: gather facts on surviving hosts"
+    - name: "Gather facts on hosts"
       ansible.builtin.setup:
       tags: [always]
   roles:
@@ -435,6 +263,69 @@
       when: >-
         (vault_nextcloud_admin_password | default('') | length == 0)
         and (nextcloud_admin_pw.content is defined)
+
+    - name: Slurp the OpenCloud auto-generated admin password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
+      register: opencloud_admin_pw
+      failed_when: false
+      when: vault_opencloud_admin_password | default('') | length == 0
+
+    - name: Print OpenCloud auto-generated admin password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          OPENCLOUD AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
+          user: admin
+          password: {{ opencloud_admin_pw.content | b64decode | trim }}
+          login: https://opencloud.{{ domain_name }}
+          Save it now; it is only honored on first init, then change it in the UI.
+          ============================================================
+      when: >-
+        (vault_opencloud_admin_password | default('') | length == 0)
+        and (opencloud_admin_pw.content is defined)
+
+    - name: Slurp the Obsidian CouchDB auto-generated admin password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
+      register: obsidian_admin_pw
+      failed_when: false
+      when: vault_obsidian_couchdb_password | default('') | length == 0
+
+    - name: Print Obsidian CouchDB auto-generated admin password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          OBSIDIAN LIVESYNC COUCHDB AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
+          user: admin
+          password: {{ obsidian_admin_pw.content | b64decode | trim }}
+          uri: https://obsidian.{{ domain_name }}
+          Use it in the Obsidian Self-hosted LiveSync plugin settings.
+          ============================================================
+      when: >-
+        (vault_obsidian_couchdb_password | default('') | length == 0)
+        and (obsidian_admin_pw.content is defined)
+
+    - name: Slurp the ntfy auto-generated admin password
+      ansible.builtin.slurp:
+        src: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
+      register: ntfy_admin_pw
+      failed_when: false
+      when: vault_ntfy_admin_password | default('') | length == 0
+
+    - name: Print ntfy auto-generated admin password
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          NTFY AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
+          user: admin
+          password: {{ ntfy_admin_pw.content | b64decode | trim }}
+          login: https://ntfy.{{ domain_name }}
+          Save it now to log in and mint access tokens for senders.
+          ============================================================
+      when: >-
+        (vault_ntfy_admin_password | default('') | length == 0)
+        and (ntfy_admin_pw.content is defined)
 
     - name: Check whether the Arcane stack is deployed here
       ansible.builtin.stat:

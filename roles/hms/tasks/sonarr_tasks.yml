@@ -3,7 +3,7 @@
 # Task: Deploy Sonarr (roles/hms/tasks/sonarr_tasks.yml)
 # ==============================================================================
 # TV; hms_net + ingress_net.
-# The API key provisioned here (vault_sonarr.yml) is pre-shared with recyclarr,
+# The API key provisioned here (vault_generated.yml) is pre-shared with recyclarr,
 # which renders it into recyclarr.yml — paste the same key into the Sonarr UI
 # once (Settings > General).
 
@@ -24,7 +24,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "sonarr"
-    infra_host_secrets_vault_file: "vault_sonarr.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_sonarr_api_key"
         type: "base64"

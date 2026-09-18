@@ -3,10 +3,11 @@
 # Role: productivity - Self-hosted productivity applications
 # ==============================================================================
 # Deploys the productivity app stacks (tags: productivity):
-#   vaultwarden, n8n, sub_store, nextcloud
+#   vaultwarden, n8n, sub_store, nextcloud, opencloud, obsidian, ntfy
 # The shared database layer (roles/db/) serves the DB consumers here:
 # vaultwarden/n8n/nextcloud use Postgres (+ Valkey where noted) on
-# backend_net, with matching per-app credentials from vault_db.yml.
+# backend_net, with matching per-app credentials from vault_generated.yml.
+# opencloud/obsidian/ntfy are self-contained (embedded IDM / CouchDB / SQLite).
 # Developer tooling (netbox/gitlab/infisical) lives in roles/dev/.
 
 # Vaultwarden (password manager, shared Postgres) (optional)
@@ -34,3 +35,21 @@
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
   when: productivity_nextcloud_enabled
+
+# OpenCloud (self-hosted file sync/share, embedded IDM, no shared DB) (optional)
+- name: "[Productivity] Deploy OpenCloud"
+  ansible.builtin.include_tasks: opencloud_tasks.yml
+  tags: [opencloud]
+  when: productivity_opencloud_enabled
+
+# Obsidian self-hosted LiveSync backend = CouchDB (optional)
+- name: "[Productivity] Deploy Obsidian LiveSync (CouchDB)"
+  ansible.builtin.include_tasks: obsidian_tasks.yml
+  tags: [obsidian]
+  when: productivity_obsidian_enabled
+
+# ntfy (self-hosted push notifications, SQLite) (optional)
+- name: "[Productivity] Deploy ntfy"
+  ansible.builtin.include_tasks: ntfy_tasks.yml
+  tags: [ntfy]
+  when: productivity_ntfy_enabled

@@ -16,15 +16,15 @@
 ## 项目简介
 
 - **分层幂等部署**：一条 `ansible-playbook site.yml` 驱动九个阶段——系统基线、Docker 与网络、共享数据库、边缘基础设施、生产力、开发工具、媒体（HMS）、备份，以及最终的凭据汇总。
-- **别名化清单**：主机以别名寻址，真实主机名/IP 只存在于加密的 vault 中，仓库永不泄露网络拓扑。
-- **单机友好**：既可在目标机本机部署（`--limit local_host`），也可从控制节点经 SSH 管理；playbook 自动识别适用模式。
+- **真实主机名清单**：主机以真实主机名寻址，但 `inventory/hosts.yml` 与每个真实的 `inventory/host_vars/<hostname>/` 目录均为本地文件（gitignore），仓库永不泄露网络拓扑。
+- **仅从控制机执行**：playbook 始终在控制机驱动，所有被控主机经 SSH 访问——不存在本机执行模式。
 - **凭据自助**：登录密码变量留空即自动生成，并在 Phase 9 汇总中打印一次。
 
 ---
 
 ## 1. 运行所需变量清单（Checklist）
 
-所有变量位于 `inventory/host_vars/<alias>/vault.yml`（加密；结构与说明见 `inventory/host_vars/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<alias>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/managed_nodes/ssh.yml`（无需用户维护）。
+所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/managed_nodes/ssh.yml`（无需用户维护）。
 
 ### 核心（必填）
 
@@ -35,9 +35,9 @@
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
 | `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
-| `vault_hosts` | 清单别名 → 真实主机名 + 管理 IP |
+| `vault_hosts` | 清单别名 → 真实主机名 + 管理 IP + SSH 公钥路径 |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
-| `vault_openwrt_main_ip` / `vault_openwrt_bypass_ip` / `vault_home_pve1_ip` | Traefik 动态路由使用的基础设施 IP |
+| `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Traefik 动态路由使用的基础设施 IP |
 
 ### 登录密码（可选——留空则自动生成并在 Phase 9 打印）
 
@@ -46,6 +46,9 @@
 | `vault_gitlab_root_password` | GitLab 自动生成随机 root 密码 |
 | `vault_netbox_superuser_password` | 首次启动自动生成随机 superuser 密码 |
 | `vault_nextcloud_admin_password` | 首次启动自动生成随机管理员密码 |
+| `vault_opencloud_admin_password` | 自动生成随机管理员密码（仅在首次 `opencloud init` 时生效） |
+| `vault_obsidian_couchdb_password` | 首次启动自动生成随机 CouchDB 管理员密码 |
+| `vault_ntfy_admin_password` | 首次启动自动生成随机管理员密码 |
 | `vault_vaultwarden_admin_password` | 自动生成随机管理面板密码（其 Argon2 哈希派生成 `ADMIN_TOKEN`） |
 
 Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初始化流程）在首次 web 登录时配置，无需变量。
@@ -57,14 +60,15 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 | `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | 备份仓库目标；全部为空则跳过备份阶段 |
 
-### 每主机（`inventory/host_vars/<alias>/main.yml`）
+### 每主机（`inventory/host_vars/<hostname>/main.yml`）
 
-用户维护的唯一 per-host 文件。同时包含每节点设置与共享值（每节点重复，不再有 `group_vars/all/main.yml`）：
+用户维护的唯一 per-host 文件。所有托管主机的共享默认值位于 `inventory/group_vars/managed_nodes/`，并在此按主机覆盖（每节点设置在各节点重复，不再有 `group_vars/all/main.yml`）：
 
-- `sys_timezone` / `sys_user` / `sys_puid` / `sys_pgid` —— 系统身份。
+- `sys_timezone` —— 可选；group 默认值为 UTC（`inventory/group_vars/managed_nodes/main.yml`）。
+- `sys_user` / `sys_puid` / `sys_pgid` —— 系统身份。
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
 - `enable_security` / `enable_ssh_key_only` —— 安全加固开关，每主机用户管理。
-- `ssh_key_name`（或 `ssh_key_file` / `ssh_password`）—— SSH 凭据解析。
+- SSH 凭据 —— 显式公钥路径存放在 vault（`vault_hosts.<hostname>.ssh_pubkey_file`，由 `hosts.yml` 引用；私钥即同一路径去掉 `.pub`）。`ssh_password`（可选）为密码回退。
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` —— 运行时 vault 别名。
 - `<role>_<component>_enabled` —— 可选组件开关（默认关闭）。
 
@@ -72,8 +76,8 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 - Ansible core 处于支持范围（pin 在 `mise.toml`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `mise install`（或 `make ans-deps-mise`）安装 pin 的工具链；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
 - `openssl`；vault 密码文件 `~/.config/projects/ansible-docker-stack-deployer/vault_pass`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
-- 每台主机一个 SSH 私钥（`~/.ssh/id_ed25519_<真实主机名>`；前缀与名称也可以用 `.` 或 `-` 连接）。
-- 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN`）。
+- 每台主机一对密钥：控制节点上的公钥路径记录在 vault 的 `vault_hosts.<hostname>.ssh_pubkey_file`（私钥即同一路径去掉 `.pub`）。
+- 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
 
 ---
 
@@ -91,12 +95,15 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 | Vaultwarden | 共享 Postgres | — | 外部（共享） |
 | Infisical | 共享 Postgres | **自带独立 Redis**（栈内） | 外部 DB + 自包含 Redis |
 | GitLab | 自带 omnibus Postgres | — | 自包含 |
+| OpenCloud | 内置 IDM（无共享 DB） | — | 自包含 |
+| Obsidian（CouchDB） | 自带 CouchDB 数据存储 | — | 自包含 |
+| ntfy | 自带 SQLite | — | 自包含 |
 | Grafana | 内置 SQLite（`grafana-data` 卷） | — | 自包含 |
 | Immich | 独立 vectorchord Postgres | — | 自包含（自带 Postgres） |
 | Dispatcharr | 内置 Postgres | 内置 Redis（AIO 镜像） | 自包含 |
 | qBittorrent、Sonarr、Radarr、Jellyfin 等 | — | — | 无数据库 |
 
-共享凭据（`vault_db.yml`）按主机自动下发；各应用的角色/数据库由 `db` 角色幂等创建。
+共享凭据（`vault_generated.yml`）按主机自动下发；各应用的角色/数据库由 `db` 角色幂等创建。
 
 ---
 
@@ -109,16 +116,24 @@ make ans-deps
 make ans-vault-init   # 若缺失则生成 ~/.config/projects/ansible-docker-stack-deployer/vault_pass
 ```
 
-为每台托管主机在 `~/.ssh/id_ed25519_<真实主机名>` 安装一个 SSH 私钥（前缀与名称也可以用 `.` 或 `-` 连接）。
+为每台托管主机准备一对密钥：在每主机 vault 中把 `vault_hosts.<hostname>.ssh_pubkey_file` 设为该主机公钥在控制节点上的路径（私钥即同一路径去掉 `.pub`）。
+
+从模板创建清单与每主机目录（真实的 `hosts.yml` 与每个 `host_vars/<hostname>/` 目录均被 gitignore）：
+
+```bash
+cp inventory/hosts.yml.example inventory/hosts.yml   # 然后修改主机名/IP
+mkdir -p inventory/host_vars/<hostname>
+cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
+```
 
 ### 第二步：配置加密 vault
 
 ```bash
-make ans-vault-new HOST=<alias>   # 从示例创建该主机的加密 vault
-make ans-vault-edit HOST=<alias>  # 填写变量（vi）
+make ans-vault-new HOST=<hostname>   # 从示例创建该主机的加密 vault
+make ans-vault-edit HOST=<hostname>  # 填写变量（vi）
 ```
 
-按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<alias>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。
+按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<hostname>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。
 
 ### 第三步：部署
 
@@ -126,19 +141,16 @@ make ans-vault-edit HOST=<alias>  # 填写变量（vi）
 # 完整基线（阶段 1–8）+ Phase 9 凭据汇总
 make ans-site
 
-# 单机：直接在目标机上运行 playbook
-ansible-playbook site.yml --limit local_host
-
 # 聚焦运行单一组件（如仅部署 vaultwarden）
 make ans-tags TAGS=vaultwarden
-ansible-playbook site.yml --tags vaultwarden --limit <部署机>
+ansible-playbook site.yml --tags vaultwarden --limit <hostname>
 
 # 触碰线上主机前先演练
 make ans-check TAGS=<tag>
 ansible-playbook site.yml --tags <tag> --check --diff
 ```
 
-preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切换为本地连接，并在可能误部署控制节点自身或重复命中同一节点时暂停确认。
+preflight play 校验运行中的 ansible-core 版本是否在支持范围内；随后所有被控主机均从控制机经 SSH 访问。
 
 ### Makefile 目标
 
@@ -156,7 +168,7 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 | `ans-system` … `ans-backup` | 按阶段部署（`--tags <phase>`） |
 | `ans-creds` | 重新打印 Phase 9 自动生成的引导凭据 |
 | `ans-flush` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
-| `ans-vars` | 打印已解析的每主机变量（`HOST=<alias>`，含解密后的 vault 值） |
+| `ans-vars` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
 | `ans-tags-list` | 列出 `roles` + `site.yml` 中所有组件 tag |
 | `ans-ping` | 连通性检查 `managed_nodes` |
 | `clean` | 删除 `.ansible_cache/` 与 `*.retry` |
@@ -170,6 +182,9 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 | **GitLab** | 以 `root` 登录（打印或自动生成的密码），并在 web UI 修改密码。 |
 | **NetBox** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
 | **Nextcloud** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
+| **OpenCloud** | 以 `admin` 登录（打印的密码）；该密码仅在首次 init 时生效，之后请在 UI 修改。 |
+| **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与打印的密码（URI `https://obsidian.<domain>`）。 |
+| **ntfy** | 以 `admin` 与打印的密码登录，然后为发送方签发访问令牌。 |
 | **Vaultwarden** | 用打印的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
 | **qBittorrent** | 用打印的 WebUI 密码登录，并在 web UI 修改。 |
 | **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
@@ -195,7 +210,7 @@ preflight play（Phase 0）检测运行机 LAN IP，将匹配的托管主机切�
 - 托管主机仅支持 Debian。
 - Docker 网络由 `docker` 角色（tag `network`）创建：`ingress_net`、`backend_net`（内部）、`egress_net`、`hms_net`、`macvlan_net`。
 - SSH 加固默认值（关闭 host key 校验、pipelining、ControlPersist）是有意为之，请勿"修复"。
-- 手动密钥的每主机覆盖写入 `host_vars/<alias>/vault_*.yml`（创建后自动加载）。
+- 手动密钥的每主机覆盖写入 `host_vars/<hostname>/vault_*.yml`（创建后自动加载）。
 
 ---
 

@@ -16,15 +16,15 @@ One control node, many hosts, zero repeated setup
 ## Overview
 
 - **Layered, idempotent deploy**: a single `ansible-playbook site.yml` drives nine phases — system baseline, Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
-- **Alias-only inventory**: hosts are addressed by aliases; real hostnames/IPs live only in the encrypted vault, so the repository never leaks topology.
-- **Single-box friendly**: deploy each node on the box itself (`--limit local_host`) or manage it over SSH from a control node; the playbook auto-detects which mode applies.
+- **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
+- **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
 - **Self-service credentials**: leave a login-password variable empty and the project auto-generates it, then prints it once in the Phase 9 summary.
 
 ---
 
 ## 1. Variables Checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<alias>/vault.yml` (encrypted; schema in `inventory/host_vars/vault.yml.example`). Real hostnames/IPs are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<alias>/main.yml` (single per-host file); there is no `group_vars/all` — internal SSH key resolution lives in `group_vars/managed_nodes/ssh.yml` (not user-maintained).
+Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH key resolution lives in `group_vars/managed_nodes/ssh.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. Role-generated secrets live in the auto-managed `vault_generated.yml` next to `vault.yml`.
 
 ### Core (must fill)
 
@@ -35,9 +35,9 @@ Everything below lives in `inventory/host_vars/<alias>/vault.yml` (encrypted; sc
 | `vault_domain_name` | Base domain routed through Traefik |
 | `vault_admin_email` | Let's Encrypt / ACME contact and admin email (required) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
-| `vault_hosts` | Inventory aliases → real hostname + management IP |
+| `vault_hosts` | Inventory hostname → management IP + SSH public-key path |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
-| `vault_openwrt_main_ip` / `vault_openwrt_bypass_ip` / `vault_home_pve1_ip` | Core infrastructure IPs used by Traefik dynamic routers |
+| `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Core infrastructure IPs used by Traefik dynamic routers |
 
 ### Login passwords (optional — empty = auto-generated & printed in Phase 9)
 
@@ -46,6 +46,9 @@ Everything below lives in `inventory/host_vars/<alias>/vault.yml` (encrypted; sc
 | `vault_gitlab_root_password` | GitLab auto-generates a random root password |
 | `vault_netbox_superuser_password` | A random superuser password is generated on first boot |
 | `vault_nextcloud_admin_password` | A random admin password is generated on first boot |
+| `vault_opencloud_admin_password` | A random admin password is generated (only honored on first `opencloud init`) |
+| `vault_obsidian_couchdb_password` | A random CouchDB admin password is generated on first boot |
+| `vault_ntfy_admin_password` | A random admin password is generated on first boot |
 | `vault_vaultwarden_admin_password` | A random admin-panel password is generated (hash is derived into `ADMIN_TOKEN`) |
 
 Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-setup flow) are configured on first web login and need no variable.
@@ -57,14 +60,15 @@ Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-set
 | `vault_netbird_setup_key` (+ optional `vault_netbird_management_url`) | NetBird mesh join credentials (required to join) |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | Backup repository targets; all empty = backup phase skipped |
 
-### Per-host (`inventory/host_vars/<alias>/main.yml`)
+### Per-host (`inventory/host_vars/<hostname>/main.yml`)
 
-The single per-host file the user maintains. It holds both per-node settings and the shared values (repeated per node — there is no `group_vars/all/main.yml` anymore):
+The single per-host file the user maintains. Shared defaults for all managed hosts live in `inventory/group_vars/managed_nodes/` and are overridden here per host (per-node settings are repeated per node — there is no `group_vars/all/main.yml`):
 
-- `sys_timezone` / `sys_user` / `sys_puid` / `sys_pgid` — system identity.
+- `sys_timezone` — optional; the group default is UTC (`inventory/group_vars/managed_nodes/main.yml`).
+- `sys_user` / `sys_puid` / `sys_pgid` — system identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
 - `enable_security` / `enable_ssh_key_only` — hardening posture, user-managed per host.
-- `ssh_key_name` (or `ssh_key_file` / `ssh_password`) — SSH credential resolution.
+- SSH credentials — the explicit public-key path lives in the vault (`vault_hosts.<hostname>.ssh_pubkey_file`, referenced by `hosts.yml`; the private key is the same path minus `.pub`). `ssh_password` (optional) is a password fallback.
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` — runtime aliases over the vault.
 - `<role>_<component>_enabled` — optional component switches (default off).
 
@@ -72,8 +76,8 @@ The single per-host file the user maintains. It holds both per-node settings and
 
 - Ansible core within the supported range (pinned in `mise.toml`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain with `mise install` (or `make ans-deps-mise`). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine. Then `ansible-galaxy install -r requirements.yml` (or `make ans-deps`).
 - `openssl`; the vault password file `~/.config/projects/ansible-docker-stack-deployer/vault_pass`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
-- One SSH private key per host (`~/.ssh/id_ed25519_<hostname>`; the prefix and name may also be joined by `.` or `-`).
-- `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN`).
+- One key pair per host: the control-node public-key path is recorded in the vault as `vault_hosts.<hostname>.ssh_pubkey_file` (the private key is the same path minus `.pub`).
+- `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
 
 ---
 
@@ -91,12 +95,15 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 | Vaultwarden | Shared Postgres | — | external (shared) |
 | Infisical | Shared Postgres | **own dedicated Redis** (in-stack) | external DB + self-contained Redis |
 | GitLab | Bundled omnibus Postgres | — | self-contained |
+| OpenCloud | Embedded IDM (no shared DB) | — | self-contained |
+| Obsidian (CouchDB) | Own CouchDB datastore | — | self-contained |
+| ntfy | Own SQLite | — | self-contained |
 | Grafana | Embedded SQLite (`grafana-data` volume) | — | self-contained |
 | Immich | Dedicated vectorchord Postgres | — | self-contained (own Postgres) |
 | Dispatcharr | Bundled Postgres | Bundled Redis (AIO image) | self-contained |
 | qBittorrent, Sonarr, Radarr, Jellyfin, etc. | — | — | no database |
 
-Shared credentials (`vault_db.yml`) are provisioned automatically per host; per-app roles/databases are created idempotently by the `db` role.
+Shared credentials (`vault_generated.yml`) are provisioned automatically per host; per-app roles/databases are created idempotently by the `db` role.
 
 ---
 
@@ -109,16 +116,24 @@ make ans-deps
 make ans-vault-init   # generates ~/.config/projects/ansible-docker-stack-deployer/vault_pass if missing
 ```
 
-Install one SSH private key per managed host at `~/.ssh/id_ed25519_<real-hostname>` (the key-type prefix and the name may also be joined by `.` or `-`).
+Record one key pair per managed host: set `vault_hosts.<hostname>.ssh_pubkey_file` in the per-host vault to the control-node path of its PUBLIC key (the private key is the same path minus `.pub`).
+
+Create the inventory and the per-host directory from the committed templates (both the real `hosts.yml` and every real `host_vars/<hostname>/` directory are gitignored):
+
+```bash
+cp inventory/hosts.yml.example inventory/hosts.yml   # then edit the host name/IP
+mkdir -p inventory/host_vars/<hostname>
+cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
+```
 
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-make ans-vault-new HOST=<alias>   # creates the encrypted per-host vault from the example
-make ans-vault-edit HOST=<alias>  # fill the variables (vi)
+make ans-vault-new HOST=<hostname>   # creates the encrypted per-host vault from the example
+make ans-vault-edit HOST=<hostname>  # fill the variables (vi)
 ```
 
-Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<alias>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
+Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
 
 ### Step 3 — Deploy
 
@@ -126,19 +141,16 @@ Fill the core variables from the checklist (or edit directly with `ansible-vault
 # Full baseline (phases 1–8) + Phase 9 credential summary
 make ans-site
 
-# Single-box: run the playbook ON the target host itself
-ansible-playbook site.yml --limit local_host
-
 # Focused run on one component (e.g. deploy only vaultwarden)
 make ans-tags TAGS=vaultwarden
-ansible-playbook site.yml --tags vaultwarden --limit <deploy-host>
+ansible-playbook site.yml --tags vaultwarden --limit <hostname>
 
 # Dry-run before touching a live host
 make ans-check TAGS=<tag>
 ansible-playbook site.yml --tags <tag> --check --diff
 ```
 
-The preflight play (Phase 0) detects the machine's LAN IP, switches the matched managed host to the local connection, and pauses when it would deploy the control node itself or target the same node twice.
+The preflight play validates the running ansible-core engine against the supported range; every managed host is then reached over SSH from the control node.
 
 ### Makefile targets
 
@@ -156,7 +168,7 @@ The preflight play (Phase 0) detects the machine's LAN IP, switches the matched 
 | `ans-system` … `ans-backup` | Per-phase deploys (`--tags <phase>`) |
 | `ans-creds` | Re-print Phase 9 auto-generated bootstrap credentials |
 | `ans-flush` | Bypass the 24h fact cache (optional `TAGS=...`) |
-| `ans-vars` | Print resolved per-host vars (`HOST=<alias>`, includes decrypted vault values) |
+| `ans-vars` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
 | `ans-tags-list` | List all component tags from `roles` + `site.yml` |
 | `ans-ping` | Connectivity check of `managed_nodes` |
 | `clean` | Remove `.ansible_cache/` and `*.retry` |
@@ -170,6 +182,9 @@ After the run, **Phase 9 prints any auto-generated credentials** in a copyable f
 | **GitLab** | Log in as `root` with the printed/auto-generated password; change it in the web UI. |
 | **NetBox** | Log in as `admin` with the printed password; change it in the web UI. |
 | **Nextcloud** | Log in as `admin` with the printed password; change it in the web UI. |
+| **OpenCloud** | Log in as `admin` with the printed password; it is only honored on first init, so change it in the UI. |
+| **Obsidian** | Use the printed password with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
+| **ntfy** | Log in as `admin` with the printed password, then mint access tokens for senders. |
 | **Vaultwarden** | Use the printed admin password at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
 | **qBittorrent** | Log in with the printed WebUI password; change it in the web UI. |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
@@ -195,7 +210,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 - Only Debian hosts are supported as managed nodes.
 - Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, `macvlan_net`.
 - SSH hardening defaults (host key checking off, pipelining, ControlPersist) are intentional — do not "fix" them.
-- Per-host overrides for manual secrets go into `host_vars/<alias>/vault_*.yml` (auto-loaded once created).
+- Per-host overrides for manual secrets go into `host_vars/<hostname>/vault_*.yml` (auto-loaded once created).
 
 ---
 

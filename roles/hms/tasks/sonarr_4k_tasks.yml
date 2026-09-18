@@ -27,7 +27,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "sonarr"
-    infra_host_secrets_vault_file: "vault_sonarr.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_sonarr_4k_api_key"
         type: "base64"

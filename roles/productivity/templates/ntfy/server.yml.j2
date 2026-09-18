@@ -1,0 +1,31 @@
+# ntfy server config
+# Managed by Ansible - Do NOT edit directly on target host
+# The admin user is provisioned declaratively below with a bcrypt hash derived
+# from the persisted per-host admin password (see tasks/ntfy_tasks.yml).
+base-url: "https://ntfy.{{ domain_name }}"
+behind-proxy: true
+listen-http: ":80"
+
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "12h"
+
+attachment-cache-dir: "/var/lib/ntfy/attachments"
+attachment-total-size-limit: "5G"
+attachment-file-size-limit: "15M"
+attachment-expiry-duration: "3h"
+visitor-attachment-total-size-limit: "100M"
+visitor-attachment-daily-bandwidth-limit: "500M"
+
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+auth-users:
+  - "admin:{{ productivity_ntfy_admin_hash }}:admin"
+auth-access:
+  - "admin:*:rw"
+
+enable-login: true
+require-login: true
+enable-signup: false
+
+# Forward poll requests to ntfy.sh so the official iOS app gets instant pushes.
+upstream-base-url: "https://ntfy.sh"

@@ -7,7 +7,7 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique CrowdSec bouncer API key per managed host and persists it in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_crowdsec.yml
+#   inventory/host_vars/<hostname>/vault_generated.yml
 # The key auto-registers the "traefik" bouncer in the LAPI (BOUNCER_KEY_traefik)
 # and is consumed by the Traefik bouncer plugin (rendered to traefik's stack dir
 # by traefik_tasks.yml, which runs after this task in main.yml).
@@ -17,7 +17,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "crowdsec"
-    infra_host_secrets_vault_file: "vault_crowdsec.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_crowdsec_bouncer_key"
         type: "hex"

@@ -1,11 +1,11 @@
 ---
 # Vault-free inventory for CI lint / syntax-check only. site.yml guards every
-# group lookup with `| default([])`, so a single localhost is enough and no
-# host_vars (and therefore no encrypted vault) are loaded.
+# group lookup with `| default([])`, so a single placeholder host is enough and
+# no host_vars (and therefore no encrypted vault) are loaded. CI never connects
+# to it (lint / syntax-check only).
 all:
   vars:
     shared_helpers_dir: "{{ playbook_dir }}/roles/_helpers"
   hosts:
-    localhost:
-      ansible_connection: local
-      ansible_host: "127.0.0.1"
+    ci-placeholder:
+      ansible_host: "192.0.2.10"

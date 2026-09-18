@@ -14,14 +14,25 @@
 
 # Ignore ALL Ansible Vault credential/secret files recursively.
 # This covers:
-#   - inventory/host_vars/<alias>/vault.yml     (per-host real secrets + topology)
-#   - inventory/host_vars/<alias>/vault_*.yml   (per-host generated secrets)
-# The committed schema reference is inventory/host_vars/vault.yml.example.
+#   - inventory/host_vars/<hostname>/vault.yml           (user-set real secrets + topology)
+#   - inventory/host_vars/<hostname>/vault_generated.yml (role-generated secrets)
+# The committed schema reference is
+# inventory/host_vars/example/vault.yml.example.
 # NEVER commit a vault*.yml file (even encrypted) to eliminate brute-force risk.
 # Note: scoped to vault.yml + vault_*.yml (NOT vault*.yml) so application task
 # files like roles/productivity/tasks/vaultwarden_tasks.yml stay trackable.
 **/vault.yml
 **/vault_*.yml
+
+# Real per-host inventory is local-only: each real host has its own
+# inventory/host_vars/<hostname>/ directory. Only the example/ template folder
+# is committed; every real node directory stays out of git.
+inventory/host_vars/*
+!inventory/host_vars/example/
+
+# The real inventory (real hostnames) is local-only; the committed template is
+# inventory/hosts.yml.example.
+inventory/hosts.yml
 
 # Traefik dynamic routers template — contains real internal hostnames that
 # reveal the local network topology. Committed counterpart:

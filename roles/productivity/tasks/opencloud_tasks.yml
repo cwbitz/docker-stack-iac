@@ -1,0 +1,46 @@
+---
+# ==============================================================================
+# Task: Deploy OpenCloud (roles/productivity/tasks/opencloud_tasks.yml)
+# ==============================================================================
+# File sync/share/collaboration server. Single container with an embedded IDM
+# (no shared Postgres/Valkey). Its generated config/secrets live in the named
+# volume opencloud_config; file data is bind-mounted under
+# {{ data_path }}/opencloud. Attaches ingress_net (Traefik web route) and
+# egress_net (backend_net is not needed — there is no external DB).
+
+- name: "[OpenCloud] Ensure data directory exists"
+  tags: [opencloud]
+  ansible.builtin.file:
+    path: "{{ data_path }}/opencloud"
+    state: directory
+    owner: "{{ sys_puid }}"
+    group: "{{ sys_pgid }}"
+    mode: "0750"
+
+# The admin password is only read on the very first `opencloud init`; after
+# that it lives in the persisted config, so a later change to the vault value
+# is ignored (change it in the UI instead).
+- name: "[OpenCloud] Provide the initial admin password"
+  tags: [opencloud]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/bootstrap_secret/main.yml"
+  vars:
+    bootstrap_secret_user: "{{ vault_opencloud_admin_password | default('') }}"
+    bootstrap_secret_path: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
+
+- name: "[OpenCloud] Set admin password fact"
+  tags: [opencloud]
+  ansible.builtin.set_fact:
+    productivity_opencloud_admin_password: "{{ bootstrap_secret | default('') }}"
+
+- name: "[OpenCloud] Deploy OpenCloud stack"
+  tags: [opencloud]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "opencloud"
+    infra_stack_files:
+      - src: "opencloud/.env.j2"
+        dest: ".env"
+        mode: "0600"
+      - src: "opencloud/csp.yaml.j2"
+        dest: "csp.yaml"
+        mode: "0644"

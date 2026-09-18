@@ -3,7 +3,7 @@
 # Task: Deploy Radarr (roles/hms/tasks/radarr_tasks.yml)
 # ==============================================================================
 # movies; hms_net + ingress_net.
-# The API key provisioned here (vault_radarr.yml) is pre-shared with recyclarr,
+# The API key provisioned here (vault_generated.yml) is pre-shared with recyclarr,
 # which renders it into recyclarr.yml — paste the same key into the Radarr UI
 # once (Settings > General).
 
@@ -24,7 +24,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "radarr"
-    infra_host_secrets_vault_file: "vault_radarr.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_radarr_api_key"
         type: "base64"

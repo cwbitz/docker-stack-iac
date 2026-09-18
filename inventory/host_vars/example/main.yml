@@ -1,0 +1,92 @@
+---
+# ==============================================================================
+# Per-host configuration template (inventory/host_vars/example/main.yml)
+# ==============================================================================
+# Copy this to inventory/host_vars/<hostname>/main.yml for every host you manage
+# (one directory per host). This example/ folder is the only committed content
+# under host_vars/; every real <hostname>/ directory is gitignored.
+#
+# THE single per-host variable file the user maintains. Shared defaults for all
+# managed hosts live in inventory/group_vars/managed_nodes/ (e.g. the UTC
+# sys_timezone) and are overridden here per host. Real secrets stay in the
+# encrypted vault.yml next to this file, and role-generated secrets are written
+# to the encrypted vault_generated.yml next to it; SSH key-resolution internals
+# live in group_vars/managed_nodes/ssh.yml (not user-maintained).
+
+# --- System & identity --------------------------------------------------------
+# [OPTIONAL] Timezone override; the managed_nodes group default is UTC.
+# sys_timezone: "Asia/Shanghai"
+sys_user: "{{ vault_sys_user }}"
+sys_puid: "{{ vault_sys_puid }}"
+sys_pgid: "{{ vault_sys_pgid }}"
+sys_ssh_port: 22
+
+# --- Privilege elevation ------------------------------------------------------
+ansible_become_pass: "{{ vault_become_pass }}"
+
+# --- Hardening posture (per-host, user-managed) -------------------------------
+enable_security: false
+enable_ssh_key_only: false
+
+# --- Storage roots (user sets data_path + directory names; full paths are
+# derived in hosts.yml all.vars) -------------------------------------------------
+data_path: "/mnt/data"
+media_dir: "media"
+downloads_dir: "downloads"
+app_config_dir: "stacks"
+
+# --- Hardware acceleration (global switch) ------------------------------------
+hwaccel_enabled: false
+
+# --- Runtime & cloud credentials (aliases over vault) -------------------------
+domain_name: "{{ vault_domain_name }}"
+admin_email: "{{ vault_admin_email }}"
+cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+acme_email: "{{ admin_email }}"
+
+# --- Optional component enable switches (role defaults are OFF) ---------------
+# infra
+infra_lgtm_enabled: true
+infra_glance_enabled: true
+infra_dockhand_enabled: true
+infra_arcane_enabled: true
+infra_netbird_enabled: true
+# productivity
+productivity_vaultwarden_enabled: true
+productivity_n8n_enabled: true
+productivity_substore_enabled: true
+productivity_nextcloud_enabled: true
+productivity_opencloud_enabled: true
+productivity_obsidian_enabled: true
+productivity_ntfy_enabled: true
+# dev
+dev_netbox_enabled: true
+dev_gitlab_enabled: true
+dev_infisical_enabled: true
+# hms
+hms_qbittorrent_enabled: false
+hms_sabnzbd_enabled: false
+hms_prowlarr_enabled: false
+hms_flaresolverr_enabled: false
+hms_jellyfin_enabled: false
+hms_bazarr_enabled: false
+hms_recyclarr_enabled: false
+hms_cleanuparr_enabled: false
+hms_seerr_enabled: false
+hms_radarr_enabled: false
+hms_sonarr_enabled: false
+hms_whisparr_enabled: false
+hms_subgen_enabled: false
+hms_dispatcharr_enabled: false
+hms_lidarr_enabled: false
+hms_navidrome_enabled: false
+hms_feishin_enabled: false
+hms_bindery_cwa_enabled: false
+hms_calibre_web_automated_enabled: false
+hms_bindery_abs_enabled: false
+hms_audiobookshelf_enabled: false
+hms_bindery_st_enabled: false
+hms_storyteller_enabled: false
+hms_immich_enabled: false
+# backup
+backup_enabled: false

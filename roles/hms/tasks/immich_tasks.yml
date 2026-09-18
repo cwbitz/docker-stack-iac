@@ -10,7 +10,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "immich"
-    infra_host_secrets_vault_file: "vault_immich.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_immich_db_password"
         type: "base64"

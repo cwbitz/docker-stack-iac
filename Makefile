@@ -10,10 +10,10 @@ SHELL := /bin/bash
 # is migrated on first run so existing encrypted vaults keep working.
 VAULT_PASS := $(HOME)/.config/projects/ansible-docker-stack-deployer/vault_pass
 LEGACY_VAULT_PASS := $(HOME)/.ansible/vault_pass
-VAULT_EXAMPLE := inventory/host_vars/vault.yml.example
+VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
-# Per-host vault target (HOST=<alias>, e.g. HOST=localhost)
-HOST ?= local_node_01
+# Per-host vault target (HOST=<hostname>, e.g. HOST=pve-1)
+HOST ?= pve-1
 
 # Focused-deploy tag(s) for ans-tags / ans-check / ans-flush (comma-separated)
 TAGS ?=
@@ -63,7 +63,7 @@ ans-vault-rekey: ans-vault-init ## Re-encrypt all per-host vaults with a fresh s
 	@mv $(VAULT_PASS).new $(VAULT_PASS)
 	@echo "vault password rotated: $(VAULT_PASS) (BACK IT UP in a password manager)"
 
-ans-vault-new: ans-vault-init ## Create an encrypted per-host vault from the example (HOST=<alias>)
+ans-vault-new: ans-vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
 	@mkdir -p inventory/host_vars/$(HOST)
 	@if [ ! -s inventory/host_vars/$(HOST)/vault.yml ]; then \
 		ansible-vault encrypt --output=inventory/host_vars/$(HOST)/vault.yml $(VAULT_EXAMPLE); \
@@ -72,10 +72,10 @@ ans-vault-new: ans-vault-init ## Create an encrypted per-host vault from the exa
 		echo "vault file exists: inventory/host_vars/$(HOST)/vault.yml"; \
 	fi
 
-ans-vault-edit: ans-vault-init ## Edit encrypted per-host vault (HOST=<alias>, default local_node_01)
+ans-vault-edit: ans-vault-init ## Edit encrypted per-host vault (HOST=<hostname>, default pve-1)
 	ansible-vault edit inventory/host_vars/$(HOST)/vault.yml
 
-ans-vault-view: ans-vault-init ## View decrypted per-host vault (read-only) (HOST=<alias>, default local_node_01)
+ans-vault-view: ans-vault-init ## View decrypted per-host vault (read-only) (HOST=<hostname>, default pve-1)
 	ansible-vault view inventory/host_vars/$(HOST)/vault.yml
 
 # --------------------------------------------- Dependencies & quality ----
@@ -128,7 +128,7 @@ ans-creds: ans-vault-init ## Re-print Phase 9 auto-generated bootstrap credentia
 ans-flush: ans-vault-init ## Bypass the 24h fact cache, optional TAGS=... (use after topology changes)
 	ansible-playbook site.yml --flush-cache $(if $(TAGS),--tags $(TAGS))
 
-ans-vars: ans-vault-init ## Print resolved per-host vars (HOST=<alias>, default local_node_01)
+ans-vars: ans-vault-init ## Print resolved per-host vars (HOST=<hostname>, default pve-1)
 	ansible-inventory --host $(HOST) --yaml
 
 ans-tags-list: ## List all component tags from roles and site.yml
@@ -137,7 +137,7 @@ ans-tags-list: ## List all component tags from roles and site.yml
 		| grep -v '^tags$$' \
 		| sort -u
 
-ans-ping: ans-vault-init ## Connectivity check of managed_nodes (ad-hoc; preflight auto-local not applied)
+ans-ping: ans-vault-init ## Connectivity check of managed_nodes (over SSH)
 	ansible managed_nodes -m ping
 
 # --------------------------------------------------------- Housekeeping ----

@@ -2,7 +2,7 @@
 # ==============================================================================
 # Task: Deploy Vaultwarden (roles/productivity/tasks/vaultwarden_tasks.yml)
 # ==============================================================================
-# Password manager sharing the Postgres backend (roles/db/, vault_db.yml).
+# Password manager sharing the Postgres backend (roles/db/, vault_generated.yml).
 # Attaches backend_net (db), ingress_net (Traefik web route) and egress_net
 # (backend_net has no egress; Vaultwarden needs outbound).
 
@@ -29,6 +29,8 @@
       printf "%s" "$PASS" | argon2 "$SALT" -id -t 3 -m 16 -p 4 -e | tr -d "\n"'
   environment:
     VW_ADMIN_PASS: "{{ bootstrap_secret }}"
+  args:
+    executable: /bin/bash
   register: productivity_vaultwarden_admin_hash_cmd
   changed_when: false
   when: bootstrap_secret | default('') | length > 0

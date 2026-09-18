@@ -1,0 +1,44 @@
+---
+# ==============================================================================
+# Task: Deploy Obsidian Self-hosted LiveSync (roles/productivity/tasks/obsidian_tasks.yml)
+# ==============================================================================
+# CouchDB is the self-hostable sync backend for the Obsidian Self-hosted
+# LiveSync community plugin (the Obsidian app itself is client-only). Data is
+# bind-mounted under {{ data_path }}/obsidian and the container runs as the
+# image's native couchdb uid (5984). Attaches ingress_net only; the route is
+# chain-public because mobile Obsidian clients connect directly, and CouchDB
+# enforces its own admin auth (require_valid_user).
+
+- name: "[Obsidian] Ensure data directory exists"
+  tags: [obsidian]
+  ansible.builtin.file:
+    path: "{{ data_path }}/obsidian"
+    state: directory
+    owner: "5984"
+    group: "5984"
+    mode: "0750"
+
+- name: "[Obsidian] Provide the CouchDB admin password"
+  tags: [obsidian]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/bootstrap_secret/main.yml"
+  vars:
+    bootstrap_secret_user: "{{ vault_obsidian_couchdb_password | default('') }}"
+    bootstrap_secret_path: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
+
+- name: "[Obsidian] Set CouchDB admin password fact"
+  tags: [obsidian]
+  ansible.builtin.set_fact:
+    productivity_obsidian_couchdb_password: "{{ bootstrap_secret | default('') }}"
+
+- name: "[Obsidian] Deploy CouchDB stack"
+  tags: [obsidian]
+  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  vars:
+    infra_stack_name: "obsidian"
+    infra_stack_files:
+      - src: "obsidian/.env.j2"
+        dest: ".env"
+        mode: "0600"
+      - src: "obsidian/local.ini.j2"
+        dest: "local.ini"
+        mode: "0644"

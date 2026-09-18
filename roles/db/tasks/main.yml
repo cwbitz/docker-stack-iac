@@ -8,13 +8,13 @@
 # Each app gets a dedicated role + database, provisioned by an idempotent
 # data-driven SQL that runs both on first init (/docker-entrypoint-initdb.d)
 # and on every deploy (convergent ensure task), so pre-existing volumes
-# converge too. Credentials in vault_db.yml.
+# converge too. Credentials in vault_generated.yml.
 # The stacks only attach backend_net (internal, no egress).
 #
 # Per-component layout (mirrors roles/infra/): main.yml is the entry point that
-# provisions the shared vault_db.yml secrets ONCE (a single host_secrets call,
-# since splitting the list across stacks would clobber each other's entries in
-# the same vault file), then includes one subtask file per container stack:
+# provisions the shared vault_generated.yml secrets in a single host_secrets
+# call (all db vars at once), then includes one subtask file per container
+# stack:
 #   tasks/postgres_tasks.yml (tag: postgres)
 #   tasks/valkey_tasks.yml   (tag: valkey)
 
@@ -23,7 +23,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "db"
-    infra_host_secrets_vault_file: "vault_db.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_db_pg_superuser"
         type: "base64"

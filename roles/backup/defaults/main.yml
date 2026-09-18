@@ -46,6 +46,7 @@ backup_named_volumes:
   - netbird_config
   - substore_data
   - n8n_data
+  - opencloud_config
   # dev
   - netbox_media
   - infisical_redis_data

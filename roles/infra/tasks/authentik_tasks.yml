@@ -7,17 +7,17 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique set of Authentik secrets per managed host and persists them in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_authentik.yml
+#   inventory/host_vars/<hostname>/vault_generated.yml
 # Secrets are rendered into the stack's 0600 .env file at deploy time.
 # The database password is no longer provisioned here: Authentik's Postgres
-# lives in the shared database layer (roles/db/, vault_db.yml).
+# lives in the shared database layer (roles/db/, vault_generated.yml).
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Provision per-host secrets in the encrypted vault"
   tags: [authentik]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "authentik"
-    infra_host_secrets_vault_file: "vault_authentik.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_authentik_secret_key"
         type: "base64"

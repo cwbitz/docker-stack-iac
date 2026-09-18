@@ -1,0 +1,27 @@
+services:
+  couchdb:
+    image: couchdb:{{ productivity_obsidian_version }}
+    container_name: obsidian_couchdb
+    restart: unless-stopped
+    # CouchDB's entrypoint is built for its own uid (5984); running as that
+    # non-root user keeps the entrypoint from chowning the bind mounts and
+    # avoids starting the container as root.
+    user: "5984:5984"
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.obsidian.rule=Host(`obsidian.{{ domain_name }}`)"
+      - "traefik.http.routers.obsidian.entrypoints=websecure"
+      - "traefik.http.routers.obsidian.middlewares=chain-public@file"
+      - "traefik.http.services.obsidian.loadbalancer.server.port=5984"
+    volumes:
+      - {{ data_path }}/obsidian:/opt/couchdb/data
+      - ./local.ini:/opt/couchdb/etc/local.d/local.ini:ro
+    networks:
+      - ingress_net
+
+networks:
+  ingress_net:
+    external: true

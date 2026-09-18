@@ -1,0 +1,35 @@
+services:
+  opencloud:
+    image: opencloudeu/opencloud:{{ productivity_opencloud_version }}
+    container_name: opencloud
+    restart: unless-stopped
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    security_opt:
+      - no-new-privileges:true
+    entrypoint:
+      - /bin/sh
+    command: ["-c", "opencloud init || true; opencloud server"]
+    env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.opencloud.rule=Host(`opencloud.{{ domain_name }}`)"
+      - "traefik.http.routers.opencloud.entrypoints=websecure"
+      - "traefik.http.routers.opencloud.middlewares=chain-private@file"
+      - "traefik.http.services.opencloud.loadbalancer.server.port=9200"
+    volumes:
+      - opencloud_config:/etc/opencloud
+      - ./csp.yaml:/etc/opencloud/csp.yaml:ro
+      - {{ data_path }}/opencloud:/var/lib/opencloud
+    networks:
+      - ingress_net
+      - egress_net
+
+volumes:
+  opencloud_config:
+    name: opencloud_config
+
+networks:
+  ingress_net:
+    external: true
+  egress_net:
+    external: true

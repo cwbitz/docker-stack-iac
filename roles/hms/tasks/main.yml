@@ -5,11 +5,11 @@
 # Deploys the HMS stacks (tags: hms) on hms_net (interconnect with normal
 # egress) + ingress_net for any Traefik-exposed UI.
 # One task file per app (flat, *_tasks suffix, matching roles/infra and
-# roles/productivity). sonarr/radarr provision their own API keys
-# (vault_sonarr.yml / vault_radarr.yml), pre-shared with recyclarr which
-# renders them into recyclarr.yml. seerr consumes the shared Postgres
-# (roles/db/, vault_db.yml); the linuxserver apps store state in named
-# volumes (PUID/PGID = sys_puid/pgid).
+# roles/productivity). sonarr/radarr provision their own API keys (in the
+# generated vault_generated.yml), pre-shared with recyclarr which renders them
+# into recyclarr.yml. seerr consumes the shared Postgres (roles/db/,
+# vault_generated.yml); the linuxserver apps store state in named volumes
+# (PUID/PGID = sys_puid/pgid).
 
 - name: "[HMS] Derive enabled 4K instances"
   ansible.builtin.set_fact:

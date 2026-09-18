@@ -6,8 +6,11 @@
 # Invoked once per target host (looped by host_secrets/main.yml with
 # loop_var=target_host, run_once, delegate_to=localhost). Generates secrets
 # missing for target_host (undefined, null, or empty/whitespace-only) and
-# persists them in the encrypted per-host vault:
+# MERGES them into the encrypted per-host generated vault:
 #   inventory/host_vars/<target_host>/<infra_host_secrets_vault_file>
+# Existing keys are preserved, so several host_secrets calls (one per component)
+# can safely target the same generated vault file. The user-maintained
+# vault.yml is never touched.
 # ==============================================================================
 
 - name: "[HostSecrets] Select missing secret definitions for target host"
@@ -54,13 +57,57 @@
             | map(attribute='stdout') | list) | list) }}
       no_log: true
 
+    - name: "[HostSecrets] Stat the existing generated vault file"
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/inventory/host_vars/{{ target_host }}/{{ infra_host_secrets_vault_file }}"
+      register: infra_host_secrets_existing_stat
+      no_log: true
+
+    - name: "[HostSecrets] Slurp the existing generated vault file"
+      ansible.builtin.slurp:
+        src: "{{ playbook_dir }}/inventory/host_vars/{{ target_host }}/{{ infra_host_secrets_vault_file }}"
+      register: infra_host_secrets_existing_raw
+      when: infra_host_secrets_existing_stat.stat.exists | default(false)
+      no_log: true
+
+    - name: "[HostSecrets] Decrypt the existing generated vault file"
+      ansible.builtin.command: >-
+        ansible-vault view
+        --vault-password-file {{ lookup('ansible.builtin.env', 'HOME') }}/.config/projects/ansible-docker-stack-deployer/vault_pass
+        {{ playbook_dir }}/inventory/host_vars/{{ target_host }}/{{ infra_host_secrets_vault_file }}
+      register: infra_host_secrets_existing_view
+      changed_when: false
+      no_log: true
+      when:
+        - infra_host_secrets_existing_stat.stat.exists | default(false)
+        - "'$ANSIBLE_VAULT' in (infra_host_secrets_existing_raw.content | default('') | b64decode)"
+
+    - name: "[HostSecrets] Load existing keys (encrypted file)"
+      ansible.builtin.set_fact:
+        infra_host_secrets_existing: "{{ infra_host_secrets_existing_view.stdout | default('{}') | from_yaml }}"
+      no_log: true
+      when:
+        - infra_host_secrets_existing_stat.stat.exists | default(false)
+        - "'$ANSIBLE_VAULT' in (infra_host_secrets_existing_raw.content | default('') | b64decode)"
+
+    - name: "[HostSecrets] Load existing keys (plaintext file)"
+      ansible.builtin.set_fact:
+        infra_host_secrets_existing: "{{ (infra_host_secrets_existing_raw.content | default('') | b64decode) | from_yaml }}"
+      no_log: true
+      when:
+        - infra_host_secrets_existing_stat.stat.exists | default(false)
+        - "'$ANSIBLE_VAULT' not in (infra_host_secrets_existing_raw.content | default('') | b64decode)"
+
+    - name: "[HostSecrets] Merge existing keys with newly generated secrets"
+      ansible.builtin.set_fact:
+        infra_host_secrets_merged: >-
+          {{ (infra_host_secrets_existing | default({})) | combine(infra_host_secret_generated) }}
+      no_log: true
+
     - name: "[HostSecrets] Write temporary plaintext secrets file"
       ansible.builtin.copy:
         dest: "/tmp/{{ infra_host_secrets_vault_file | replace('.yml', '') }}_{{ target_host }}.yml"
-        content: |
-          {% for item in infra_host_secrets_list %}
-          {{ item.var }}: "{{ infra_host_secret_generated.get(item.var) | default(hostvars[target_host][item.var], true) }}"
-          {% endfor %}
+        content: "{{ infra_host_secrets_merged | to_nice_yaml }}"
         mode: "0600"
       no_log: true
 

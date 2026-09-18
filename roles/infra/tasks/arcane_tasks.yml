@@ -7,14 +7,14 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique ENCRYPTION_KEY and JWT_SECRET per managed host and persists them in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_arcane.yml
+#   inventory/host_vars/<hostname>/vault_generated.yml
 # ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
   tags: [arcane]
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "arcane"
-    infra_host_secrets_vault_file: "vault_arcane.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_arcane_encryption_key"
         type: "base64"

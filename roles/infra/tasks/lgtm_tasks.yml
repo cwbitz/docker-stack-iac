@@ -7,7 +7,7 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates the
 # Grafana admin password + Authentik OAuth client credentials per managed host
 # and persists them in the encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_lgtm.yml
+#   inventory/host_vars/<hostname>/vault_generated.yml
 # The OAuth client id/secret must be pasted into the matching Authentik OAuth2
 # Provider (one-time manual step) before Grafana SSO login works.
 # ------------------------------------------------------------------------------
@@ -16,7 +16,7 @@
   ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
   vars:
     infra_host_secrets_component: "lgtm"
-    infra_host_secrets_vault_file: "vault_lgtm.yml"
+    infra_host_secrets_vault_file: "vault_generated.yml"
     infra_host_secrets_list:
       - var: "vault_lgtm_grafana_oauth_client_id"
         type: "base64"

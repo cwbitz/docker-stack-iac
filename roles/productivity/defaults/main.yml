@@ -1,12 +1,16 @@
 # roles/productivity/defaults/main.yml
 ---
 # Optional-image switches. Every productivity app is optional and defaults OFF;
-# enable them per host in host_vars/<alias>/main.yml. These are all DB consumers of the
-# mandatory shared layer (roles/db/), never dependencies of other images.
+# enable them per host in host_vars/<alias>/main.yml. DB consumers use the
+# mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store are
+# self-contained. No optional image is ever a dependency of another.
 productivity_vaultwarden_enabled: false
 productivity_n8n_enabled: false
 productivity_substore_enabled: false
 productivity_nextcloud_enabled: false
+productivity_opencloud_enabled: false
+productivity_obsidian_enabled: false
+productivity_ntfy_enabled: false
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
@@ -27,8 +31,22 @@ productivity_notify_push_version: "v1.4.0"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
 productivity_whiteboard_version: "v1.1.3"
 
-# Throwaway Debian container used to derive Vaultwarden's Argon2id ADMIN_TOKEN
-# hash on the host (see tasks/vaultwarden_tasks.yml). Numeric tag so Renovate
-# can track it; the container only needs a shell to install argon2.
+# OpenCloud file sync/share/collaboration (single container with an embedded
+# IDM; no shared DB). Production image, not the rolling one.
+# renovate: datasource=docker depName=opencloudeu/opencloud
+productivity_opencloud_version: "7.2.4"
+
+# CouchDB backing Self-hosted LiveSync (the self-hostable Obsidian sync target).
+# renovate: datasource=docker depName=couchdb
+productivity_obsidian_version: "3.5.2"
+
+# ntfy push-notification server.
+# renovate: datasource=docker depName=binwiederhier/ntfy
+productivity_ntfy_version: "v2.28.0"
+
+# Throwaway Debian container used on the host to derive password hashes:
+# Vaultwarden's Argon2id ADMIN_TOKEN (tasks/vaultwarden_tasks.yml) and ntfy's
+# bcrypt admin hash (tasks/ntfy_tasks.yml). Numeric tag so Renovate can track
+# it; the container only needs a shell to install the hashing tool.
 # renovate: datasource=docker depName=debian
 productivity_vaultwarden_bootstrap_version: "12-slim"
