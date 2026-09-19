@@ -6,8 +6,11 @@
 
 - name: "[qBittorrent] Deploy qBittorrent stack"
   tags: [qbittorrent]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
   vars:
+    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "qbittorrent"
     infra_stack_files:
       - src: "qbittorrent/qBittorrent.conf.j2"

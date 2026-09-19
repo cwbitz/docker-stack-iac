@@ -1,0 +1,202 @@
+---
+# ==============================================================================
+# Shared GPU hardware detection helper
+# (roles/helpers/tasks/gpu_detect.yml)
+#
+# Detects the hardware-acceleration backend available on the host and exposes it
+# (plus stable device selectors) as facts so a compose template can auto-select
+# the matching image tag variant and pin specific GPUs. Called via include_role:
+#
+#   ansible.builtin.include_role:
+#     name: helpers
+#     tasks_from: gpu_detect
+#   vars:
+#     gpu_detect_prefix: "hms_immich"   # fact name prefix
+#     gpu_detect_backend: "{{ hms_immich_hwaccel_backend | default(hwaccel_backend | default('auto')) }}"
+#     gpu_detect_device: "{{ hms_immich_hwaccel_device | default('') }}"
+#
+# Backend values: auto|nvidia|amd|intel. "auto" priority: NVIDIA -> AMD -> Intel
+# -> none. A forced backend whose device is absent, or an "auto" run that finds a
+# display device with NO kernel driver bound (a passed-through GPU missing its
+# driver), FAILS with guidance.
+#
+# Multi-GPU: devices are enumerated with STABLE identifiers (NVIDIA UUIDs/indexes,
+# /dev/dri render nodes). Set gpu_detect_device to one of them to pin a component
+# to a specific card; empty means "all devices".
+#
+# Facts set (using <prefix>_...):
+#   _hwaccel        = "nvidia" | "amd" | "intel" | "none"
+#   _render_gid     = host render group gid (intel), else ""
+#   _video_gid      = host video group gid (intel/amd), else ""
+#   _cuda_version   = host CUDA version (nvidia only), else ""
+#   _nvidia_devices = list of [index, uuid, pci] for each NVIDIA GPU
+#   _dri_devices    = list of [render_node, pci, vendor] for each DRI node
+#   _device_ids     = stable ids to pin (NVIDIA UUIDs, or /dev/dri render nodes)
+#   _dri_mounts     = host device paths to mount (amd/intel)
+# ==============================================================================
+
+- name: "[GPUDetect] Assert the requested backend is valid"
+  tags: [gpu_detect]
+  ansible.builtin.assert:
+    that:
+      - (gpu_detect_backend | default('auto')) in ['auto', 'nvidia', 'amd', 'intel']
+    fail_msg: >-
+      Invalid hwaccel backend '{{ gpu_detect_backend | default('auto') }}' for
+      {{ gpu_detect_prefix }}: must be auto|nvidia|amd|intel.
+
+- name: "[GPUDetect] Probe GPU devices, groups and driver state"
+  tags: [gpu_detect]
+  ansible.builtin.shell: |
+    set -o pipefail
+    nv=""
+    if [ -e /dev/nvidiactl ] && command -v nvidia-smi >/dev/null 2>&1; then
+      nv="$(nvidia-smi --query-gpu=index,uuid,pci.bus_id --format=csv,noheader,nounits 2>/dev/null || true)"
+    fi
+    dri=""
+    for n in /dev/dri/renderD*; do
+      [ -e "$n" ] || continue
+      dev="$(basename "$n")"
+      pci="$(readlink -f "/sys/class/drm/$dev/device" 2>/dev/null | sed 's#.*/##')"
+      vend="$(cat "/sys/class/drm/$dev/device/vendor" 2>/dev/null || true)"
+      dri="${dri}${dev},${pci},${vend}"$'\n'
+    done
+    vg="$(getent group video 2>/dev/null | cut -d: -f3 || true)"
+    rg="$(getent group render 2>/dev/null | cut -d: -f3 || true)"
+    cuda=""
+    if [ -n "$nv" ]; then
+      cuda="$(nvidia-smi 2>/dev/null | grep -m1 'CUDA Version' | grep -oE 'CUDA Version: [0-9.]+' | awk '{print $3}' || true)"
+    fi
+    kfd="no"; [ -e /dev/kfd ] && kfd="yes"
+    printf 'NV_START\n%s\nNV_END\n' "$nv"
+    printf 'DRI_START\n%sDRI_END\n' "$dri"
+    printf 'video_gid=%s\nrender_gid=%s\ncuda=%s\nkfd=%s\n' "$vg" "$rg" "$cuda" "$kfd"
+  args:
+    executable: /bin/bash
+  register: gpu_detect_probe
+  changed_when: false
+  failed_when: false
+
+- name: "[GPUDetect] Detect display devices with no kernel driver bound"
+  tags: [gpu_detect]
+  ansible.builtin.shell: |
+    command -v lspci >/dev/null 2>&1 || exit 0
+    lspci -D -nnk 2>/dev/null | awk '
+      /^[0-9a-f]+:[0-9a-f]+:[0-9a-f]+\.[0-9a-f]+ / {
+        if (disp && !drv) print buf;
+        buf = $0; disp = ($0 ~ /\[0300\]|\[0302\]|\[0380\]/); drv = ($0 ~ /Kernel driver in use:/); next
+      }
+      { buf = buf " | " $0; if ($0 ~ /Kernel driver in use:/) drv = 1 }
+      END { if (disp && !drv) print buf }
+    '
+  register: gpu_detect_undriven
+  changed_when: false
+  failed_when: false
+
+- name: "[GPUDetect] Parse the probe output"
+  tags: [gpu_detect]
+  ansible.builtin.set_fact:
+    "{{ gpu_detect_prefix }}_nvidia_devices": >-
+      {{ ((gpu_detect_probe.stdout | default('')).split('NV_START\n')[1] | default('')).split('\nNV_END')[0]
+         | default('') | trim | split('\n') | map('trim') | select | map('split', ',') | map('map', 'trim') | list }}
+    "{{ gpu_detect_prefix }}_dri_devices": >-
+      {{ ((gpu_detect_probe.stdout | default('')).split('DRI_START\n')[1] | default('')).split('DRI_END')[0]
+         | default('') | trim | split('\n') | map('trim') | select | map('split', ',') | map('map', 'trim') | list }}
+    "{{ gpu_detect_prefix }}_video_gid": >-
+      {{ (gpu_detect_probe.stdout | default('') | regex_findall('video_gid=(\\S*)') | first | default('')) | trim }}
+    "{{ gpu_detect_prefix }}_render_gid": >-
+      {{ (gpu_detect_probe.stdout | default('') | regex_findall('render_gid=(\\S*)') | first | default('')) | trim }}
+    "{{ gpu_detect_prefix }}_cuda_version": >-
+      {{ (gpu_detect_probe.stdout | default('') | regex_findall('cuda=(\\S*)') | first | default('')) | trim }}
+    "{{ gpu_detect_prefix }}_has_kfd": >-
+      {{ (gpu_detect_probe.stdout | default('') | regex_findall('kfd=(\\S*)') | first | default('no')) | trim }}
+
+- name: "[GPUDetect] Resolve the hardware-acceleration backend"
+  tags: [gpu_detect]
+  ansible.builtin.set_fact:
+    "{{ gpu_detect_prefix }}_hwaccel": >-
+      {%- set want = gpu_detect_backend | default('auto') -%}
+      {%- set nv = lookup('vars', gpu_detect_prefix ~ '_nvidia_devices') | length > 0 -%}
+      {%- set dri = lookup('vars', gpu_detect_prefix ~ '_dri_devices') -%}
+      {%- set amd = (lookup('vars', gpu_detect_prefix ~ '_has_kfd') == 'yes')
+                    and (dri | selectattr('2', 'eq', '0x1002') | list | length > 0) -%}
+      {%- set intel = dri | selectattr('2', 'eq', '0x8086') | list | length > 0 -%}
+      {%- if want == 'nvidia' and nv -%}nvidia
+      {%- elif want == 'amd' and amd -%}amd
+      {%- elif want == 'intel' and intel -%}intel
+      {%- elif want == 'auto' -%}
+      {{- 'nvidia' if nv else ('amd' if amd else ('intel' if intel else 'none')) }}
+      {%- else -%}none{%- endif -%}
+
+- name: "[GPUDetect] Fail when a forced backend has no matching device"
+  tags: [gpu_detect]
+  ansible.builtin.assert:
+    that:
+      - (gpu_detect_backend | default('auto')) == 'auto'
+        or (lookup('vars', gpu_detect_prefix ~ '_hwaccel') == (gpu_detect_backend | default('auto')))
+    fail_msg: >-
+      hwaccel backend '{{ gpu_detect_backend | default('auto') }}' was requested
+      for {{ gpu_detect_prefix }} but no matching device was found on
+      {{ inventory_hostname }} (NVIDIA /dev/nvidiactl, AMD /dev/kfd + DRI,
+      Intel /dev/dri/renderD128). Install the GPU driver, or set the backend to
+      auto.
+
+- name: "[GPUDetect] Fail when a display device exists but has no driver"
+  tags: [gpu_detect]
+  ansible.builtin.assert:
+    that:
+      - (lookup('vars', gpu_detect_prefix ~ '_hwaccel') != 'none')
+        or (gpu_detect_undriven.stdout | default('') | trim | length == 0)
+    fail_msg: >-
+      A display device is present on {{ inventory_hostname }} but no kernel
+      driver is bound to it, and no usable GPU device node was found for
+      {{ gpu_detect_prefix }}. Install the matching GPU driver in the host
+      supply layer (image / cloud-init / install script). Detected:
+      {{ gpu_detect_undriven.stdout | default('') | trim }}
+
+- name: "[GPUDetect] Resolve stable device ids for the active backend"
+  tags: [gpu_detect]
+  ansible.builtin.set_fact:
+    "{{ gpu_detect_prefix }}_device_ids": >-
+      {%- set backend = lookup('vars', gpu_detect_prefix ~ '_hwaccel') -%}
+      {%- set want = gpu_detect_device | default('') -%}
+      {%- if backend == 'nvidia' -%}
+      {%-   set devs = lookup('vars', gpu_detect_prefix ~ '_nvidia_devices') -%}
+      {%-   if want | length > 0 -%}
+      {{- devs | selectattr('0', 'eq', want) | map(attribute='1') | list
+          + devs | selectattr('1', 'eq', want) | map(attribute='1') | list
+          + devs | selectattr('2', 'eq', want) | map(attribute='1') | list }}
+      {%-   else -%}{{ [] }}
+      {%-   endif -%}
+      {%- elif backend in ['amd', 'intel'] -%}
+      {%-   set devs = lookup('vars', gpu_detect_prefix ~ '_dri_devices') -%}
+      {%-   if want | length > 0 -%}
+      {{- devs | selectattr('0', 'eq', want) | map(attribute='0') | list
+          + devs | selectattr('1', 'eq', want) | map(attribute='0') | list }}
+      {%-   else -%}{{ [] }}
+      {%-   endif -%}
+      {%- else -%}{{ [] }}{%- endif -%}
+
+- name: "[GPUDetect] Resolve the DRI device mounts"
+  tags: [gpu_detect]
+  ansible.builtin.set_fact:
+    "{{ gpu_detect_prefix }}_dri_mounts": >-
+      {%- set backend = lookup('vars', gpu_detect_prefix ~ '_hwaccel') -%}
+      {%- set ids = lookup('vars', gpu_detect_prefix ~ '_device_ids') -%}
+      {%- if backend in ['amd', 'intel'] -%}
+      {%-   set mounts = (ids | map('regex_replace', '^', '/dev/dri/') | list) if ids | length > 0 else ['/dev/dri'] -%}
+      {{- mounts + (['/dev/kfd'] if backend == 'amd' else []) }}
+      {%- else -%}{{ [] }}{%- endif -%}
+
+- name: "[GPUDetect] Fail when a pinned device was not found"
+  tags: [gpu_detect]
+  ansible.builtin.assert:
+    that:
+      - (gpu_detect_device | default('') | length == 0)
+        or (lookup('vars', gpu_detect_prefix ~ '_hwaccel') == 'none')
+        or (lookup('vars', gpu_detect_prefix ~ '_device_ids') | length > 0)
+    fail_msg: >-
+      {{ gpu_detect_prefix }}_hwaccel_device '{{ gpu_detect_device | default('') }}'
+      did not match any detected device on {{ inventory_hostname }}. Use a stable
+      id: an NVIDIA UUID/index, or a /dev/dri render node (e.g. renderD129) or PCI
+      address. Detected: {{ lookup('vars', gpu_detect_prefix ~ '_nvidia_devices') | map(attribute='1') | list
+      + lookup('vars', gpu_detect_prefix ~ '_dri_devices') | map(attribute='0') | list }}

@@ -6,27 +6,43 @@
 # (one directory per host). This example/ folder is the only committed content
 # under host_vars/; every real <hostname>/ directory is gitignored.
 #
-# THE single per-host variable file the user maintains. Shared defaults for all
-# managed hosts live in inventory/group_vars/managed_nodes/ (e.g. the UTC
-# sys_timezone) and are overridden here per host. Real secrets stay in the
+# THE single per-host variable file the user maintains. Real secrets stay in the
 # encrypted vault.yml next to this file, and role-generated secrets are written
-# to the encrypted vault_generated.yml next to it; SSH key-resolution internals
-# live in group_vars/managed_nodes/ssh.yml (not user-maintained).
+# to the encrypted vault_generated.yml next to it; SSH connection internals live
+# in group_vars/docker_hosts/ssh.yml (not user-maintained).
 
 # --- System & identity --------------------------------------------------------
-# [OPTIONAL] Timezone override; the managed_nodes group default is UTC.
-# sys_timezone: "Asia/Shanghai"
+# The `ansible` service account (uid/gid) that runs the deployed stacks.
 sys_user: "{{ vault_sys_user }}"
 sys_puid: "{{ vault_sys_puid }}"
 sys_pgid: "{{ vault_sys_pgid }}"
-sys_ssh_port: 22
 
-# --- Privilege elevation ------------------------------------------------------
-ansible_become_pass: "{{ vault_become_pass }}"
+# --- Connection identities (aliases over the vault) ---------------------------
+# Three identities, all stored in vault.yml as vault_*:
+#   ansible_*  steady-state account created by bootstrap; password is generated
+#              into vault_generated.yml when vault_ansible_password is empty, and
+#              the key is optional (password-first connection otherwise).
+#   admin_*    preferred bootstrap identity (least privilege).
+#   root_*     fallback bootstrap identity.
+# Leave a *_user empty to skip that identity. bootstrap tries admin, then root.
+ansible_user: "{{ vault_ansible_user | default('ansible') }}"
+ansible_password: "{{ vault_ansible_password | default('') }}"
+ansible_ssh_pubkey_file: "{{ vault_ansible_ssh_pubkey_file | default('') }}"
 
-# --- Hardening posture (per-host, user-managed) -------------------------------
-enable_security: false
-enable_ssh_key_only: false
+admin_user: "{{ vault_admin_user | default('') }}"
+admin_password: "{{ vault_admin_password | default('') }}"
+admin_ssh_pubkey_file: "{{ vault_admin_ssh_pubkey_file | default('') }}"
+
+root_user: "{{ vault_root_user | default('root') }}"
+root_password: "{{ vault_root_password | default('') }}"
+root_ssh_pubkey_file: "{{ vault_root_ssh_pubkey_file | default('') }}"
+
+# --- Timezone -----------------------------------------------------------------
+# [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once
+# and reuse it (Docker containers do NOT inherit the host timezone). Set to
+# override. When `timezone` is set AND differs from the host, bootstrap writes
+# it to the host as an escape hatch; the supply layer normally owns host tz.
+timezone: ""
 
 # --- Storage roots (user sets data_path + directory names; full paths are
 # derived in hosts.yml all.vars) -------------------------------------------------
@@ -36,7 +52,32 @@ downloads_dir: "downloads"
 app_config_dir: "stacks"
 
 # --- Hardware acceleration (global switch) ------------------------------------
+# true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
+# forced per host (auto|nvidia|amd|intel; default auto). Per-component overrides
+# are available as <role>_<component>_hwaccel_backend / _hwaccel_device (see
+# roles/hms/defaults/main.yml) for multi-GPU hosts.
 hwaccel_enabled: false
+# hwaccel_backend: auto
+
+# --- Container engine source & mirrors ----------------------------------------
+# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"),
+# tried in order; empty uses Docker's built-in defaults.
+# docker_registry_mirrors:
+#   - "https://hub.rat.dev"
+#   - "https://docker.1ms.run"
+# [OPTIONAL] Prefix prepended to every ghcr.io image reference (a GitHub
+# Container Registry proxy; daemon.json registry-mirrors only cover Docker Hub).
+# Empty uses ghcr.io directly.
+# docker_registry_ghcr_mirror: "gh-proxy.com/docker/"
+# [OPTIONAL] Proxy prepended to GitHub release/raw download URLs (e.g. the
+# Nextcloud apps). Empty downloads GitHub directly.
+# github_proxy: "https://gh-proxy.com/"
+# [OPTIONAL] Debian APT mirror host for the throwaway hash-derivation container
+# (Vaultwarden/ntfy). Set when deb.debian.org is slow/unreachable from the host.
+# productivity_bootstrap_apt_mirror: "mirrors.tuna.tsinghua.edu.cn"
+# [OPTIONAL] Go module proxy Traefik uses to download its CrowdSec bouncer
+# plugin. Default is the official proxy; set a reachable mirror when blocked.
+# infra_traefik_plugin_goproxy: "https://goproxy.cn,direct"
 
 # --- Runtime & cloud credentials (aliases over vault) -------------------------
 domain_name: "{{ vault_domain_name }}"

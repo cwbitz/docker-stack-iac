@@ -1,12 +1,12 @@
 services:
   recyclarr:
-    image: ghcr.io/recyclarr/recyclarr:{{ hms_recyclarr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/recyclarr/recyclarr:{{ hms_recyclarr_version }}
     container_name: recyclarr
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       CRON_SCHEDULE: "@daily"
     volumes:
       - ./recyclarr.yml:/config/recyclarr.yml:ro

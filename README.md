@@ -15,27 +15,31 @@ One control node, many hosts, zero repeated setup
 
 ## Overview
 
-- **Layered, idempotent deploy**: a single `ansible-playbook site.yml` drives nine phases — system baseline, Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
+- **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `ansible` service account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
+- **Supported platform**: Debian-family Linux (tested) with Docker Engine + Compose v2 preinstalled. Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
 - **Self-service credentials**: leave a login-password variable empty and the project auto-generates it, then prints it once in the Phase 9 summary.
 
 ---
 
 ## 1. Variables Checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH key resolution lives in `group_vars/managed_nodes/ssh.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. Role-generated secrets live in the auto-managed `vault_generated.yml` next to `vault.yml`.
+Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH key resolution lives in `group_vars/docker_hosts/ssh.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. Role-generated secrets live in the auto-managed `vault_generated.yml` next to `vault.yml`.
 
 ### Core (must fill)
 
 | Variable | Purpose |
 |---|---|
 | `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | Deployed service account and container PUID/PGID |
-| `vault_become_pass` | Sudo password used by Ansible to elevate on the hosts |
+| `vault_become_password` | Sudo password used by bootstrap to elevate as admin/root |
+| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` | Steady-state `ansible` account; password auto-generated into `vault_generated.yml` when empty, key optional |
+| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` | Preferred bootstrap identity (admin first) |
+| `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` | Fallback bootstrap identity (root second) |
 | `vault_domain_name` | Base domain routed through Traefik |
 | `vault_admin_email` | Let's Encrypt / ACME contact and admin email (required) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
-| `vault_hosts` | Inventory hostname → management IP + SSH public-key path |
+| `vault_hosts` | Inventory hostname → management IP |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
 | `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Core infrastructure IPs used by Traefik dynamic routers |
 
@@ -62,22 +66,24 @@ Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-set
 
 ### Per-host (`inventory/host_vars/<hostname>/main.yml`)
 
-The single per-host file the user maintains. Shared defaults for all managed hosts live in `inventory/group_vars/managed_nodes/` and are overridden here per host (per-node settings are repeated per node — there is no `group_vars/all/main.yml`):
+The single per-host file the user maintains. Shared defaults for all managed hosts live in `inventory/group_vars/docker_hosts/` and are overridden here per host (per-node settings are repeated per node — there is no `group_vars/all/main.yml`):
 
-- `sys_timezone` — optional; the group default is UTC (`inventory/group_vars/managed_nodes/main.yml`).
+- `timezone` — optional; empty (group default) resolves the host's IANA timezone once. Set to override the container `TZ` (and, when it differs, apply it to the host as an escape hatch).
 - `sys_user` / `sys_puid` / `sys_pgid` — system identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
-- `enable_security` / `enable_ssh_key_only` — hardening posture, user-managed per host.
-- SSH credentials — the explicit public-key path lives in the vault (`vault_hosts.<hostname>.ssh_pubkey_file`, referenced by `hosts.yml`; the private key is the same path minus `.pub`). `ssh_password` (optional) is a password fallback.
+- Connection identities — `ansible_*` (steady state), `admin_*` / `root_*` (bootstrap); each is an alias over the vault (`vault_*`). The `ansible` key is optional (password-first connection otherwise).
+- `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` — runtime aliases over the vault.
 - `<role>_<component>_enabled` — optional component switches (default off).
 
 ### Control-node prerequisites
 
-- Ansible core within the supported range (pinned in `mise.toml`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain with `mise install` (or `make ans-deps-mise`). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine. Then `ansible-galaxy install -r requirements.yml` (or `make ans-deps`).
-- `openssl`; the vault password file `~/.config/projects/ansible-docker-stack-deployer/vault_pass`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
-- One key pair per host: the control-node public-key path is recorded in the vault as `vault_hosts.<hostname>.ssh_pubkey_file` (the private key is the same path minus `.pub`).
-- `docker` on each target host (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
+- Ansible core within the supported range (pinned in `.tool-versions`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain with `mise install` (or `make ans-deps-tools`). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine. Then `ansible-galaxy install -r requirements.yml` (or `make ans-deps`).
+- `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
+- `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make check-deps` auto-installs it (passwordless sudo, else rootless into `~/.local/bin`), and the bootstrap run fails fast with a hint if it is still missing.
+- Keychain 3 — the control node's ssh-agent manager (pinned zipapp). `make check-keychain` auto-downloads/verifies/installs it, `make agent-setup` wires it into `~/.bashrc`. Needed so private keys whose permissions cannot be fixed (e.g. WSL `/mnt/c`) can still be loaded (`ssh-add - < key`); the deploy/bootstrap targets start the agent and load keys for you.
+- Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `ansible` key; the `ansible` password is auto-generated if not supplied.
+- `docker` (Engine + Compose v2 plugin) on each target host — a prerequisite the preflight only checks, never installs (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
 
 ---
 
@@ -113,10 +119,10 @@ Shared credentials (`vault_generated.yml`) are provisioned automatically per hos
 
 ```bash
 make ans-deps
-make ans-vault-init   # generates ~/.config/projects/ansible-docker-stack-deployer/vault_pass if missing
+make ans-vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
 ```
 
-Record one key pair per managed host: set `vault_hosts.<hostname>.ssh_pubkey_file` in the per-host vault to the control-node path of its PUBLIC key (the private key is the same path minus `.pub`).
+Record the connection identities in the per-host vault: the `ansible` account (password auto-generated if empty, key optional) and a bootstrap identity (`vault_admin_*` preferred, `vault_root_*` fallback).
 
 Create the inventory and the per-host directory from the committed templates (both the real `hosts.yml` and every real `host_vars/<hostname>/` directory are gitignored):
 
@@ -135,19 +141,22 @@ make ans-vault-edit HOST=<hostname>  # fill the variables (vi)
 
 Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
 
-### Step 3 — Deploy
+### Step 3 — Bootstrap, then deploy
 
 ```bash
-# Full baseline (phases 1–8) + Phase 9 credential summary
+# One-time per host: create the ansible service account (probes admin then root)
+make host-bootstrap
+
+# Full baseline (phases 2–8) + Phase 9 credential summary
 make ans-site
 
 # Focused run on one component (e.g. deploy only vaultwarden)
 make ans-tags TAGS=vaultwarden
-ansible-playbook site.yml --tags vaultwarden --limit <hostname>
+ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
 
 # Dry-run before touching a live host
 make ans-check TAGS=<tag>
-ansible-playbook site.yml --tags <tag> --check --diff
+ansible-playbook playbooks/site.yml --tags <tag> --check --diff
 ```
 
 The preflight play validates the running ansible-core engine against the supported range; every managed host is then reached over SSH from the control node.
@@ -159,18 +168,22 @@ The preflight play validates the running ansible-core engine against the support
 | Target | Purpose |
 |---|---|
 | `ans-vault-init` / `new` / `edit` / `view` / `rekey` | Generate/migrate the vault password, create/edit/view per-host vaults, rotate the password |
-| `ans-deps` | Install collections from `requirements.yml` |
-| `ans-deps-mise` | Install the pinned control-node toolchain (`mise install`, `mise.toml`) |
-| `ans-lint` | `--syntax-check site.yml` + `ansible-lint` |
+| `check-deps` | Ensure control-node CLI prerequisites (auto-installs `sshpass`) |
+| `check-keychain` / `agent-setup` | Install the pinned Keychain 3 / wire its agent into `~/.bashrc` |
+| `ssh-agent-load` / `check-ssh-agent` | Load the connection keys into the agent / inspect loaded identities |
+| `ans-deps` | Install control-node prerequisites + collections from `requirements.yml` |
+| `ans-deps-tools` | Install the pinned control-node toolchain (`.tool-versions`) via the detected manager (mise/asdf) |
+| `ans-lint` | `--syntax-check` + `ansible-lint` both playbooks |
 | `ans-check` | Dry-run `--check --diff` (optional `TAGS=...`) |
-| `ans-site` | Full baseline deploy (phases 1–9) |
+| `ans-bootstrap` | Create the `ansible` service account on each host (`playbooks/bootstrap.yml`) |
+| `ans-site` | Full baseline deploy (phases 2–9) |
 | `ans-tags` | Focused deploy: `make ans-tags TAGS=traefik,postgres` |
-| `ans-system` … `ans-backup` | Per-phase deploys (`--tags <phase>`) |
+| `ans-docker` … `ans-backup` | Per-phase deploys (`--tags <phase>`) |
 | `ans-creds` | Re-print Phase 9 auto-generated bootstrap credentials |
 | `ans-flush` | Bypass the 24h fact cache (optional `TAGS=...`) |
 | `ans-vars` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
-| `ans-tags-list` | List all component tags from `roles` + `site.yml` |
-| `ans-ping` | Connectivity check of `managed_nodes` |
+| `ans-tags-list` | List all component tags from `roles` + `playbooks/site.yml` |
+| `ans-ping` | Connectivity check of `docker_hosts` |
 | `clean` | Remove `.ansible_cache/` and `*.retry` |
 
 ### Step 4 — Post-execution configuration (printed / to do)
@@ -200,7 +213,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 ## Versioning & dependency updates
 
 - Container image tags are pinned in role-default `*_version` vars and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
-- `ansible-core`/`python` (`mise.toml`) and `ansible-lint` (`ci/requirements.txt`) are tracked the same way, as are the Galaxy collections (`requirements.yml`). Toolchain/CI updates are flagged `review-required`.
+- `ansible-core`/`python` (`.tool-versions`) and `ansible-lint` (`ci/requirements.txt`) are tracked the same way, as are the Galaxy collections (`requirements.yml`). Toolchain/CI updates are flagged `review-required`.
 - Releases are cut by release-please from Conventional Commits on `main`; tags are `vX.Y.Z`.
 
 ---

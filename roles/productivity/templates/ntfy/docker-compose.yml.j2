@@ -10,7 +10,7 @@ services:
     command:
       - serve
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/v1/health"]
       interval: 30s

@@ -14,11 +14,13 @@
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Provision per-host secrets in the encrypted vault"
   tags: [authentik]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
   vars:
-    infra_host_secrets_component: "authentik"
-    infra_host_secrets_vault_file: "vault_generated.yml"
-    infra_host_secrets_list:
+    vault_secrets_component: "authentik"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
       - var: "vault_authentik_secret_key"
         type: "base64"
         length: 60
@@ -31,8 +33,11 @@
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Deploy Authentik IdP stack"
   tags: [authentik]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
   vars:
+    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "authentik"
     infra_stack_subdirs:
       - "media"
@@ -41,3 +46,170 @@
       - src: "authentik/.env.j2"
         dest: ".env"
         mode: "0600"
+
+# ------------------------------------------------------------------------------
+# SSO applications (idempotent, via the Authentik API): ensure a forward-auth
+# (proxy) provider + application for every entry in infra_authentik_sso_apps and
+# bind the providers to the embedded outpost, so Traefik's forward-auth
+# middleware (auth-authentik@file) accepts them. Uses the per-host bootstrap
+# token; the API is reached through the auth.<domain> router (chain-private,
+# so the managed host's private IP is allowed).
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Wait for the API to accept the bootstrap token"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=1"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: 200
+  register: infra_authentik_api
+  until: infra_authentik_api is succeeded
+  retries: 90
+  delay: 5
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Look up the default provider flows"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/flows/instances/?slug={{ item }}"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  loop:
+    - "default-provider-authorization-implicit-consent"
+    - "default-provider-invalidation-flow"
+  register: infra_authentik_flow_lookup
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Record the default provider flow ids"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_authorization_flow: >-
+      {{ (infra_authentik_flow_lookup.results
+          | selectattr('item', 'equalto', 'default-provider-authorization-implicit-consent')
+          | first).json.results[0].pk }}
+    infra_authentik_invalidation_flow: >-
+      {{ (infra_authentik_flow_lookup.results
+          | selectattr('item', 'equalto', 'default-provider-invalidation-flow')
+          | first).json.results[0].pk }}
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] List existing forward-auth providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_providers
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Create missing forward-auth providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      name: "{{ item.slug }}"
+      authorization_flow: "{{ infra_authentik_authorization_flow }}"
+      invalidation_flow: "{{ infra_authentik_invalidation_flow }}"
+      external_host: "https://{{ item.slug }}.{{ domain_name }}"
+      mode: "forward_single"
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_sso_apps }}"
+  when: item.slug not in (infra_authentik_providers.json.results | map(attribute='name') | list)
+  register: infra_authentik_provider_created
+
+- name: "[Authentik] List existing applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_applications
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] List forward-auth providers with final ids"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_providers_final
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Create missing applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      name: "{{ item.name }}"
+      slug: "{{ item.slug }}"
+      provider: >-
+        {{ (infra_authentik_providers_final.json.results
+            | selectattr('name', 'equalto', item.slug) | first).pk }}
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_sso_apps }}"
+  when: item.slug not in (infra_authentik_applications.json.results | map(attribute='slug') | list)
+  register: infra_authentik_application_created
+
+- name: "[Authentik] Find the embedded outpost"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/outposts/instances/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_outposts
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Record the embedded outpost id and desired config"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_embedded_outpost: >-
+      {{ (infra_authentik_outposts.json.results
+          | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).pk }}
+    infra_authentik_outpost_config: >-
+      {{ (infra_authentik_outposts.json.results
+          | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).config
+         | combine({
+             'authentik_host': 'https://auth.' ~ domain_name,
+             'authentik_host_browser': 'https://auth.' ~ domain_name,
+           }) }}
+  when: infra_authentik_sso_apps | length > 0
+
+- name: "[Authentik] Configure and bind the embedded outpost"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/outposts/instances/{{ infra_authentik_embedded_outpost }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      config: "{{ infra_authentik_outpost_config }}"
+      providers: "{{ infra_authentik_providers_final.json.results | map(attribute='pk') | list }}"
+    status_code: [200]
+  register: infra_authentik_outpost_patch
+  changed_when: >-
+    (((infra_authentik_outposts.json.results
+       | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).config.authentik_host
+       | default('')) != 'https://auth.' ~ domain_name)
+    or (((infra_authentik_outposts.json.results
+          | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).config.authentik_host_browser
+          | default('')) != 'https://auth.' ~ domain_name)
+    or (((infra_authentik_providers_final.json.results | map(attribute='pk') | list)
+         | difference((infra_authentik_outposts.json.results
+                      | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).providers | default([]))
+         | length) > 0)
+  when: infra_authentik_sso_apps | length > 0

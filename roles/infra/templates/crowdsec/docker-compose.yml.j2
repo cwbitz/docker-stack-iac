@@ -11,7 +11,7 @@ services:
       # socket_proxy; no raw docker socket is mounted.
       - DOCKER_HOST=tcp://socket_proxy:2375
       - GID={{ sys_pgid }}
-      - TZ={{ sys_timezone }}
+      - TZ={{ timezone }}
       # BOUNCER_KEY_<name> is a CrowdSec image convention (fixed prefix + free
       # suffix that becomes the bouncer name): auto-registers the "traefik"
       # bouncer on first start. The same key is consumed by the Traefik bouncer

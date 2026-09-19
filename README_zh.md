@@ -15,23 +15,27 @@
 
 ## 项目简介
 
-- **分层幂等部署**：一条 `ansible-playbook site.yml` 驱动九个阶段——系统基线、Docker 与网络、共享数据库、边缘基础设施、生产力、开发工具、媒体（HMS）、备份，以及最终的凭据汇总。
+- **分层幂等部署**：先由 `ansible-playbook playbooks/bootstrap.yml` 在每台主机创建一次 `ansible` 服务账号，再由 `ansible-playbook playbooks/site.yml` 驱动各阶段——Docker 与网络、共享数据库、边缘基础设施、生产力、开发工具、媒体（HMS）、备份，以及最终的凭据汇总。
 - **真实主机名清单**：主机以真实主机名寻址，但 `inventory/hosts.yml` 与每个真实的 `inventory/host_vars/<hostname>/` 目录均为本地文件（gitignore），仓库永不泄露网络拓扑。
 - **仅从控制机执行**：playbook 始终在控制机驱动，所有被控主机经 SSH 访问——不存在本机执行模式。
+- **支持的平台**：Debian 系 Linux（已测试），需预装 Docker Engine + Compose v2。时区探测等低成本环节尽量保持可移植，但非 Debian 主机为尽力而为，不作承诺。
 - **凭据自助**：登录密码变量留空即自动生成，并在 Phase 9 汇总中打印一次。
 
 ---
 
 ## 1. 运行所需变量清单（Checklist）
 
-所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/managed_nodes/ssh.yml`（无需用户维护）。
+所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/docker_hosts/ssh.yml`（无需用户维护）。
 
 ### 核心（必填）
 
 | 变量 | 用途 |
 |---|---|
 | `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | 部署的服务账号与容器 PUID/PGID |
-| `vault_become_pass` | Ansible 在主机上提权用的 sudo 密码 |
+| `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
+| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_generated.yml`，密钥可选 |
+| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` | 首选 bootstrap 身份（admin 优先） |
+| `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` | 兜底 bootstrap 身份（root 次之） |
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
 | `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
@@ -62,22 +66,24 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 ### 每主机（`inventory/host_vars/<hostname>/main.yml`）
 
-用户维护的唯一 per-host 文件。所有托管主机的共享默认值位于 `inventory/group_vars/managed_nodes/`，并在此按主机覆盖（每节点设置在各节点重复，不再有 `group_vars/all/main.yml`）：
+用户维护的唯一 per-host 文件。所有托管主机的共享默认值位于 `inventory/group_vars/docker_hosts/`，并在此按主机覆盖（每节点设置在各节点重复，不再有 `group_vars/all/main.yml`）：
 
-- `sys_timezone` —— 可选；group 默认值为 UTC（`inventory/group_vars/managed_nodes/main.yml`）。
+- `timezone` —— 可选；留空（group 默认）时读取一次主机 IANA 时区。设置可覆盖容器 `TZ`（当与主机不同时作为逃生舱写回主机）。
 - `sys_user` / `sys_puid` / `sys_pgid` —— 系统身份。
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
-- `enable_security` / `enable_ssh_key_only` —— 安全加固开关，每主机用户管理。
-- SSH 凭据 —— 显式公钥路径存放在 vault（`vault_hosts.<hostname>.ssh_pubkey_file`，由 `hosts.yml` 引用；私钥即同一路径去掉 `.pub`）。`ssh_password`（可选）为密码回退。
+- 连接身份 —— `ansible_*`（稳态）、`admin_*` / `root_*`（bootstrap）；均为 vault（`vault_*`）的别名。`ansible` 密钥可选（否则密码优先连接）。
+- `hwaccel_enabled` / `hwaccel_backend` —— GPU 加速开关与主机后端（`auto|nvidia|amd|intel`）；多卡主机支持按组件覆盖。
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` —— 运行时 vault 别名。
 - `<role>_<component>_enabled` —— 可选组件开关（默认关闭）。
 
 ### 控制节点前置条件
 
-- Ansible core 处于支持范围（pin 在 `mise.toml`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `mise install`（或 `make ans-deps-mise`）安装 pin 的工具链；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
-- `openssl`；vault 密码文件 `~/.config/projects/ansible-docker-stack-deployer/vault_pass`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
-- 每台主机一对密钥：控制节点上的公钥路径记录在 vault 的 `vault_hosts.<hostname>.ssh_pubkey_file`（私钥即同一路径去掉 `.pub`）。
-- 目标机上的 `docker`（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
+- Ansible core 处于支持范围（pin 在 `.tool-versions`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `mise install`（或 `make ans-deps-tools`）安装 pin 的工具链；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
+- `openssl`；vault 密码文件 `~/.config/projects/docker-stack-iac/ansible_vault_password`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
+- `sshpass` —— 仅在用密码凭据引导时需要（纯密钥引导不需要）；`make check-deps` 会自动安装（有免密 sudo 则用 apt，否则 rootless 装到 `~/.local/bin`），仍缺失时 bootstrap 会带提示快速失败。
+- Keychain 3 —— 控制节点的 ssh-agent 管理器（pinned zipapp）。`make check-keychain` 自动下载/校验/安装，`make agent-setup` 写入 `~/.bashrc`。用于私钥权限无法修复（如 WSL `/mnt/c`）时仍能加载（`ssh-add - < key`）；部署/引导目标会自动启动 agent 并加载密钥。
+- 连接凭据：用于 bootstrap 的 admin 或 root 身份（密码或密钥），以及可选的 `ansible` 密钥；`ansible` 密码未提供时自动生成。
+- 目标机上的 `docker`（Engine + Compose v2 插件）——仅由 preflight 检测、绝不自动安装（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
 
 ---
 
@@ -113,10 +119,10 @@ Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初
 
 ```bash
 make ans-deps
-make ans-vault-init   # 若缺失则生成 ~/.config/projects/ansible-docker-stack-deployer/vault_pass
+make ans-vault-init   # 若缺失则生成 ~/.config/projects/docker-stack-iac/ansible_vault_password
 ```
 
-为每台托管主机准备一对密钥：在每主机 vault 中把 `vault_hosts.<hostname>.ssh_pubkey_file` 设为该主机公钥在控制节点上的路径（私钥即同一路径去掉 `.pub`）。
+在每主机 vault 中登记连接身份：`ansible` 账号（密码为空时自动生成，密钥可选）以及 bootstrap 身份（首选 `vault_admin_*`，兜底 `vault_root_*`）。
 
 从模板创建清单与每主机目录（真实的 `hosts.yml` 与每个 `host_vars/<hostname>/` 目录均被 gitignore）：
 
@@ -143,11 +149,11 @@ make ans-site
 
 # 聚焦运行单一组件（如仅部署 vaultwarden）
 make ans-tags TAGS=vaultwarden
-ansible-playbook site.yml --tags vaultwarden --limit <hostname>
+ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
 
 # 触碰线上主机前先演练
 make ans-check TAGS=<tag>
-ansible-playbook site.yml --tags <tag> --check --diff
+ansible-playbook playbooks/site.yml --tags <tag> --check --diff
 ```
 
 preflight play 校验运行中的 ansible-core 版本是否在支持范围内；随后所有被控主机均从控制机经 SSH 访问。
@@ -160,17 +166,18 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 |---|---|
 | `ans-vault-init` / `new` / `edit` / `view` / `rekey` | 生成/迁移 vault 密码、创建/编辑/查看每主机 vault、轮换密码 |
 | `ans-deps` | 从 `requirements.yml` 安装集合 |
-| `ans-deps-mise` | 按 `mise.toml` 安装 pin 的控制节点工具链（`mise install`） |
-| `ans-lint` | `--syntax-check site.yml` + `ansible-lint` |
+| `ans-deps-tools` | 按 `.tool-versions` 用检测到的版本管理器（mise/asdf）安装 pin 的控制节点工具链 |
+| `ans-lint` | `--syntax-check` + `ansible-lint` both playbooks |
 | `ans-check` | 演练 `--check --diff`（可选 `TAGS=...`） |
-| `ans-site` | 完整基线部署（阶段 1–9） |
+| `ans-bootstrap` | 在各主机创建 `ansible` 服务账号（`playbooks/bootstrap.yml`） |
+| `ans-site` | 完整基线部署（阶段 2–9） |
 | `ans-tags` | 聚焦部署：`make ans-tags TAGS=traefik,postgres` |
-| `ans-system` … `ans-backup` | 按阶段部署（`--tags <phase>`） |
+| `ans-docker` … `ans-backup` | 按阶段部署（`--tags <phase>`） |
 | `ans-creds` | 重新打印 Phase 9 自动生成的引导凭据 |
 | `ans-flush` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
 | `ans-vars` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
-| `ans-tags-list` | 列出 `roles` + `site.yml` 中所有组件 tag |
-| `ans-ping` | 连通性检查 `managed_nodes` |
+| `ans-tags-list` | 列出 `roles` + `playbooks/site.yml` 中所有组件 tag |
+| `ans-ping` | 连通性检查 `docker_hosts` |
 | `clean` | 删除 `.ansible_cache/` 与 `*.retry` |
 
 ### 第四步：执行结束后的配置（打印/待办）
@@ -200,7 +207,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 ## 版本与依赖更新
 
 - 容器镜像 tag 固定在角色默认的 `*_version` 变量中，由 Renovate（Mend GitHub App，`renovate.json`）保持更新；每个变量上方有 `# renovate:` 注解。无状态/patch 更新自动合并，有状态/涉及迁移的组件需人工审核。
-- `ansible-core`/`python`（`mise.toml`）与 `ansible-lint`（`ci/requirements.txt`）同样纳入跟踪，Galaxy collections（`requirements.yml`）亦然；工具链/CI 更新标记为 `review-required`。
+- `ansible-core`/`python`（`.tool-versions`）与 `ansible-lint`（`ci/requirements.txt`）同样纳入跟踪，Galaxy collections（`requirements.yml`）亦然；工具链/CI 更新标记为 `review-required`。
 - 版本由 release-please 依据 `main` 上的 Conventional Commits 自动发布，tag 形如 `vX.Y.Z`。
 
 ---

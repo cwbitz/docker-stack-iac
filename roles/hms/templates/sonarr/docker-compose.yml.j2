@@ -1,6 +1,6 @@
 services:
   sonarr:
-    image: ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}
     container_name: sonarr
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       SONARR__AUTH__APIKEY: "{{ vault_sonarr_api_key }}"
     labels:
       - "traefik.enable=true"

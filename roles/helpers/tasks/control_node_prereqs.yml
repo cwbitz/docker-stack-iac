@@ -1,18 +1,18 @@
 ---
 # ==============================================================================
-# Shared control-node prerequisite checks (roles/_helpers/host_secrets/_prereqs.yml)
+# Shared control-node prerequisite checks (roles/helpers/tasks/control_node_prereqs.yml)
 #
 # Include this file from any component that must verify tooling on the Ansible
 # control node before proceeding. All future control-node pre-steps belong here
 # so they are checked consistently across components.
 #
-# Optional parameter: infra_host_secrets_component (used in failure messages).
+# Optional parameter: vault_secrets_component (used in failure messages).
 # ==============================================================================
 
 - name: "[ControlNode] Check openssl availability on the control node"
-  tags: "{{ infra_host_secrets_component | default('host_secrets') }}"
+  tags: "{{ vault_secrets_component | default('vault_secrets') }}"
   ansible.builtin.command: openssl version
-  register: infra_control_node_openssl_check
+  register: control_node_openssl_check
   changed_when: false
   failed_when: false
   delegate_to: localhost
@@ -20,13 +20,13 @@
   run_once: true
 
 - name: "[ControlNode] Fail early if openssl is missing"
-  tags: "{{ infra_host_secrets_component | default('host_secrets') }}"
+  tags: "{{ vault_secrets_component | default('vault_secrets') }}"
   ansible.builtin.assert:
     that:
-      - infra_control_node_openssl_check.rc == 0
+      - control_node_openssl_check.rc == 0
     fail_msg: >-
       openssl is required on the control node to generate per-host secrets
-      for {{ infra_host_secrets_component | default('this component') }}.
+      for {{ vault_secrets_component | default('this component') }}.
       Install it (e.g. apt install openssl) and re-run.
   delegate_to: localhost
   become: false

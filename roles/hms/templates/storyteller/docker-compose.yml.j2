@@ -6,7 +6,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.storyteller.rule=Host(`storyteller.{{ domain_name }}`)"
@@ -19,20 +19,23 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              count: all
+              {{ ('device_ids: ' ~ (hms_storyteller_device_ids | to_json)) if (hms_storyteller_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
 {% elif hwaccel_enabled and hms_storyteller_hwaccel is defined and hms_storyteller_hwaccel == 'amd' %}
     group_add:
       - "{{ hms_storyteller_video_gid }}"
     devices:
-      - /dev/dri:/dev/dri
-      - /dev/kfd:/dev/kfd
+{% for dev in hms_storyteller_dri_mounts | default([]) %}
+      - "{{ dev }}:{{ dev }}"
+{% endfor %}
 {% elif hwaccel_enabled and hms_storyteller_hwaccel is defined and hms_storyteller_hwaccel == 'intel' %}
     group_add:
       - "{{ hms_storyteller_render_gid }}"
       - "{{ hms_storyteller_video_gid }}"
     devices:
-      - /dev/dri:/dev/dri
+{% for dev in hms_storyteller_dri_mounts | default([]) %}
+      - "{{ dev }}:{{ dev }}"
+{% endfor %}
 {% endif %}
     volumes:
       - storyteller_data:/data

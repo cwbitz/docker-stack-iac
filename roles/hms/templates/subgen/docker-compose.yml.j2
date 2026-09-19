@@ -6,7 +6,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
       TRANSCRIBE_DEVICE: {{ 'cuda' if (hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel in ['nvidia', 'amd']) else 'cpu' }}
@@ -24,14 +24,15 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              count: all
+              {{ ('device_ids: ' ~ (hms_subgen_device_ids | to_json)) if (hms_subgen_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
 {% elif hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'amd' %}
     group_add:
       - "{{ hms_subgen_video_gid }}"
     devices:
-      - /dev/dri:/dev/dri
-      - /dev/kfd:/dev/kfd
+{% for dev in hms_subgen_dri_mounts | default([]) %}
+      - "{{ dev }}:{{ dev }}"
+{% endfor %}
 {% endif %}
     networks:
       - hms_net

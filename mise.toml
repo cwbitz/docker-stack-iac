@@ -1,8 +1,29 @@
-# Control-node toolchain. mise discovers this file by walking up from the
-# project directory; `mise install` installs the pinned versions and
-# jdx/mise-action uses it in CI. The playbook itself runs with whatever
-# ansible-core is on PATH (any install method), and the site.yml preflight
-# validates the engine against the supported range (see inventory/hosts.yml).
-[tools]
-python = "3.11"
-ansible-core = "2.19.11"
+# mise project config (https://mise.jdx.dev).
+#
+# Tool VERSIONS live in `.tool-versions` (single source of truth) so asdf and
+# other asdf-compatible managers work too; mise reads that file natively. This
+# file therefore has NO [tools] section — never repeat the pins here.
+#
+# Usage:
+#   mise install     # install the pinned toolchain from .tool-versions
+#   mise tasks       # list the shortcuts below
+#   mise run lint    # etc.
+#
+# Every task is a thin wrapper around the Makefile (the single implementation),
+# so `make ...` and `mise run ...` always do exactly the same thing.
+
+[tasks.lint]
+description = "Syntax check + ansible-lint (make ans-lint)"
+run = "make ans-lint"
+
+[tasks.deps]
+description = "Install the pinned toolchain + collections (make ans-deps)"
+run = "make ans-deps"
+
+[tasks.bootstrap]
+description = "Create the ansible service account (make host-bootstrap)"
+run = "make host-bootstrap"
+
+[tasks.deploy]
+description = "Full baseline deploy (make ans-site)"
+run = "make ans-site"

@@ -1,13 +1,13 @@
 services:
   borgmatic:
-    image: ghcr.io/borgmatic-collective/borgmatic:{{ backup_borgmatic_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/borgmatic-collective/borgmatic:{{ backup_borgmatic_version }}
     container_name: borgmatic
     restart: unless-stopped
     stop_grace_period: 10m
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       CRON: "false"
       EXTRA_PKGS: "postgresql-client"
     volumes:

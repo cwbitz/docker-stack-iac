@@ -9,6 +9,10 @@
 *.retry
 
 # Master Vault password files used for local decryption
+.vault_password*
+*.vault_password
+.ansible_vault_password*
+*.ansible_vault_password
 .vault_pass*
 *.vault_pass
 

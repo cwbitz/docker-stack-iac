@@ -1,0 +1,22 @@
+---
+# ==============================================================================
+# Bootstrap: host timezone escape hatch
+# (roles/bootstrap/tasks/timezone_tasks.yml)
+# ==============================================================================
+# The host timezone is normally owned by the supply layer (image/cloud-init).
+# This is an opt-in escape hatch: when the operator explicitly sets `timezone`
+# in host_vars AND it differs from the host's current IANA timezone, apply it.
+# Empty `timezone` (the default) leaves the host untouched.
+
+- name: "[Bootstrap] Detect the host timezone"
+  when: (timezone | default('')) | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: detect_host_timezone
+
+- name: "[Bootstrap] Apply the operator-specified timezone when it differs"
+  community.general.timezone:
+    name: "{{ timezone }}"
+  when:
+    - (timezone | default('')) | length > 0
+    - (host_timezone | default('') | trim) != (timezone | trim)

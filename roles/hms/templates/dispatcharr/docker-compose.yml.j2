@@ -1,12 +1,12 @@
 services:
   dispatcharr:
-    image: ghcr.io/dispatcharr/dispatcharr:{{ hms_dispatcharr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/dispatcharr/dispatcharr:{{ hms_dispatcharr_version }}
     container_name: dispatcharr
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       DISPATCHARR_TRUSTED_PROXIES: 172.20.0.0/16
     labels:
       - "traefik.enable=true"

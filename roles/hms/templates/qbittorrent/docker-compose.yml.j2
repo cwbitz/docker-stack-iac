@@ -1,6 +1,6 @@
 services:
   qbittorrent:
-    image: ghcr.io/linuxserver/qbittorrent:{{ hms_qbittorrent_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/qbittorrent:{{ hms_qbittorrent_version }}
     container_name: qbittorrent
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.qbittorrent.rule=Host(`qbittorrent.{{ domain_name }}`)"

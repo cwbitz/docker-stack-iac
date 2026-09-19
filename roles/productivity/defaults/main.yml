@@ -29,7 +29,7 @@ productivity_imaginary_version: "20260817_082005"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
 productivity_notify_push_version: "v1.4.0"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
-productivity_whiteboard_version: "v1.1.3"
+productivity_whiteboard_version: "v2.0.0"
 
 # OpenCloud file sync/share/collaboration (single container with an embedded
 # IDM; no shared DB). Production image, not the rolling one.
@@ -50,3 +50,9 @@ productivity_ntfy_version: "v2.28.0"
 # it; the container only needs a shell to install the hashing tool.
 # renovate: datasource=docker depName=debian
 productivity_vaultwarden_bootstrap_version: "12-slim"
+
+# Debian APT mirror host used inside the throwaway hash-derivation container.
+# The image's default (deb.debian.org) is slow or unreachable on some networks;
+# set per host (host_vars/<hostname>/main.yml) to a reachable Debian mirror that
+# serves the image's suite. Rewritten in the deb822 sources before apt runs.
+productivity_bootstrap_apt_mirror: "deb.debian.org"

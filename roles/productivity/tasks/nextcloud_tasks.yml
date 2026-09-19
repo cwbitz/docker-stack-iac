@@ -15,11 +15,13 @@
 
 - name: "[Nextcloud] Provision per-host secrets in the encrypted vault"
   tags: [nextcloud]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
   vars:
-    infra_host_secrets_component: "nextcloud"
-    infra_host_secrets_vault_file: "vault_generated.yml"
-    infra_host_secrets_list:
+    vault_secrets_component: "nextcloud"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
       - var: "vault_nextcloud_whiteboard_jwt_secret"
         type: "hex"
         length: 32
@@ -35,20 +37,25 @@
 
 - name: "[Nextcloud] Provide the initial admin password"
   tags: [nextcloud]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/bootstrap_secret/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: app_bootstrap_secret
   vars:
-    bootstrap_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
-    bootstrap_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+    app_bootstrap_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
+    app_bootstrap_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
 
 - name: "[Nextcloud] Set admin password fact"
   tags: [nextcloud]
   ansible.builtin.set_fact:
-    productivity_nextcloud_admin_password: "{{ bootstrap_secret | default('') }}"
+    productivity_nextcloud_admin_password: "{{ app_bootstrap_secret | default('') }}"
 
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
   vars:
+    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "nextcloud"
     infra_stack_files:
       - src: "nextcloud/.env.j2"
@@ -79,10 +86,11 @@
   retries: 30
   delay: 10
 
-# notify_push + whiteboard apps come from the appstore (apps.nextcloud.com,
-# reached via egress_net); app:install fails with "already installed" on re-runs
-# so tolerate that string instead of flagging a changed state.
-- name: "[Nextcloud] Install notify_push app"
+# Nextcloud resolves the real client IP from X-Forwarded-For only when the
+# reverse proxy in front is trusted. Trust the Docker bridge networks (Traefik
+# on ingress_net; the push/whiteboard sidecars on backend/egress) so client IPs
+# and the notify_push self-test work.
+- name: "[Nextcloud] Trust the Docker bridge networks as reverse proxies"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -90,14 +98,122 @@
     argv:
       - "php"
       - "occ"
-      - "app:install"
+      - "config:system:set"
+      - "trusted_proxies"
+      - "--type=json"
+      - "--value={{ [docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | to_json }}"
+  register: productivity_nextcloud_occ_trusted_proxies
+  until: >-
+    (productivity_nextcloud_occ_trusted_proxies is defined)
+    and (productivity_nextcloud_occ_trusted_proxies.rc is defined)
+    and productivity_nextcloud_occ_trusted_proxies.rc == 0
+  retries: 30
+  delay: 10
+
+- name: "[Nextcloud] Read the real client IP from X-Forwarded-For"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "forwarded_for_headers"
+      - "--type=json"
+      - '--value=["HTTP_X_FORWARDED_FOR"]'
+  register: productivity_nextcloud_occ_forwarded_for
+  until: >-
+    (productivity_nextcloud_occ_forwarded_for is defined)
+    and (productivity_nextcloud_occ_forwarded_for.rc is defined)
+    and productivity_nextcloud_occ_forwarded_for.rc == 0
+  retries: 30
+  delay: 10
+
+# notify_push + whiteboard PHP apps are GitHub release assets (the app store
+# download redirects to github.com), fetched through github_proxy (empty =
+# direct). The app tarball version matches its container image version. When the
+# app directory already exists, the download/extract steps are skipped.
+- name: "[Nextcloud] Check the installed notify_push app version"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    argv:
+      - "sh"
+      - "-c"
+      - >-
+        test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
+        /var/www/html/apps/notify_push/appinfo/info.xml 2>/dev/null | head -1)"
+        = "{{ productivity_notify_push_version | regex_replace('^v', '') }}"
+  register: productivity_nextcloud_notify_push_app_present
+  changed_when: false
+  failed_when: false
+
+- name: "[Nextcloud] Remove an outdated notify_push app directory"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["rm", "-rf", "/var/www/html/apps/notify_push"]
+  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Download the notify_push app release"
+  tags: [nextcloud]
+  ansible.builtin.get_url:
+    url: >-
+      {{ github_proxy
+         ~ 'https://github.com/nextcloud-releases/notify_push/releases/download/'
+         ~ productivity_notify_push_version
+         ~ '/notify_push-' ~ productivity_notify_push_version ~ '.tar.gz' }}
+    dest: "{{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Copy the notify_push app archive into the container"
+  tags: [nextcloud]
+  ansible.builtin.command:
+    cmd: >-
+      docker cp
+      {{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz
+      nextcloud_app:/tmp/notify_push-app.tar.gz
+  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  changed_when: true
+
+- name: "[Nextcloud] Extract the notify_push app into the apps directory"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "tar"
+      - "-xzf"
+      - "/tmp/notify_push-app.tar.gz"
+      - "-C"
+      - "/var/www/html/apps"
+      - "--no-same-owner"
+  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Remove the notify_push app archive from the container"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    argv: ["rm", "-f", "/tmp/notify_push-app.tar.gz"]
+  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Enable the notify_push app"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "php"
+      - "occ"
+      - "app:enable"
       - "notify_push"
-  register: productivity_nextcloud_occ_app_install_push
-  failed_when: >-
-    (productivity_nextcloud_occ_app_install_push.rc is defined)
-    and productivity_nextcloud_occ_app_install_push.rc != 0
-    and "already" not in (productivity_nextcloud_occ_app_install_push.stdout + productivity_nextcloud_occ_app_install_push.stderr)
-  changed_when: "productivity_nextcloud_occ_app_install_push.rc == 0"
+  register: productivity_nextcloud_occ_app_enable_push
+  changed_when: "'already' not in productivity_nextcloud_occ_app_enable_push.stdout"
 
 # Setup writes the shared JWT secret into the Nextcloud DB; the push server
 # reads it back via DATABASE_URL, so no per-host secret is needed here.
@@ -119,7 +235,75 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Install whiteboard app"
+- name: "[Nextcloud] Check the installed whiteboard app version"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    argv:
+      - "sh"
+      - "-c"
+      - >-
+        test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
+        /var/www/html/apps/whiteboard/appinfo/info.xml 2>/dev/null | head -1)"
+        = "{{ productivity_whiteboard_version | regex_replace('^v', '') }}"
+  register: productivity_nextcloud_whiteboard_app_present
+  changed_when: false
+  failed_when: false
+
+- name: "[Nextcloud] Remove an outdated whiteboard app directory"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["rm", "-rf", "/var/www/html/apps/whiteboard"]
+  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Download the whiteboard app release"
+  tags: [nextcloud]
+  ansible.builtin.get_url:
+    url: >-
+      {{ github_proxy
+         ~ 'https://github.com/nextcloud-releases/whiteboard/releases/download/'
+         ~ productivity_whiteboard_version
+         ~ '/whiteboard-' ~ productivity_whiteboard_version ~ '.tar.gz' }}
+    dest: "{{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Copy the whiteboard app archive into the container"
+  tags: [nextcloud]
+  ansible.builtin.command:
+    cmd: >-
+      docker cp
+      {{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz
+      nextcloud_app:/tmp/whiteboard-app.tar.gz
+  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  changed_when: true
+
+- name: "[Nextcloud] Extract the whiteboard app into the apps directory"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "tar"
+      - "-xzf"
+      - "/tmp/whiteboard-app.tar.gz"
+      - "-C"
+      - "/var/www/html/apps"
+      - "--no-same-owner"
+  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Remove the whiteboard app archive from the container"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    argv: ["rm", "-f", "/tmp/whiteboard-app.tar.gz"]
+  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+
+- name: "[Nextcloud] Enable the whiteboard app"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -127,14 +311,10 @@
     argv:
       - "php"
       - "occ"
-      - "app:install"
+      - "app:enable"
       - "whiteboard"
-  register: productivity_nextcloud_occ_app_install_whiteboard
-  failed_when: >-
-    (productivity_nextcloud_occ_app_install_whiteboard.rc is defined)
-    and productivity_nextcloud_occ_app_install_whiteboard.rc != 0
-    and "already" not in (productivity_nextcloud_occ_app_install_whiteboard.stdout + productivity_nextcloud_occ_app_install_whiteboard.stderr)
-  changed_when: "productivity_nextcloud_occ_app_install_whiteboard.rc == 0"
+  register: productivity_nextcloud_occ_app_enable_whiteboard
+  changed_when: "'already' not in productivity_nextcloud_occ_app_enable_whiteboard.stdout"
 
 - name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]

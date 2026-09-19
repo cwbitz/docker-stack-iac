@@ -40,7 +40,7 @@ services:
       - egress_net
 
   nextcloud-imaginary:
-    image: ghcr.io/nextcloud-releases/aio-imaginary:{{ productivity_imaginary_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/aio-imaginary:{{ productivity_imaginary_version }}
     container_name: nextcloud_imaginary
     restart: unless-stopped
     security_opt:
@@ -50,7 +50,7 @@ services:
       - backend_net
 
   nextcloud-push:
-    image: ghcr.io/nextcloud-releases/notify_push:{{ productivity_notify_push_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/notify_push:{{ productivity_notify_push_version }}
     container_name: nextcloud_push
     restart: unless-stopped
     security_opt:
@@ -69,7 +69,7 @@ services:
       - egress_net
 
   nextcloud-whiteboard:
-    image: ghcr.io/nextcloud-releases/whiteboard:{{ productivity_whiteboard_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/whiteboard:{{ productivity_whiteboard_version }}
     container_name: nextcloud_whiteboard
     restart: unless-stopped
     security_opt:

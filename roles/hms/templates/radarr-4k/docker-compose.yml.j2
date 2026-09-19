@@ -1,6 +1,6 @@
 services:
   radarr-4k:
-    image: ghcr.io/linuxserver/radarr:{{ hms_radarr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/radarr:{{ hms_radarr_version }}
     container_name: radarr-4k
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       RADARR__AUTH__APIKEY: "{{ vault_radarr_4k_api_key }}"
     labels:
       - "traefik.enable=true"

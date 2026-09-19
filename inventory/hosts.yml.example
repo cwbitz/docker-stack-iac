@@ -6,28 +6,25 @@
 # environment. The real inventory/hosts.yml is gitignored (it contains real
 # hostnames); only this example is committed.
 #
-# Real values (IPs, SSH keys) are resolved from the encrypted per-host
-# inventory/host_vars/<hostname>/vault.yml via {{ vault_hosts.* }}. Inventory
-# names are REAL hostnames; each real host_vars/<hostname>/ directory is also
-# gitignored (only host_vars/example/ is committed). See
-# inventory/host_vars/example/vault.yml.example.
+# Real values (IPs, SSH keys, credentials) are resolved from the encrypted
+# per-host inventory/host_vars/<hostname>/vault.yml via {{ vault_hosts.* }} /
+# {{ vault_* }}. Inventory names are REAL hostnames; each real
+# host_vars/<hostname>/ directory is also gitignored (only host_vars/example/ is
+# committed). See inventory/host_vars/example/vault.yml.example.
 #
 # Single group:
-#   - managed_nodes: ALL managed hosts (LAN and remote alike), reached over SSH
+#   - docker_hosts: ALL managed hosts (LAN and remote alike), reached over SSH
 #     from the control node. The project is always driven from the control node;
 #     there is no on-box/local execution mode.
 #
-# enable_security / enable_ssh_key_only are set PER HOST in host_vars/ (not by
-# group), so each node's hardening posture is chosen individually.
+# Connection identities (ansible/root/admin users + keys/passwords) and every
+# other per-host setting live in inventory/host_vars/<hostname>/main.yml.
 # ==============================================================================
 
 all:
   vars:
-    # Internal control-node constant (not user-maintained): path to shared
-    # helper modules under roles/_helpers, reachable from every role and host.
-    shared_helpers_dir: "{{ playbook_dir }}/roles/_helpers"
     # Supported ansible-core engine range for the control node. Any install
-    # method is fine (mise/pip/pipx/apt); the site.yml preflight asserts the
+    # method is fine (mise/pip/pipx/apt); the playbook preflight asserts the
     # running engine is within [min, max) and fails fast otherwise. Set
     # ansible_core_allow_untested=true to deliberately bypass for an untested
     # newer engine.
@@ -43,16 +40,13 @@ all:
   children:
     # --------------------------------------------------------------------------
     # Managed Nodes (control-node over SSH)
-    #    Add every managed host here (one entry per real hostname); each
-    #    entry needs ansible_host/ansible_user/ssh_pubkey_file (real values via
-    #    {{ vault_hosts.<hostname>.* }}), plus a matching
-    #    inventory/host_vars/<hostname>/ directory created from
+    #    Add every managed host here (one entry per real hostname); each entry
+    #    needs only ansible_host (real value via {{ vault_hosts.<hostname>.ip }}),
+    #    plus a matching inventory/host_vars/<hostname>/ directory created from
     #    inventory/host_vars/example/. Use bracket notation when the hostname
-    #    contains hyphens (e.g. {{ vault_hosts['pve-1'].ip }}).
+    #    contains hyphens (e.g. {{ vault_hosts['docker-1'].ip }}).
     # --------------------------------------------------------------------------
-    managed_nodes:
+    docker_hosts:
       hosts:
-        pve-1:
-          ansible_host: "{{ vault_hosts['pve-1'].ip }}"
-          ansible_user: "{{ sys_user }}"
-          ssh_pubkey_file: "{{ vault_hosts['pve-1'].ssh_pubkey_file }}"
+        docker-1:
+          ansible_host: "{{ vault_hosts['docker-1'].ip }}"

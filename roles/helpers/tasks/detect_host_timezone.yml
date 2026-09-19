@@ -1,0 +1,42 @@
+---
+# ==============================================================================
+# Shared host timezone detection helper
+# (roles/helpers/tasks/detect_host_timezone.yml)
+#
+# Reads the host's current IANA timezone into the fact `host_timezone`. Detection
+# is best-effort portable across Linux and uses only coreutils/busybox tools:
+#   1. systemd: `timedatectl show --property=Timezone --value`
+#   2. Debian-style: /etc/timezone
+#   3. `/etc/localtime` symlink target (readlink, then readlink -f)
+# Debian-family hosts are the supported/tested platform; the fallbacks only avoid
+# a hard failure elsewhere. Falls back to UTC when nothing is readable.
+# ==============================================================================
+
+- name: "[Timezone] Read the host IANA timezone"
+  tags: [timezone]
+  ansible.builtin.shell: |
+    tz=""
+    if command -v timedatectl >/dev/null 2>&1; then
+      tz="$(timedatectl show --property=Timezone --value 2>/dev/null || true)"
+    fi
+    if [ -z "$tz" ] && [ -r /etc/timezone ]; then
+      tz="$(cat /etc/timezone 2>/dev/null || true)"
+    fi
+    if [ -z "$tz" ]; then
+      link="$(readlink /etc/localtime 2>/dev/null || true)"
+      if [ -z "$link" ] && command -v readlink >/dev/null 2>&1; then
+        link="$(readlink -f /etc/localtime 2>/dev/null || true)"
+      fi
+      case "$link" in
+        */zoneinfo/*) tz="${link#*/zoneinfo/}" ;;
+      esac
+    fi
+    printf '%s' "${tz:-UTC}"
+  register: host_timezone_cmd
+  changed_when: false
+  check_mode: false
+
+- name: "[Timezone] Set the host timezone fact"
+  tags: [timezone]
+  ansible.builtin.set_fact:
+    host_timezone: "{{ host_timezone_cmd.stdout | default('') | trim | default('UTC', true) }}"

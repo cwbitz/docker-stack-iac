@@ -1,0 +1,58 @@
+---
+# ==============================================================================
+# Bootstrap: create the `ansible` service account
+# (roles/bootstrap/tasks/main.yml)
+# ==============================================================================
+# Runs over a bootstrap connection (admin or root, injected by
+# playbooks/bootstrap.yml). Idempotently creates the steady-state `ansible`
+# account (key optional, NOPASSWD sudo, persisted password), then verifies it
+# with a fresh connection. sshd is never modified here: if the new connection
+# fails the run aborts before any hardening, so the existing access is intact.
+#
+# NOTE: the connection user is the bootstrap identity (admin/root) injected via
+# add_host, which shadows the `ansible_user` host var; the target account name
+# is therefore read from the vault.
+
+- name: "[Bootstrap] Provision the persisted ansible password"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
+  vars:
+    vault_secrets_component: "bootstrap"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
+      - var: vault_ansible_password
+        type: hex
+        length: 24
+
+- name: "[Bootstrap] Ensure the ansible service account exists"
+  ansible.builtin.user:
+    name: "{{ vault_ansible_user | default('ansible') }}"
+    shell: /bin/bash
+    create_home: true
+    password: >-
+      {{ vault_ansible_password
+         | password_hash('sha512', 65534 | random(seed=inventory_hostname + vault_ansible_password) | string) }}
+  no_log: true
+
+- name: "[Bootstrap] Install the ansible user's public key"
+  ansible.posix.authorized_key:
+    user: "{{ vault_ansible_user | default('ansible') }}"
+    key: "{{ lookup('ansible.builtin.file', vault_ansible_ssh_pubkey_file) }}"
+    state: present
+  when: vault_ansible_ssh_pubkey_file | default('') | length > 0
+
+- name: "[Bootstrap] Grant the ansible user passwordless sudo"
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ vault_ansible_user | default('ansible') }}"
+    content: "{{ vault_ansible_user | default('ansible') }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: "[Bootstrap] Register the ansible identity for a connection test"
+  ansible.builtin.include_tasks: verify_tasks.yml
+
+- name: "[Bootstrap] Apply the host timezone escape hatch"
+  ansible.builtin.include_tasks: timezone_tasks.yml

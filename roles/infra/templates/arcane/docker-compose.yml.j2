@@ -1,6 +1,6 @@
 services:
   arcane:
-    image: ghcr.io/getarcaneapp/manager:{{ infra_arcane_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/getarcaneapp/manager:{{ infra_arcane_version }}
     container_name: arcane
     restart: unless-stopped
     cgroup: host
@@ -15,7 +15,7 @@ services:
       - PGID={{ sys_pgid }}
       - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
       - JWT_SECRET={{ vault_arcane_jwt_secret }}
-      - TZ={{ sys_timezone }}
+      - TZ={{ timezone }}
     networks:
       - ingress_net
     labels:

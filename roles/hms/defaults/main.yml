@@ -56,9 +56,27 @@ hms_bindery_st_enabled: false
 hms_storyteller_enabled: false
 
 # ------------------------------------------------------------------------------
-# Photo stack
+# Photo stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
 hms_immich_enabled: false
+
+# ==============================================================================
+# Hardware acceleration overrides (per component). The host-level switch
+# `hwaccel_enabled` (host_vars) and `hwaccel_backend` (auto|nvidia|amd|intel,
+# default auto) drive detection. Override per component on multi-GPU hosts to
+# pick a backend and/or pin a specific card by STABLE id (NVIDIA UUID/index, or
+# a /dev/dri render node like renderD129 or a PCI address). Empty backend =
+# inherit the host value; empty device = use all devices of the chosen backend.
+# See roles/helpers/tasks/gpu_detect.yml.
+# ==============================================================================
+hms_jellyfin_hwaccel_backend: ""
+hms_jellyfin_hwaccel_device: ""
+hms_subgen_hwaccel_backend: ""
+hms_subgen_hwaccel_device: ""
+hms_storyteller_hwaccel_backend: ""
+hms_storyteller_hwaccel_device: ""
+hms_immich_hwaccel_backend: ""
+hms_immich_hwaccel_device: ""
 
 # ==============================================================================
 # Image version tags. Every image flows through these role-default vars so they

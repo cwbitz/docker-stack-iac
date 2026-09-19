@@ -5,7 +5,9 @@
     ":dependencyDashboard",
     ":semanticCommits"
   ],
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "osvVulnerabilityAlerts": true,
   "customManagers": [
     {
@@ -18,18 +20,52 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+\\w+_version:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}docker{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Keychain 3 pin (version + sha256) via GitHub release attachments",
+      "managerFilePatterns": [
+        "/^keychain\\.pin$/"
+      ],
+      "matchStrings": [
+        "(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s+sha256:(?<currentDigest>[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "github-release-attachments",
+      "packageNameTemplate": "danielrobbins/keychain"
+    },
+    {
+      "customType": "regex",
+      "description": "Control-node toolchain pins in .tool-versions (asdf/mise single source of truth); python is handled by the built-in asdf manager",
+      "managerFilePatterns": [
+        "/(^|/)\\.tool-versions$/"
+      ],
+      "matchStrings": [
+        "ansible-core (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "ansible/ansible"
     }
   ],
   "packageRules": [
     {
       "description": "Toolchain / CI dependencies (mise, pip, Galaxy, GitHub Actions): manual review, never automerge",
-      "matchManagers": ["mise", "pip_requirements", "ansible-galaxy", "github-actions"],
+      "matchManagers": [
+        "mise",
+        "asdf",
+        "pip_requirements",
+        "ansible-galaxy",
+        "github-actions"
+      ],
       "automerge": false,
-      "addLabels": ["review-required"]
+      "addLabels": [
+        "review-required"
+      ]
     },
     {
       "description": "Stateful / migration-heavy components: never automerge, always manual review",
-      "matchDatasources": ["docker"],
+      "matchDatasources": [
+        "docker"
+      ],
       "matchPackageNames": [
         "postgres",
         "valkey/valkey",
@@ -53,11 +89,15 @@
         "mccloud/subgen"
       ],
       "automerge": false,
-      "addLabels": ["review-required"]
+      "addLabels": [
+        "review-required"
+      ]
     },
     {
       "description": "Applications: automerge patch updates only (minor/major stay manual)",
-      "matchDatasources": ["docker"],
+      "matchDatasources": [
+        "docker"
+      ],
       "matchPackageNames": [
         "ghcr.io/linuxserver/radarr",
         "ghcr.io/linuxserver/sonarr",
@@ -77,12 +117,18 @@
         "grafana/loki",
         "grafana/tempo"
       ],
-      "matchUpdateTypes": ["patch", "digest", "pin"],
+      "matchUpdateTypes": [
+        "patch",
+        "digest",
+        "pin"
+      ],
       "automerge": true
     },
     {
       "description": "Stateless / low-risk services: automerge minor and patch updates",
-      "matchDatasources": ["docker"],
+      "matchDatasources": [
+        "docker"
+      ],
       "matchPackageNames": [
         "ghcr.io/recyclarr/recyclarr",
         "ghcr.io/cleanuparr/cleanuparr",
@@ -96,7 +142,42 @@
         "ghcr.io/navidrome/navidrome",
         "xream/sub-store"
       ],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Keychain (credential tool): minor/major require manual review",
+      "matchDatasources": [
+        "github-release-attachments"
+      ],
+      "matchPackageNames": [
+        "danielrobbins/keychain"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "review-required"
+      ]
+    },
+    {
+      "description": "Keychain: auto-merge patch after the pin-verification CI passes",
+      "matchDatasources": [
+        "github-release-attachments"
+      ],
+      "matchPackageNames": [
+        "danielrobbins/keychain"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
       "automerge": true
     }
   ]

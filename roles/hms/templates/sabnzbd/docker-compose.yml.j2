@@ -1,6 +1,6 @@
 services:
   sabnzbd:
-    image: ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}
     container_name: sabnzbd
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sabnzbd.rule=Host(`sabnzbd.{{ domain_name }}`)"

@@ -17,6 +17,9 @@ services:
       - "443:443"
     environment:
       - CF_DNS_API_TOKEN={{ cloudflare_api_token }}
+      # Go module proxy for the CrowdSec bouncer plugin download (set to a
+      # reachable mirror when proxy.golang.org is blocked).
+      - GOPROXY={{ infra_traefik_plugin_goproxy }}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro

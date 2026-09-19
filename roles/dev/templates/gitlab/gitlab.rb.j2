@@ -2,7 +2,7 @@
 # Managed by Ansible - Do NOT edit directly on target host
 external_url 'https://gitlab.{{ domain_name }}'
 
-gitlab_rails['time_zone'] = '{{ sys_timezone }}'
+gitlab_rails['time_zone'] = '{{ timezone }}'
 # When initial_root_password is unset GitLab generates a random root password
 # on first reconfigure (printed once in the reconfigure output).
 {% if vault_gitlab_root_password | default('') | length > 0 %}

@@ -1,12 +1,12 @@
 services:
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:{{ hms_audiobookshelf_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/advplyr/audiobookshelf:{{ hms_audiobookshelf_version }}
     container_name: audiobookshelf
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.audiobookshelf.rule=Host(`audiobookshelf.{{ domain_name }}`)"

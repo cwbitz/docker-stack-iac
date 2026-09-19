@@ -34,6 +34,10 @@ infra_traefik_version: "v3.7.10"
 # traefik-plugin), downloaded by Traefik at startup into /plugins-storage.
 # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
 infra_traefik_crowdsec_plugin_version: "v1.7.1"
+# Go module proxy Traefik uses to fetch the plugin at startup. Default is the
+# official proxy; set per host (host_vars) to a reachable mirror such as
+# "https://goproxy.cn,direct" when proxy.golang.org is blocked.
+infra_traefik_plugin_goproxy: "https://proxy.golang.org,direct"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
@@ -48,6 +52,19 @@ infra_crowdsec_metrics_listen_addr: "0.0.0.0"
 # (roles/db/); no bundled database container here.
 # renovate: datasource=docker depName=ghcr.io/goauthentik/server
 infra_authentik_version: "2026.5.6"
+
+# Applications exposed through the Authentik SSO forward-auth chain
+# (chain-sso@file in middlewares.yml.j2). The role ensures a forward-auth
+# (proxy) provider and an application exist for each and binds them to the
+# embedded outpost, via the Authentik API. Each slug is also the Traefik
+# subdomain (https://<slug>.<domain>). Trim/extend per host as needed.
+infra_authentik_sso_apps:
+  - slug: "glance"
+    name: "Glance"
+  - slug: "dockhand"
+    name: "Dockhand"
+  - slug: "arcane"
+    name: "Arcane"
 
 # LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +
 # Alloy). Host OS metrics come from a node-exporter installed directly on the

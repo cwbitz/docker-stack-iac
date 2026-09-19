@@ -1,6 +1,6 @@
 services:
   netbox:
-    image: ghcr.io/netbox-community/netbox:{{ dev_netbox_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/netbox-community/netbox:{{ dev_netbox_version }}
     container_name: netbox
     restart: unless-stopped
     security_opt:

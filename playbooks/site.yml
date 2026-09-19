@@ -27,6 +27,7 @@
       register: preflight_ansible_core_cmd
       changed_when: false
       failed_when: false
+      check_mode: false
 
     - name: "[Preflight] Resolve the ansible-core version"
       tags: [always]
@@ -49,7 +50,7 @@
           Unsupported ansible-core: {{ preflight_ansible_core_version }}.
           Supported range: >= {{ ansible_core_min_version }}, < {{ ansible_core_max_version }}.
           Fix with one of:
-            mise install                       (project pin in mise.toml)
+            mise install / asdf install        (project pin in .tool-versions)
             pipx install "ansible-core>=2.19,<2.20"
             pip install "ansible-core>=2.19,<2.20"
           To deliberately run an untested engine: -e ansible_core_allow_untested=true
@@ -66,18 +67,67 @@
          or preflight_ansible_core_version is version(ansible_core_min_version, '<')
          or preflight_ansible_core_version is version(ansible_core_max_version, '>='))
 
-# Phase 1: System Baseline Initialization
-- name: Apply core system baseline configuration
+# Preflight on the managed host: Docker Engine + the Compose v2 plugin are a
+# host prerequisite. This project never installs Docker; it verifies they are
+# present and fails with install guidance otherwise. Tagged [always] so focused
+# runs check it too.
+- name: "Preflight: verify Docker Engine is pre-installed"
+  hosts: all
+  become: false
+  gather_facts: false
+  tags: [always]
+  tasks:
+    - name: "[Preflight] Check Docker Engine and Compose v2 plugin"
+      ansible.builtin.command:
+        argv: ["docker", "compose", "version"]
+      register: preflight_docker_cmd
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "[Preflight] Verify Docker Engine and Compose v2 plugin are installed"
+      ansible.builtin.assert:
+        that: preflight_docker_cmd.rc | default(1) == 0
+        fail_msg: |-
+          Docker Engine with the Compose v2 plugin is required on {{ inventory_hostname }}
+          but was not found: {{ (preflight_docker_cmd.stderr | default('docker: command not found')) | trim }}
+          Install Docker Engine + the Compose v2 plugin manually before running this
+          playbook; this project does not install Docker.
+        success_msg: "Docker available: {{ preflight_docker_cmd.stdout | trim }}"
+
+# Preflight on the managed host: the steady-state `ansible` account must be
+# reachable. site.yml connects as it; if it was never bootstrapped the run fails
+# with guidance. A configured key is sufficient; otherwise the effective sshd
+# `PasswordAuthentication` must not be `no`, because the generated ansible
+# password is the only remaining path. Tagged [always] so focused runs check it.
+- name: "Preflight: verify the ansible account is reachable"
   hosts: all
   become: true
   gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
-  roles:
-    - role: system
-      tags: [system]
+  tags: [always]
+  tasks:
+    - name: "[Preflight] Read the effective sshd configuration"
+      ansible.builtin.command:
+        argv: ["/usr/sbin/sshd", "-T"]
+      register: preflight_sshd
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "[Preflight] Verify the ansible account has a usable login path"
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_ssh_pubkey_file | default('') | length > 0)
+            or (preflight_sshd.stdout | default('')
+                | regex_search('(?m)^passwordauthentication no$') is none)
+        fail_msg: |-
+          The ansible account on {{ inventory_hostname }} has no usable SSH login:
+          no key is configured (ansible_ssh_pubkey_file) and the effective sshd
+          config disables password authentication. Set
+          vault_ansible_ssh_pubkey_file in the per-host vault, or allow password
+          auth on the host.
+        success_msg: "ansible login path OK on {{ inventory_hostname }}"
 
 # Phase 2: Container Engine & Base Networks Deployment
 - name: Install Docker Engine and setup global bridge networks

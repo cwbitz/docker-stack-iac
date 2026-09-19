@@ -1,6 +1,6 @@
 services:
   prowlarr:
-    image: ghcr.io/linuxserver/prowlarr:{{ hms_prowlarr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/prowlarr:{{ hms_prowlarr_version }}
     container_name: prowlarr
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.{{ domain_name }}`)"

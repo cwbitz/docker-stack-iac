@@ -24,13 +24,20 @@
 
 - name: "[Subgen] Detect host GPU for hardware-accelerated transcription"
   tags: [subgen, gpu_detect]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: gpu_detect
   vars:
-    infra_gpu_detect_prefix: "hms_subgen"
+    gpu_detect_prefix: "hms_subgen"
+    gpu_detect_backend: "{{ hms_subgen_hwaccel_backend | default(hwaccel_backend | default('auto')) }}"
+    gpu_detect_device: "{{ hms_subgen_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
 - name: "[Subgen] Deploy SubGen stack"
   tags: [subgen]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
   vars:
+    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "subgen"

@@ -7,20 +7,26 @@
 
 - name: "[Immich] Provision per-host secrets in the encrypted vault"
   tags: [immich]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/host_secrets/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
   vars:
-    infra_host_secrets_component: "immich"
-    infra_host_secrets_vault_file: "vault_generated.yml"
-    infra_host_secrets_list:
+    vault_secrets_component: "immich"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
       - var: "vault_immich_db_password"
         type: "base64"
         length: 36
 
 - name: "[Immich] Detect host GPU for machine-learning acceleration"
   tags: [immich, gpu_detect]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/gpu_detect/main.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: gpu_detect
   vars:
-    infra_gpu_detect_prefix: "hms_immich"
+    gpu_detect_prefix: "hms_immich"
+    gpu_detect_backend: "{{ hms_immich_hwaccel_backend | default(hwaccel_backend | default('auto')) }}"
+    gpu_detect_device: "{{ hms_immich_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
 - name: "[Immich] Resolve machine-learning GPU image tag suffix"
@@ -45,8 +51,11 @@
 
 - name: "[Immich] Deploy Immich stack"
   tags: [immich]
-  ansible.builtin.include_tasks: "{{ shared_helpers_dir }}/deploy_compose_stack.yml"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
   vars:
+    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "immich"
     infra_stack_subdirs:
       - "config"

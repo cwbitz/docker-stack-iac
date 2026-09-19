@@ -1,6 +1,6 @@
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:{{ hms_immich_server_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/immich-app/immich-server:{{ hms_immich_server_version }}
     container_name: immich_server
     restart: unless-stopped
     security_opt:
@@ -32,17 +32,17 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              count: all
+              {{ ('device_ids: ' ~ (hms_immich_device_ids | to_json)) if (hms_immich_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
-{% elif hwaccel_enabled and hms_immich_hwaccel is defined and hms_immich_hwaccel == 'amd' %}
+{% elif hwaccel_enabled and hms_immich_hwaccel is defined and hms_immich_hwaccel in ['amd', 'intel'] %}
+{% if hms_immich_hwaccel == 'amd' %}
     group_add:
       - "{{ hms_immich_video_gid }}"
+{% endif %}
     devices:
-      - /dev/dri:/dev/dri
-      - /dev/kfd:/dev/kfd
-{% elif hwaccel_enabled and hms_immich_hwaccel is defined and hms_immich_hwaccel == 'intel' %}
-    devices:
-      - /dev/dri:/dev/dri
+{% for dev in hms_immich_dri_mounts | default([]) %}
+      - "{{ dev }}:{{ dev }}"
+{% endfor %}
 {% endif %}
     volumes:
       - immich_ml_cache:/cache
@@ -50,7 +50,7 @@ services:
       - hms_net
 
   immich-postgres:
-    image: ghcr.io/immich-app/postgres:{{ hms_immich_postgres_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/immich-app/postgres:{{ hms_immich_postgres_version }}
     container_name: immich_postgres
     restart: unless-stopped
     security_opt:

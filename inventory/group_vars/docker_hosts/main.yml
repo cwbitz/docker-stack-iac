@@ -1,0 +1,44 @@
+---
+# ==============================================================================
+# Group-wide defaults for managed host(s) (inventory/group_vars/docker_hosts/main.yml)
+# ==============================================================================
+# Applied to every SSH-managed host. Any value here can be overridden per host
+# in inventory/host_vars/<hostname>/main.yml.
+
+# Container timezone. Empty (default) resolves the host's IANA timezone once and
+# reuses it for every stack's TZ; set explicitly per host to override. Docker
+# containers do NOT inherit the host timezone, so the value is always rendered.
+# When set AND different from the host, bootstrap applies it to the host as an
+# escape hatch (the supply layer normally owns host tz).
+timezone: ""
+
+# --- Container registry mirrors & proxy (operator-facing) ---------------------
+# Override per host in host_vars/<hostname>/main.yml.
+
+# Docker Hub registry mirrors written to /etc/docker/daemon.json. Listed in
+# order; empty uses Docker's built-in defaults. Example (fastest first):
+#   docker_registry_mirrors:
+#     - "https://hub.rat.dev"
+#     - "https://docker.1ms.run"
+docker_registry_mirrors: []
+
+# Prefix prepended to every ghcr.io image reference, e.g. a registry proxy that
+# accelerates GitHub Container Registry ("gh-proxy.com/docker/" makes the image
+# gh-proxy.com/docker/ghcr.io/owner/name). Empty uses ghcr.io directly. Docker's
+# daemon.json registry-mirrors apply only to Docker Hub, so ghcr needs this
+# explicit prefix.
+docker_registry_ghcr_mirror: ""
+
+# Proxy prepended to GitHub release/raw download URLs (e.g. the Nextcloud apps),
+# e.g. "https://gh-proxy.com/" + "https://github.com/...". Empty downloads
+# GitHub directly.
+github_proxy: ""
+
+# --- Global Docker bridge network subnets -------------------------------------
+# Single source of truth for the four networks created by the docker role
+# (tag network). Referenced by the docker role and by services that need to
+# trust the container networks (e.g. Nextcloud trusted_proxies).
+docker_network_ingress_subnet: "172.20.0.0/16"
+docker_network_backend_subnet: "172.21.0.0/16"
+docker_network_hms_subnet: "172.22.0.0/16"
+docker_network_egress_subnet: "172.23.0.0/16"

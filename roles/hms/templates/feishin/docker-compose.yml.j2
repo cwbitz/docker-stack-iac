@@ -1,6 +1,6 @@
 services:
   feishin:
-    image: ghcr.io/jeffvli/feishin:{{ hms_feishin_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/jeffvli/feishin:{{ hms_feishin_version }}
     container_name: feishin
     restart: unless-stopped
     security_opt:

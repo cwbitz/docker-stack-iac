@@ -1,12 +1,12 @@
 services:
   cleanuparr:
-    image: ghcr.io/cleanuparr/cleanuparr:{{ hms_cleanuparr_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/cleanuparr/cleanuparr:{{ hms_cleanuparr_version }}
     container_name: cleanuparr
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       CRON_SCHEDULE: "@daily"
     labels:
       - "traefik.enable=true"

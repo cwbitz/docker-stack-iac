@@ -1,6 +1,6 @@
 services:
   jellyfin:
-    image: ghcr.io/jellyfin/jellyfin:{{ hms_jellyfin_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/jellyfin/jellyfin:{{ hms_jellyfin_version }}
     container_name: jellyfin
     restart: unless-stopped
     security_opt:
@@ -8,7 +8,7 @@ services:
     environment:
       PUID: "{{ sys_puid }}"
       PGID: "{{ sys_pgid }}"
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.{{ domain_name }}`)"
@@ -21,7 +21,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              count: all
+              {{ ('device_ids: ' ~ (hms_jellyfin_device_ids | to_json)) if (hms_jellyfin_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
 {% elif hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'amd' %}
     group_add:
@@ -34,11 +34,10 @@ services:
       - jellyfin_config:/config
       - jellyfin_cache:/cache
       - "{{ media_storage_root }}:/media:ro"
-{% if hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'amd' %}
-      - /dev/dri:/dev/dri
-      - /dev/kfd:/dev/kfd
-{% elif hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel == 'intel' %}
-      - /dev/dri/renderD128:/dev/dri/renderD128
+{% if hwaccel_enabled and hms_jellyfin_hwaccel is defined and hms_jellyfin_hwaccel in ['amd', 'intel'] %}
+{% for dev in hms_jellyfin_dri_mounts | default([]) %}
+      - "{{ dev }}:{{ dev }}"
+{% endfor %}
 {% endif %}
     networks:
       - hms_net

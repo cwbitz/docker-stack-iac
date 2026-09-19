@@ -20,7 +20,7 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
   prometheus:
-    image: ghcr.io/prometheus/prometheus:{{ infra_lgtm_prometheus_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/prometheus/prometheus:{{ infra_lgtm_prometheus_version }}
     container_name: prometheus
     restart: unless-stopped
     security_opt:

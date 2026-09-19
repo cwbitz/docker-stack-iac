@@ -1,0 +1,188 @@
+---
+# ==============================================================================
+# Bootstrap playbook (playbooks/bootstrap.yml)
+# ==============================================================================
+# Creates the steady-state `ansible` service account on each managed host. Run
+# once per host before the first `site.yml` deploy, and again whenever the
+# connection identities change. Idempotent and safe to re-run.
+#
+#   make host-bootstrap            # all docker_hosts
+#   make host-bootstrap HOST=...   # not supported; use -e or --limit
+#
+# Credential order is FIXED: admin first (least privilege), then root; each
+# identity tries password then key. If no credential works the run fails with an
+# actionable message. The account is created, then verified with a fresh
+# connection; sshd is never touched, so existing access survives a failure.
+# ==============================================================================
+
+# Play 1: probe every managed host from the control node and inject the chosen
+# bootstrap identity. Mirrors the "probe then add_host" pattern (passwords go
+# through the environment, never argv).
+- name: "Bootstrap: probe and select the connection identity"
+  hosts: all
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    bootstrap_probe_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: "[Bootstrap] Determine whether any password credential is configured"  # noqa: run-once[task]
+      run_once: true
+      ansible.builtin.set_fact:
+        bootstrap_password_configured: >-
+          {%- set ns = namespace(found=false) -%}
+          {%- for h in groups['docker_hosts'] | default([]) -%}
+          {%-   if (hostvars[h].vault_admin_password | default('')) | length > 0
+                  or (hostvars[h].vault_root_password | default('')) | length > 0 -%}
+          {%-     set ns.found = true -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.found }}
+
+    - name: "[Bootstrap] Check sshpass availability (password bootstrap only)"  # noqa: run-once[task] command-instead-of-shell
+      run_once: true
+      ansible.builtin.shell: command -v sshpass
+      register: bootstrap_sshpass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: bootstrap_password_configured | bool
+
+    - name: "[Bootstrap] Fail early when password bootstrap needs sshpass"  # noqa: run-once[task]
+      run_once: true
+      ansible.builtin.assert:
+        that:
+          - bootstrap_sshpass.rc | default(0) == 0
+        fail_msg: >-
+          A password bootstrap credential is configured but sshpass is not
+          installed on the control node. Run `make ans-deps` (auto-installs
+          sshpass), install it manually, or configure key-only bootstrap
+          credentials (vault_admin_ssh_pubkey_file / vault_root_ssh_pubkey_file).
+      when: bootstrap_password_configured | bool
+
+    - name: "[Bootstrap] Probe every managed host (admin then root; password then key)"  # noqa: run-once[task]
+      run_once: true
+      ansible.builtin.shell: |
+        set -u
+        addr="{{ hostvars[item].ansible_host | default(item) }}"
+        opts="{{ bootstrap_probe_opts }}"
+        admin_user="{{ hostvars[item].vault_admin_user | default('') }}"
+        root_user="{{ hostvars[item].vault_root_user | default('root') }}"
+        admin_key="${ADMIN_KEY/#\~/$HOME}"
+        root_key="${ROOT_KEY/#\~/$HOME}"
+        result="none"
+        if [ -n "$admin_user" ] && [ -n "${ADMIN_PASSWORD:-}" ] && \
+           SSHPASS="$ADMIN_PASSWORD" sshpass -e ssh $opts \
+             -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+             "$admin_user@$addr" true 2>/dev/null; then
+          result="admin:password"
+        elif [ -n "$admin_user" ] && \
+             { ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
+                 "$admin_user@$addr" true 2>/dev/null \
+               || { [ -n "$admin_key" ] && ssh $opts -o BatchMode=yes -o IdentitiesOnly=yes \
+                      -i "$admin_key" -o PreferredAuthentications=publickey \
+                      "$admin_user@$addr" true 2>/dev/null; }; }; then
+          result="admin:key"
+        elif [ -n "${ROOT_PASSWORD:-}" ] && \
+             SSHPASS="$ROOT_PASSWORD" sshpass -e ssh $opts \
+               -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+               "$root_user@$addr" true 2>/dev/null; then
+          result="root:password"
+        elif [ -n "$root_user" ] && \
+             { ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
+                 "$root_user@$addr" true 2>/dev/null \
+               || { [ -n "$root_key" ] && ssh $opts -o BatchMode=yes -o IdentitiesOnly=yes \
+                      -i "$root_key" -o PreferredAuthentications=publickey \
+                      "$root_user@$addr" true 2>/dev/null; }; }; then
+          result="root:key"
+        fi
+        printf '%s\n' "$result"
+      args:
+        executable: /bin/bash
+      loop: "{{ groups['docker_hosts'] | default([]) }}"
+      loop_control:
+        label: "{{ item }}"
+      environment:
+        ADMIN_PASSWORD: "{{ hostvars[item].vault_admin_password | default('') }}"
+        ROOT_PASSWORD: "{{ hostvars[item].vault_root_password | default('') }}"
+        ADMIN_KEY: >-
+          {{ hostvars[item].vault_admin_ssh_pubkey_file | default('') | regex_replace('\.pub$', '') }}
+        ROOT_KEY: >-
+          {{ hostvars[item].vault_root_ssh_pubkey_file | default('') | regex_replace('\.pub$', '') }}
+      changed_when: false
+      failed_when: false
+      no_log: true
+      check_mode: false
+      register: bootstrap_probe
+
+    - name: "[Bootstrap] Fail when a host has no usable bootstrap credential"
+      ansible.builtin.assert:
+        that:
+          - (item.stdout | default('none') | trim) != 'none'
+        fail_msg: >-
+          Host '{{ item.item }}': no working bootstrap credential. Tried admin
+          (password then key), then root (password then key). Set
+          vault_admin_password / vault_admin_ssh_pubkey_file (preferred) or the
+          root equivalents in the per-host vault, or load the private key into
+          the ssh-agent. See inventory/host_vars/example/vault.yml.example.
+        success_msg: "{{ item.item }}: bootstrap identity = {{ item.stdout | trim }}"
+      loop: "{{ bootstrap_probe.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: "[Bootstrap] Inject the selected connection identity"
+      ansible.builtin.add_host:
+        name: "{{ item.item }}"
+        bootstrap_conn:
+          user: >-
+            {{ (hostvars[item.item].vault_admin_user | default(''))
+               if (item.stdout | trim).startswith('admin:')
+               else (hostvars[item.item].vault_root_user | default('root')) }}
+          password: >-
+            {{ (hostvars[item.item].vault_admin_password | default(''))
+               if (item.stdout | trim) == 'admin:password'
+               else (hostvars[item.item].vault_root_password | default(''))
+                    if (item.stdout | trim) == 'root:password'
+                    else '' }}
+          key: >-
+            {{ (hostvars[item.item].vault_admin_ssh_pubkey_file | default('') | regex_replace('\.pub$', ''))
+               if (item.stdout | trim) == 'admin:key'
+               else (hostvars[item.item].vault_root_ssh_pubkey_file | default('') | regex_replace('\.pub$', ''))
+                    if (item.stdout | trim) == 'root:key'
+                    else '' }}
+          common_args: "-o PreferredAuthentications=password,publickey"
+          become_password: "{{ hostvars[item.item].vault_become_password | default('') }}"
+      loop: "{{ bootstrap_probe.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+# Play 2: run the bootstrap role over the injected identity. Play vars shadow
+# the steady-state ansible_* host vars so the connection uses admin/root.
+- name: "Bootstrap the ansible service account"
+  hosts: docker_hosts
+  become: true
+  gather_facts: false
+  tags: [bootstrap]
+  vars:
+    ansible_user: "{{ hostvars[inventory_hostname].bootstrap_conn.user }}"
+    ansible_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
+    ansible_ssh_private_key_file: "{{ hostvars[inventory_hostname].bootstrap_conn.key }}"
+    ansible_ssh_common_args: "{{ hostvars[inventory_hostname].bootstrap_conn.common_args }}"
+    ansible_become_password: "{{ hostvars[inventory_hostname].bootstrap_conn.become_password }}"
+  roles:
+    - role: bootstrap
+      tags: [bootstrap]
+
+# Play 3: prove the new credential works before the user moves on to site.yml.
+- name: "Bootstrap: verify the ansible connection"
+  hosts: bootstrap_verify
+  gather_facts: false
+  tags: [bootstrap]
+  tasks:
+    - name: "[Bootstrap] Wait for the ansible connection"
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: "[Bootstrap] Confirm the ansible connection"
+      ansible.builtin.ping:

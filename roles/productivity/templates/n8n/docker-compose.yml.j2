@@ -1,6 +1,6 @@
 services:
   n8n:
-    image: ghcr.io/n8n-io/n8n:{{ productivity_n8n_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n:{{ productivity_n8n_version }}
     container_name: n8n
     restart: unless-stopped
     security_opt:
@@ -13,7 +13,7 @@ services:
       - "traefik.http.routers.n8n.middlewares=chain-private@file"
       - "traefik.http.services.n8n.loadbalancer.server.port=5678"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:5678/healthz"]
       start_period: 30s
       interval: 30s
       retries: 5

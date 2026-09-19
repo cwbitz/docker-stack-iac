@@ -18,5 +18,6 @@
     }
   ],
   "metrics-addr": "127.0.0.1:9323",
-  "experimental": false
+  "experimental": false{% if docker_registry_mirrors | default([]) | length > 0 %},
+  "registry-mirrors": {{ docker_registry_mirrors | to_json }}{% endif %}
 }

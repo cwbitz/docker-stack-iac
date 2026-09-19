@@ -1,6 +1,6 @@
 services:
   netbird:
-    image: ghcr.io/netbirdio/netbird:{{ infra_netbird_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/netbirdio/netbird:{{ infra_netbird_version }}
     container_name: netbird
     restart: unless-stopped
     network_mode: host

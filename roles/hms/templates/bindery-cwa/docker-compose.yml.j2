@@ -1,12 +1,12 @@
 services:
   bindery-cwa:
-    image: ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
     container_name: bindery-cwa
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: "{{ sys_timezone }}"
+      TZ: "{{ timezone }}"
       BINDERY_PORT: "{{ hms_bindery_instances['cwa'].container_port }}"
       BINDERY_DATA_DIR: /config
       BINDERY_DOWNLOAD_DIR: /downloads
