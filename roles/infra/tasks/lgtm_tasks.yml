@@ -4,28 +4,11 @@
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# Per-host secret provisioning (idempotent) via the shared helper. Generates the
-# Grafana admin password + Authentik OAuth client credentials per managed host
-# and persists them in the encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_generated.yml
-# The OAuth client id/secret must be pasted into the matching Authentik OAuth2
-# Provider (one-time manual step) before Grafana SSO login works.
+# No role-generated secrets here: the Grafana admin password is a user-managed
+# vault secret, and the Authentik OAuth client credentials live in the authentik
+# component (they are Authentik provider credentials), rendered only when
+# infra_lgtm_grafana_oidc_enabled.
 # ------------------------------------------------------------------------------
-- name: "[LGTM] Provision per-host secrets in the encrypted vault"
-  tags: [lgtm]
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: vault_secrets_dispatch
-  vars:
-    vault_secrets_component: "lgtm"
-    vault_secrets_vault_file: "vault_generated.yml"
-    vault_secrets_list:
-      - var: "vault_lgtm_grafana_oauth_client_id"
-        type: "base64"
-        length: 12
-      - var: "vault_lgtm_grafana_oauth_client_secret"
-        type: "base64"
-        length: 32
 
 # ------------------------------------------------------------------------------
 # LGTM deployment
@@ -36,7 +19,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "lgtm"
     infra_stack_subdirs:
       - "prometheus"

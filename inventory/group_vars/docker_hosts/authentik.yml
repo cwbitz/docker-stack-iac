@@ -1,0 +1,18 @@
+---
+# ==============================================================================
+# Authentik SSO identity (inventory/group_vars/docker_hosts/authentik.yml)
+# ==============================================================================
+# Non-admin normal user used to log into the OIDC apps. `akadmin` is for
+# Authentik administration only and must not be used for app logins. Values come
+# from the encrypted vault (`vault_sso_*`). The user is created/kept in Authentik
+# (by authentik_tasks) when `username` is non-empty; each OIDC app auto-creates it
+# locally on first SSO login and anchors its username to `anchor`. Only relevant
+# while an app's `oidc_enabled` is true; other apps do not use or create it.
+sso_identity:
+  username: "{{ vault_sso_username | default('authentik') }}"
+  email: "{{ vault_sso_email | default('') }}"
+  groups:
+    - "app-users"
+  anchor: "preferred_username"
+  # Empty = a random password is generated and persisted (Phase 9 reports the file).
+  password: "{{ vault_sso_password | default('') }}"

@@ -19,6 +19,18 @@ services:
       - "traefik.http.routers.authentik.entrypoints=websecure"
       - "traefik.http.routers.authentik.middlewares=chain-private@file"
       - "traefik.http.services.authentik.loadbalancer.server.port=9000"
+{% if productivity_opencloud_oidc_enabled | bool %}
+      # OpenCloud validates all its clients against ONE shared (GLOBAL) issuer,
+      # so it fetches discovery at the issuer ROOT. Authentik only serves
+      # discovery under /application/o/<slug>/, so rewrite the root discovery
+      # path to the OpenCloud web provider's discovery endpoint.
+      - "traefik.http.routers.opencloud-discovery.rule=Host(`auth.{{ domain_name }}`) && Path(`/.well-known/openid-configuration`)"
+      - "traefik.http.routers.opencloud-discovery.entrypoints=websecure"
+      - "traefik.http.routers.opencloud-discovery.priority=1000"
+      - "traefik.http.routers.opencloud-discovery.middlewares=opencloud-discovery-rewrite@docker,chain-private@file"
+      - "traefik.http.routers.opencloud-discovery.service=authentik"
+      - "traefik.http.middlewares.opencloud-discovery-rewrite.replacepath.path=/application/o/opencloud/.well-known/openid-configuration"
+{% endif %}
 
   authentik_worker:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/goauthentik/server:{{ infra_authentik_version }}

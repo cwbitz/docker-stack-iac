@@ -14,8 +14,8 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.dockhand.rule=Host(`dockhand.{{ domain_name }}`)"
       - "traefik.http.routers.dockhand.entrypoints=websecure"
-      - "traefik.http.routers.dockhand.middlewares=chain-sso@file"
-      - "traefik.http.services.dockhand.loadbalancer.server.port=8080"
+      - "traefik.http.routers.dockhand.middlewares=chain-private@file"
+      - "traefik.http.services.dockhand.loadbalancer.server.port=3000"
 
 networks:
   ingress_net:

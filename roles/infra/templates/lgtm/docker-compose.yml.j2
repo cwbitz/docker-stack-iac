@@ -40,7 +40,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.prometheus.rule=Host(`prometheus.{{ domain_name }}`)"
       - "traefik.http.routers.prometheus.entrypoints=websecure"
-      - "traefik.http.routers.prometheus.middlewares=chain-private@file"
+      - "traefik.http.routers.prometheus.middlewares=chain-sso@file"
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
 
   loki:
@@ -68,15 +68,11 @@ services:
     volumes:
       - tempo-data:/var/tempo
       - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+    # Tempo has no web UI; it is consumed by Grafana internally (datasource),
+    # so it gets no Traefik router and no Authentik gate.
     networks:
       - ingress_net
       - backend_net
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.tempo.rule=Host(`tempo.{{ domain_name }}`)"
-      - "traefik.http.routers.tempo.entrypoints=websecure"
-      - "traefik.http.routers.tempo.middlewares=chain-private@file"
-      - "traefik.http.services.tempo.loadbalancer.server.port=3200"
 
   pyroscope:
     image: grafana/pyroscope:{{ infra_lgtm_pyroscope_version }}
@@ -97,7 +93,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.pyroscope.rule=Host(`pyroscope.{{ domain_name }}`)"
       - "traefik.http.routers.pyroscope.entrypoints=websecure"
-      - "traefik.http.routers.pyroscope.middlewares=chain-private@file"
+      - "traefik.http.routers.pyroscope.middlewares=chain-sso@file"
       - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
 
   alloy:

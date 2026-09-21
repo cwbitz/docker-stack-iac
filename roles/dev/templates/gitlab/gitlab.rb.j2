@@ -22,3 +22,41 @@ registry['enable'] = false
 # built-in Let's Encrypt client (it would try HTTP-01 against an external_url
 # whose A record does not point at this box).
 letsencrypt['enable'] = false
+
+# Traefik reaches GitLab over plain HTTP on the private ingress network (see the
+# loadbalancer.server.port=80 label), so GitLab serves HTTP internally and does
+# not need a certificate on that hop. external_url stays https so GitLab
+# generates https links; no internal http->https redirect (Traefik owns the
+# public redirect).
+nginx['listen_port'] = 80
+nginx['listen_https'] = false
+nginx['redirect_http_to_https'] = false
+
+{% if dev_gitlab_oidc_enabled | bool %}
+# App-level SSO via Authentik OpenID Connect (route: chain-private@file). The
+# local root/password login stays available alongside it.
+gitlab_rails['omniauth_enabled'] = true
+gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
+gitlab_rails['omniauth_auto_link_user'] = ['openid_connect']
+gitlab_rails['omniauth_block_auto_created_users'] = false
+gitlab_rails['omniauth_providers'] = [
+  {
+    name: "openid_connect",
+    label: "Authentik",
+    args: {
+      name: "openid_connect",
+      scope: ["openid", "profile", "email"],
+      response_type: "code",
+      issuer: "https://auth.{{ domain_name }}/application/o/gitlab/",
+      discovery: true,
+      client_auth_method: "query",
+      uid_field: "{{ sso_identity.anchor | default('preferred_username') }}",
+      client_options: {
+        identifier: "{{ vault_gitlab_oidc_client_id }}",
+        secret: "{{ vault_gitlab_oidc_client_secret }}",
+        redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
+      }
+    }
+  }
+]
+{% endif %}

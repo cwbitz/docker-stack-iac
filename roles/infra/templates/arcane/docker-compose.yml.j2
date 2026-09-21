@@ -16,13 +16,28 @@ services:
       - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
       - JWT_SECRET={{ vault_arcane_jwt_secret }}
       - TZ={{ timezone }}
+{% if infra_arcane_oidc_enabled | bool %}
+      # App-level SSO alongside the built-in login (route is chain-private@file).
+      # The client id/secret must match the Authentik OAuth2 Provider for Arcane.
+      - OIDC_ENABLED=true
+      - OIDC_CLIENT_ID={{ vault_arcane_oidc_client_id }}
+      - OIDC_CLIENT_SECRET={{ vault_arcane_oidc_client_secret }}
+      - OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/
+      - OIDC_PROVIDER_NAME=authentik
+      - OIDC_SCOPES=openid email profile
+      # Group claim + declarative role mappings (claimValue -> roleId) so SSO
+      # users get a role on login (non-admin by default; without a role the
+      # Arcane panel is blank). Managed here, so not editable in the UI.
+      - OIDC_GROUPS_CLAIM=groups
+      - 'OIDC_ROLE_MAPPINGS={{ infra_arcane_oidc_role_mappings | to_json }}'
+{% endif %}
     networks:
       - ingress_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.arcane.rule=Host(`arcane.{{ domain_name }}`)"
       - "traefik.http.routers.arcane.entrypoints=websecure"
-      - "traefik.http.routers.arcane.middlewares=chain-sso@file"
+      - "traefik.http.routers.arcane.middlewares=chain-private@file"
       - "traefik.http.services.arcane.loadbalancer.server.port=3552"
     healthcheck:
       test: ["CMD", "./arcane", "health", "--timeout", "2s"]

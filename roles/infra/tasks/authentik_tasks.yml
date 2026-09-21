@@ -27,6 +27,53 @@
       - var: "vault_authentik_bootstrap_token"
         type: "hex"
         length: 32
+      # App-level OIDC client credentials (one pair per OIDC-capable app). Kept
+      # here so they exist before the OIDC providers are provisioned below and
+      # before every app that consumes them (infra/productivity/dev).
+      - var: "vault_arcane_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_arcane_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_lgtm_grafana_oauth_client_id"
+        type: "base64"
+        length: 12
+      - var: "vault_lgtm_grafana_oauth_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_nextcloud_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_nextcloud_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_gitlab_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_gitlab_oidc_client_secret"
+        type: "base64"
+        length: 32
+
+# ------------------------------------------------------------------------------
+# Initial akadmin password: user-provided (vault_authentik_admin_password), or
+# generated once and persisted (0600) when empty. Authentik applies it only on a
+# fresh database's first start (the bootstrap token marks setup complete), so a
+# later change to this value is ignored; printed in the site.yml Phase 9 summary.
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Provide the initial akadmin password"
+  tags: [authentik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_user: "{{ vault_authentik_admin_password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/authentik/.bootstrap_password"
+
+- name: "[Authentik] Set the akadmin password fact"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_admin_password: "{{ admin_secret | default('') }}"
 
 # ------------------------------------------------------------------------------
 # Authentik deployment
@@ -37,7 +84,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "authentik"
     infra_stack_subdirs:
       - "media"
@@ -49,12 +95,40 @@
 
 # ------------------------------------------------------------------------------
 # SSO applications (idempotent, via the Authentik API): ensure a forward-auth
-# (proxy) provider + application for every entry in infra_authentik_sso_apps and
+# (proxy) provider + application for every entry in infra_authentik_sso_active and
 # bind the providers to the embedded outpost, so Traefik's forward-auth
 # middleware (auth-authentik@file) accepts them. Uses the per-host bootstrap
 # token; the API is reached through the auth.<domain> router (chain-private,
 # so the managed host's private IP is allowed).
 # ------------------------------------------------------------------------------
+- name: "[Authentik] Select the enabled forward-auth apps"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_sso_active: >-
+      {{ (infra_authentik_sso_apps
+          | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
+          | selectattr('container', 'undefined') | list)
+         + (infra_authentik_sso_apps
+            | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
+            | selectattr('container', 'defined')
+            | rejectattr('container', 'in', infra_authentik_sso_disabled_names) | list) }}
+  vars:
+    # A container is enabled unless it explicitly carries `enabled: false` (a
+    # host's `containers` map replaces the group one, so an absent key means the
+    # default, i.e. enabled).
+    infra_authentik_sso_disabled_names: >-
+      {{ (containers | default({})) | dict2items | map(attribute='value') | map('dict2items')
+         | flatten(levels=1)
+         | selectattr('value.enabled', 'defined') | rejectattr('value.enabled')
+         | map(attribute='key') | list }}
+
+- name: "[Authentik] Compute the forward-auth apps to prune"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_sso_stale_slugs: >-
+      {{ infra_authentik_sso_apps | map(attribute='slug') | list
+         | reject('in', infra_authentik_sso_active | map(attribute='slug') | list) | list }}
+
 - name: "[Authentik] Wait for the API to accept the bootstrap token"
   tags: [authentik]
   ansible.builtin.uri:
@@ -67,7 +141,50 @@
   until: infra_authentik_api is succeeded
   retries: 90
   delay: 5
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
+
+# Remove leftover forward-auth applications/providers for apps that are no longer
+# active (oidc_enabled false, or their container disabled), so disabling an app
+# converges instead of leaving a stale entry in Authentik.
+- name: "[Authentik] List forward-auth providers to prune"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_proxy_prune
+  when: infra_authentik_sso_stale_slugs | default([]) | length > 0
+
+- name: "[Authentik] Delete stale forward-auth applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 204, 404]
+  loop: "{{ infra_authentik_sso_stale_slugs | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  when: infra_authentik_sso_stale_slugs | default([]) | length > 0
+
+- name: "[Authentik] Delete stale forward-auth providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/{{ item.pk }}/"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 204]
+  loop: >-
+    {{ infra_authentik_proxy_prune.json.results | default([])
+       | selectattr('name', 'in', infra_authentik_sso_stale_slugs | default([])) | list }}
+  loop_control:
+    label: "{{ item.name }}"
+  when: infra_authentik_sso_stale_slugs | default([]) | length > 0
 
 - name: "[Authentik] Look up the default provider flows"
   tags: [authentik]
@@ -80,7 +197,7 @@
     - "default-provider-authorization-implicit-consent"
     - "default-provider-invalidation-flow"
   register: infra_authentik_flow_lookup
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Record the default provider flow ids"
   tags: [authentik]
@@ -93,7 +210,7 @@
       {{ (infra_authentik_flow_lookup.results
           | selectattr('item', 'equalto', 'default-provider-invalidation-flow')
           | first).json.results[0].pk }}
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] List existing forward-auth providers"
   tags: [authentik]
@@ -103,7 +220,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_providers
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Create missing forward-auth providers"
   tags: [authentik]
@@ -120,19 +237,23 @@
       external_host: "https://{{ item.slug }}.{{ domain_name }}"
       mode: "forward_single"
     status_code: [200, 201]
-  loop: "{{ infra_authentik_sso_apps }}"
+  loop: "{{ infra_authentik_sso_active }}"
   when: item.slug not in (infra_authentik_providers.json.results | map(attribute='name') | list)
   register: infra_authentik_provider_created
 
-- name: "[Authentik] List existing applications"
+- name: "[Authentik] Look up existing SSO applications by slug"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=200"
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item.slug }}/"
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
-  register: infra_authentik_applications
-  when: infra_authentik_sso_apps | length > 0
+    status_code: [200, 404]
+  loop: "{{ infra_authentik_sso_active }}"
+  loop_control:
+    label: "{{ item.slug }}"
+  register: infra_authentik_application_lookup
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] List forward-auth providers with final ids"
   tags: [authentik]
@@ -142,7 +263,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_providers_final
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Create missing applications"
   tags: [authentik]
@@ -153,14 +274,16 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     body_format: json
     body:
-      name: "{{ item.name }}"
-      slug: "{{ item.slug }}"
+      name: "{{ item.item.name }}"
+      slug: "{{ item.item.slug }}"
       provider: >-
         {{ (infra_authentik_providers_final.json.results
-            | selectattr('name', 'equalto', item.slug) | first).pk }}
+            | selectattr('name', 'equalto', item.item.slug) | first).pk }}
     status_code: [200, 201]
-  loop: "{{ infra_authentik_sso_apps }}"
-  when: item.slug not in (infra_authentik_applications.json.results | map(attribute='slug') | list)
+  loop: "{{ infra_authentik_application_lookup.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.slug }}"
+  when: item.status == 404
   register: infra_authentik_application_created
 
 - name: "[Authentik] Find the embedded outpost"
@@ -171,7 +294,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_outposts
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Record the embedded outpost id and desired config"
   tags: [authentik]
@@ -186,7 +309,7 @@
              'authentik_host': 'https://auth.' ~ domain_name,
              'authentik_host_browser': 'https://auth.' ~ domain_name,
            }) }}
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Configure and bind the embedded outpost"
   tags: [authentik]
@@ -212,4 +335,520 @@
          | difference((infra_authentik_outposts.json.results
                       | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).providers | default([]))
          | length) > 0)
-  when: infra_authentik_sso_apps | length > 0
+  when: infra_authentik_sso_active | length > 0
+
+# ------------------------------------------------------------------------------
+# App-level OIDC (OAuth2) providers: for every catalog app whose
+# <oidc_enabled_var> is true, ensure an Authentik OAuth2 provider + application
+# exist, reusing the vault-stored client credentials so the app's rendered OIDC
+# env matches. The application keeps the app's slug so the issuer URL is
+# https://auth.<domain>/application/o/<slug>/.
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Select the apps that use app-level OIDC"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_oidc_active: >-
+      {{ infra_authentik_oidc_active | default([])
+         + ([item.key] if (lookup('vars', item.value.oidc_enabled_var) | default(false)) | bool else []) }}
+  loop: "{{ infra_authentik_oidc_catalog | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: infra_authentik_oidc_catalog | length > 0
+
+- name: "[Authentik] Compute the app-level OIDC apps to prune"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_oidc_stale: >-
+      {{ (infra_authentik_oidc_catalog.keys() | list)
+         | reject('in', infra_authentik_oidc_active | default([])) | list }}
+
+- name: "[Authentik] Look up the default OIDC scope mappings"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/propertymappings/all/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_scope_mappings
+  when: infra_authentik_oidc_active | default([]) | length > 0
+
+- name: "[Authentik] Look up the default signing certificate"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/crypto/certificatekeypairs/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_certs
+  when: infra_authentik_oidc_active | default([]) | length > 0
+
+- name: "[Authentik] List existing OAuth2 providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_oauth2_providers
+  when: infra_authentik_oidc_active | default([]) | length > 0
+
+- name: "[Authentik] Create missing app-level OAuth2 providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      name: "{{ infra_authentik_oidc_catalog[item].provider_name }}"
+      authorization_flow: "{{ infra_authentik_authorization_flow }}"
+      invalidation_flow: "{{ infra_authentik_invalidation_flow }}"
+      client_type: "{{ infra_authentik_oidc_catalog[item].client_type | default('confidential') }}"
+      issuer_mode: "{{ infra_authentik_oidc_catalog[item].issuer_mode | default('per_provider') }}"
+      # The model default is an empty list; without authorization_code Authentik
+      # rejects the /authorize request ("Invalid grant_type for provider").
+      grant_types:
+        - "authorization_code"
+        - "refresh_token"
+      client_id: >-
+        {{ infra_authentik_oidc_catalog[item].client_id
+           if infra_authentik_oidc_catalog[item].client_id is defined
+           else lookup('vars', infra_authentik_oidc_catalog[item].client_id_var) }}
+      client_secret: >-
+        {{ omit
+           if (infra_authentik_oidc_catalog[item].client_type | default('confidential')) == 'public'
+           else lookup('vars', infra_authentik_oidc_catalog[item].client_secret_var) }}
+      redirect_uris: >-
+        {{ infra_authentik_oidc_catalog[item].redirect_uris
+           | default([{'matching_mode': 'strict',
+                       'url': infra_authentik_oidc_catalog[item].redirect_uri,
+                       'redirect_uri_type': 'authorization'}]) }}
+      property_mappings: >-
+        {{ infra_authentik_scope_mappings.json.results
+           | selectattr('name', 'in',
+               ["authentik default OAuth Mapping: OpenID 'openid'",
+                "authentik default OAuth Mapping: OpenID 'email'",
+                "authentik default OAuth Mapping: OpenID 'profile'"]
+               + (["authentik default OAuth Mapping: OpenID 'offline_access'"]
+                  if 'offline_access' in (infra_authentik_oidc_catalog[item].scopes | default(['openid', 'email', 'profile']))
+                  else []))
+           | map(attribute='pk') | list }}
+      signing_key: >-
+        {{ (infra_authentik_certs.json.results
+            | selectattr('name', 'equalto', 'authentik Self-signed Certificate')
+            | map(attribute='pk') | list | first) }}
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_oidc_active | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  register: infra_authentik_oauth2_created
+  when: >-
+    infra_authentik_oidc_catalog[item].provider_name
+    not in (infra_authentik_oauth2_providers.json.results | map(attribute='name') | list)
+
+- name: "[Authentik] List OAuth2 providers with final ids"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_oauth2_final
+  when: infra_authentik_oidc_active | default([]) | length > 0
+
+# Converge providers created before grant_types was set (the model default is an
+# empty list, which makes /authorize fail with invalid_request).
+- name: "[Authentik] Ensure catalog OAuth2 providers allow authorization_code"
+  tags: [authentik]
+  vars:
+    infra_authentik_oidc_provider_pk: >-
+      {{ (infra_authentik_oauth2_final.json.results
+          | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item].provider_name)
+          | first).pk }}
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ infra_authentik_oidc_provider_pk }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      grant_types:
+        - "authorization_code"
+        - "refresh_token"
+    status_code: [200]
+  loop: "{{ infra_authentik_oidc_active | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  when: >-
+    (infra_authentik_oidc_active | default([]) | length > 0)
+    and ('authorization_code' not in
+         ((infra_authentik_oauth2_final.json.results
+           | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item].provider_name)
+           | first).grant_types | default([])))
+  changed_when: true
+
+- name: "[Authentik] Look up the OIDC applications by slug"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 404]
+  loop: "{{ infra_authentik_oidc_active | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  register: infra_authentik_oidc_app_lookup
+  when: infra_authentik_oidc_active | default([]) | length > 0
+
+- name: "[Authentik] Create missing OIDC applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      name: "{{ infra_authentik_oidc_catalog[item.item].name }}"
+      slug: "{{ item.item }}"
+      provider: >-
+        {{ (infra_authentik_oauth2_final.json.results
+            | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+            | first).pk }}
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_oidc_app_lookup.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.status == 404
+
+- name: "[Authentik] Point existing OIDC applications at their OAuth2 provider"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item.item }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    body_format: json
+    body:
+      provider: >-
+        {{ (infra_authentik_oauth2_final.json.results
+            | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+            | first).pk }}
+    status_code: [200]
+  loop: "{{ infra_authentik_oidc_app_lookup.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: >-
+    ((infra_authentik_oauth2_final.json.results
+      | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+      | first).pk | string)
+    != (item.json.provider | default('') | string)
+  when: >-
+    item.status == 200
+    and ((infra_authentik_oauth2_final.json.results
+          | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+          | first).pk | string)
+        != (item.json.provider | default('') | string)
+
+# Remove leftover app-level OIDC applications/providers for apps whose
+# oidc_enabled is false, so disabling OIDC converges instead of leaving a stale
+# Authentik entry.
+- name: "[Authentik] List OAuth2 providers to prune"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_oauth2_prune
+  when: infra_authentik_oidc_stale | default([]) | length > 0
+
+- name: "[Authentik] Delete stale app-level OIDC applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 204, 404]
+  loop: "{{ infra_authentik_oidc_stale | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  when: infra_authentik_oidc_stale | default([]) | length > 0
+
+- name: "[Authentik] Delete stale app-level OIDC providers"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ item.pk }}/"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 204]
+  loop: >-
+    {{ infra_authentik_oauth2_prune.json.results | default([])
+       | selectattr('name', 'in',
+           infra_authentik_oidc_stale | default([])
+           | map('extract', infra_authentik_oidc_catalog)
+           | map(attribute='provider_name') | list) | list }}
+  loop_control:
+    label: "{{ item.name }}"
+  when: infra_authentik_oidc_stale | default([]) | length > 0
+
+# ------------------------------------------------------------------------------
+# SSO normal user (non-admin) for the OIDC apps. akadmin is for Authentik
+# administration only; app logins use this dedicated non-admin user, anchored by
+# preferred_username. Created/kept in Authentik only while sso_identity.username
+# is set; builtin (non-OIDC) apps do not use or create it.
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Resolve the SSO normal user settings"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_sso_username: "{{ (sso_identity | default({})).username | default('') }}"
+    infra_authentik_sso_email: "{{ (sso_identity | default({})).email | default('') }}"
+    infra_authentik_sso_groups: "{{ (sso_identity | default({})).groups | default([]) }}"
+
+- name: "[Authentik] Provide the SSO normal user password"
+  tags: [authentik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_user: "{{ (sso_identity | default({})).password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/authentik/.sso_user_password"
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Look up the SSO normal user groups"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/groups/?name={{ item | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  loop: "{{ infra_authentik_sso_groups }}"
+  loop_control:
+    label: "{{ item }}"
+  register: infra_authentik_sso_group_lookups
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Create missing SSO normal user groups"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/groups/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      name: "{{ item.item }}"
+      is_superuser: false
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_sso_group_lookups.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - infra_authentik_sso_username | length > 0
+    - (item.json.results | default([]) | length) == 0
+
+- name: "[Authentik] List SSO normal user groups with final ids"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/groups/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_sso_groups_final
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Look up the SSO normal user"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/?username={{ infra_authentik_sso_username | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_sso_user_lookup
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Create the SSO normal user"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      username: "{{ infra_authentik_sso_username }}"
+      name: "{{ infra_authentik_sso_username }}"
+      email: "{{ infra_authentik_sso_email }}"
+      is_active: true
+      type: "internal"
+      password: "{{ admin_secret }}"
+      # Marker so the cleanup task can find this project's SSO users and never
+      # touch administrative/unrelated accounts.
+      attributes:
+        iac_sso: true
+      groups: >-
+        {{ (infra_authentik_sso_groups_final.json.results
+            | selectattr('name', 'in', infra_authentik_sso_groups)
+            | map(attribute='pk') | list) }}
+    status_code: [200, 201]
+  register: infra_authentik_sso_user_created
+  when:
+    - infra_authentik_sso_username | length > 0
+    - (infra_authentik_sso_user_lookup.json.results | default([]) | length) == 0
+
+# The users API only honours `password` inside blueprints, so a freshly created
+# user gets an unusable password; set it explicitly here. Runs only right after
+# creation (idempotent — existing users keep their password).
+- name: "[Authentik] Set the SSO normal user password"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/{{ infra_authentik_sso_user_created.json.pk }}/set_password/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      password: "{{ admin_secret }}"
+    status_code: [200, 204]
+  when:
+    - infra_authentik_sso_username | length > 0
+    - infra_authentik_sso_user_created.json is defined
+    - infra_authentik_sso_user_created.json.pk is defined
+
+- name: "[Authentik] Update the SSO normal user email and groups"
+  tags: [authentik]
+  vars:
+    infra_authentik_sso_desired_groups: >-
+      {{ (infra_authentik_sso_groups_final.json.results
+          | selectattr('name', 'in', infra_authentik_sso_groups)
+          | map(attribute='pk') | list | sort) }}
+    infra_authentik_sso_current: "{{ infra_authentik_sso_user_lookup.json.results | first }}"
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/{{ infra_authentik_sso_current.pk }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      email: "{{ infra_authentik_sso_email }}"
+      attributes: "{{ (infra_authentik_sso_current.attributes | default({})) | combine({'iac_sso': true}) }}"
+      groups: "{{ infra_authentik_sso_desired_groups }}"
+    status_code: [200]
+  changed_when: >-
+    (infra_authentik_sso_current.email | default('')) != infra_authentik_sso_email
+    or ((infra_authentik_sso_current.groups | default([]) | sort) != infra_authentik_sso_desired_groups)
+  when:
+    - infra_authentik_sso_username | length > 0
+    - (infra_authentik_sso_user_lookup.json.results | default([]) | length) > 0
+
+# ------------------------------------------------------------------------------
+# Restrict EVERY application (OIDC and forward-auth/proxy alike) to the non-admin
+# SSO group so the Authentik superuser (akadmin) cannot authorize into any app.
+# Providers are protocol definitions and must NOT be deleted; access is enforced
+# by a group binding on each Application (PolicyEngine on the application).
+# ------------------------------------------------------------------------------
+- name: "[Authentik] Collect the SSO group ids"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    infra_authentik_sso_group_pks: >-
+      {{ (infra_authentik_sso_groups_final.json.results | default([])
+          | selectattr('name', 'in', infra_authentik_sso_groups)
+          | map(attribute='pk') | list) }}
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] List all applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_apps_all
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Read policy bindings for the applications"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/?target={{ item }}"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  loop: "{{ infra_authentik_apps_all.json.results | default([]) | map(attribute='pk') | list }}"
+  loop_control:
+    label: "{{ item }}"
+  register: infra_authentik_app_bindings
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Restrict every application to the SSO group"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      target: "{{ item.item }}"
+      group: "{{ infra_authentik_sso_group_pks | first }}"
+      order: 0
+      enabled: true
+      negate: false
+    status_code: [200, 201]
+  loop: "{{ infra_authentik_app_bindings.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - infra_authentik_sso_username | length > 0
+    - infra_authentik_sso_group_pks | length > 0
+    - (item.json.results | default([]) | length) == 0
+
+# ------------------------------------------------------------------------------
+# Remove orphaned SSO accounts: Authentik users created by this project for the
+# SSO identity (marked `iac_sso`) that are no longer `sso_identity.username` (e.g.
+# after renaming it). Scoped by the marker, so administrative/unrelated users
+# (akadmin, ...) are never touched. App-local accounts that an app auto-created on
+# first SSO login are NOT removed here (app-specific); with the stale Authentik
+# identity gone they can no longer be logged into.
+# ------------------------------------------------------------------------------
+- name: "[Authentik] List users to find orphaned SSO accounts"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: infra_authentik_users_all
+  when: infra_authentik_sso_username | length > 0
+
+- name: "[Authentik] Delete orphaned SSO accounts"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/{{ item.pk }}/"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    status_code: [200, 204]
+  loop: >-
+    {{ infra_authentik_users_all.json.results | default([])
+       | selectattr('attributes.iac_sso', 'defined')
+       | selectattr('attributes.iac_sso')
+       | rejectattr('username', 'equalto', infra_authentik_sso_username)
+       | list }}
+  loop_control:
+    label: "{{ item.username }}"
+  when:
+    - infra_authentik_sso_username | length > 0
+    - infra_authentik_users_all.json.results is defined
