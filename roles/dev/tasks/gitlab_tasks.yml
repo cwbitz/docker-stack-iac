@@ -16,7 +16,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
       - "etc"
@@ -24,3 +23,45 @@
       - src: "gitlab/gitlab.rb.j2"
         dest: "etc/gitlab.rb"
         mode: "0600"
+
+# The omnibus image only runs `gitlab-ctl reconfigure` on container start, and
+# deploy_compose_stack does not recreate the container for a bind-mounted config
+# change, so a gitlab.rb edit would silently not converge. Restart the container
+# when the rendered config checksum changes (recorded in a marker), which
+# re-runs reconfigure. Skipped on first install (no marker yet): the fresh
+# container is already starting with the new config.
+- name: "[GitLab] Read the rendered configuration checksum"
+  tags: [gitlab]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
+    checksum_algorithm: sha256
+  register: dev_gitlab_config
+
+- name: "[GitLab] Read the last applied configuration checksum"
+  tags: [gitlab]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
+  register: dev_gitlab_config_applied
+  failed_when: false
+
+- name: "[GitLab] Restart GitLab to apply configuration changes"
+  tags: [gitlab]
+  ansible.builtin.command:
+    argv: ["docker", "restart", "gitlab"]
+  changed_when: true
+  when: >-
+    (dev_gitlab_config_applied.content is defined)
+    and ((dev_gitlab_config.stat.checksum | default(''))
+         != (dev_gitlab_config_applied.content | b64decode | trim))
+
+- name: "[GitLab] Record the applied configuration checksum"
+  tags: [gitlab]
+  ansible.builtin.copy:
+    content: "{{ dev_gitlab_config.stat.checksum }}"
+    dest: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  when: >-
+    (dev_gitlab_config.stat.checksum | default(''))
+    != (dev_gitlab_config_applied.content | default('') | b64decode | trim)
