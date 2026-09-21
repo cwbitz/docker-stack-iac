@@ -7,6 +7,8 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
+      # Storyteller refuses to boot in production without a secret key.
+      STORYTELLER_SECRET_KEY: "{{ vault_storyteller_secret_key }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.storyteller.rule=Host(`storyteller.{{ domain_name }}`)"

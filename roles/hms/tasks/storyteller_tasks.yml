@@ -71,11 +71,23 @@
   ansible.builtin.set_fact:
     hms_storyteller_image: "registry.gitlab.com/storyteller-platform/storyteller:{{ hms_storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
 
+- name: "[Storyteller] Provision per-host secrets in the encrypted vault"
+  tags: [storyteller]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
+  vars:
+    vault_secrets_component: "storyteller"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
+      - var: "vault_storyteller_secret_key"
+        type: "base64"
+        length: 48
+
 - name: "[Storyteller] Deploy Storyteller stack"
   tags: [storyteller]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "storyteller"

@@ -13,8 +13,14 @@ services:
       - "traefik.http.routers.immich.middlewares=chain-private@file"
       - "traefik.http.services.immich.loadbalancer.server.port=2283"
     volumes:
-      - "{{ media_storage_root }}/immich:/usr/src/app/upload"
-      - immich_db_dump:/usr/src/app/db_dumps
+      # Immich stores uploads at /data in the current image (not the legacy
+      # /usr/src/app/upload path).
+      - "{{ media_storage_root }}/immich:/data"
+    depends_on:
+      immich-redis:
+        condition: service_healthy
+      immich-postgres:
+        condition: service_healthy
     networks:
       - hms_net
       - ingress_net
@@ -49,6 +55,20 @@ services:
     networks:
       - hms_net
 
+  immich-redis:
+    image: valkey/valkey:{{ hms_immich_valkey_version }}
+    container_name: immich_redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hms_net
+
   immich-postgres:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/immich-app/postgres:{{ hms_immich_postgres_version }}
     container_name: immich_postgres
@@ -66,13 +86,13 @@ services:
       retries: 5
       timeout: 5s
     volumes:
-      - immich_pg_data:/var/lib/postgresql/data
+      # PostgreSQL 18+ image expects a single mount at /var/lib/postgresql (the
+      # data lives in a versioned subdirectory), not /var/lib/postgresql/data.
+      - immich_pg_data:/var/lib/postgresql
     networks:
       - hms_net
 
 volumes:
-  immich_db_dump:
-    name: immich_db_dump
   immich_ml_cache:
     name: immich_ml_cache
   immich_pg_data:

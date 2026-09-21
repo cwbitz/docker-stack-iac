@@ -10,5 +10,65 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "sabnzbd"
+
+# SABnzbd rejects requests whose Host header is not in [misc] host_whitelist
+# ("Hostname verification failed"). The public hostname is not a default entry,
+# so ensure it is whitelisted. SABnzbd rewrites sabnzbd.ini on shutdown, so the
+# edit is done while the container is stopped (throwaway run of the same image).
+- name: "[SABnzbd] Read the persisted host whitelist"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "sabnzbd_config:/config"
+      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
+      - -c
+      - "grep '^host_whitelist' /config/sabnzbd.ini"
+  register: hms_sabnzbd_whitelist
+  changed_when: false
+  failed_when: false
+  retries: 12
+  delay: 5
+  until: "hms_sabnzbd_whitelist.stdout is search('host_whitelist')"
+
+- name: "[SABnzbd] Stop the container to edit its config safely"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv: ["docker", "stop", "sabnzbd"]
+  register: hms_sabnzbd_stop
+  changed_when: hms_sabnzbd_stop.rc == 0
+  when: >-
+    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))
+
+- name: "[SABnzbd] Whitelist the public hostname"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "sabnzbd_config:/config"
+      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
+      - -c
+      - "sed -i 's|^host_whitelist = |host_whitelist = sabnzbd.{{ domain_name }},|' /config/sabnzbd.ini"
+  changed_when: true
+  when: >-
+    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))
+
+- name: "[SABnzbd] Start the container with the updated whitelist"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv: ["docker", "start", "sabnzbd"]
+  register: hms_sabnzbd_start
+  changed_when: hms_sabnzbd_start.rc == 0
+  when: >-
+    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))

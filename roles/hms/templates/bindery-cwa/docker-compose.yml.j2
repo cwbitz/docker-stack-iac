@@ -3,6 +3,7 @@ services:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
     container_name: bindery-cwa
     restart: unless-stopped
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
     security_opt:
       - no-new-privileges:true
     environment:
@@ -18,17 +19,13 @@ services:
       - "traefik.http.routers.bindery-cwa.middlewares=chain-private@file"
       - "traefik.http.services.bindery-cwa.loadbalancer.server.port={{ hms_bindery_instances['cwa'].container_port }}"
     volumes:
-      - {{ hms_bindery_instances['cwa'].config_volume }}:/config
+      - ./config:/config
       - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:/downloads"
       - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}:{{ hms_bindery_instances['cwa'].library_dir }}"
       - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:{{ hms_bindery_instances['cwa'].cwa_ingest_dir }}"
     networks:
       - hms_net
       - ingress_net
-
-volumes:
-  {{ hms_bindery_instances['cwa'].config_volume }}:
-    name: {{ hms_bindery_instances['cwa'].config_volume }}
 
 networks:
   hms_net:
