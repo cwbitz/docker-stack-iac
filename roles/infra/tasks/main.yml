@@ -46,6 +46,11 @@
   tags: [arcane]
   when: infra_arcane_enabled
 
+- name: "[Infra] Deploy SearXNG Metasearch"
+  ansible.builtin.include_tasks: searxng_tasks.yml
+  tags: [searxng]
+  when: infra_searxng_enabled
+
 # 7. Mesh VPN Agent (host joins the NetBird mesh) (optional)
 - name: "[Infra] Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml

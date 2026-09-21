@@ -1,0 +1,39 @@
+services:
+  searxng:
+    image: searxng/searxng:{{ infra_searxng_version }}
+    container_name: searxng
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+      - searxng_cache:/var/cache/searxng
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.searxng.rule=Host(`searxng.{{ domain_name }}`)"
+      - "traefik.http.routers.searxng.entrypoints=websecure"
+      - "traefik.http.routers.searxng.middlewares=chain-sso@file"
+      - "traefik.http.services.searxng.loadbalancer.server.port=8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - ingress_net
+      - egress_net
+      - backend_net
+
+volumes:
+  searxng_cache:
+    name: searxng_cache
+
+networks:
+  ingress_net:
+    external: true
+  egress_net:
+    external: true
+  backend_net:
+    external: true

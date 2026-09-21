@@ -1,0 +1,36 @@
+---
+# ==============================================================================
+# Task: Deploy SearXNG (roles/infra/tasks/searxng_tasks.yml)
+# ==============================================================================
+# Self-hosted metasearch engine (aggregates many search engines, no tracking,
+# no API key). Routed at searxng.<domain> behind Authentik forward-auth (it has
+# no built-in login), and used as the web-search backend of the n8n Assistant
+# (n8n reaches it internally over backend_net at http://searxng:8080).
+
+- name: "[SearXNG] Provision per-host secrets in the encrypted vault"
+  tags: [searxng]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
+  vars:
+    vault_secrets_component: "searxng"
+    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_list:
+      - var: "vault_searxng_secret"
+        type: "hex"
+        length: 32
+
+- name: "[SearXNG] Deploy SearXNG stack"
+  tags: [searxng]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "searxng"
+    infra_stack_files:
+      - src: "searxng/.env.j2"
+        dest: ".env"
+        mode: "0600"
+      - src: "searxng/settings.yml.j2"
+        dest: "settings.yml"
+        mode: "0644"

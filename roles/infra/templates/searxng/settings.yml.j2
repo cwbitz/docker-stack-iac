@@ -1,0 +1,19 @@
+# SearXNG settings (rendered). The JSON output format is enabled so the n8n
+# Assistant can use this instance as its web-search backend. The server secret
+# comes from the SEARXNG_SECRET env var (.env, 0600), not this file.
+use_default_settings: true
+
+server:
+  base_url: "https://searxng.{{ domain_name }}/"
+  limiter: false
+  image_proxy: true
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+ui:
+  default_locale: "en"
