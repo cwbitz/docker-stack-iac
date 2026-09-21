@@ -24,15 +24,15 @@
   tags: [netbox]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: app_bootstrap_secret
+    tasks_from: ensure_admin_secret
   vars:
-    app_bootstrap_secret_user: "{{ vault_netbox_superuser_password | default('') }}"
-    app_bootstrap_secret_path: "{{ default_app_config_root }}/netbox/.bootstrap_password"
+    admin_secret_user: "{{ vault_netbox_superuser_password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/netbox/.bootstrap_password"
 
 - name: "[NetBox] Set superuser password fact"
   tags: [netbox]
   ansible.builtin.set_fact:
-    dev_netbox_superuser_password: "{{ app_bootstrap_secret | default('') }}"
+    dev_netbox_superuser_password: "{{ admin_secret | default('') }}"
 
 - name: "[NetBox] Deploy NetBox stack"
   tags: [netbox]
@@ -40,7 +40,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "netbox"
     infra_stack_files:
       - src: "netbox/.env.j2"

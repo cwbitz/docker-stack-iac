@@ -22,15 +22,15 @@
   tags: [obsidian]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: app_bootstrap_secret
+    tasks_from: ensure_admin_secret
   vars:
-    app_bootstrap_secret_user: "{{ vault_obsidian_couchdb_password | default('') }}"
-    app_bootstrap_secret_path: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
+    admin_secret_user: "{{ vault_obsidian_couchdb_password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
 
 - name: "[Obsidian] Set CouchDB admin password fact"
   tags: [obsidian]
   ansible.builtin.set_fact:
-    productivity_obsidian_couchdb_password: "{{ app_bootstrap_secret | default('') }}"
+    productivity_obsidian_couchdb_password: "{{ admin_secret | default('') }}"
 
 - name: "[Obsidian] Deploy CouchDB stack"
   tags: [obsidian]
@@ -38,7 +38,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "obsidian"
     infra_stack_files:
       - src: "obsidian/.env.j2"

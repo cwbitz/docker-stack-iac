@@ -26,11 +26,11 @@ jobs:
       - name: Show the running ansible-core version
         run: ansible --version
       - name: ansible-lint
-        run: ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh-agent-load.yml
+        run: ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml
       - name: Playbook syntax check
         run: |
           ansible-playbook --syntax-check playbooks/site.yml
           ansible-playbook --syntax-check playbooks/bootstrap.yml
-          ansible-playbook --syntax-check playbooks/ssh-agent-load.yml
+          ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
       - name: Verify the pinned Keychain asset (SHA256)
         run: make verify-keychain-pin

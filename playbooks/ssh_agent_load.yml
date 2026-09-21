@@ -1,7 +1,7 @@
 ---
 # ==============================================================================
 # Load the control-node private keys into the running SSH agent
-# (playbooks/ssh-agent-load.yml)
+# (playbooks/ssh_agent_load.yml)
 # ==============================================================================
 # The SSH agent is key-based, not path-based: it holds private keys and the
 # target's authorized_keys decides which is accepted. This playbook derives each

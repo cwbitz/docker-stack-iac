@@ -15,7 +15,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "postgres"
     infra_stack_subdirs:
       - "initdb"

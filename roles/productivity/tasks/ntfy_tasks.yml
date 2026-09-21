@@ -22,10 +22,10 @@
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: app_bootstrap_secret
+    tasks_from: ensure_admin_secret
   vars:
-    app_bootstrap_secret_user: "{{ vault_ntfy_admin_password | default('') }}"
-    app_bootstrap_secret_path: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
+    admin_secret_user: "{{ vault_ntfy_admin_password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
 
 - name: "[ntfy] Ensure stack directory exists"
   tags: [ntfy]
@@ -55,7 +55,7 @@
     executable: /bin/bash
     creates: "{{ default_app_config_root }}/ntfy/.admin.hash"
   environment:
-    NTFY_ADMIN_PASS: "{{ app_bootstrap_secret }}"
+    NTFY_ADMIN_PASS: "{{ admin_secret }}"
 
 - name: "[ntfy] Read the cached admin bcrypt hash"
   tags: [ntfy]
@@ -74,7 +74,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "ntfy"
     infra_stack_files:
       - src: "ntfy/server.yml.j2"

@@ -3,7 +3,7 @@
 #
 # The shared `helpers` role is a library invoked via include_role + tasks_from;
 # its parameters are caller-named by design (vault_secrets_*, infra_stack_*,
-# gpu_detect_*, app_bootstrap_secret_*) because the same task file is reused by
+# gpu_detect_*, admin_secret_*) because the same task file is reused by
 # many roles. ansible-lint's no-role-prefix rule would instead demand a
 # `helpers_` prefix on those interface variables, which would defeat the shared
 # naming. Skip that single sub-rule; all other var-naming checks stay enabled.

@@ -180,7 +180,7 @@ agent-setup: check-keychain ## Append Keychain agent startup to ~/.bashrc (idemp
 
 ssh-agent-load: ans-vault-init check-keychain ## Load the connection keys into the Keychain ssh-agent
 	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/ssh-agent-load.yml
+	ansible-playbook playbooks/ssh_agent_load.yml
 
 check-ssh-agent: check-keychain ## Ensure the Keychain agent has identities loaded
 	@$(KEYCHAIN_AGENT); \
@@ -214,8 +214,8 @@ ans-deps-tools: ## Install the pinned toolchain via the detected version manager
 ans-lint: ans-vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/site.yml
 	ansible-playbook --syntax-check playbooks/bootstrap.yml
-	ansible-playbook --syntax-check playbooks/ssh-agent-load.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh-agent-load.yml
+	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml
 
 ans-check: ans-vault-init check-deps ssh-agent-load ## Dry-run (--check --diff), optional TAGS=... (e.g. TAGS=docker)
 	@$(KEYCHAIN_AGENT); \
