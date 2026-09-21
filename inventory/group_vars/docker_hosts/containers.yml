@@ -1,0 +1,141 @@
+---
+# ==============================================================================
+# Container configuration (inventory/group_vars/docker_hosts/containers.yml)
+# ==============================================================================
+# Single source of truth for the containers a host runs, keyed by role
+# (infra/db/productivity/hms/dev/backup, matching roles/) then container name
+# (alphabetical). Per-container attributes:
+#   required:         bool  mandatory container (always deployed; no switch)
+#   enabled:          bool  deploy this container (optional containers)
+#   oidc_enabled:     bool  also allow Authentik OIDC login (OIDC-capable apps;
+#                           the app's own built-in login always stays available)
+#   hwaccel_backend:  "" | auto|nvidia|amd|intel   (GPU-capable apps)
+#   hwaccel_device:   "" = all devices of the backend
+#   use_macvlan:      qBittorrent: bind a real LAN address
+#   ingress_ip:       qBittorrent: static ingress_net address for the WebUI
+#
+# Override per host in inventory/host_vars/<hostname>/main.yml; a host_vars
+# `containers` dict replaces the group one, and missing keys/attributes fall back
+# to their defaults (enabled=true, oidc_enabled=false, ...), so partial overrides
+# are fine.
+containers:
+  infra:
+    arcane:
+      enabled: true
+      oidc_enabled: false
+    authentik:
+      required: true
+    crowdsec:
+      required: true
+    dockhand:
+      enabled: true
+    glance:
+      enabled: true
+    grafana:
+      oidc_enabled: false
+    lgtm:
+      enabled: true
+    netbird:
+      enabled: true
+    searxng:
+      enabled: true
+    socket_proxy:
+      required: true
+    traefik:
+      required: true
+  db:
+    postgres:
+      required: true
+    valkey:
+      required: true
+  productivity:
+    n8n:
+      enabled: true
+    nextcloud:
+      enabled: true
+      oidc_enabled: false
+    ntfy:
+      enabled: true
+    obsidian:
+      enabled: true
+    opencloud:
+      enabled: true
+      oidc_enabled: false
+    substore:
+      enabled: true
+    vaultwarden:
+      enabled: true
+  hms:
+    audiobookshelf:
+      enabled: true
+    bazarr:
+      enabled: true
+    bindery_abs:
+      enabled: true
+    bindery_cwa:
+      enabled: true
+    bindery_st:
+      enabled: true
+    calibre_web_automated:
+      enabled: true
+    cleanuparr:
+      enabled: true
+    dispatcharr:
+      enabled: true
+    feishin:
+      enabled: true
+    flaresolverr:
+      enabled: true
+    immich:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    jellyfin:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    lidarr:
+      enabled: true
+    navidrome:
+      enabled: true
+    prowlarr:
+      enabled: true
+    qbittorrent:
+      enabled: true
+      use_macvlan: true
+      ingress_ip: "172.20.0.96"
+    radarr:
+      enabled: true
+    radarr_4k:
+      enabled: true
+    recyclarr:
+      enabled: true
+    sabnzbd:
+      enabled: true
+    seerr:
+      enabled: true
+    sonarr:
+      enabled: true
+    sonarr_4k:
+      enabled: true
+    storyteller:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    subgen:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    whisparr:
+      enabled: true
+  dev:
+    gitlab:
+      enabled: true
+      oidc_enabled: false
+    infisical:
+      enabled: true
+    netbox:
+      enabled: true
+  backup:
+    borgmatic:
+      enabled: true

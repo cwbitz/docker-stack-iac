@@ -19,46 +19,46 @@
 # ------------------------------------------------------------------------------
 # Shared download clients & indexer
 # ------------------------------------------------------------------------------
-hms_qbittorrent_enabled: false
-hms_sabnzbd_enabled: false
-hms_prowlarr_enabled: false
-hms_flaresolverr_enabled: false
+hms_qbittorrent_enabled: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
+hms_sabnzbd_enabled: "{{ (containers | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
+hms_prowlarr_enabled: "{{ (containers | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
+hms_flaresolverr_enabled: "{{ (containers | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Video/TV&movies stack
 # ------------------------------------------------------------------------------
-hms_jellyfin_enabled: false
-hms_bazarr_enabled: false
-hms_recyclarr_enabled: false
-hms_cleanuparr_enabled: false
-hms_seerr_enabled: false
-hms_radarr_enabled: false
-hms_sonarr_enabled: false
-hms_whisparr_enabled: false
-hms_subgen_enabled: false
-hms_dispatcharr_enabled: false
+hms_jellyfin_enabled: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
+hms_bazarr_enabled: "{{ (containers | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
+hms_recyclarr_enabled: "{{ (containers | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
+hms_cleanuparr_enabled: "{{ (containers | default({})).get('hms', {}).get('cleanuparr', {}).get('enabled', true) | bool }}"
+hms_seerr_enabled: "{{ (containers | default({})).get('hms', {}).get('seerr', {}).get('enabled', true) | bool }}"
+hms_radarr_enabled: "{{ (containers | default({})).get('hms', {}).get('radarr', {}).get('enabled', true) | bool }}"
+hms_sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).get('enabled', true) | bool }}"
+hms_whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
+hms_subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
+hms_dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Music streaming stack
 # ------------------------------------------------------------------------------
-hms_lidarr_enabled: false
-hms_navidrome_enabled: false
-hms_feishin_enabled: false
+hms_lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
+hms_navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
+hms_feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Book servers + their per-tool bindery instances
 # ------------------------------------------------------------------------------
-hms_bindery_cwa_enabled: false
-hms_calibre_web_automated_enabled: false
-hms_bindery_abs_enabled: false
-hms_audiobookshelf_enabled: false
-hms_bindery_st_enabled: false
-hms_storyteller_enabled: false
+hms_bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
+hms_calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
+hms_bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
+hms_audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
+hms_bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
+hms_storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Photo stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
-hms_immich_enabled: false
+hms_immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
 
 # ==============================================================================
 # Hardware acceleration overrides (per component). The host-level switch
@@ -69,14 +69,14 @@ hms_immich_enabled: false
 # inherit the host value; empty device = use all devices of the chosen backend.
 # See roles/helpers/tasks/gpu_detect.yml.
 # ==============================================================================
-hms_jellyfin_hwaccel_backend: ""
-hms_jellyfin_hwaccel_device: ""
-hms_subgen_hwaccel_backend: ""
-hms_subgen_hwaccel_device: ""
-hms_storyteller_hwaccel_backend: ""
-hms_storyteller_hwaccel_device: ""
-hms_immich_hwaccel_backend: ""
-hms_immich_hwaccel_device: ""
+hms_jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
+hms_jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
+hms_subgen_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
+hms_subgen_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_device', '') }}"
+hms_storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_backend', '') }}"
+hms_storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
+hms_immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
+hms_immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
 
 # ==============================================================================
 # Image version tags. Every image flows through these role-default vars so they
@@ -119,7 +119,7 @@ hms_whisparr_version: "v3-3.1.0.2116"
 # renovate: datasource=docker depName=mccloud/subgen
 hms_subgen_version: "2026.07.3"
 # renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
-hms_dispatcharr_version: "v0.29.0"
+hms_dispatcharr_version: "0.31.0"
 
 # ------------------------------------------------------------------------------
 # Music streaming stack (matches enable-block order above)
@@ -127,7 +127,7 @@ hms_dispatcharr_version: "v0.29.0"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 hms_lidarr_version: "3.1.0.4875-ls39"
 # renovate: datasource=docker depName=ghcr.io/navidrome/navidrome
-hms_navidrome_version: "v0.63.2"
+hms_navidrome_version: "0.63.2"
 # renovate: datasource=docker depName=ghcr.io/jeffvli/feishin
 hms_feishin_version: "1.15.1"
 
@@ -163,12 +163,15 @@ hms_immich_server_version: "v3.1.0"
 hms_immich_ml_version: "v3.1.0"
 # renovate: datasource=docker depName=ghcr.io/immich-app/postgres versioning=regex:^(?<major>\d+)-.+$
 hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
+# Immich requires a Redis it can reach; an in-stack valkey serves it.
+# renovate: datasource=docker depName=valkey/valkey
+hms_immich_valkey_version: "9"
 
 # ==============================================================================
 # qBittorrent optionally binds a real LAN address via macvlan_net (disabled by
 # default; enable only when you want the torrent client on the physical LAN).
 # ==============================================================================
-hms_qbittorrent_use_macvlan: true
+hms_qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
 
 # When macvlan is enabled, qBittorrent gets a real LAN IP — its WebUI would
 # otherwise be reachable in clear-text HTTP on the LAN, bypassing the Traefik
@@ -176,7 +179,7 @@ hms_qbittorrent_use_macvlan: true
 # static ingress_net address (below) via the rendered qBittorrent.conf
 # (WebUI\Address). Must be an unused address inside the ingress_net subnet
 # (172.20.0.0/16).
-hms_qbittorrent_ingress_ip: "172.20.0.96"
+hms_qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).
@@ -197,14 +200,14 @@ hms_qbittorrent_ingress_ip: "172.20.0.96"
 # ==============================================================================
 hms_4k_instances:
   sonarr:
-    enabled: false
+    enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 8989
     config_volume: sonarr_4k_config
     subdomain: sonarr-4k
     media_subdir: "4k"
     downloads_subdir: "4k"
   radarr:
-    enabled: false
+    enabled: "{{ (containers | default({})).get('hms', {}).get('radarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 7878
     config_volume: radarr_4k_config
     subdomain: radarr-4k
@@ -227,7 +230,7 @@ hms_4k_instances:
 # ==============================================================================
 hms_bindery_instances:
   cwa:
-    enabled: false
+    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-cwa
     config_volume: bindery_cwa_data
@@ -236,7 +239,7 @@ hms_bindery_instances:
     library_subdir: "calibre-web-automated"
     cwa_ingest_dir: /cwa-ingest
   abs:
-    enabled: false
+    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-abs
     config_volume: bindery_abs_data
@@ -244,7 +247,7 @@ hms_bindery_instances:
     library_dir: /books
     library_subdir: "audiobookshelf"
   st:
-    enabled: false
+    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-st
     config_volume: bindery_st_data

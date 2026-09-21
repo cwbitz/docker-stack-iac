@@ -60,24 +60,18 @@ hwaccel_enabled: false
 # hwaccel_backend: auto
 
 # --- Container engine source & mirrors ----------------------------------------
-# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"),
-# tried in order; empty uses Docker's built-in defaults.
+# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"), tried
+# in order; the group default is "https://docker.1ms.run". Empty uses Docker's
+# built-in defaults.
 # docker_registry_mirrors:
-#   - "https://hub.rat.dev"
 #   - "https://docker.1ms.run"
-# [OPTIONAL] Prefix prepended to every ghcr.io image reference (a GitHub
-# Container Registry proxy; daemon.json registry-mirrors only cover Docker Hub).
-# Empty uses ghcr.io directly.
-# docker_registry_ghcr_mirror: "gh-proxy.com/docker/"
-# [OPTIONAL] Proxy prepended to GitHub release/raw download URLs (e.g. the
-# Nextcloud apps). Empty downloads GitHub directly.
+# [OPTIONAL] GitHub / GHCR proxy (the group default is "https://gh-proxy.com/"):
+# prepended to GitHub release/raw download URLs, and the GHCR image prefix
+# (docker_registry_ghcr_mirror) is derived from it. Empty downloads directly.
 # github_proxy: "https://gh-proxy.com/"
 # [OPTIONAL] Debian APT mirror host for the throwaway hash-derivation container
 # (Vaultwarden/ntfy). Set when deb.debian.org is slow/unreachable from the host.
 # productivity_bootstrap_apt_mirror: "mirrors.tuna.tsinghua.edu.cn"
-# [OPTIONAL] Go module proxy Traefik uses to download its CrowdSec bouncer
-# plugin. Default is the official proxy; set a reachable mirror when blocked.
-# infra_traefik_plugin_goproxy: "https://goproxy.cn,direct"
 
 # --- Runtime & cloud credentials (aliases over vault) -------------------------
 domain_name: "{{ vault_domain_name }}"
@@ -85,49 +79,31 @@ admin_email: "{{ vault_admin_email }}"
 cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
 acme_email: "{{ admin_email }}"
 
-# --- Optional component enable switches (role defaults are OFF) ---------------
-# infra
-infra_lgtm_enabled: true
-infra_glance_enabled: true
-infra_dockhand_enabled: true
-infra_arcane_enabled: true
-infra_netbird_enabled: true
-# productivity
-productivity_vaultwarden_enabled: true
-productivity_n8n_enabled: true
-productivity_substore_enabled: true
-productivity_nextcloud_enabled: true
-productivity_opencloud_enabled: true
-productivity_obsidian_enabled: true
-productivity_ntfy_enabled: true
-# dev
-dev_netbox_enabled: true
-dev_gitlab_enabled: true
-dev_infisical_enabled: true
-# hms
-hms_qbittorrent_enabled: false
-hms_sabnzbd_enabled: false
-hms_prowlarr_enabled: false
-hms_flaresolverr_enabled: false
-hms_jellyfin_enabled: false
-hms_bazarr_enabled: false
-hms_recyclarr_enabled: false
-hms_cleanuparr_enabled: false
-hms_seerr_enabled: false
-hms_radarr_enabled: false
-hms_sonarr_enabled: false
-hms_whisparr_enabled: false
-hms_subgen_enabled: false
-hms_dispatcharr_enabled: false
-hms_lidarr_enabled: false
-hms_navidrome_enabled: false
-hms_feishin_enabled: false
-hms_bindery_cwa_enabled: false
-hms_calibre_web_automated_enabled: false
-hms_bindery_abs_enabled: false
-hms_audiobookshelf_enabled: false
-hms_bindery_st_enabled: false
-hms_storyteller_enabled: false
-hms_immich_enabled: false
-# backup
-backup_enabled: false
+# --- App OIDC toggle (per-host override) ---------------------------------------
+# Only for apps with BOTH a built-in login and app-level OIDC support. The group
+# default is false (see inventory/group_vars/docker_hosts/containers.yml); set
+# `oidc_enabled: true` to ALSO allow Authentik OIDC login alongside the app's
+# built-in login. Apps with no built-in login always use Authentik forward-auth;
+# apps without OIDC support always use their built-in login.
+#   infra_lgtm_grafana_oidc_enabled: true
+#   infra_arcane_oidc_enabled: true     # create the Authentik OAuth2 provider with vault_arcane_oidc_client_*
+#   infra_dockhand_oidc_enabled: true   # OIDC is configured in the Dockhand UI (no env var)
+
+# --- Container configuration (per-host override) ------------------------------
+# Containers are ON by default in inventory/group_vars/docker_hosts/containers.yml,
+# keyed by role (infra/db/productivity/hms/dev/backup) then container, where each
+# entry is a dict: enabled, oidc_enabled (bool), hwaccel_backend/device, ...
+# Partial overrides are fine (missing roles/containers/attributes keep defaults).
+# Containers marked required (socket_proxy, crowdsec, traefik, authentik,
+# postgres, valkey) have no switch.
+#
+# Example — disable the media stack and backups, and use Authentik OIDC for GitLab:
+# containers:
+#   hms:
+#     jellyfin: {enabled: false}
+#     sonarr: {enabled: false}
+#     radarr: {enabled: false}
+#   dev:
+#     gitlab: {oidc_enabled: true}
+#   backup:
+#     borgmatic: {enabled: false}

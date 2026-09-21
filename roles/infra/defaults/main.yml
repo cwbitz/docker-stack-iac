@@ -6,13 +6,26 @@
 # host_vars/<alias>/main.yml. Optional components are
 # never hard-dependencies of other images: lgtm/alloy consumes socket_proxy +
 # traefik + crowdsec (all mandatory) but nothing depends on it back.
-infra_lgtm_enabled: false
-infra_glance_enabled: false
-infra_dockhand_enabled: false
-infra_arcane_enabled: false
-infra_netbird_enabled: false
+infra_lgtm_enabled: "{{ (containers | default({})).get('infra', {}).get('lgtm', {}).get('enabled', true) | bool }}"
+infra_glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glance', {}).get('enabled', true) | bool }}"
+infra_dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
+infra_arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
+infra_netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
+infra_searxng_enabled: "{{ (containers | default({})).get('infra', {}).get('searxng', {}).get('enabled', true) | bool }}"
 
 infra_traefik_log_level: "INFO"
+
+# Arcane app-level OIDC role mappings (claimValue -> Arcane roleId), rendered into
+# OIDC_ROLE_MAPPINGS when infra_arcane_oidc_enabled. The claim value
+# defaults to the SSO group from `sso_identity.groups` (derived, so renaming the
+# user or changing the group keeps Arcane roles working). Maps the non-admin SSO
+# group to Arcane's Viewer role so SSO users get a working read-only dashboard
+# (without a role the panel is blank). Non-admin by design; override per host
+# (Arcane role ids from /api/v1/roles: role_viewer/role_editor/role_deployer/
+# role_monitor/role_admin).
+infra_arcane_oidc_role_mappings:
+  - claimValue: "{{ (sso_identity | default({})).groups | default(['app-users']) | first }}"
+    roleId: "role_viewer"
 
 # Docker socket proxy (read-only gateway to the Docker API).
 # renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
@@ -31,13 +44,26 @@ infra_traefik_acme_env: "production"
 # renovate: datasource=docker depName=traefik
 infra_traefik_version: "v3.7.10"
 # CrowdSec bouncer runs as a Traefik plugin (maxlerebourg/crowdsec-bouncer-
-# traefik-plugin), downloaded by Traefik at startup into /plugins-storage.
+# traefik-plugin). Traefik's remote-plugin loader downloads from the Traefik
+# plugin registry with a hardcoded 10s HTTP timeout and disables ALL plugins on
+# failure, which is unreliable on slow links; traefik_tasks.yml instead
+# pre-fetches the pinned archive and installs it as a LOCAL plugin under the
+# stack's plugins-local/ directory, so Traefik loads it from disk without any
+# startup network fetch.
 # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
 infra_traefik_crowdsec_plugin_version: "v1.7.1"
-# Go module proxy Traefik uses to fetch the plugin at startup. Default is the
-# official proxy; set per host (host_vars) to a reachable mirror such as
-# "https://goproxy.cn,direct" when proxy.golang.org is blocked.
-infra_traefik_plugin_goproxy: "https://proxy.golang.org,direct"
+infra_traefik_crowdsec_plugin_module: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
+infra_traefik_crowdsec_plugin_registry: "https://plugins.traefik.io/public"
+infra_traefik_crowdsec_plugin_url: >-
+  {{ infra_traefik_crowdsec_plugin_registry
+     ~ '/download/'
+     ~ infra_traefik_crowdsec_plugin_module
+     ~ '/'
+     ~ infra_traefik_crowdsec_plugin_version }}
+# Installed source path: Traefik's local-plugin GoPath root is ./plugins-local
+# (= /plugins-local in the container), with sources under src/<module>.
+infra_traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ infra_traefik_crowdsec_plugin_module }}"
+infra_traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
@@ -54,17 +80,123 @@ infra_crowdsec_metrics_listen_addr: "0.0.0.0"
 infra_authentik_version: "2026.5.6"
 
 # Applications exposed through the Authentik SSO forward-auth chain
-# (chain-sso@file in middlewares.yml.j2). The role ensures a forward-auth
-# (proxy) provider and an application exist for each and binds them to the
-# embedded outpost, via the Authentik API. Each slug is also the Traefik
-# subdomain (https://<slug>.<domain>). Trim/extend per host as needed.
+# (chain-sso@file in middlewares.yml.j2). Only apps WITHOUT a built-in login are
+# listed here (forward-auth is their single gate); apps that have their own login
+# use their built-in login and/or app-level OIDC instead (see the oidc_enabled
+# knobs). The role ensures a forward-auth (proxy) provider and an application
+# exist for each active entry and binds them to the embedded outpost, via the
+# Authentik API. Each slug is also the Traefik subdomain (https://<slug>.<domain>).
+# `oidc_enabled` (true|false) turns Authentik management on/off for the entry; an
+# optional `container` key additionally gates it on the `containers` map key's
+# `enabled` flag (a container is enabled unless it explicitly sets `enabled:
+# false`). An inactive entry (oidc_enabled false, or its container disabled) makes
+# authentik_tasks.yml DELETE the application + provider, so disabling an app
+# leaves no stale entry.
 infra_authentik_sso_apps:
   - slug: "glance"
     name: "Glance"
-  - slug: "dockhand"
-    name: "Dockhand"
-  - slug: "arcane"
+    container: "glance"
+    oidc_enabled: true
+  - slug: "traefik"
+    name: "Traefik"
+    oidc_enabled: true
+  - slug: "prometheus"
+    name: "Prometheus"
+    container: "lgtm"
+    oidc_enabled: true
+  - slug: "pyroscope"
+    name: "Pyroscope"
+    container: "lgtm"
+    oidc_enabled: true
+  - slug: "searxng"
+    name: "SearXNG"
+    container: "searxng"
+    oidc_enabled: true
+
+# App-level OIDC catalog: apps that have BOTH a built-in login and OIDC support.
+# For each, <oidc_enabled_var> adds Authentik OIDC alongside the app's built-in
+# login (false default, true set in host_vars); when true, authentik_tasks.yml
+# ensures an Authentik OAuth2 provider + application exist, reusing the client
+# credentials stored in the vault (client_id_var / client_secret_var) and the
+# app's redirect URI.
+infra_authentik_oidc_catalog:
+  arcane:
     name: "Arcane"
+    provider_name: "arcane"
+    oidc_enabled_var: "infra_arcane_oidc_enabled"
+    client_id_var: "vault_arcane_oidc_client_id"
+    client_secret_var: "vault_arcane_oidc_client_secret"
+    redirect_uri: "https://arcane.{{ domain_name }}/auth/oidc/callback"
+  grafana:
+    name: "Grafana"
+    provider_name: "grafana"
+    oidc_enabled_var: "infra_lgtm_grafana_oidc_enabled"
+    client_id_var: "vault_lgtm_grafana_oauth_client_id"
+    client_secret_var: "vault_lgtm_grafana_oauth_client_secret"
+    redirect_uri: "https://grafana.{{ domain_name }}/login/generic_oauth"
+  nextcloud:
+    name: "Nextcloud"
+    provider_name: "nextcloud"
+    oidc_enabled_var: "productivity_nextcloud_oidc_enabled"
+    client_id_var: "vault_nextcloud_oidc_client_id"
+    client_secret_var: "vault_nextcloud_oidc_client_secret"
+    redirect_uri: "https://nextcloud.{{ domain_name }}/apps/user_oidc/code"
+  gitlab:
+    name: "GitLab"
+    provider_name: "gitlab"
+    oidc_enabled_var: "dev_gitlab_oidc_enabled"
+    client_id_var: "vault_gitlab_oidc_client_id"
+    client_secret_var: "vault_gitlab_oidc_client_secret"
+    redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
+  # OpenCloud uses four PUBLIC clients (web/desktop/android/ios) that all
+  # validate tokens against ONE issuer, so all four use Authentik GLOBAL issuer
+  # mode with the same signing key and a shared discovery URL (a Traefik rewrite
+  # on auth.<domain>/.well-known/openid-configuration, see the authentik stack).
+  # The web client is a browser SPA (oidc-client-ts) that performs the PKCE code
+  # exchange itself, so it must be public (no client secret).
+  opencloud:
+    name: "OpenCloud"
+    provider_name: "opencloud"
+    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    client_type: "public"
+    client_id: "web"
+    issuer_mode: "global"
+    redirect_uris:
+      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/oidc-callback.html", redirect_uri_type: "authorization" }
+      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/oidc-silent-redirect.html", redirect_uri_type: "authorization" }
+      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/", redirect_uri_type: "authorization" }
+    scopes: ["openid", "email", "profile"]
+  opencloud-desktop:
+    name: "OpenCloud Desktop"
+    provider_name: "opencloud-desktop"
+    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    client_type: "public"
+    client_id: "OpenCloudDesktop"
+    issuer_mode: "global"
+    redirect_uris:
+      - { matching_mode: "regex", url: "http://127.0.0.1(:[0-9]+)?(/.*)?", redirect_uri_type: "authorization" }
+      - { matching_mode: "regex", url: "http://localhost(:[0-9]+)?(/.*)?", redirect_uri_type: "authorization" }
+    scopes: ["openid", "email", "profile", "offline_access"]
+  opencloud-android:
+    name: "OpenCloud Android"
+    provider_name: "opencloud-android"
+    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    client_type: "public"
+    client_id: "OpenCloudAndroid"
+    issuer_mode: "global"
+    redirect_uris:
+      - { matching_mode: "strict", url: "oc://android.opencloud.eu", redirect_uri_type: "authorization" }
+    scopes: ["openid", "email", "profile", "offline_access"]
+  opencloud-ios:
+    name: "OpenCloud iOS"
+    provider_name: "opencloud-ios"
+    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    client_type: "public"
+    client_id: "OpenCloudIOS"
+    issuer_mode: "global"
+    redirect_uris:
+      - { matching_mode: "strict", url: "oc://ios.opencloud.eu", redirect_uri_type: "authorization" }
+    scopes: ["openid", "email", "profile", "offline_access"]
 
 # LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +
 # Alloy). Host OS metrics come from a node-exporter installed directly on the
@@ -101,3 +233,8 @@ infra_arcane_version: "v2.8.0"
 # Mesh VPN client agent
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
 infra_netbird_version: "0.77.0"
+
+# SearXNG metasearch (self-hosted private search; also the n8n Assistant web
+# search backend). Pinned by build tag (YYYY.M.D-<sha>).
+# renovate: datasource=docker depName=searxng/searxng versioning=loose
+infra_searxng_version: "2026.9.20-2e624bed4"

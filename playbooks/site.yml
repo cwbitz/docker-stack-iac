@@ -95,6 +95,22 @@
           playbook; this project does not install Docker.
         success_msg: "Docker available: {{ preflight_docker_cmd.stdout | trim }}"
 
+    - name: "[Preflight] Validate the containers map"
+      ansible.builtin.assert:
+        that:
+          - item.value.required is not defined or item.value.required | bool
+          - not (item.value.required is defined and item.value.enabled is defined)
+        fail_msg: >-
+          Invalid 'containers' entry '{{ item.key }}': `required` must be true and
+          must not carry `enabled`. Mark mandatory containers with `required: true`
+          only; use `enabled: false` for optional ones.
+        quiet: true
+      loop: >-
+        {{ (containers | default({})) | dict2items | map(attribute='value')
+           | map('dict2items') | flatten(levels=1) }}
+      loop_control:
+        label: "{{ item.key }}"
+
 # Preflight on the managed host: the steady-state `ansible` account must be
 # reachable. site.yml connects as it; if it was never bootstrapped the run fails
 # with guidance. A configured key is sufficient; otherwise the effective sshd
@@ -222,198 +238,143 @@
     - role: backup
       tags: [backup]
 
-# Phase 9: Print auto-generated bootstrap credentials
+# Phase 9: Report where auto-generated bootstrap credentials are stored
 # One-time auto-generated credentials (when the matching vault var was left
-# empty) are printed here in a copyable format, instead of hunting through logs.
-# Tagged [creds] so it can be re-run standalone via `make ans-creds`.
-- name: Print auto-generated bootstrap credentials
+# empty) are NOT printed: the console reports only the host file that holds each
+# secret, so passwords never reach terminal scrollback or CI logs. Tagged
+# [creds] so it can be re-run standalone via `make ans-creds`.
+- name: Report auto-generated bootstrap credential locations
   hosts: all
+  become: true
   gather_facts: false
   tags: [creds]
+  vars:
+    phase9_secret_files:
+      - label: "GITLAB ROOT PASSWORD"
+        user: "root"
+        login: "https://gitlab.{{ domain_name }}"
+        vault_var: "vault_gitlab_root_password"
+        file: "{{ default_app_config_root }}/gitlab/etc/initial_root_password"
+        note: "GitLab removes this file after 24h; change the password in the web UI."
+      - label: "NETBOX SUPERUSER PASSWORD"
+        user: "admin"
+        login: "https://netbox.{{ domain_name }}"
+        vault_var: "vault_netbox_superuser_password"
+        file: "{{ default_app_config_root }}/netbox/.bootstrap_password"
+        note: "Change the password in the web UI after first login."
+      - label: "VAULTWARDEN ADMIN PANEL PASSWORD"
+        user: "(no username; admin panel)"
+        login: "https://vault.{{ domain_name }}/admin"
+        vault_var: "vault_vaultwarden_admin_password"
+        file: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
+        note: "Open the admin panel, then invite the first user (the first registered account becomes the owner)."
+      - label: "NEXTCLOUD ADMIN PASSWORD"
+        user: "admin"
+        login: "https://nextcloud.{{ domain_name }}"
+        vault_var: "vault_nextcloud_admin_password"
+        file: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+        note: "Change the password in the web UI after first login."
+      - label: "OPENCLOUD ADMIN PASSWORD"
+        user: "admin"
+        login: "https://opencloud.{{ domain_name }}"
+        vault_var: "vault_opencloud_admin_password"
+        file: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
+        note: "Honored only on the first `opencloud init`; change it in the UI."
+      - label: "OBSIDIAN LIVESYNC COUCHDB ADMIN PASSWORD"
+        user: "admin"
+        login: "https://obsidian.{{ domain_name }}"
+        vault_var: "vault_obsidian_couchdb_password"
+        file: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
+        note: "Enter it in the Obsidian Self-hosted LiveSync plugin settings."
+      - label: "NTFY ADMIN PASSWORD"
+        user: "admin"
+        login: "https://ntfy.{{ domain_name }}"
+        vault_var: "vault_ntfy_admin_password"
+        file: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
+        note: "Log in and mint access tokens for senders."
+      - label: "AUTHENTIK AKADMIN PASSWORD"
+        user: "akadmin"
+        login: "https://auth.{{ domain_name }}"
+        vault_var: "vault_authentik_admin_password"
+        file: "{{ default_app_config_root }}/authentik/.bootstrap_password"
+        note: "Applied only on a fresh Authentik database; change it in the UI."
   tasks:
-    - name: Slurp the GitLab auto-generated root password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/gitlab/etc/initial_root_password"
-      register: gitlab_root_pw
-      failed_when: false
-      when: vault_gitlab_root_password | default('') | length == 0
+    - name: "[Creds] Locate the auto-generated credential files"
+      tags: [creds]
+      ansible.builtin.stat:
+        path: "{{ item.file }}"
+      loop: "{{ phase9_secret_files }}"
+      loop_control:
+        label: "{{ item.label }}"
+      register: phase9_secret_file_stats
+      when: lookup('vars', item.vault_var, default='') | length == 0
 
-    - name: Print GitLab auto-generated root password
+    - name: "[Creds] Print where the auto-generated credentials are stored"
+      tags: [creds]
       ansible.builtin.debug:
         msg: |-
           ============================================================
-          GITLAB AUTO-GENERATED ROOT PASSWORD ({{ inventory_hostname }})
-          user: root
-          password: {{ gitlab_root_pw.content | b64decode | trim }}
-          login: https://gitlab.{{ domain_name }}
-          Save it now, or log in and change it in the web UI after first login.
+          {{ item.item.label }} ({{ inventory_hostname }})
+          user: {{ item.item.user }}
+          login: {{ item.item.login }}
+          stored on the host at: {{ item.item.file }}
+          {{ item.item.note }}
           ============================================================
-      when: >-
-        (vault_gitlab_root_password | default('') | length == 0)
-        and (gitlab_root_pw.content is defined)
+      loop: >-
+        {{ phase9_secret_file_stats.results | default([])
+           | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}
+      loop_control:
+        label: "{{ item.item.label }}"
 
-    - name: Slurp the NetBox auto-generated superuser password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/netbox/.bootstrap_password"
-      register: netbox_superuser_pw
-      failed_when: false
-      when: vault_netbox_superuser_password | default('') | length == 0
-
-    - name: Print NetBox auto-generated superuser password
+    - name: "[Creds] Report the Authentik SSO normal user password file"
+      tags: [creds]
       ansible.builtin.debug:
         msg: |-
           ============================================================
-          NETBOX AUTO-GENERATED SUPERUSER PASSWORD ({{ inventory_hostname }})
+          AUTHENTIK SSO NORMAL USER ({{ inventory_hostname }})
+          user: {{ (sso_identity | default({})).username | default('') }}
+          password: the vault value `vault_sso_password`; when that is empty it
+          is generated and stored on the host at:
+            {{ default_app_config_root }}/authentik/.sso_user_password
+          Sign in to Authentik with this account; the OIDC apps then log you in
+          as this non-admin user. (akadmin is for Authentik administration only.)
+          ============================================================
+      when: (sso_identity | default({})).username | default('') | length > 0
+
+    - name: "[Creds] Check whether the qBittorrent stack is deployed here"
+      tags: [creds]
+      ansible.builtin.stat:
+        path: "{{ default_app_config_root }}/qbittorrent/docker-compose.yml"
+      register: phase9_qbit_compose_file
+
+    - name: "[Creds] Report where the qBittorrent WebUI password can be read"
+      tags: [creds]
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          QBITTORRENT WEBUI PASSWORD ({{ inventory_hostname }})
           user: admin
-          password: {{ netbox_superuser_pw.content | b64decode | trim }}
-          login: https://netbox.{{ domain_name }}
-          Save it now, or log in and change it in the web UI after first login.
+          login: https://qbittorrent.{{ domain_name }}
+          The first-boot WebUI password is printed in the container logs; read it with:
+            ssh {{ inventory_hostname }} "sudo docker logs qbittorrent 2>&1 | grep -iE 'password has been set|admin password'"
+          ({{ default_app_config_root }}/qbittorrent/qBittorrent.conf stores only a PBKDF2 hash.)
           ============================================================
-      when: >-
-        (vault_netbox_superuser_password | default('') | length == 0)
-        and (netbox_superuser_pw.content is defined)
+      when: phase9_qbit_compose_file.stat.exists
 
-    - name: Slurp the Vaultwarden auto-generated admin password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
-      register: vaultwarden_admin_pw
-      failed_when: false
-      when: vault_vaultwarden_admin_password | default('') | length == 0
-
-    - name: Print Vaultwarden auto-generated admin password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          VAULTWARDEN AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
-          admin panel: https://vault.{{ domain_name }}/admin
-          password: {{ vaultwarden_admin_pw.content | b64decode | trim }}
-          Save it now; it is the only way to create the first user (Invite User).
-          ============================================================
-      when: >-
-        (vault_vaultwarden_admin_password | default('') | length == 0)
-        and (vaultwarden_admin_pw.content is defined)
-
-    - name: Slurp the Nextcloud auto-generated admin password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
-      register: nextcloud_admin_pw
-      failed_when: false
-      when: vault_nextcloud_admin_password | default('') | length == 0
-
-    - name: Print Nextcloud auto-generated admin password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          NEXTCLOUD AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
-          user: admin
-          password: {{ nextcloud_admin_pw.content | b64decode | trim }}
-          login: https://nextcloud.{{ domain_name }}
-          Save it now, or log in and change it in the web UI after first login.
-          ============================================================
-      when: >-
-        (vault_nextcloud_admin_password | default('') | length == 0)
-        and (nextcloud_admin_pw.content is defined)
-
-    - name: Slurp the OpenCloud auto-generated admin password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
-      register: opencloud_admin_pw
-      failed_when: false
-      when: vault_opencloud_admin_password | default('') | length == 0
-
-    - name: Print OpenCloud auto-generated admin password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          OPENCLOUD AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
-          user: admin
-          password: {{ opencloud_admin_pw.content | b64decode | trim }}
-          login: https://opencloud.{{ domain_name }}
-          Save it now; it is only honored on first init, then change it in the UI.
-          ============================================================
-      when: >-
-        (vault_opencloud_admin_password | default('') | length == 0)
-        and (opencloud_admin_pw.content is defined)
-
-    - name: Slurp the Obsidian CouchDB auto-generated admin password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
-      register: obsidian_admin_pw
-      failed_when: false
-      when: vault_obsidian_couchdb_password | default('') | length == 0
-
-    - name: Print Obsidian CouchDB auto-generated admin password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          OBSIDIAN LIVESYNC COUCHDB AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
-          user: admin
-          password: {{ obsidian_admin_pw.content | b64decode | trim }}
-          uri: https://obsidian.{{ domain_name }}
-          Use it in the Obsidian Self-hosted LiveSync plugin settings.
-          ============================================================
-      when: >-
-        (vault_obsidian_couchdb_password | default('') | length == 0)
-        and (obsidian_admin_pw.content is defined)
-
-    - name: Slurp the ntfy auto-generated admin password
-      ansible.builtin.slurp:
-        src: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
-      register: ntfy_admin_pw
-      failed_when: false
-      when: vault_ntfy_admin_password | default('') | length == 0
-
-    - name: Print ntfy auto-generated admin password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          NTFY AUTO-GENERATED ADMIN PASSWORD ({{ inventory_hostname }})
-          user: admin
-          password: {{ ntfy_admin_pw.content | b64decode | trim }}
-          login: https://ntfy.{{ domain_name }}
-          Save it now to log in and mint access tokens for senders.
-          ============================================================
-      when: >-
-        (vault_ntfy_admin_password | default('') | length == 0)
-        and (ntfy_admin_pw.content is defined)
-
-    - name: Check whether the Arcane stack is deployed here
+    - name: "[Creds] Check whether the Arcane stack is deployed here"
+      tags: [creds]
       ansible.builtin.stat:
         path: "{{ default_app_config_root }}/arcane/docker-compose.yml"
-      register: arcane_compose_file
+      register: phase9_arcane_compose_file
 
-    - name: Print Arcane default administrator credentials
+    - name: "[Creds] Report the Arcane default administrator login"
+      tags: [creds]
       ansible.builtin.debug:
         msg: |-
           ============================================================
           ARCANE DEFAULT ADMIN ({{ inventory_hostname }})
-          username: arcane
-          password: arcane-admin
           login: https://arcane.{{ domain_name }}
-          The UI forces a password change on first login.
+          username: arcane
+          The default password is documented in README.md; the UI forces a change on first login.
           ============================================================
-      when: arcane_compose_file.stat.exists
-
-    - name: Check whether the qBittorrent stack is deployed here
-      ansible.builtin.stat:
-        path: "{{ default_app_config_root }}/qbittorrent/docker-compose.yml"
-      register: qbit_compose_file
-
-    - name: Retrieve the qBittorrent auto-generated WebUI password
-      ansible.builtin.shell: set -o pipefail; docker logs qbittorrent 2>&1 | grep -m1 -iE 'password has been set|admin password'
-      become: true
-      register: qbit_webui_pw
-      failed_when: false
-      changed_when: false
-      when: qbit_compose_file.stat.exists
-
-    - name: Print qBittorrent WebUI password
-      ansible.builtin.debug:
-        msg: |-
-          ============================================================
-          QBITTORRENT WEBUI ({{ inventory_hostname }})
-          {{ qbit_webui_pw.stdout | trim }}
-          login: https://qbittorrent.{{ domain_name }}
-          Save it now, or log in and change it in the web UI after first login.
-          ============================================================
-      when: qbit_compose_file.stat.exists and qbit_webui_pw.rc == 0
+      when: phase9_arcane_compose_file.stat.exists

@@ -14,7 +14,7 @@ backup_alpine_version: "3.24"
 
 # Backup phase enable switch (off by default; set true per host in host_vars).
 # Deploying still requires at least one vault_borgmatic_*_repo to be configured.
-backup_enabled: false
+backup_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
 
 # Local time (HH:MM) the host systemd timer triggers the backup run
 # (staging_tasks.yml renders it into borgmatic-backup.timer).

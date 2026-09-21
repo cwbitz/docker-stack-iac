@@ -4,13 +4,13 @@
 # enable them per host in host_vars/<alias>/main.yml. DB consumers use the
 # mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store are
 # self-contained. No optional image is ever a dependency of another.
-productivity_vaultwarden_enabled: false
-productivity_n8n_enabled: false
-productivity_substore_enabled: false
-productivity_nextcloud_enabled: false
-productivity_opencloud_enabled: false
-productivity_obsidian_enabled: false
-productivity_ntfy_enabled: false
+productivity_vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
+productivity_n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
+productivity_substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
+productivity_nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+productivity_opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('enabled', true) | bool }}"
+productivity_obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+productivity_ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
@@ -18,6 +18,10 @@ productivity_ntfy_enabled: false
 # renovate.json and the Image version baseline table in AGENTS.md).
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
 productivity_vaultwarden_version: "1.37.1"
+# n8n Assistant sandbox service (sandbox-certs/api/runner-dind images share one
+# release; image tags have no "v" prefix).
+# renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
+productivity_n8n_sandbox_version: "1.4.0"
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
 productivity_n8n_version: "2.35.3"
 # renovate: datasource=docker depName=xream/sub-store

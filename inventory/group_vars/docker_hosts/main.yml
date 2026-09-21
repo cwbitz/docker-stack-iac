@@ -16,23 +16,20 @@ timezone: ""
 # Override per host in host_vars/<hostname>/main.yml.
 
 # Docker Hub registry mirrors written to /etc/docker/daemon.json. Listed in
-# order; empty uses Docker's built-in defaults. Example (fastest first):
-#   docker_registry_mirrors:
-#     - "https://hub.rat.dev"
-#     - "https://docker.1ms.run"
-docker_registry_mirrors: []
+# order (first reachable wins); empty uses Docker's built-in defaults.
+docker_registry_mirrors:
+  - "https://docker.1ms.run"
 
-# Prefix prepended to every ghcr.io image reference, e.g. a registry proxy that
-# accelerates GitHub Container Registry ("gh-proxy.com/docker/" makes the image
-# gh-proxy.com/docker/ghcr.io/owner/name). Empty uses ghcr.io directly. Docker's
-# daemon.json registry-mirrors apply only to Docker Hub, so ghcr needs this
-# explicit prefix.
-docker_registry_ghcr_mirror: ""
-
-# Proxy prepended to GitHub release/raw download URLs (e.g. the Nextcloud apps),
-# e.g. "https://gh-proxy.com/" + "https://github.com/...". Empty downloads
-# GitHub directly.
-github_proxy: ""
+# GitHub / GHCR proxy: the single operator knob (override per host). The same
+# gh-proxy.com service proxies both GitHub release/raw URLs (https://<proxy>/ +
+# https://github.com/...) and GHCR image pulls (via its docker path). Empty
+# downloads/clones directly. docker_registry_ghcr_mirror is DERIVED from it (not
+# operator-set): Docker image references cannot carry a URL scheme, so the ghcr
+# prefix is the scheme-stripped proxy host + "docker/".
+github_proxy: "https://gh-proxy.com/"
+docker_registry_ghcr_mirror: >-
+  {{ (github_proxy | regex_replace('^https?://', '') ~ 'docker/')
+     if (github_proxy | length > 0) else '' }}
 
 # --- Global Docker bridge network subnets -------------------------------------
 # Single source of truth for the four networks created by the docker role
@@ -42,3 +39,15 @@ docker_network_ingress_subnet: "172.20.0.0/16"
 docker_network_backend_subnet: "172.21.0.0/16"
 docker_network_hms_subnet: "172.22.0.0/16"
 docker_network_egress_subnet: "172.23.0.0/16"
+
+# --- Application OIDC toggles (derived from containers) ------------------------
+# Each OIDC-capable app's toggle is containers.<role>.<app>.oidc_enabled; these
+# flags (referenced by the Authentik catalog and app templates) derive from it.
+# The app's own built-in login always exists; this only adds OIDC on top.
+# See inventory/group_vars/docker_hosts/containers.yml.
+infra_arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
+infra_dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
+infra_lgtm_grafana_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
+productivity_nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
+productivity_opencloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('oidc_enabled', false) | bool }}"
+dev_gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
