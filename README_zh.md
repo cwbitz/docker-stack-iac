@@ -43,7 +43,7 @@
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
 | `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Traefik 动态路由使用的基础设施 IP |
 
-### 登录密码（可选——留空则自动生成并在 Phase 9 打印）
+### 登录密码（可选——留空则在首次启动自动生成；Phase 9 报告存放文件）
 
 | 变量 | 留空行为 |
 |---|---|
@@ -54,8 +54,9 @@
 | `vault_obsidian_couchdb_password` | 首次启动自动生成随机 CouchDB 管理员密码 |
 | `vault_ntfy_admin_password` | 首次启动自动生成随机管理员密码 |
 | `vault_vaultwarden_admin_password` | 自动生成随机管理面板密码（其 Argon2 哈希派生成 `ADMIN_TOKEN`） |
+| `vault_authentik_admin_password` | 自动生成随机 `akadmin` 密码（仅在全新 Authentik 数据库首次启动时生效） |
 
-Grafana（admin/admin + 强制改密）与 Authentik（bootstrap token 引导初始化流程）在首次 web 登录时配置，无需变量。
+Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap token 仅用于 SSO 下发 API，不是登录凭据。
 
 ### 其它手动密钥
 
@@ -180,23 +181,25 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | `ans-ping` | 连通性检查 `docker_hosts` |
 | `clean` | 删除 `.ansible_cache/` 与 `*.retry` |
 
-### 第四步：执行结束后的配置（打印/待办）
+### 第四步：执行结束后的配置（输出/待办）
 
-运行结束后，**Phase 9 以可复制格式打印所有自动生成的凭据**。随后：
+运行结束后，**Phase 9 只报告每个自动生成凭据在主机上的存放文件，绝不打印密码本身**。请到主机读取密码，然后：
 
 | 组件 | 首次登录动作 |
 |---|---|
-| **GitLab** | 以 `root` 登录（打印或自动生成的密码），并在 web UI 修改密码。 |
-| **NetBox** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
-| **Nextcloud** | 以 `admin` 登录（打印的密码），并在 web UI 修改。 |
-| **OpenCloud** | 以 `admin` 登录（打印的密码）；该密码仅在首次 init 时生效，之后请在 UI 修改。 |
-| **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与打印的密码（URI `https://obsidian.<domain>`）。 |
-| **ntfy** | 以 `admin` 与打印的密码登录，然后为发送方签发访问令牌。 |
-| **Vaultwarden** | 用打印的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
-| **qBittorrent** | 用打印的 WebUI 密码登录，并在 web UI 修改。 |
+| **GitLab** | 以 `root` + 报告文件中的密码（或 `vault_gitlab_root_password`）登录，并在 web UI 修改密码。 |
+| **NetBox** | 以 `admin` + 报告文件中的密码登录，并在 web UI 修改。 |
+| **Nextcloud** | 以 `admin` + 报告文件中的密码登录，并在 web UI 修改。 |
+| **OpenCloud** | 以 `admin` + 报告文件中的密码登录；该密码仅在首次 init 时生效，之后请在 UI 修改。 |
+| **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与报告文件中的密码（URI `https://obsidian.<domain>`）。 |
+| **ntfy** | 以 `admin` + 报告文件中的密码登录，然后为发送方签发访问令牌。 |
+| **Vaultwarden** | 用报告文件中的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
+| **qBittorrent** | 首次启动的 WebUI 密码在 `docker logs qbittorrent`（Phase 9 输出取回命令）；以 `admin` 登录并在 web UI 修改。 |
 | **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
 | **Arcane** | 默认 `arcane`/`arcane-admin`，首次登录强制改密。 |
-| **Authentik** | `akadmin` 密码经 bootstrap token 引导的初始化流程设置。 |
+| **Authentik** | 以 `akadmin` + `vault_authentik_admin_password`（或报告文件中的密码）登录；bootstrap token 仅用于 SSO 下发 API。 |
+
+**约定**：在任一应用 UI 中改密后，请把新值回填到对应的 `vault_*_password`。持久化的自动生成文件永不被覆盖，因此留空会一直报告原始（过期）值。
 | **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
 | **n8n** | 经 web UI 注册创建首个 owner 账号。 |
 

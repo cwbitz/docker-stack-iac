@@ -43,7 +43,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
 | `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Core infrastructure IPs used by Traefik dynamic routers |
 
-### Login passwords (optional — empty = auto-generated & printed in Phase 9)
+### Login passwords (optional — empty = auto-generated on first boot; Phase 9 reports the holding file)
 
 | Variable | Empty behavior |
 |---|---|
@@ -54,8 +54,9 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_obsidian_couchdb_password` | A random CouchDB admin password is generated on first boot |
 | `vault_ntfy_admin_password` | A random admin password is generated on first boot |
 | `vault_vaultwarden_admin_password` | A random admin-panel password is generated (hash is derived into `ADMIN_TOKEN`) |
+| `vault_authentik_admin_password` | A random `akadmin` password is generated (only honored on a fresh Authentik database's first start) |
 
-Grafana (admin/admin + forced change) and Authentik (bootstrap-token initial-setup flow) are configured on first web login and need no variable.
+Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap token only authenticates the SSO-provisioning API and is not a login credential.
 
 ### Other manual secrets
 
@@ -188,21 +189,23 @@ The preflight play validates the running ansible-core engine against the support
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
-After the run, **Phase 9 prints any auto-generated credentials** in a copyable format. Then:
+After the run, **Phase 9 reports the host file where each auto-generated credential is stored** — it never prints the password value. Read the password on the host, then:
 
 | Component | First-login action |
 |---|---|
-| **GitLab** | Log in as `root` with the printed/auto-generated password; change it in the web UI. |
-| **NetBox** | Log in as `admin` with the printed password; change it in the web UI. |
-| **Nextcloud** | Log in as `admin` with the printed password; change it in the web UI. |
-| **OpenCloud** | Log in as `admin` with the printed password; it is only honored on first init, so change it in the UI. |
-| **Obsidian** | Use the printed password with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
-| **ntfy** | Log in as `admin` with the printed password, then mint access tokens for senders. |
-| **Vaultwarden** | Use the printed admin password at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
-| **qBittorrent** | Log in with the printed WebUI password; change it in the web UI. |
+| **GitLab** | Log in as `root` with the password from the reported file (or `vault_gitlab_root_password`); change it in the web UI. |
+| **NetBox** | Log in as `admin` with the password from the reported file; change it in the web UI. |
+| **Nextcloud** | Log in as `admin` with the password from the reported file; change it in the web UI. |
+| **OpenCloud** | Log in as `admin` with the password from the reported file; it is only honored on first init, so change it in the UI. |
+| **Obsidian** | Use the password from the reported file with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
+| **ntfy** | Log in as `admin` with the password from the reported file, then mint access tokens for senders. |
+| **Vaultwarden** | Use the password from the reported file at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
+| **qBittorrent** | The first-boot password is in `docker logs qbittorrent` (Phase 9 prints the command); log in as `admin` and change it in the web UI. |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
 | **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
-| **Authentik** | `akadmin` password is set via the initial-setup flow driven by the bootstrap token. |
+| **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password` (or the password from the reported file); the bootstrap token is only the SSO-provisioning API credential. |
+
+**Convention**: after changing any of these passwords in an app's UI, backfill the new value into the matching `vault_*_password`. The persisted auto-generated file is never overwritten, so an empty entry keeps reporting the original (stale) value.
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
 | **n8n** | Create the first owner account via the web UI signup. |
 
