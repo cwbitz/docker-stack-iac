@@ -3,13 +3,92 @@
 # Tasks: traefik.yml - Traefik Edge Reverse Proxy & Ingress Gateway
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
+# CrowdSec bouncer plugin, installed as a LOCAL plugin.
+#
+# Traefik 3.7's remote-plugin loader fetches from the Traefik plugin registry
+# (plugins.traefik.io) with a hardcoded 10s HTTP timeout and disables ALL
+# plugins on failure — which rejects every router referencing auth-crowdsec@file
+# and takes the whole edge down. Instead, pre-fetch the pinned archive here and
+# unpack it into the stack's plugins-local/src/<module> (mounted at
+# /plugins-local, Traefik's fixed local-plugin root), so Traefik loads it from
+# disk with no startup network fetch. Idempotent: the marker file records
+# module@version and the fetch/unpack is skipped until the pinned version
+# changes.
+# ------------------------------------------------------------------------------
+- name: "[Traefik] Ensure the local-plugin directories exist"
+  tags: [traefik]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0755"
+  loop:
+    - "{{ infra_traefik_plugin_src_dir }}"
+    - "{{ infra_traefik_plugin_cache_dir }}"
+
+- name: "[Traefik] Stat the installed bouncer plugin version marker"
+  tags: [traefik]
+  ansible.builtin.stat:
+    path: "{{ infra_traefik_plugin_src_dir }}/.installed-version"
+  register: infra_traefik_plugin_marker
+
+- name: "[Traefik] Read the installed bouncer plugin version marker"
+  tags: [traefik]
+  ansible.builtin.slurp:
+    src: "{{ infra_traefik_plugin_src_dir }}/.installed-version"
+  register: infra_traefik_plugin_marker_content
+  when: infra_traefik_plugin_marker.stat.exists
+
+- name: "[Traefik] Determine whether the bouncer plugin must be (re)installed"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    infra_traefik_plugin_needs_install: >-
+      {{ (infra_traefik_plugin_marker_content.content | default('') | b64decode | trim)
+         != (infra_traefik_crowdsec_plugin_module ~ '@' ~ infra_traefik_crowdsec_plugin_version) }}
+
+- name: "[Traefik] Download the CrowdSec bouncer plugin archive"
+  tags: [traefik]
+  ansible.builtin.get_url:
+    url: "{{ infra_traefik_crowdsec_plugin_url }}"
+    dest: "{{ infra_traefik_plugin_cache_dir }}/{{ infra_traefik_crowdsec_plugin_version }}.zip"
+    timeout: 120
+    owner: "{{ sys_user }}"
+    group: "{{ sys_user }}"
+    mode: "0644"
+  register: infra_traefik_plugin_archive
+  retries: 8
+  delay: 5
+  until: infra_traefik_plugin_archive is succeeded
+  when: infra_traefik_plugin_needs_install | bool
+
+- name: "[Traefik] Unpack the CrowdSec bouncer plugin source"
+  tags: [traefik]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+      "{{ infra_traefik_plugin_cache_dir }}/{{ infra_traefik_crowdsec_plugin_version }}.zip" "$tmp"
+    inner="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+    rm -rf "{{ infra_traefik_plugin_src_dir }}"
+    mkdir -p "{{ infra_traefik_plugin_src_dir }}"
+    cp -a "$inner/." "{{ infra_traefik_plugin_src_dir }}/"
+    printf '%s' "{{ infra_traefik_crowdsec_plugin_module }}@{{ infra_traefik_crowdsec_plugin_version }}" \
+      > "{{ infra_traefik_plugin_src_dir }}/.installed-version"
+    chown -R "{{ sys_user }}:{{ sys_user }}" "{{ infra_traefik_plugin_src_dir }}"
+  args:
+    executable: /bin/bash
+  changed_when: true
+  when: infra_traefik_plugin_needs_install | bool
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "traefik"
     infra_stack_subdirs:
       - "dynamic"

@@ -17,9 +17,6 @@ services:
       - "443:443"
     environment:
       - CF_DNS_API_TOKEN={{ cloudflare_api_token }}
-      # Go module proxy for the CrowdSec bouncer plugin download (set to a
-      # reachable mirror when proxy.golang.org is blocked).
-      - GOPROXY={{ infra_traefik_plugin_goproxy }}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
@@ -27,26 +24,34 @@ services:
       # CrowdSec bouncer LAPI key, rendered from the per-host vault by
       # traefik_tasks.yml (deployed after crowdsec, which provisions the key).
       - ./crowdsec_bouncer_key:/etc/traefik/crowdsec/bouncer_key:ro
-      # Writable store for the CrowdSec bouncer plugin downloaded at startup
-      # (read_only rootfs, so it must be a separate writable mount).
-      - traefik_plugins:/plugins-storage
+      # Pre-fetched CrowdSec bouncer source, loaded as a local plugin from
+      # Traefik's fixed local-plugin root (./plugins-local = /plugins-local).
+      - ./plugins-local:/plugins-local:ro
       - traefik_acme:/etc/traefik/acme
     tmpfs:
       - /tmp
     networks:
-      - ingress_net
-      - backend_net
-      - egress_net
+      # Alias the Authentik FQDN to Traefik on the Docker networks so container
+      # back-channel calls (OIDC discovery/token exchange, forward-auth) resolve
+      # to the edge proxy instead of the host/public IP (no NAT hairpin).
+      ingress_net:
+        aliases:
+          - "auth.{{ domain_name }}"
+      backend_net:
+        aliases:
+          - "auth.{{ domain_name }}"
+      egress_net:
+        aliases:
+          - "auth.{{ domain_name }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.{{ domain_name }}`)"
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
-      - "traefik.http.routers.traefik-dashboard.middlewares=chain-private@file"
+      - "traefik.http.routers.traefik-dashboard.middlewares=chain-sso@file"
 
 volumes:
   traefik_acme:
-  traefik_plugins:
 
 networks:
   ingress_net:

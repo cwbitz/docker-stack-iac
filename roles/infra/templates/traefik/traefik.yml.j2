@@ -105,16 +105,16 @@ providers:
     watch: true
 
 # ------------------------------------------------------------------------------
-# Experimental: CrowdSec Bouncer Plugin
+# Experimental: CrowdSec Bouncer Plugin (local)
 # ------------------------------------------------------------------------------
-# Runs the bouncer in-process (no separate container). Traefik downloads the
-# plugin into /plugins-storage at startup (writable volume, see compose) and
-# streams ban decisions from the CrowdSec LAPI in stream mode.
+# Runs the bouncer in-process (no separate container). The plugin source is
+# pre-fetched by traefik_tasks.yml into the stack's plugins-local/src/<module>
+# (mounted at /plugins-local) and loaded from disk, so no registry download
+# happens at startup.
 experimental:
-  plugins:
+  localPlugins:
     bouncer:
-      moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
-      version: "{{ infra_traefik_crowdsec_plugin_version }}"
+      moduleName: "{{ infra_traefik_crowdsec_plugin_module }}"
 
 # ------------------------------------------------------------------------------
 # Certificates Resolvers (Let's Encrypt DNS-01 via Cloudflare)
