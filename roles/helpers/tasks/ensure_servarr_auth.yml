@@ -1,0 +1,92 @@
+---
+# ==============================================================================
+# Require a Servarr app's own Forms login (roles/helpers/tasks/ensure_servarr_auth.yml)
+# ==============================================================================
+# Sets <AuthenticationMethod>Forms</AuthenticationMethod> and
+# <AuthenticationRequired>Enabled</AuthenticationRequired>, so the app enforces
+# its own login on every request (the first visit creates the admin user).
+#
+# Why Enabled and not DisabledForLocalAddresses: the app sits behind Traefik, so
+# every request arrives from a PRIVATE Docker address. DisabledForLocalAddresses
+# treats private/loopback addresses as "local" and skips authentication for them
+# — a session is never actually required, so logging out has no lasting effect
+# (the next proxied request is unauthenticated-local again). Enabled requires
+# auth regardless of the source address, giving a real login/logout lifecycle.
+#
+# config.xml is rewritten on shutdown, so the edit is done while the container is
+# stopped, using a throwaway run of the same image.
+#
+# Params (include vars):
+#   servarr_container   running container name (e.g. sonarr)
+#   servarr_volume      named config volume (e.g. sonarr_config)
+#   servarr_image       image ref for the throwaway edit run
+#   servarr_tag         tag for these tasks (defaults to servarr_container)
+# ==============================================================================
+
+- name: "[{{ servarr_container }}] Read the current authentication config"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "{{ servarr_volume }}:/config"
+      - "{{ servarr_image }}"
+      - -c
+      - "grep -E '<AuthenticationMethod>|<AuthenticationRequired>' /config/config.xml"
+  register: servarr_auth_current
+  changed_when: false
+  failed_when: false
+  retries: 12
+  delay: 5
+  until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
+
+- name: "[{{ servarr_container }}] Stop the container to edit config.xml safely"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.command:
+    argv: ["docker", "stop", "{{ servarr_container }}"]
+  changed_when: true
+  when: >-
+    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
+         in (servarr_auth_current.stdout | default(''))
+         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
+         in (servarr_auth_current.stdout | default('')))
+
+- name: "[{{ servarr_container }}] Require the Forms login"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "{{ servarr_volume }}:/config"
+      - "{{ servarr_image }}"
+      - -c
+      - >-
+        sed -i
+        -e 's#<AuthenticationMethod>.*</AuthenticationMethod>#<AuthenticationMethod>Forms</AuthenticationMethod>#'
+        -e 's#<AuthenticationRequired>.*</AuthenticationRequired>#<AuthenticationRequired>Enabled</AuthenticationRequired>#'
+        /config/config.xml
+  changed_when: true
+  when: >-
+    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
+         in (servarr_auth_current.stdout | default(''))
+         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
+         in (servarr_auth_current.stdout | default('')))
+
+- name: "[{{ servarr_container }}] Start the container"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.command:
+    argv: ["docker", "start", "{{ servarr_container }}"]
+  changed_when: true
+  when: >-
+    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
+         in (servarr_auth_current.stdout | default(''))
+         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
+         in (servarr_auth_current.stdout | default('')))
