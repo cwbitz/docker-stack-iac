@@ -20,6 +20,16 @@
       - var: "vault_n8n_encryption_key"
         type: "base64"
         length: 48
+      # n8n Assistant sandbox secrets (sandbox-api <-> runner authentication).
+      - var: "vault_n8n_sandbox_api_key"
+        type: "hex"
+        length: 32
+      - var: "vault_n8n_sandbox_registration_token"
+        type: "hex"
+        length: 32
+      - var: "vault_n8n_sandbox_runner_api_key"
+        type: "hex"
+        length: 32
 
 - name: "[n8n] Deploy n8n stack"
   tags: [n8n]
@@ -27,9 +37,11 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "n8n"
     infra_stack_files:
       - src: "n8n/.env.j2"
         dest: ".env"
+        mode: "0600"
+      - src: "n8n/sandbox.env.j2"
+        dest: "sandbox.env"
         mode: "0600"
