@@ -25,15 +25,40 @@
         type: hex
         length: 24
 
+- name: "[Bootstrap] Ensure the ansible service group exists"
+  ansible.builtin.group:
+    name: "{{ vault_ansible_user | default('ansible') }}"
+    gid: "{{ ansible_service_gid }}"
+
+# usermod refuses to change the uid while the account still has running
+# processes (a lingering `systemd --user` from an earlier login keeps it "in
+# use"). The bootstrap connection is the admin/root identity, so terminating the
+# ansible user's own sessions here is safe.
+- name: "[Bootstrap] Stop the ansible user's lingering sessions (uid change)"
+  ansible.builtin.command:
+    argv: ["loginctl", "terminate-user", "{{ vault_ansible_user | default('ansible') }}"]
+  changed_when: false
+  failed_when: false
+
 - name: "[Bootstrap] Ensure the ansible service account exists"
   ansible.builtin.user:
     name: "{{ vault_ansible_user | default('ansible') }}"
+    uid: "{{ ansible_service_uid }}"
+    group: "{{ vault_ansible_user | default('ansible') }}"
     shell: /bin/bash
     create_home: true
     password: >-
       {{ vault_ansible_password
          | password_hash('sha512', 65534 | random(seed=inventory_hostname + vault_ansible_password) | string) }}
   no_log: true
+
+- name: "[Bootstrap] Align the ansible home ownership with its uid/gid"
+  ansible.builtin.file:
+    path: "/home/{{ vault_ansible_user | default('ansible') }}"
+    state: directory
+    owner: "{{ vault_ansible_user | default('ansible') }}"
+    group: "{{ vault_ansible_user | default('ansible') }}"
+    recurse: true
 
 - name: "[Bootstrap] Install the ansible user's public key"
   ansible.posix.authorized_key:
