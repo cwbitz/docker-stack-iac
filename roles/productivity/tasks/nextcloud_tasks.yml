@@ -39,15 +39,15 @@
   tags: [nextcloud]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: app_bootstrap_secret
+    tasks_from: ensure_admin_secret
   vars:
-    app_bootstrap_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
-    app_bootstrap_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+    admin_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
+    admin_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
 
 - name: "[Nextcloud] Set admin password fact"
   tags: [nextcloud]
   ansible.builtin.set_fact:
-    productivity_nextcloud_admin_password: "{{ app_bootstrap_secret | default('') }}"
+    productivity_nextcloud_admin_password: "{{ admin_secret | default('') }}"
 
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
@@ -55,7 +55,6 @@
     name: helpers
     tasks_from: deploy_compose_stack
   vars:
-    infra_stack_templates_dir: "{{ role_path }}/templates"
     infra_stack_name: "nextcloud"
     infra_stack_files:
       - src: "nextcloud/.env.j2"
@@ -67,6 +66,18 @@
 
 # First boot runs occ maintenance:install (admin creds from .env), which can
 # take a minute; retry until the container answers an occ config call.
+# occ config:set always rewrites the value and reports no change, so each
+# setting is read first and only written when it differs (true convergence).
+- name: "[Nextcloud] Read the background jobs mode"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "backgroundjobs_mode"]
+  register: productivity_nextcloud_cfg_background_jobs
+  changed_when: false
+  failed_when: false
+
 - name: "[Nextcloud] Switch background jobs to the cron sidecar"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -79,6 +90,7 @@
       - "backgroundjobs_mode"
       - "--value=cron"
   register: productivity_nextcloud_occ_background_jobs
+  when: (productivity_nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
     (productivity_nextcloud_occ_background_jobs is defined)
     and (productivity_nextcloud_occ_background_jobs.rc is defined)
@@ -90,6 +102,16 @@
 # reverse proxy in front is trusted. Trust the Docker bridge networks (Traefik
 # on ingress_net; the push/whiteboard sidecars on backend/egress) so client IPs
 # and the notify_push self-test work.
+- name: "[Nextcloud] Read the trusted reverse proxies"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "trusted_proxies"]
+  register: productivity_nextcloud_cfg_trusted_proxies
+  changed_when: false
+  failed_when: false
+
 - name: "[Nextcloud] Trust the Docker bridge networks as reverse proxies"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -103,12 +125,26 @@
       - "--type=json"
       - "--value={{ [docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | to_json }}"
   register: productivity_nextcloud_occ_trusted_proxies
+  when: >-
+    ((productivity_nextcloud_cfg_trusted_proxies.stdout | default('')).split('\n')
+     | map('trim') | reject('eq', '') | sort)
+    != ([docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | sort)
   until: >-
     (productivity_nextcloud_occ_trusted_proxies is defined)
     and (productivity_nextcloud_occ_trusted_proxies.rc is defined)
     and productivity_nextcloud_occ_trusted_proxies.rc == 0
   retries: 30
   delay: 10
+
+- name: "[Nextcloud] Read the X-Forwarded-For header setting"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "forwarded_for_headers"]
+  register: productivity_nextcloud_cfg_forwarded_for
+  changed_when: false
+  failed_when: false
 
 - name: "[Nextcloud] Read the real client IP from X-Forwarded-For"
   tags: [nextcloud]
@@ -123,6 +159,7 @@
       - "--type=json"
       - '--value=["HTTP_X_FORWARDED_FOR"]'
   register: productivity_nextcloud_occ_forwarded_for
+  when: (productivity_nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
   until: >-
     (productivity_nextcloud_occ_forwarded_for is defined)
     and (productivity_nextcloud_occ_forwarded_for.rc is defined)
@@ -217,6 +254,16 @@
 
 # Setup writes the shared JWT secret into the Nextcloud DB; the push server
 # reads it back via DATABASE_URL, so no per-host secret is needed here.
+- name: "[Nextcloud] Read the notify_push endpoint"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:app:get", "notify_push", "base_endpoint"]
+  register: productivity_nextcloud_cfg_notify_push_endpoint
+  changed_when: false
+  failed_when: false
+
 - name: "[Nextcloud] Configure notify_push endpoint"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -228,6 +275,7 @@
       - "notify_push:setup"
       - "https://nextcloud.{{ domain_name }}/push"
   register: productivity_nextcloud_occ_notify_push_setup
+  when: (productivity_nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
   until: >-
     (productivity_nextcloud_occ_notify_push_setup is defined)
     and (productivity_nextcloud_occ_notify_push_setup.rc is defined)
@@ -316,6 +364,16 @@
   register: productivity_nextcloud_occ_app_enable_whiteboard
   changed_when: "'already' not in productivity_nextcloud_occ_app_enable_whiteboard.stdout"
 
+- name: "[Nextcloud] Read the whiteboard collaboration backend URL"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:app:get", "whiteboard", "collabBackendUrl"]
+  register: productivity_nextcloud_cfg_whiteboard_backend
+  changed_when: false
+  failed_when: false
+
 - name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -329,12 +387,26 @@
       - "collabBackendUrl"
       - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
   register: productivity_nextcloud_occ_whiteboard_backend
+  when: (productivity_nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
   until: >-
     (productivity_nextcloud_occ_whiteboard_backend is defined)
     and (productivity_nextcloud_occ_whiteboard_backend.rc is defined)
     and productivity_nextcloud_occ_whiteboard_backend.rc == 0
   retries: 30
   delay: 10
+
+# The whiteboard app stores this key through Nextcloud's sensitive/typed app
+# config; occ must be told the type explicitly (--type=string) and to run
+# non-interactively, otherwise the value is not persisted.
+- name: "[Nextcloud] Read the whiteboard JWT secret"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:app:get", "whiteboard", "jwt_secret_key"]
+  register: productivity_nextcloud_cfg_whiteboard_jwt
+  changed_when: false
+  failed_when: false
 
 - name: "[Nextcloud] Set whiteboard JWT secret"
   tags: [nextcloud]
@@ -347,14 +419,87 @@
       - "config:app:set"
       - "whiteboard"
       - "jwt_secret_key"
+      - "--type=string"
       - "--value={{ vault_nextcloud_whiteboard_jwt_secret }}"
+      - "--no-interaction"
   register: productivity_nextcloud_occ_whiteboard_jwt
+  changed_when: "'is now set' in (productivity_nextcloud_occ_whiteboard_jwt.stdout | default(''))"
   until: >-
     (productivity_nextcloud_occ_whiteboard_jwt is defined)
     and (productivity_nextcloud_occ_whiteboard_jwt.rc is defined)
     and productivity_nextcloud_occ_whiteboard_jwt.rc == 0
   retries: 30
   delay: 10
+  when: (productivity_nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
+
+# Heavy daily background jobs (maintenance) run inside this window instead of
+# during peak usage. 1 = 01:00 UTC.
+- name: "[Nextcloud] Read the maintenance window start"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "maintenance_window_start"]
+  register: productivity_nextcloud_cfg_maintenance_window
+  changed_when: false
+  failed_when: false
+
+- name: "[Nextcloud] Set the maintenance window start"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "maintenance_window_start"
+      - "--type=integer"
+      - "--value=1"
+      - "--no-interaction"
+  register: productivity_nextcloud_occ_maintenance_window
+  changed_when: productivity_nextcloud_occ_maintenance_window.rc == 0
+  when: (productivity_nextcloud_cfg_maintenance_window.stdout | trim) != '1'
+
+# The OIDC discovery/token endpoints are reached through the Docker network alias
+# (Traefik's private address), which Nextcloud's HTTP client rejects by default
+# as an SSRF guard ("violates local access rules"). Allow private remote servers.
+- name: "[Nextcloud] Read allow_local_remote_servers"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "allow_local_remote_servers"]
+  register: productivity_nextcloud_cfg_allow_local
+  changed_when: false
+  failed_when: false
+
+- name: "[Nextcloud] Allow the OIDC provider on a private Docker address"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "php"
+      - "occ"
+      - "config:system:set"
+      - "allow_local_remote_servers"
+      - "--type=boolean"
+      - "--value=true"
+      - "--no-interaction"
+  register: productivity_nextcloud_occ_allow_local
+  changed_when: productivity_nextcloud_occ_allow_local.rc == 0
+  when: (productivity_nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
+
+- name: "[Nextcloud] Read the Imaginary preview URL"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "preview_imaginary_url"]
+  register: productivity_nextcloud_cfg_preview_url
+  changed_when: false
+  failed_when: false
 
 - name: "[Nextcloud] Point preview generation at Imaginary"
   tags: [nextcloud]
@@ -368,12 +513,23 @@
       - "preview_imaginary_url"
       - "--value=http://nextcloud-imaginary:9000"
   register: productivity_nextcloud_occ_preview_url
+  when: (productivity_nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
   until: >-
     (productivity_nextcloud_occ_preview_url is defined)
     and (productivity_nextcloud_occ_preview_url.rc is defined)
     and productivity_nextcloud_occ_preview_url.rc == 0
   retries: 30
   delay: 10
+
+- name: "[Nextcloud] Read the enabled preview providers"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "config:system:get", "enabledPreviewProviders"]
+  register: productivity_nextcloud_cfg_preview_providers
+  changed_when: false
+  failed_when: false
 
 - name: "[Nextcloud] Enable Imaginary preview provider"
   tags: [nextcloud]
@@ -388,9 +544,65 @@
       - "0"
       - "--value=OC\\Preview\\Imaginary"
   register: productivity_nextcloud_occ_preview_provider
+  when: >-
+    ((productivity_nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
+     | map('trim') | reject('eq', '') | list | first | default(''))
+    != 'OC\Preview\Imaginary'
   until: >-
     (productivity_nextcloud_occ_preview_provider is defined)
     and (productivity_nextcloud_occ_preview_provider.rc is defined)
     and productivity_nextcloud_occ_preview_provider.rc == 0
   retries: 30
   delay: 10
+
+# ------------------------------------------------------------------------------
+# App-level OIDC via the user_oidc app (route: chain-private@file). Enabled only
+# when productivity_nextcloud_oidc_enabled; the local login stays available
+# alongside it. The Authentik OAuth2 provider + application are provisioned by
+# authentik_tasks.yml.
+# ------------------------------------------------------------------------------
+- name: "[Nextcloud] Check the user_oidc app is enabled"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "app:list"]
+  register: productivity_nextcloud_app_list
+  changed_when: false
+  failed_when: false
+  when: productivity_nextcloud_oidc_enabled | bool
+
+- name: "[Nextcloud] Install the user_oidc app"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "app:install", "user_oidc"]
+  when: >-
+    productivity_nextcloud_oidc_enabled | bool
+    and 'user_oidc' not in (productivity_nextcloud_app_list.stdout | default(''))
+
+- name: "[Nextcloud] Configure the Authentik OIDC provider"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv:
+      - "php"
+      - "occ"
+      - "user_oidc:provider"
+      - "authentik"
+      - "--clientid={{ vault_nextcloud_oidc_client_id }}"
+      - "--clientsecret-env=NC_OIDC_CLIENT_SECRET"
+      - "--discoveryuri=https://auth.{{ domain_name }}/application/o/nextcloud/.well-known/openid-configuration"
+      - "--scope=openid email profile"
+      - "--unique-uid=1"
+      - "--mapping-uid={{ sso_identity.anchor | default('preferred_username') }}"
+      - "--mapping-email=email"
+      - "--mapping-display-name=name"
+    env:
+      NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
+  register: productivity_nextcloud_occ_oidc
+  changed_when: productivity_nextcloud_occ_oidc.rc == 0
+  no_log: true
+  when: productivity_nextcloud_oidc_enabled | bool

@@ -11,11 +11,21 @@ uid="{{ sys_puid }}"
 gid="{{ sys_pgid }}"
 name="nc-data"
 
-# Create the host-uid user/group (idempotent).
-if ! getent group "$gid" >/dev/null 2>&1; then
+# Create the host-uid user/group, reconciling an account that already exists
+# with a different uid/gid (e.g. after a PUID change) so a restart does not
+# fail with "already exists" and loop.
+if getent group "$gid" >/dev/null 2>&1; then
+    :
+elif getent group "$name" >/dev/null 2>&1; then
+    groupmod -g "$gid" "$name"
+else
     groupadd -g "$gid" "$name"
 fi
-if ! getent passwd "$uid" >/dev/null 2>&1; then
+if getent passwd "$uid" >/dev/null 2>&1; then
+    :
+elif getent passwd "$name" >/dev/null 2>&1; then
+    usermod -u "$uid" -g "$gid" "$name"
+else
     useradd -u "$uid" -g "$gid" -M -d /home/"$name" -s /bin/sh "$name"
 fi
 
