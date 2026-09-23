@@ -5,9 +5,30 @@
 # Docker Engine + the Compose v2 plugin are a host prerequisite: the site.yml
 # preflight verifies they are present and this role never installs them.
 
+# daemon.json is merged over the existing file: the keys in
+# `docker_daemon_managed` are enforced while any other key (e.g. an
+# operator-registered `runtimes.nvidia`) is preserved untouched.
+- name: "[Docker] Read the existing daemon.json"
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: docker_daemon_existing
+  failed_when: false
+  tags: [config]
+
+- name: "[Docker] Merge the managed daemon.json keys over the existing file"
+  ansible.builtin.set_fact:
+    docker_daemon_merged: >-
+      {{
+        ((docker_daemon_existing.content | default('') | b64decode | from_json)
+         if (docker_daemon_existing.content | default('') | length > 0)
+         else {})
+        | combine(docker_daemon_managed)
+      }}
+  tags: [config]
+
 - name: "[Docker] Ensure Docker daemon configuration (daemon.json) is rendered"
-  ansible.builtin.template:
-    src: daemon.json.j2
+  ansible.builtin.copy:
+    content: "{{ docker_daemon_merged | to_nice_json }}\n"
     dest: /etc/docker/daemon.json
     owner: root
     group: root

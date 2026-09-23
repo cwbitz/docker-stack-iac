@@ -1,0 +1,25 @@
+# roles/docker/defaults/main.yml
+---
+# Keys managed in /etc/docker/daemon.json. The role MERGES these over the
+# existing file (managed keys win, every other key is preserved), so
+# operator-managed entries such as `runtimes.*` (nvidia/amd/...) or driver
+# options survive a deploy instead of being enumerated by the role.
+docker_daemon_managed: >-
+  {{
+    (
+      {
+        'live-restore': true,
+        'log-driver': 'json-file',
+        'log-opts': {'max-size': '10m', 'max-file': '3'},
+        'exec-opts': ['native.cgroupdriver=systemd'],
+        'userland-proxy': false,
+        'max-concurrent-downloads': 10,
+        'max-concurrent-uploads': 10,
+        'default-address-pools': [{'base': '172.28.0.0/14', 'size': 24}],
+        'metrics-addr': '127.0.0.1:9323',
+        'experimental': false
+      }
+      | combine(({'registry-mirrors': docker_registry_mirrors}
+                 if (docker_registry_mirrors | default([]) | length > 0) else {}))
+    )
+  }}
