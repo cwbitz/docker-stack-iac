@@ -13,12 +13,12 @@
 timezone: ""
 
 # --- Container registry mirrors & proxy (operator-facing) ---------------------
-# Override per host in host_vars/<hostname>/main.yml.
+# Override per host in host_vars/<hostname>/main.yml. All three default to EMPTY
+# = pull/download directly; set a mirror per host to accelerate a given network.
 
 # Docker Hub registry mirrors written to /etc/docker/daemon.json. Listed in
 # order (first reachable wins); empty uses Docker's built-in defaults.
-docker_registry_mirrors:
-  - "https://docker.1ms.run"
+docker_registry_mirrors: []
 
 # GitHub / GHCR proxy: the single operator knob (override per host). The same
 # gh-proxy.com service proxies both GitHub release/raw URLs (https://<proxy>/ +
@@ -26,10 +26,16 @@ docker_registry_mirrors:
 # downloads/clones directly. docker_registry_ghcr_mirror is DERIVED from it (not
 # operator-set): Docker image references cannot carry a URL scheme, so the ghcr
 # prefix is the scheme-stripped proxy host + "docker/".
-github_proxy: "https://gh-proxy.com/"
+github_proxy: ""
 docker_registry_ghcr_mirror: >-
   {{ (github_proxy | regex_replace('^https?://', '') ~ 'docker/')
      if (github_proxy | length > 0) else '' }}
+
+# GitLab Container Registry mirror host: replaces `registry.gitlab.com` in image
+# references (used by the storyteller image). Empty (or "registry.gitlab.com")
+# pulls from GitLab directly. The version pin still tracks the canonical
+# `registry.gitlab.com` via Renovate. Example mirror: glcr.nju.edu.cn (NJU GLCR).
+docker_registry_gitlab_mirror: ""
 
 # --- Global Docker bridge network subnets -------------------------------------
 # Single source of truth for the four networks created by the docker role
@@ -47,7 +53,7 @@ docker_network_egress_subnet: "172.23.0.0/16"
 # See inventory/group_vars/docker_hosts/containers.yml.
 infra_arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
 infra_dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
-infra_lgtm_grafana_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
+observability_grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
 productivity_nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
 productivity_opencloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('oidc_enabled', false) | bool }}"
 dev_gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"

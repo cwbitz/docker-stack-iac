@@ -24,7 +24,7 @@
 # referenced via {{ vault_* }}. Any new real value must be added to vault.yml
 # first and registered here as a placeholder (keep the framework in sync).
 #
-# Role-generated secrets (CrowdSec/Authentik/Arcane/LGTM/DB/etc.) do NOT belong
+# Role-generated secrets (CrowdSec/Authentik/Arcane/Observability/DB/etc.) do NOT belong
 # here: they are provisioned automatically into the encrypted vault_generated.yml
 # next to this file (see roles/helpers/tasks/vault_secrets_dispatch.yml) and must
 # not be edited.

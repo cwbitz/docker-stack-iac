@@ -26,7 +26,7 @@ jobs:
       - name: Show the running ansible-core version
         run: ansible --version
       - name: ansible-lint
-        run: ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml
+        run: ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml
       - name: Playbook syntax check
         run: |
           ansible-playbook --syntax-check playbooks/site.yml

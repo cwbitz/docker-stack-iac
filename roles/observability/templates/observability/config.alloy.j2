@@ -1,10 +1,10 @@
 // ==============================================================================
-// Alloy telemetry collection (LGTM stack)
+// Alloy telemetry collection (observability stack)
 // Managed by Ansible - Do NOT edit directly on target host
 // ==============================================================================
-// Docker + host logs -> Loki, OTLP traces -> Tempo. Metrics are scraped
-// directly by Prometheus (this Alloy exposes /metrics on :12345).
-
+// Only the pipelines whose backend is enabled are emitted (Loki for logs, Tempo
+// for OTLP traces). Alloy always exposes /metrics on :12345 for Prometheus.
+{% if observability_loki_enabled | bool %}
 // Docker container log collection through socket_proxy (GET-only).
 discovery.docker "containers" {
   host = env("DOCKER_HOST")
@@ -45,7 +45,8 @@ loki.write "endpoint" {
     url = "http://loki:3100/loki/api/v1/push"
   }
 }
-
+{% endif %}
+{% if observability_tempo_enabled | bool %}
 // OpenTelemetry trace ingestion -> forwarded to Tempo.
 otelcol.receiver.otlp "traces" {
   grpc {
@@ -66,3 +67,8 @@ otelcol.exporter.otlp "tempo" {
     endpoint = "tempo:4317"
   }
 }
+{% endif %}
+{% if not (observability_loki_enabled | bool) and not (observability_tempo_enabled | bool) %}
+// Neither Loki nor Tempo is enabled; keep a minimal component so Alloy starts.
+prometheus.exporter.self "self" {}
+{% endif %}

@@ -24,6 +24,7 @@ services:
       - backend_net
       - egress_net
 
+{% if productivity_nextcloud_cron_enabled %}
   nextcloud-cron:
     image: nextcloud:{{ productivity_nextcloud_version }}
     container_name: nextcloud_cron
@@ -38,7 +39,9 @@ services:
     networks:
       - backend_net
       - egress_net
+{% endif %}
 
+{% if productivity_nextcloud_imaginary_enabled %}
   nextcloud-imaginary:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/aio-imaginary:{{ productivity_imaginary_version }}
     container_name: nextcloud_imaginary
@@ -48,7 +51,9 @@ services:
     command: -enable-url-source
     networks:
       - backend_net
+{% endif %}
 
+{% if productivity_nextcloud_push_enabled %}
   nextcloud-push:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/notify_push:{{ productivity_notify_push_version }}
     container_name: nextcloud_push
@@ -67,7 +72,9 @@ services:
       - ingress_net
       - backend_net
       - egress_net
+{% endif %}
 
+{% if productivity_nextcloud_whiteboard_enabled %}
   nextcloud-whiteboard:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/whiteboard:{{ productivity_whiteboard_version }}
     container_name: nextcloud_whiteboard
@@ -87,6 +94,7 @@ services:
     networks:
       - ingress_net
       - egress_net
+{% endif %}
 
 volumes:
   nextcloud_app:

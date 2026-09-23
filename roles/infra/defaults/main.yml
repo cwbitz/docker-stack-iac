@@ -3,15 +3,12 @@
 # Optional-image switches. The core gateway/security/auth layer is mandatory
 # (socket_proxy, crowdsec, traefik, authentik — always deployed, no toggle).
 # The panels below are optional and default OFF; enable them per host in
-# host_vars/<alias>/main.yml. Optional components are
-# never hard-dependencies of other images: lgtm/alloy consumes socket_proxy +
-# traefik + crowdsec (all mandatory) but nothing depends on it back.
-infra_lgtm_enabled: "{{ (containers | default({})).get('infra', {}).get('lgtm', {}).get('enabled', true) | bool }}"
+# host_vars/<alias>/main.yml. Optional components are never hard-dependencies
+# of other images.
 infra_glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glance', {}).get('enabled', true) | bool }}"
 infra_dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
 infra_arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 infra_netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
-infra_searxng_enabled: "{{ (containers | default({})).get('infra', {}).get('searxng', {}).get('enabled', true) | bool }}"
 
 infra_traefik_log_level: "INFO"
 
@@ -102,11 +99,11 @@ infra_authentik_sso_apps:
     oidc_enabled: true
   - slug: "prometheus"
     name: "Prometheus"
-    container: "lgtm"
+    container: "grafana"
     oidc_enabled: true
   - slug: "pyroscope"
     name: "Pyroscope"
-    container: "lgtm"
+    container: "grafana"
     oidc_enabled: true
   - slug: "searxng"
     name: "SearXNG"
@@ -130,9 +127,9 @@ infra_authentik_oidc_catalog:
   grafana:
     name: "Grafana"
     provider_name: "grafana"
-    oidc_enabled_var: "infra_lgtm_grafana_oidc_enabled"
-    client_id_var: "vault_lgtm_grafana_oauth_client_id"
-    client_secret_var: "vault_lgtm_grafana_oauth_client_secret"
+    oidc_enabled_var: "observability_grafana_oidc_enabled"
+    client_id_var: "vault_observability_grafana_oauth_client_id"
+    client_secret_var: "vault_observability_grafana_oauth_client_secret"
     redirect_uri: "https://grafana.{{ domain_name }}/login/generic_oauth"
   nextcloud:
     name: "Nextcloud"
@@ -198,30 +195,6 @@ infra_authentik_oidc_catalog:
       - { matching_mode: "strict", url: "oc://ios.opencloud.eu", redirect_uri_type: "authorization" }
     scopes: ["openid", "email", "profile", "offline_access"]
 
-# LGTM observability stack (Grafana + Prometheus + Loki + Tempo + Pyroscope +
-# Alloy). Host OS metrics come from a node-exporter installed directly on the
-# Docker host (systemd service, not a container), scraped by Prometheus at
-# DOCKER_HOST_IP:9100.
-# renovate: datasource=docker depName=grafana/grafana
-infra_lgtm_grafana_version: "13.1.3"
-# renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
-infra_lgtm_prometheus_version: "v3.13.2"
-# renovate: datasource=docker depName=grafana/loki
-infra_lgtm_loki_version: "3.7.6"
-# renovate: datasource=docker depName=grafana/tempo
-infra_lgtm_tempo_version: "3.0.3"
-# renovate: datasource=docker depName=grafana/pyroscope
-infra_lgtm_pyroscope_version: "2.2.1"
-# renovate: datasource=docker depName=grafana/alloy
-infra_lgtm_alloy_version: "v1.18.1"
-
-# LGTM retention windows (sane defaults, adjustable per inventory).
-# Note: Tempo 3.x removed the compactor block; its retention uses the built-in
-# default (block_retention 336h).
-infra_lgtm_retention_prometheus: "30d"
-infra_lgtm_retention_loki: "720h"
-infra_lgtm_retention_pyroscope: "720h"
-
 # Management panels
 # renovate: datasource=docker depName=glanceapp/glance
 infra_glance_version: "v0.8.5"
@@ -233,8 +206,3 @@ infra_arcane_version: "v2.8.0"
 # Mesh VPN client agent
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
 infra_netbird_version: "0.77.0"
-
-# SearXNG metasearch (self-hosted private search; also the n8n Assistant web
-# search backend). Pinned by build tag (YYYY.M.D-<sha>).
-# renovate: datasource=docker depName=searxng/searxng versioning=loose
-infra_searxng_version: "2026.9.20-2e624bed4"

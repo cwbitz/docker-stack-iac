@@ -59,10 +59,13 @@ hms_storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('stor
 # Photo stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
 hms_immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
+# Machine-learning container toggle (immich-server + redis + postgres always come
+# with hms_immich_enabled; ML is the only optional part).
+hms_immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
 
 # ==============================================================================
 # Hardware acceleration overrides (per component). The host-level switch
-# `hwaccel_enabled` (host_vars) and `hwaccel_backend` (auto|nvidia|amd|intel,
+# `hwaccel_enabled` (host_vars) and `hwaccel_backend` (auto|nvidia|amd|intel|none,
 # default auto) drive detection. Override per component on multi-GPU hosts to
 # pick a backend and/or pin a specific card by STABLE id (NVIDIA UUID/index, or
 # a /dev/dri render node like renderD129 or a PCI address). Empty backend =
@@ -144,6 +147,10 @@ hms_audiobookshelf_version: "2.36.0"
 # -sycl variants (the GPU suffix is appended separately in storyteller_tasks.yml).
 # renovate: datasource=docker depName=registry.gitlab.com/storyteller-platform/storyteller versioning=regex:^web-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 hms_storyteller_version: "web-v2.14.20"
+# Storyteller image registry host. Pulls from GitLab by default; set
+# docker_registry_gitlab_mirror (group_vars/host_vars, e.g. glcr.nju.edu.cn) to
+# route the pull through a mirror when registry.gitlab.com is slow/unreachable.
+hms_storyteller_registry: "{{ (docker_registry_gitlab_mirror | default('')) or 'registry.gitlab.com' }}"
 # Storyteller CUDA tag variant. Leave empty to auto-select the highest stable
 # variant compatible with the host CUDA driver version (detected via nvidia-smi
 # when hwaccel_enabled and an NVIDIA GPU is present): cuda-13.1.0 for CUDA 13.1+,
@@ -180,6 +187,11 @@ hms_qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('
 # (WebUI\Address). Must be an unused address inside the ingress_net subnet
 # (172.20.0.0/16).
 hms_qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
+# Optional static LAN address for the macvlan attachment. Empty = Docker picks an
+# address from the macvlan subnet (can collide with statically-assigned LAN
+# devices such as the router). Set `containers.hms.qbittorrent.macvlan_ip` to an
+# address reserved outside the router's DHCP pool / static assignments.
+hms_qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).

@@ -1,0 +1,51 @@
+# ==============================================================================
+# Prometheus scrape configuration (observability stack)
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node-exporter
+{% if observability_node_exporter_present | default(false) %}
+    static_configs:
+      - targets: ["{{ ansible_host }}:9100"]
+        labels:
+          instance: "docker-host"
+{% endif %}
+    # Extra node-exporters from other nodes, added without editing this file
+    # (see observability_prometheus_extra_node_exporters / targets.d/extra.yml).
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets.d/*.yml"]
+
+  - job_name: traefik
+    static_configs:
+      - targets: ["traefik:9100"]
+
+  - job_name: crowdsec
+    static_configs:
+      - targets: ["crowdsec:6060"]
+
+{% if observability_alloy_enabled | bool %}
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+{% endif %}
+
+{% if observability_nvidia_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'nvidia' %}
+  - job_name: nvidia-gpu-exporter
+    static_configs:
+      - targets: ["nvidia_gpu_exporter:9835"]
+{% endif %}
+
+{% if observability_amd_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'amd' %}
+  - job_name: amd-gpu-exporter
+    static_configs:
+      - targets: ["amd_gpu_exporter:5000"]
+{% endif %}

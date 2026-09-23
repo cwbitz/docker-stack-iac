@@ -173,7 +173,7 @@
     - role: db
       tags: [db]
 
-# Phase 4: Container Infrastructure Stacks
+# Phase 4: Container Infrastructure & Observability Stacks
 - name: Deploy container infrastructure stacks
   hosts: all
   become: true
@@ -185,6 +185,8 @@
   roles:
     - role: infra
       tags: [infra]
+    - role: observability
+      tags: [observability]
 
 # Phase 5: Productivity Stacks (DB consumers, office, sync)
 - name: Deploy productivity stacks

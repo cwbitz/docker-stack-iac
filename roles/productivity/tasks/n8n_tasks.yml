@@ -31,6 +31,52 @@
         type: "hex"
         length: 32
 
+# The sandbox mutual-TLS material is generated once into the n8n_sandbox_tls
+# volume BEFORE the stack deploys (the stack mounts it read-only). A marker
+# makes generation idempotent, so re-deploys never regenerate certs or churn the
+# sandbox-api/runner containers.
+- name: "[n8n] Check whether the sandbox mTLS material exists"
+  tags: [n8n]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -v
+      - "n8n_sandbox_tls:/tls"
+      - --entrypoint
+      - sh
+      - "{{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}"
+      - -c
+      - "test -f /tls/.bootstrapped"
+  register: productivity_n8n_tls_check
+  changed_when: false
+  failed_when: false
+  when: productivity_n8n_sandbox_enabled
+
+- name: "[n8n] Generate the sandbox mTLS material"
+  tags: [n8n]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "n8n_sandbox_tls:/tls"
+      - --entrypoint
+      - sh
+      - "{{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}"
+      - -c
+      - >-
+        bootstrap-mtls.sh --out-dir /tls --api-san sandbox-api
+        --control-san-prefix sandbox-runner --world-readable &&
+        chown -R sandbox-api:sandbox-api /tls/api && chmod -R a+rX /tls &&
+        touch /tls/.bootstrapped
+  changed_when: true
+  when: productivity_n8n_sandbox_enabled and productivity_n8n_tls_check.rc != 0
+
 - name: "[n8n] Deploy n8n stack"
   tags: [n8n]
   ansible.builtin.include_role:

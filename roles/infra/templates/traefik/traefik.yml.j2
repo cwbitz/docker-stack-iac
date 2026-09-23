@@ -36,7 +36,7 @@ entryPoints:
     address: ":8082"
 
   # Dedicated internal Prometheus metrics entrypoint, NOT published on the host.
-  # Scraped by the LGTM stack's Prometheus via `traefik:9100`.
+  # Scraped by the observability stack's Prometheus via `traefik:9100`.
   metrics:
     address: ":9100"
 

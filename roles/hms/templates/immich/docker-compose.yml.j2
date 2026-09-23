@@ -25,6 +25,7 @@ services:
       - hms_net
       - ingress_net
 
+{% if hms_immich_ml_enabled %}
   immich-machine-learning:
     image: {{ hms_immich_ml_image }}
     container_name: immich_ml
@@ -54,6 +55,7 @@ services:
       - immich_ml_cache:/cache
     networks:
       - hms_net
+{% endif %}
 
   immich-redis:
     image: valkey/valkey:{{ hms_immich_valkey_version }}

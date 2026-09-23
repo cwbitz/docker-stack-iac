@@ -1,0 +1,30 @@
+---
+# ==============================================================================
+# Shared Docker Compose stack teardown
+# (roles/helpers/tasks/teardown_compose_stack.yml)
+#
+# Removes a disabled component's compose project (containers plus the networks
+# the project created), preserving named volumes. No-op when the stack was never
+# rendered on the host. Invoke from any role via include_role
+# tasks_from=teardown_compose_stack when the component's enable flag is false.
+#
+# Parameters (passed via include vars):
+#   infra_stack_name    Stack directory name under default_app_config_root.
+#   infra_stack_tag     (optional) Tag applied to the helper's tasks. Defaults to
+#                       infra_stack_name; override when the component tag differs
+#                       (e.g. the 4K companions use dir "sonarr-4k" but tag
+#                       "sonarr_4k").
+# ==============================================================================
+
+- name: "[ComposeStack] Stat the disabled stack {{ infra_stack_name }}"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/{{ infra_stack_name }}/docker-compose.yml"
+  register: teardown_compose_file
+
+- name: "[ComposeStack] Tear down the disabled stack {{ infra_stack_name }}"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
+    state: absent
+  when: teardown_compose_file.stat.exists

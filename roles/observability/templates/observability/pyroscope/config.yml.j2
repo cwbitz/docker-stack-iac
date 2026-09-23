@@ -1,5 +1,5 @@
 # ==============================================================================
-# Pyroscope server configuration (LGTM stack)
+# Pyroscope server configuration (observability stack)
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
 
@@ -12,4 +12,4 @@ storage:
 
 limits:
   max_flamegraph_nodes_default: 8192
-  compactor_blocks_retention_period: {{ infra_lgtm_retention_pyroscope }}
+  compactor_blocks_retention_period: {{ observability_retention_pyroscope }}

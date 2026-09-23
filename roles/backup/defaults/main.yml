@@ -26,8 +26,8 @@ backup_schedule_time: "02:30"
 backup_staging_dir: "{{ data_path }}/backup-staging"
 
 # Named docker volumes staged (tarred) into backup_staging_dir before borgmatic
-# runs, ordered to match the canonical container list (infra → db → productivity
-# → dev → hms → backup). Deliberately excluded:
+# runs, ordered to match the canonical container list (infra → observability →
+# db → productivity → dev → hms → backup). Deliberately excluded:
 #   postgres_data / valkey_data / immich_pg_data - covered by the borgmatic
 #     postgresql hook (shared DBs) / immich_db_dump volume (immich's own PG)
 #   immich_ml_cache, nextcloud_app, gitlab_logs, recyclarr_cache,
@@ -38,8 +38,9 @@ backup_staging_dir: "{{ data_path }}/backup-staging"
 # script runs gitlab-backup create first and stages only the resulting backups
 # dir plus /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind.
 backup_named_volumes:
-  # infra
+  # observability
   - grafana-data
+  # infra
   - arcane-data
   # productivity
   - vaultwarden_data

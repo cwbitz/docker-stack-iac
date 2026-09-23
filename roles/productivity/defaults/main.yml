@@ -6,11 +6,23 @@
 # self-contained. No optional image is ever a dependency of another.
 productivity_vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
 productivity_n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
+# Assistant sandbox toggle (sandbox-api + sandbox-runner-1 + their mTLS material
+# are one unit; n8n itself runs without them).
+productivity_n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
 productivity_substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
 productivity_nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+# Nextcloud sidecar toggles (the app always comes with productivity_nextcloud_enabled;
+# each sidecar degrades a feature when disabled).
+productivity_nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
+productivity_nextcloud_imaginary_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
+productivity_nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
+productivity_nextcloud_whiteboard_enabled: >-
+  {{ (containers | default({})).get('productivity', {}).get('nextcloud', {})
+     .get('whiteboard_enabled', true) | bool }}
 productivity_opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('enabled', true) | bool }}"
 productivity_obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
 productivity_ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
+productivity_searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
@@ -47,6 +59,11 @@ productivity_obsidian_version: "3.5.2"
 # ntfy push-notification server.
 # renovate: datasource=docker depName=binwiederhier/ntfy
 productivity_ntfy_version: "v2.28.0"
+
+# SearXNG metasearch (self-hosted private search; also the n8n Assistant web
+# search backend). Pinned by build tag (YYYY.M.D-<sha>).
+# renovate: datasource=docker depName=searxng/searxng versioning=loose
+productivity_searxng_version: "2026.9.20-2e624bed4"
 
 # Throwaway Debian container used on the host to derive password hashes:
 # Vaultwarden's Argon2id ADMIN_TOKEN (tasks/vaultwarden_tasks.yml) and ntfy's

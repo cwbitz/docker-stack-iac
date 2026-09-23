@@ -25,38 +25,21 @@ services:
       - backend_net
       - egress_net
 
+{% if productivity_n8n_sandbox_enabled %}
   # ----------------------------------------------------------------------------
   # n8n Assistant sandbox (Preview). n8n never runs Assistant code on its own
   # host: it asks sandbox-api, which hands the work to sandbox-runner-1, a
   # PRIVILEGED Docker-in-Docker container that creates a throwaway sandbox per
-  # execution. sandbox-certs generates the mutual-TLS material once. These are
-  # internal-only (backend_net) — never exposed and never given n8n's env.
+  # execution. The mutual-TLS material is generated once by Ansible into the
+  # sandbox-tls volume before this stack deploys. These are internal-only
+  # (backend_net) — never exposed and never given n8n's env.
   # ----------------------------------------------------------------------------
-  sandbox-certs:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}
-    user: '0:0'
-    entrypoint: ['sh', '-c']
-    command:
-      - >
-        bootstrap-mtls.sh --out-dir /tls --api-san sandbox-api
-        --control-san-prefix sandbox-runner --world-readable &&
-        chown -R sandbox-api:sandbox-api /tls/api && chmod -R a+rX /tls
-    environment:
-      NUM_RUNNERS: '1'
-    volumes:
-      - sandbox-tls:/tls
-    networks:
-      - backend_net
-
   sandbox-api:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}
     container_name: n8n_sandbox_api
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    depends_on:
-      sandbox-certs:
-        condition: service_completed_successfully
     env_file: sandbox.env
     environment:
       SANDBOX_API_GRPC_TLS_CERT_FILE: /tls/api/grpc-server.crt
@@ -108,6 +91,7 @@ services:
       # image on first use (backend_net is internal).
       - backend_net
       - egress_net
+{% endif %}
 
 volumes:
   n8n_data:

@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Task: Deploy SearXNG (roles/infra/tasks/searxng_tasks.yml)
+# Task: Deploy SearXNG (roles/productivity/tasks/searxng_tasks.yml)
 # ==============================================================================
 # Self-hosted metasearch engine (aggregates many search engines, no tracking,
 # no API key). Routed at searxng.<domain> behind Authentik forward-auth (it has

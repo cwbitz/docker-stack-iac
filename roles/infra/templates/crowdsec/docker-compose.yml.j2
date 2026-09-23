@@ -21,7 +21,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
       # Config override merged over the image default: enables the Prometheus
-      # /metrics endpoint on backend_net for the LGTM stack (see template).
+      # /metrics endpoint on backend_net for the observability stack (see template).
       - ./config.yaml.local:/etc/crowdsec/config.yaml.local:ro
       - crowdsec-config:/etc/crowdsec
       - crowdsec-data:/var/lib/crowdsec/data

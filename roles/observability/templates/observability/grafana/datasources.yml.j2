@@ -1,28 +1,33 @@
 # ==============================================================================
-# Grafana datasource provisioning (LGTM stack)
+# Grafana datasource provisioning (observability stack)
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
 
 apiVersion: 1
 
 datasources:
+{% if observability_prometheus_enabled | bool %}
   - name: Prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
-
+{% endif %}
+{% if observability_loki_enabled | bool %}
   - name: Loki
     type: loki
     access: proxy
     url: http://loki:3100
-
+{% endif %}
+{% if observability_tempo_enabled | bool %}
   - name: Tempo
     type: tempo
     access: proxy
     url: http://tempo:3200
-
+{% endif %}
+{% if observability_pyroscope_enabled | bool %}
   - name: Pyroscope
     type: grafana-pyroscope-datasource
     access: proxy
     url: http://pyroscope:4040
+{% endif %}

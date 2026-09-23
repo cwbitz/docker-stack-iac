@@ -3,16 +3,27 @@
 # Container configuration (inventory/group_vars/docker_hosts/containers.yml)
 # ==============================================================================
 # Single source of truth for the containers a host runs, keyed by role
-# (infra/db/productivity/hms/dev/backup, matching roles/) then container name
-# (alphabetical). Per-container attributes:
+# (infra/observability/db/productivity/hms/dev/backup, matching roles/). Within
+# each role the entries are ordered by importance and dependency: foundational /
+# functional and mandatory containers first, multi-service families grouped
+# (main first), then feature categories. Per-container attributes:
 #   required:         bool  mandatory container (always deployed; no switch)
 #   enabled:          bool  deploy this container (optional containers)
 #   oidc_enabled:     bool  also allow Authentik OIDC login (OIDC-capable apps;
 #                           the app's own built-in login always stays available)
-#   hwaccel_backend:  "" | auto|nvidia|amd|intel   (GPU-capable apps)
+#   hwaccel_backend:  "" | auto|nvidia|amd|intel|none   (GPU-capable apps)
 #   hwaccel_device:   "" = all devices of the backend
 #   use_macvlan:      qBittorrent: bind a real LAN address
 #   ingress_ip:       qBittorrent: static ingress_net address for the WebUI
+#   macvlan_ip:       qBittorrent: optional static LAN address for the macvlan
+#                     attachment (empty = Docker auto-assigns from the subnet)
+#
+# Nested toggles for multi-service families (the family's main switch must be on):
+#   machine_learning_enabled:   immich: the immich-machine-learning container
+#   sandbox_enabled:            n8n: the Assistant sandbox (api + runner)
+#   cron_enabled / imaginary_enabled / push_enabled / whiteboard_enabled:
+#                               nextcloud: the cron / imaginary / notify_push /
+#                               whiteboard sidecar containers
 #
 # Override per host in inventory/host_vars/<hostname>/main.yml; a host_vars
 # `containers` dict replaces the group one, and missing keys/attributes fall back
@@ -20,121 +31,142 @@
 # are fine.
 containers:
   infra:
-    arcane:
-      enabled: true
-      oidc_enabled: false
-    authentik:
-      required: true
-    crowdsec:
-      required: true
-    dockhand:
-      enabled: true
-    glance:
-      enabled: true
-    grafana:
-      oidc_enabled: false
-    lgtm:
-      enabled: true
-    netbird:
-      enabled: true
-    searxng:
-      enabled: true
     socket_proxy:
       required: true
     traefik:
       required: true
+    crowdsec:
+      required: true
+    authentik:
+      required: true
+    glance:
+      enabled: true
+    dockhand:
+      enabled: true
+    arcane:
+      enabled: true
+      oidc_enabled: false
+    netbird:
+      enabled: true
+  observability:
+    prometheus:
+      enabled: true
+    loki:
+      enabled: true
+    tempo:
+      enabled: true
+    pyroscope:
+      enabled: true
+    alloy:
+      enabled: true
+    grafana:
+      enabled: true
+      oidc_enabled: false
+    nvidia_gpu_exporter:
+      enabled: true
+    amd_gpu_exporter:
+      enabled: true
   db:
     postgres:
       required: true
     valkey:
       required: true
   productivity:
+    vaultwarden:
+      enabled: true
+    ntfy:
+      enabled: true
     n8n:
+      enabled: true
+      sandbox_enabled: true
+    searxng:
       enabled: true
     nextcloud:
       enabled: true
       oidc_enabled: false
-    ntfy:
-      enabled: true
-    obsidian:
-      enabled: true
+      cron_enabled: true
+      imaginary_enabled: true
+      push_enabled: true
+      whiteboard_enabled: true
     opencloud:
       enabled: true
       oidc_enabled: false
+    obsidian:
+      enabled: true
     substore:
       enabled: true
-    vaultwarden:
-      enabled: true
   hms:
-    audiobookshelf:
-      enabled: true
-    bazarr:
-      enabled: true
-    bindery_abs:
-      enabled: true
-    bindery_cwa:
-      enabled: true
-    bindery_st:
-      enabled: true
-    calibre_web_automated:
-      enabled: true
-    cleanuparr:
-      enabled: true
-    dispatcharr:
-      enabled: true
-    feishin:
+    prowlarr:
       enabled: true
     flaresolverr:
-      enabled: true
-    immich:
-      enabled: true
-      hwaccel_backend: ""
-      hwaccel_device: ""
-    jellyfin:
-      enabled: true
-      hwaccel_backend: ""
-      hwaccel_device: ""
-    lidarr:
-      enabled: true
-    navidrome:
-      enabled: true
-    prowlarr:
       enabled: true
     qbittorrent:
       enabled: true
       use_macvlan: true
       ingress_ip: "172.20.0.96"
-    radarr:
-      enabled: true
-    radarr_4k:
+      macvlan_ip: ""
+    sabnzbd:
       enabled: true
     recyclarr:
       enabled: true
-    sabnzbd:
+    cleanuparr:
       enabled: true
+    bazarr:
+      enabled: true
+    subgen:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
     seerr:
+      enabled: true
+    jellyfin:
+      enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    radarr:
+      enabled: true
+    radarr_4k:
       enabled: true
     sonarr:
       enabled: true
     sonarr_4k:
       enabled: true
+    dispatcharr:
+      enabled: true
+    lidarr:
+      enabled: true
+    navidrome:
+      enabled: true
+    feishin:
+      enabled: true
+    calibre_web_automated:
+      enabled: true
+    audiobookshelf:
+      enabled: true
     storyteller:
       enabled: true
       hwaccel_backend: ""
       hwaccel_device: ""
-    subgen:
+    bindery_cwa:
       enabled: true
-      hwaccel_backend: ""
-      hwaccel_device: ""
+    bindery_abs:
+      enabled: true
+    bindery_st:
+      enabled: true
     whisparr:
       enabled: true
+    immich:
+      enabled: true
+      machine_learning_enabled: true
+      hwaccel_backend: ""
+      hwaccel_device: ""
   dev:
     gitlab:
       enabled: true
       oidc_enabled: false
-    infisical:
-      enabled: true
     netbox:
+      enabled: true
+    infisical:
       enabled: true
   backup:
     borgmatic:

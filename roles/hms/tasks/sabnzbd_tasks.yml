@@ -16,26 +16,24 @@
 # ("Hostname verification failed"). The public hostname is not a default entry,
 # so ensure it is whitelisted. SABnzbd rewrites sabnzbd.ini on shutdown, so the
 # edit is done while the container is stopped (throwaway run of the same image).
+- name: "[SABnzbd] Wait for the container config file to appear"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv: ["docker", "exec", "sabnzbd", "test", "-f", "/config/sabnzbd.ini"]
+  register: hms_sabnzbd_ini_wait
+  changed_when: false
+  failed_when: false
+  retries: 60
+  delay: 5
+  until: hms_sabnzbd_ini_wait.rc == 0
+
 - name: "[SABnzbd] Read the persisted host whitelist"
   tags: [sabnzbd]
   ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - --entrypoint
-      - sh
-      - -v
-      - "sabnzbd_config:/config"
-      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
-      - -c
-      - "grep '^host_whitelist' /config/sabnzbd.ini"
+    argv: ["docker", "exec", "sabnzbd", "grep", "^host_whitelist", "/config/sabnzbd.ini"]
   register: hms_sabnzbd_whitelist
   changed_when: false
   failed_when: false
-  retries: 12
-  delay: 5
-  until: "hms_sabnzbd_whitelist.stdout is search('host_whitelist')"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
   tags: [sabnzbd]

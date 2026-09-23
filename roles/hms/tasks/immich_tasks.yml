@@ -25,9 +25,10 @@
     tasks_from: gpu_detect
   vars:
     gpu_detect_prefix: "hms_immich"
-    gpu_detect_backend: "{{ hms_immich_hwaccel_backend | default(hwaccel_backend | default('auto')) }}"
+    gpu_detect_tag: "immich"
+    gpu_detect_backend: "{{ (hms_immich_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ hms_immich_hwaccel_device | default('') }}"
-  when: hwaccel_enabled
+  when: hwaccel_enabled and hms_immich_ml_enabled | bool
 
 - name: "[Immich] Resolve machine-learning GPU image tag suffix"
   tags: [immich]

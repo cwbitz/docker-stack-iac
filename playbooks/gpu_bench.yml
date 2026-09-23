@@ -1,0 +1,128 @@
+---
+# ==============================================================================
+# GPU benchmark of the hardware-accelerated containers (playbooks/gpu_bench.yml)
+# ==============================================================================
+# Opt-in validation run (NOT part of the deploy): exercises each hardware-
+# accelerated container's representative GPU workload and prints the result.
+# The numbers are per-image (NVENC transcode vs matmul vs whisper) and are not
+# directly comparable. Runs serially: a single GPU is time-shared, so parallel
+# runs would contend and give meaningless numbers.
+# ==============================================================================
+
+- name: Benchmark the GPU paths of the hardware-accelerated containers
+  hosts: docker_hosts
+  become: true
+  gather_facts: false
+  vars:
+    # FP16 matmul size for the compute benchmarks. Empty/unset = auto-scale from
+    # the host's available memory (>=8GB -> 4096, >=2GB -> 2048, else 1024), so it
+    # adapts after a RAM upgrade without edits. Override with
+    # -e gpu_bench_matmul_n=4096.
+    gpu_bench_matmul_n: ""
+  tasks:
+    - name: "[GPUBench] Read the host available memory"
+      tags: [gpu_bench]
+      ansible.builtin.shell: "awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo"
+      register: gpu_bench_mem_mb
+      changed_when: false
+
+    - name: "[GPUBench] Choose the matmul size"
+      tags: [gpu_bench]
+      ansible.builtin.set_fact:
+        gpu_bench_matmul_n: >-
+          {{ (gpu_bench_matmul_n | default('') | int) if (gpu_bench_matmul_n | default('') | length > 0)
+             else (4096 if (gpu_bench_mem_mb.stdout | int) >= 8192
+                   else (2048 if (gpu_bench_mem_mb.stdout | int) >= 2048 else 1024)) }}
+
+    - name: "[GPUBench] jellyfin: NVENC HEVC 1080p60 encode (1200 frames)"
+      tags: [gpu_bench]
+      ansible.builtin.shell: |
+        set -o pipefail
+        docker inspect jellyfin >/dev/null 2>&1 || { echo "jellyfin: not deployed"; exit 0; }
+        docker exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -benchmark \
+          -f lavfi -i testsrc2=s=1920x1080:r=60 -t 20 -c:v hevc_nvenc -preset p4 -f null - 2>&1 \
+          | grep -m1 'bench:'
+      args:
+        executable: /bin/bash
+      register: gpu_bench_jellyfin
+      changed_when: false
+      failed_when: false
+
+    - name: "[GPUBench] subgen: torch FP16 matmul 4096"
+      tags: [gpu_bench]
+      ansible.builtin.shell: |
+        set -o pipefail
+        docker inspect subgen >/dev/null 2>&1 || { echo "subgen: not deployed"; exit 0; }
+        docker exec -i subgen python3 - <<'PY'
+        import torch, time
+        N = {{ gpu_bench_matmul_n }}
+        a = torch.randn(N, N, device='cuda', dtype=torch.float16)
+        b = torch.randn(N, N, device='cuda', dtype=torch.float16)
+        [torch.matmul(a, b) for _ in range(5)]
+        torch.cuda.synchronize()
+        t = time.time(); n = 100
+        [torch.matmul(a, b) for _ in range(n)]
+        torch.cuda.synchronize()
+        dt = time.time() - t
+        print('subgen torch fp16 matmul%d: %.2f TFLOPS (%.1f it/s)' % (N, 2 * N**3 * n / dt / 1e12, n / dt))
+        PY
+      args:
+        executable: /bin/bash
+      register: gpu_bench_subgen
+      changed_when: false
+      failed_when: false
+
+    - name: "[GPUBench] immich_ml: ONNX Runtime CUDA FP16 matmul"
+      tags: [gpu_bench]
+      ansible.builtin.shell: |
+        set -o pipefail
+        docker inspect immich_ml >/dev/null 2>&1 || { echo "immich_ml: not deployed"; exit 0; }
+        docker exec -i immich_ml /opt/venv/bin/python3 - <<'PY'
+        import time, numpy as np, onnx
+        from onnx import helper, TensorProto
+        import onnxruntime as ort
+        N = {{ gpu_bench_matmul_n }}
+        def vi(n): return helper.make_tensor_value_info(n, TensorProto.FLOAT16, [N, N])
+        node = helper.make_node('MatMul', ['A', 'B'], ['C'])
+        model = helper.make_model(helper.make_graph([node], 'mm', [vi('A'), vi('B')], [vi('C')]), opset_imports=[helper.make_opsetid('', 17)])
+        onnx.save(model, '/tmp/gpu_bench_mm.onnx')
+        sess = ort.InferenceSession('/tmp/gpu_bench_mm.onnx', providers=['CUDAExecutionProvider'])
+        a = np.random.rand(N, N).astype(np.float16); b = np.random.rand(N, N).astype(np.float16)
+        [sess.run(None, {'A': a, 'B': b}) for _ in range(3)]
+        t = time.time(); n = 50
+        [sess.run(None, {'A': a, 'B': b}) for _ in range(n)]
+        dt = time.time() - t
+        print('immich_ml ORT-CUDA fp16 matmul%d: %.2f TFLOPS (%.1f it/s)' % (N, 2 * N**3 * n / dt / 1e12, n / dt))
+        PY
+      args:
+        executable: /bin/bash
+      register: gpu_bench_immich
+      changed_when: false
+      failed_when: false
+
+    - name: "[GPUBench] storyteller: whisper.cpp CUDA (ggml-tiny.en)"
+      tags: [gpu_bench]
+      ansible.builtin.shell: |
+        set -o pipefail
+        docker inspect storyteller >/dev/null 2>&1 || { echo "storyteller: not deployed"; exit 0; }
+        docker exec -i storyteller sh -s <<'SH'
+        W=$(find /home/storyteller/.local/share/ghost-story/whisper-cpp -name whisper-bench -type f 2>/dev/null | head -1)
+        M=$(find /home/storyteller/.local/share/ghost-story/models -name 'ggml-*.bin' 2>/dev/null | head -1)
+        if [ -z "$W" ] || [ -z "$M" ]; then echo "storyteller: whisper-bench/model missing"; exit 0; fi
+        "$W" -m "$M" 2>&1 | grep -E 'encode time|decode time|total time'
+        SH
+      args:
+        executable: /bin/bash
+      register: gpu_bench_storyteller
+      changed_when: false
+      failed_when: false
+
+    - name: "[GPUBench] Results"
+      tags: [gpu_bench]
+      ansible.builtin.debug:
+        msg: |
+          ===== GPU benchmark ({{ inventory_hostname }}) =====
+          [jellyfin]    {{ gpu_bench_jellyfin.stdout | default('') | trim }}
+          [subgen]      {{ gpu_bench_subgen.stdout | default('') | trim }}
+          [immich_ml]   {{ gpu_bench_immich.stdout | default('') | trim }}
+          [storyteller] {{ gpu_bench_storyteller.stdout | default('') | trim }}

@@ -24,7 +24,7 @@ services:
       ingress_net:
         ipv4_address: "{{ hms_qbittorrent_ingress_ip }}"
 {% if hms_qbittorrent_use_macvlan | default(false) %}
-      macvlan_net: {}
+      macvlan_net: {{ {} if (hms_qbittorrent_macvlan_ip | default('') | length == 0) else {'ipv4_address': hms_qbittorrent_macvlan_ip} | to_json }}
 {% endif %}
 
 volumes:

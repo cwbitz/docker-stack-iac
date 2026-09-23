@@ -173,7 +173,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | `ans-bootstrap` | 在各主机创建 `ansible` 服务账号（`playbooks/bootstrap.yml`） |
 | `ans-site` | 完整基线部署（阶段 2–9） |
 | `ans-tags` | 聚焦部署：`make ans-tags TAGS=traefik,postgres` |
-| `ans-docker` … `ans-backup` | 按阶段部署（`--tags <phase>`） |
+| `ans-docker` … `ans-backup` | 按阶段部署（`--tags <phase>`；`ans-observability` 部署 observability 栈） |
 | `ans-creds` | 重新打印 Phase 9 自动生成的引导凭据 |
 | `ans-flush` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
 | `ans-vars` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |

@@ -24,35 +24,60 @@
   ansible.builtin.include_tasks: authentik_tasks.yml
   tags: [authentik]
 
-# 5. Observability Stack (optional)
-- name: "[Infra] Deploy LGTM Stack"
-  ansible.builtin.include_tasks: lgtm_tasks.yml
-  tags: [lgtm]
-  when: infra_lgtm_enabled
-
-# 6. Dashboards & Management Panels (optional)
+# 5. Dashboards & Management Panels (optional)
 - name: "[Infra] Deploy Glance Dashboard"
   ansible.builtin.include_tasks: glance_tasks.yml
   tags: [glance]
   when: infra_glance_enabled
+
+- name: "[Infra] Remove Glance Dashboard (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "glance"
+  tags: [glance]
+  when: not infra_glance_enabled
 
 - name: "[Infra] Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml
   tags: [dockhand]
   when: infra_dockhand_enabled
 
+- name: "[Infra] Remove Dockhand Management Panel (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "dockhand"
+  tags: [dockhand]
+  when: not infra_dockhand_enabled
+
 - name: "[Infra] Deploy Arcane Management Panel"
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
   when: infra_arcane_enabled
 
-- name: "[Infra] Deploy SearXNG Metasearch"
-  ansible.builtin.include_tasks: searxng_tasks.yml
-  tags: [searxng]
-  when: infra_searxng_enabled
+- name: "[Infra] Remove Arcane Management Panel (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "arcane"
+  tags: [arcane]
+  when: not infra_arcane_enabled
 
-# 7. Mesh VPN Agent (host joins the NetBird mesh) (optional)
+# 6. Mesh VPN Agent (host joins the NetBird mesh) (optional)
 - name: "[Infra] Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
   when: infra_netbird_enabled
+
+- name: "[Infra] Remove NetBird Agent (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "netbird"
+  tags: [netbird]
+  when: not infra_netbird_enabled

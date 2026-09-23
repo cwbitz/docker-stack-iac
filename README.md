@@ -179,7 +179,7 @@ The preflight play validates the running ansible-core engine against the support
 | `ans-bootstrap` | Create the `ansible` service account on each host (`playbooks/bootstrap.yml`) |
 | `ans-site` | Full baseline deploy (phases 2–9) |
 | `ans-tags` | Focused deploy: `make ans-tags TAGS=traefik,postgres` |
-| `ans-docker` … `ans-backup` | Per-phase deploys (`--tags <phase>`) |
+| `ans-docker` … `ans-backup` | Per-phase deploys (`--tags <phase>`; `ans-observability` deploys the observability stack) |
 | `ans-creds` | Re-print Phase 9 auto-generated bootstrap credentials |
 | `ans-flush` | Bypass the 24h fact cache (optional `TAGS=...`) |
 | `ans-vars` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |

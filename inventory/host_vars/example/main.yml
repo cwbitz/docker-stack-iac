@@ -60,15 +60,20 @@ hwaccel_enabled: false
 # hwaccel_backend: auto
 
 # --- Container engine source & mirrors ----------------------------------------
+# All mirrors/proxies default to EMPTY (pull/download directly); set them here
+# (or in host_vars/<hostname>/main.yml) to route through a mirror on a given host.
 # [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"), tried
-# in order; the group default is "https://docker.1ms.run". Empty uses Docker's
-# built-in defaults.
+# in order. Empty uses Docker's built-in defaults (direct).
 # docker_registry_mirrors:
 #   - "https://docker.1ms.run"
-# [OPTIONAL] GitHub / GHCR proxy (the group default is "https://gh-proxy.com/"):
-# prepended to GitHub release/raw download URLs, and the GHCR image prefix
-# (docker_registry_ghcr_mirror) is derived from it. Empty downloads directly.
+# [OPTIONAL] GitHub / GHCR proxy: prepended to GitHub release/raw download URLs,
+# and the GHCR image prefix (docker_registry_ghcr_mirror) is derived from it.
+# Empty downloads directly.
 # github_proxy: "https://gh-proxy.com/"
+# [OPTIONAL] GitLab Container Registry mirror host: replaces registry.gitlab.com
+# in image references (the storyteller image). Empty (or "registry.gitlab.com")
+# pulls directly; e.g. "glcr.nju.edu.cn" (NJU GLCR) accelerates it.
+# docker_registry_gitlab_mirror: "glcr.nju.edu.cn"
 # [OPTIONAL] Debian APT mirror host for the throwaway hash-derivation container
 # (Vaultwarden/ntfy). Set when deb.debian.org is slow/unreachable from the host.
 # productivity_bootstrap_apt_mirror: "mirrors.tuna.tsinghua.edu.cn"
@@ -85,14 +90,15 @@ acme_email: "{{ admin_email }}"
 # `oidc_enabled: true` to ALSO allow Authentik OIDC login alongside the app's
 # built-in login. Apps with no built-in login always use Authentik forward-auth;
 # apps without OIDC support always use their built-in login.
-#   infra_lgtm_grafana_oidc_enabled: true
+#   observability_grafana_oidc_enabled: true
 #   infra_arcane_oidc_enabled: true     # create the Authentik OAuth2 provider with vault_arcane_oidc_client_*
 #   infra_dockhand_oidc_enabled: true   # OIDC is configured in the Dockhand UI (no env var)
 
 # --- Container configuration (per-host override) ------------------------------
 # Containers are ON by default in inventory/group_vars/docker_hosts/containers.yml,
-# keyed by role (infra/db/productivity/hms/dev/backup) then container, where each
-# entry is a dict: enabled, oidc_enabled (bool), hwaccel_backend/device, ...
+# keyed by role (infra/observability/db/productivity/hms/dev/backup) then
+# container, where each entry is a dict: enabled, oidc_enabled (bool),
+# hwaccel_backend/device, ...
 # Partial overrides are fine (missing roles/containers/attributes keep defaults).
 # Containers marked required (socket_proxy, crowdsec, traefik, authentik,
 # postgres, valkey) have no switch.

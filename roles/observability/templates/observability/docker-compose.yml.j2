@@ -1,6 +1,7 @@
 services:
+{% if observability_grafana_enabled %}
   grafana:
-    image: grafana/grafana:{{ infra_lgtm_grafana_version }}
+    image: grafana/grafana:{{ observability_grafana_version }}
     container_name: grafana
     restart: unless-stopped
     security_opt:
@@ -18,9 +19,11 @@ services:
       - "traefik.http.routers.grafana.entrypoints=websecure"
       - "traefik.http.routers.grafana.middlewares=chain-private@file"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+{% endif %}
 
+{% if observability_prometheus_enabled %}
   prometheus:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/prometheus/prometheus:{{ infra_lgtm_prometheus_version }}
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/prometheus/prometheus:{{ observability_prometheus_version }}
     container_name: prometheus
     restart: unless-stopped
     security_opt:
@@ -28,11 +31,12 @@ services:
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time={{ infra_lgtm_retention_prometheus }}"
+      - "--storage.tsdb.retention.time={{ observability_retention_prometheus }}"
       - "--web.enable-lifecycle"
     volumes:
       - prometheus-data:/prometheus
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/targets.d:/etc/prometheus/targets.d:ro
     networks:
       - ingress_net
       - backend_net
@@ -42,9 +46,11 @@ services:
       - "traefik.http.routers.prometheus.entrypoints=websecure"
       - "traefik.http.routers.prometheus.middlewares=chain-sso@file"
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
+{% endif %}
 
+{% if observability_loki_enabled %}
   loki:
-    image: grafana/loki:{{ infra_lgtm_loki_version }}
+    image: grafana/loki:{{ observability_loki_version }}
     container_name: loki
     restart: unless-stopped
     security_opt:
@@ -56,9 +62,11 @@ services:
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
     networks:
       - backend_net
+{% endif %}
 
+{% if observability_tempo_enabled %}
   tempo:
-    image: grafana/tempo:{{ infra_lgtm_tempo_version }}
+    image: grafana/tempo:{{ observability_tempo_version }}
     container_name: tempo
     restart: unless-stopped
     security_opt:
@@ -73,9 +81,11 @@ services:
     networks:
       - ingress_net
       - backend_net
+{% endif %}
 
+{% if observability_pyroscope_enabled %}
   pyroscope:
-    image: grafana/pyroscope:{{ infra_lgtm_pyroscope_version }}
+    image: grafana/pyroscope:{{ observability_pyroscope_version }}
     container_name: pyroscope
     restart: unless-stopped
     security_opt:
@@ -95,9 +105,11 @@ services:
       - "traefik.http.routers.pyroscope.entrypoints=websecure"
       - "traefik.http.routers.pyroscope.middlewares=chain-sso@file"
       - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
+{% endif %}
 
+{% if observability_alloy_enabled %}
   alloy:
-    image: grafana/alloy:{{ infra_lgtm_alloy_version }}
+    image: grafana/alloy:{{ observability_alloy_version }}
     container_name: alloy
     restart: unless-stopped
     security_opt:
@@ -117,6 +129,52 @@ services:
       - /var/log:/var/log:ro
     networks:
       - backend_net
+{% endif %}
+
+{% if observability_nvidia_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'nvidia' %}
+  # NVIDIA GPU metrics for Prometheus. Included only when enabled AND an NVIDIA
+  # backend is detected; uses the NVIDIA container runtime (driver capabilities
+  # utility) and listens on :9835 (scraped by the nvidia-gpu-exporter job).
+  nvidia_gpu_exporter:
+    image: utkuozdemir/nvidia_gpu_exporter:{{ observability_nvidia_gpu_exporter_version }}
+    container_name: nvidia_gpu_exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--collect.interval=15s"
+      - "--collect.compute-apps"
+    environment:
+      - NVIDIA_DRIVER_CAPABILITIES=utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    networks:
+      - backend_net
+{% endif %}
+
+{% if observability_amd_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'amd' %}
+  # AMD GPU metrics for Prometheus (rocm/device-metrics-exporter). Included only
+  # when enabled AND an AMD backend is detected; needs the amdgpu driver's
+  # /dev/kfd + /dev/dri and /sys, listens on :5000 (scraped by amd-gpu-exporter).
+  amd_gpu_exporter:
+    image: rocm/device-metrics-exporter:{{ observability_amd_gpu_exporter_version }}
+    container_name: amd_gpu_exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    volumes:
+      - /sys:/sys:ro
+    networks:
+      - backend_net
+{% endif %}
 
 volumes:
   grafana-data:

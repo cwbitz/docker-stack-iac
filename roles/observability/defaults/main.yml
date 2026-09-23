@@ -1,0 +1,75 @@
+# roles/observability/defaults/main.yml
+---
+# Observability stacks. Every service is optional and independently enabled via
+# the `containers` map (containers.observability.<service>.enabled); there is no
+# dependency graph. Consumers degrade gracefully: Grafana provisions a datasource
+# only for an enabled backend, Prometheus only scrapes enabled targets, and Alloy
+# only emits to enabled Loki/Tempo. The role runs while ANY service is enabled and
+# is torn down (compose project removed, volumes kept) when none is. It consumes
+# mandatory infra containers (socket_proxy + traefik + crowdsec) but nothing
+# depends on it back.
+observability_grafana_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool }}"
+observability_prometheus_enabled: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('enabled', true) | bool }}"
+observability_loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
+observability_tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
+observability_pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
+observability_alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
+
+# NVIDIA GPU metrics exporter (utkuozdemir/nvidia_gpu_exporter), scraped by
+# Prometheus at nvidia_gpu_exporter:9835. Deployed only when enabled AND the
+# global hwaccel_enabled is on AND gpu_detect resolves an NVIDIA backend, so a
+# host without a usable NVIDIA GPU omits the service. Per-component
+# hwaccel_backend/device overrides are supported. Derived from
+# containers.observability.nvidia_gpu_exporter.
+observability_nvidia_gpu_exporter_enabled: >-
+  {{ (containers | default({})).get('observability', {})
+     .get('nvidia_gpu_exporter', {}).get('enabled', true) | bool }}
+# renovate: datasource=docker depName=utkuozdemir/nvidia_gpu_exporter
+observability_nvidia_gpu_exporter_version: "1.15.1"
+
+# AMD GPU metrics exporter (rocm/device-metrics-exporter), scraped by Prometheus
+# at amd_gpu_exporter:5000. Same gating as the NVIDIA exporter: only when enabled
+# AND hwaccel_enabled AND gpu_detect resolves an AMD backend. Derived from
+# containers.observability.amd_gpu_exporter.
+observability_amd_gpu_exporter_enabled: >-
+  {{ (containers | default({})).get('observability', {})
+     .get('amd_gpu_exporter', {}).get('enabled', true) | bool }}
+# renovate: datasource=docker depName=rocm/device-metrics-exporter
+observability_amd_gpu_exporter_version: "v1.5.1"
+
+# Whole-stack gate: the role runs while any service is enabled, and the stack is
+# torn down when none is.
+observability_enabled: >-
+  {{ (observability_grafana_enabled | bool) or (observability_prometheus_enabled | bool)
+     or (observability_loki_enabled | bool) or (observability_tempo_enabled | bool)
+     or (observability_pyroscope_enabled | bool) or (observability_alloy_enabled | bool)
+     or (observability_nvidia_gpu_exporter_enabled | bool) or (observability_amd_gpu_exporter_enabled | bool) }}
+
+# Extra node-exporter targets scraped via Prometheus file_sd (other nodes, e.g.
+# Proxmox hosts), so adding a node needs no template edit. List of
+# {target: "<ip>:9100", instance: "<name>"}. The local host's own exporter is
+# auto-detected on :9100 and added only when it answers.
+observability_prometheus_extra_node_exporters: []
+
+# Observability stack. Host OS metrics come from a node-exporter installed by the
+# host supply layer (systemd service, not a container), scraped by Prometheus at
+# DOCKER_HOST_IP:9100.
+# renovate: datasource=docker depName=grafana/grafana
+observability_grafana_version: "13.1.3"
+# renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
+observability_prometheus_version: "v3.13.2"
+# renovate: datasource=docker depName=grafana/loki
+observability_loki_version: "3.7.6"
+# renovate: datasource=docker depName=grafana/tempo
+observability_tempo_version: "3.0.3"
+# renovate: datasource=docker depName=grafana/pyroscope
+observability_pyroscope_version: "2.2.1"
+# renovate: datasource=docker depName=grafana/alloy
+observability_alloy_version: "v1.18.1"
+
+# Observability retention windows (sane defaults, adjustable per inventory).
+# Note: Tempo 3.x removed the compactor block; its retention uses the built-in
+# default (block_retention 336h).
+observability_retention_prometheus: "30d"
+observability_retention_loki: "720h"
+observability_retention_pyroscope: "720h"

@@ -16,7 +16,8 @@
     tasks_from: gpu_detect
   vars:
     gpu_detect_prefix: "hms_storyteller"
-    gpu_detect_backend: "{{ hms_storyteller_hwaccel_backend | default(hwaccel_backend | default('auto')) }}"
+    gpu_detect_tag: "storyteller"
+    gpu_detect_backend: "{{ (hms_storyteller_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ hms_storyteller_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
@@ -69,7 +70,7 @@
 - name: "[Storyteller] Resolve image tag"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_image: "registry.gitlab.com/storyteller-platform/storyteller:{{ hms_storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
+    hms_storyteller_image: "{{ hms_storyteller_registry }}/storyteller-platform/storyteller:{{ hms_storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
 
 - name: "[Storyteller] Provision per-host secrets in the encrypted vault"
   tags: [storyteller]

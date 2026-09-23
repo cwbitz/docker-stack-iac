@@ -29,8 +29,8 @@ export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
         agent-setup ssh-agent-load check-ssh-agent \
         ans-deps ans-deps-tools ans-lint ans-check \
         ans-site host-bootstrap ans-bootstrap ans-tags ans-docker ans-db ans-infra \
-        ans-productivity ans-dev ans-hms ans-backup \
-        ans-creds ans-flush ans-vars ans-tags-list ans-ping \
+        ans-observability ans-productivity ans-dev ans-hms ans-backup \
+        ans-creds ans-flush ans-vars ans-tags-list ans-ping gpu-bench \
         clean
 
 help: ## Show available targets
@@ -215,7 +215,8 @@ ans-lint: ans-vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/site.yml
 	ansible-playbook --syntax-check playbooks/bootstrap.yml
 	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml
+	ansible-playbook --syntax-check playbooks/gpu_bench.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml
 
 ans-check: ans-vault-init check-deps ssh-agent-load ## Dry-run (--check --diff), optional TAGS=... (e.g. TAGS=docker)
 	@$(KEYCHAIN_AGENT); \
@@ -249,6 +250,9 @@ ans-db: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 3 (shared Postg
 ans-infra: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 4 (infra stacks)
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/site.yml --tags infra
+ans-observability: ans-vault-init check-deps ssh-agent-load ## Deploy the observability stack
+	@$(KEYCHAIN_AGENT); \
+	ansible-playbook playbooks/site.yml --tags observability
 ans-productivity: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 5 (productivity stacks)
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/site.yml --tags productivity
@@ -266,6 +270,10 @@ ans-backup: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 8 (host-lev
 
 ans-creds: ans-vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
 	ansible-playbook playbooks/site.yml --tags creds
+
+gpu-bench: ans-vault-init check-deps ssh-agent-load ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
+	@$(KEYCHAIN_AGENT); \
+	ansible-playbook playbooks/gpu_bench.yml
 
 ans-flush: ans-vault-init ## Bypass the 24h fact cache, optional TAGS=... (use after topology changes)
 	ansible-playbook playbooks/site.yml --flush-cache $(if $(TAGS),--tags $(TAGS))

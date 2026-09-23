@@ -29,17 +29,17 @@
         length: 32
       # App-level OIDC client credentials (one pair per OIDC-capable app). Kept
       # here so they exist before the OIDC providers are provisioned below and
-      # before every app that consumes them (infra/productivity/dev).
+      # before every app that consumes them (infra/observability/productivity/dev).
       - var: "vault_arcane_oidc_client_id"
         type: "base64"
         length: 16
       - var: "vault_arcane_oidc_client_secret"
         type: "base64"
         length: 32
-      - var: "vault_lgtm_grafana_oauth_client_id"
+      - var: "vault_observability_grafana_oauth_client_id"
         type: "base64"
         length: 12
-      - var: "vault_lgtm_grafana_oauth_client_secret"
+      - var: "vault_observability_grafana_oauth_client_secret"
         type: "base64"
         length: 32
       - var: "vault_nextcloud_oidc_client_id"

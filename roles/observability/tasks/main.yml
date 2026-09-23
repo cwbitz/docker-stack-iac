@@ -1,0 +1,19 @@
+---
+# ==============================================================================
+# Role: observability - Observability stacks
+# ==============================================================================
+
+# 1. Observability stack (optional)
+- name: "[Observability] Deploy the observability stack"
+  ansible.builtin.include_tasks: observability_tasks.yml
+  tags: [observability]
+  when: observability_enabled
+
+- name: "[Observability] Remove the observability stack (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "observability"
+  tags: [observability]
+  when: not observability_enabled

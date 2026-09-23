@@ -79,3 +79,7 @@
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: present
+    # Remove orphan containers (a service dropped from the compose file, e.g. a
+    # disabled nested toggle like nextcloud whiteboard) so toggling a component
+    # off actually tears its container down.
+    remove_orphans: true

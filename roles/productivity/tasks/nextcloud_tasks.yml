@@ -77,6 +77,7 @@
   register: productivity_nextcloud_cfg_background_jobs
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_cron_enabled
 
 - name: "[Nextcloud] Switch background jobs to the cron sidecar"
   tags: [nextcloud]
@@ -90,7 +91,7 @@
       - "backgroundjobs_mode"
       - "--value=cron"
   register: productivity_nextcloud_occ_background_jobs
-  when: (productivity_nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
+  when: productivity_nextcloud_cron_enabled and (productivity_nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
     (productivity_nextcloud_occ_background_jobs is defined)
     and (productivity_nextcloud_occ_background_jobs.rc is defined)
@@ -185,6 +186,7 @@
   register: productivity_nextcloud_notify_push_app_present
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_push_enabled
 
 - name: "[Nextcloud] Remove an outdated notify_push app directory"
   tags: [nextcloud]
@@ -192,7 +194,7 @@
     container: nextcloud_app
     user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv: ["rm", "-rf", "/var/www/html/apps/notify_push"]
-  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the notify_push app release"
   tags: [nextcloud]
@@ -206,7 +208,7 @@
     owner: "{{ sys_user }}"
     group: "{{ sys_user }}"
     mode: "0644"
-  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Copy the notify_push app archive into the container"
   tags: [nextcloud]
@@ -215,7 +217,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz
       nextcloud_app:/tmp/notify_push-app.tar.gz
-  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "[Nextcloud] Extract the notify_push app into the apps directory"
@@ -230,14 +232,14 @@
       - "-C"
       - "/var/www/html/apps"
       - "--no-same-owner"
-  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the notify_push app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
     argv: ["rm", "-f", "/tmp/notify_push-app.tar.gz"]
-  when: productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the notify_push app"
   tags: [nextcloud]
@@ -251,6 +253,7 @@
       - "notify_push"
   register: productivity_nextcloud_occ_app_enable_push
   changed_when: "'already' not in productivity_nextcloud_occ_app_enable_push.stdout"
+  when: productivity_nextcloud_push_enabled
 
 # Setup writes the shared JWT secret into the Nextcloud DB; the push server
 # reads it back via DATABASE_URL, so no per-host secret is needed here.
@@ -263,6 +266,7 @@
   register: productivity_nextcloud_cfg_notify_push_endpoint
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_push_enabled
 
 - name: "[Nextcloud] Configure notify_push endpoint"
   tags: [nextcloud]
@@ -275,7 +279,9 @@
       - "notify_push:setup"
       - "https://nextcloud.{{ domain_name }}/push"
   register: productivity_nextcloud_occ_notify_push_setup
-  when: (productivity_nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
+  when: >-
+    productivity_nextcloud_push_enabled
+    and (productivity_nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
   until: >-
     (productivity_nextcloud_occ_notify_push_setup is defined)
     and (productivity_nextcloud_occ_notify_push_setup.rc is defined)
@@ -297,6 +303,7 @@
   register: productivity_nextcloud_whiteboard_app_present
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Remove an outdated whiteboard app directory"
   tags: [nextcloud]
@@ -304,7 +311,7 @@
     container: nextcloud_app
     user: "{{ sys_puid }}:{{ sys_pgid }}"
     argv: ["rm", "-rf", "/var/www/html/apps/whiteboard"]
-  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the whiteboard app release"
   tags: [nextcloud]
@@ -318,7 +325,7 @@
     owner: "{{ sys_user }}"
     group: "{{ sys_user }}"
     mode: "0644"
-  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Copy the whiteboard app archive into the container"
   tags: [nextcloud]
@@ -327,7 +334,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz
       nextcloud_app:/tmp/whiteboard-app.tar.gz
-  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "[Nextcloud] Extract the whiteboard app into the apps directory"
@@ -342,14 +349,14 @@
       - "-C"
       - "/var/www/html/apps"
       - "--no-same-owner"
-  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the whiteboard app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
     argv: ["rm", "-f", "/tmp/whiteboard-app.tar.gz"]
-  when: productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the whiteboard app"
   tags: [nextcloud]
@@ -363,6 +370,7 @@
       - "whiteboard"
   register: productivity_nextcloud_occ_app_enable_whiteboard
   changed_when: "'already' not in productivity_nextcloud_occ_app_enable_whiteboard.stdout"
+  when: productivity_nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Read the whiteboard collaboration backend URL"
   tags: [nextcloud]
@@ -373,6 +381,7 @@
   register: productivity_nextcloud_cfg_whiteboard_backend
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]
@@ -387,7 +396,9 @@
       - "collabBackendUrl"
       - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
   register: productivity_nextcloud_occ_whiteboard_backend
-  when: (productivity_nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
+  when: >-
+    productivity_nextcloud_whiteboard_enabled
+    and (productivity_nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
   until: >-
     (productivity_nextcloud_occ_whiteboard_backend is defined)
     and (productivity_nextcloud_occ_whiteboard_backend.rc is defined)
@@ -407,6 +418,7 @@
   register: productivity_nextcloud_cfg_whiteboard_jwt
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Set whiteboard JWT secret"
   tags: [nextcloud]
@@ -430,7 +442,7 @@
     and productivity_nextcloud_occ_whiteboard_jwt.rc == 0
   retries: 30
   delay: 10
-  when: (productivity_nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
+  when: productivity_nextcloud_whiteboard_enabled and (productivity_nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
 # Heavy daily background jobs (maintenance) run inside this window instead of
 # during peak usage. 1 = 01:00 UTC.
@@ -500,6 +512,7 @@
   register: productivity_nextcloud_cfg_preview_url
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_imaginary_enabled
 
 - name: "[Nextcloud] Point preview generation at Imaginary"
   tags: [nextcloud]
@@ -513,7 +526,7 @@
       - "preview_imaginary_url"
       - "--value=http://nextcloud-imaginary:9000"
   register: productivity_nextcloud_occ_preview_url
-  when: (productivity_nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
+  when: productivity_nextcloud_imaginary_enabled and (productivity_nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
   until: >-
     (productivity_nextcloud_occ_preview_url is defined)
     and (productivity_nextcloud_occ_preview_url.rc is defined)
@@ -530,6 +543,7 @@
   register: productivity_nextcloud_cfg_preview_providers
   changed_when: false
   failed_when: false
+  when: productivity_nextcloud_imaginary_enabled
 
 - name: "[Nextcloud] Enable Imaginary preview provider"
   tags: [nextcloud]
@@ -545,7 +559,8 @@
       - "--value=OC\\Preview\\Imaginary"
   register: productivity_nextcloud_occ_preview_provider
   when: >-
-    ((productivity_nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
+    productivity_nextcloud_imaginary_enabled | bool
+    and ((productivity_nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
      | map('trim') | reject('eq', '') | list | first | default(''))
     != 'OC\Preview\Imaginary'
   until: >-
@@ -603,6 +618,17 @@
     env:
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
   register: productivity_nextcloud_occ_oidc
-  changed_when: productivity_nextcloud_occ_oidc.rc == 0
+  changed_when: false
   no_log: true
   when: productivity_nextcloud_oidc_enabled | bool
+
+- name: "[Nextcloud] Remove the Authentik OIDC provider when OIDC is disabled"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    argv: ["php", "occ", "user_oidc:provider:delete", "authentik", "--force", "--no-interaction"]
+  register: productivity_nextcloud_occ_oidc_delete
+  changed_when: productivity_nextcloud_occ_oidc_delete.rc == 0
+  failed_when: false
+  when: not (productivity_nextcloud_oidc_enabled | bool)
