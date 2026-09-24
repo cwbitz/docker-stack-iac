@@ -18,7 +18,9 @@
   vars:
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
-      - "etc"
+      # GitLab's reconfigure owns /etc/gitlab's ownership and mode (ends up
+      # root:root 0775); only ensure it exists so a deploy never fights it.
+      - path: "etc"
     infra_stack_files:
       - src: "gitlab/gitlab.rb.j2"
         dest: "etc/gitlab.rb"

@@ -15,7 +15,12 @@
 #                              Defaults to infra_stack_name; override when the
 #                              component tag differs (e.g. the 4K companions use
 #                              dir "sonarr-4k" but component tag "sonarr_4k").
-#   infra_stack_subdirs        (optional) Extra subdirectories to create under the stack dir.
+#   infra_stack_subdirs        (optional) Extra subdirectories to create under the stack
+#                              dir. A bare relative-path string gets owner/group sys_user
+#                              and mode 0755; a mapping { path, owner, group, mode } sets
+#                              only the attributes it names, so a directory the container
+#                              manages itself (a bind-mounted config dir the app chowns)
+#                              is left untouched.
 #   infra_stack_files          (optional) List of { src, dest, mode } auxiliary templates
 #                              rendered before the compose file. src is relative to
 #                              the caller's templates/ dir; dest is relative to the stack dir.
@@ -47,11 +52,11 @@
 - name: "[ComposeStack] Create stack subdirectories"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.file:
-    path: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item }}"
+    path: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.path | default(item) }}"
     state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
-    mode: "0755"
+    owner: "{{ (item.owner if item is mapping else sys_user) | default(omit) }}"
+    group: "{{ (item.group if item is mapping else sys_user) | default(omit) }}"
+    mode: "{{ (item.mode if item is mapping else '0755') | default(omit) }}"
   loop: "{{ infra_stack_subdirs | default([]) }}"
 
 - name: "[ComposeStack] Render auxiliary stack configuration files"
