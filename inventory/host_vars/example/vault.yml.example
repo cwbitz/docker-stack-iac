@@ -64,21 +64,26 @@ vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 # it is password-first (the password is auto-generated into vault_generated.yml
 # when vault_ansible_password is empty) with an optional key. Bootstrap tries
 # admin first, then root. Leave a *_user empty to skip that identity.
+# Each identity's private key path is specified explicitly next to its public key
+# path; it is never derived from the public key path.
 
 # Steady-state automation account.
 vault_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
 vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated into vault_generated.yml
-vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"  # [OPTIONAL] control-node path to the ansible public key
+vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
+vault_ansible_ssh_private_key_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
 
 # Preferred bootstrap identity (least privilege).
 vault_admin_user: "CHANGE_ME_ADMIN_USER"
 vault_admin_password: "CHANGE_ME_ADMIN_PASSWORD"
 vault_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
+vault_admin_ssh_private_key_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
 
 # Fallback bootstrap identity.
 vault_root_user: "root"
 vault_root_password: "CHANGE_ME_ROOT_PASSWORD"
 vault_root_ssh_pubkey_file: "CHANGE_ME_ROOT_SSH_PUBKEY_FILE"
+vault_root_ssh_private_key_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
 
 # ------------------------------------------------------------------------------
 # 2. Infrastructure Identity & Global Domain Configuration

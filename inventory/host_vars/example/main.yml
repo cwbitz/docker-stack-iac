@@ -8,8 +8,8 @@
 #
 # THE single per-host variable file the user maintains. Real secrets stay in the
 # encrypted vault.yml next to this file, and role-generated secrets are written
-# to the encrypted vault_generated.yml next to it; SSH connection internals live
-# in group_vars/docker_hosts/ssh.yml (not user-maintained).
+# to the encrypted vault_generated.yml next to it; shared SSH connection options
+# live in group_vars/docker_hosts/main.yml (not user-maintained).
 
 # --- System & identity --------------------------------------------------------
 # The `ansible` service account (uid/gid) that runs the deployed stacks.
@@ -25,17 +25,22 @@ sys_pgid: "{{ vault_sys_pgid }}"
 #   admin_*    preferred bootstrap identity (least privilege).
 #   root_*     fallback bootstrap identity.
 # Leave a *_user empty to skip that identity. bootstrap tries admin, then root.
+# The private key path is specified explicitly per identity (never derived from
+# the public key path).
 ansible_user: "{{ vault_ansible_user | default('ansible') }}"
 ansible_password: "{{ vault_ansible_password | default('') }}"
 ansible_ssh_pubkey_file: "{{ vault_ansible_ssh_pubkey_file | default('') }}"
+ansible_ssh_private_key_file: "{{ vault_ansible_ssh_private_key_file | default('') }}"
 
 admin_user: "{{ vault_admin_user | default('') }}"
 admin_password: "{{ vault_admin_password | default('') }}"
 admin_ssh_pubkey_file: "{{ vault_admin_ssh_pubkey_file | default('') }}"
+admin_ssh_private_key_file: "{{ vault_admin_ssh_private_key_file | default('') }}"
 
 root_user: "{{ vault_root_user | default('root') }}"
 root_password: "{{ vault_root_password | default('') }}"
 root_ssh_pubkey_file: "{{ vault_root_ssh_pubkey_file | default('') }}"
+root_ssh_private_key_file: "{{ vault_root_ssh_private_key_file | default('') }}"
 
 # --- Timezone -----------------------------------------------------------------
 # [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once

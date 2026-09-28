@@ -58,7 +58,8 @@
           A password bootstrap credential is configured but sshpass is not
           installed on the control node. Run `make ans-deps` (auto-installs
           sshpass), install it manually, or configure key-only bootstrap
-          credentials (vault_admin_ssh_pubkey_file / vault_root_ssh_pubkey_file).
+          credentials (vault_admin_ssh_private_key_file /
+          vault_root_ssh_private_key_file).
       when: bootstrap_password_configured | bool
 
     - name: "[Bootstrap] Probe every managed host (admin then root; password then key)"  # noqa: run-once[task]
@@ -107,9 +108,9 @@
         ADMIN_PASSWORD: "{{ hostvars[item].vault_admin_password | default('') }}"
         ROOT_PASSWORD: "{{ hostvars[item].vault_root_password | default('') }}"
         ADMIN_KEY: >-
-          {{ hostvars[item].vault_admin_ssh_pubkey_file | default('') | regex_replace('\.pub$', '') }}
+          {{ hostvars[item].vault_admin_ssh_private_key_file | default('') }}
         ROOT_KEY: >-
-          {{ hostvars[item].vault_root_ssh_pubkey_file | default('') | regex_replace('\.pub$', '') }}
+          {{ hostvars[item].vault_root_ssh_private_key_file | default('') }}
       changed_when: false
       failed_when: false
       no_log: true
@@ -123,9 +124,9 @@
         fail_msg: >-
           Host '{{ item.item }}': no working bootstrap credential. Tried admin
           (password then key), then root (password then key). Set
-          vault_admin_password / vault_admin_ssh_pubkey_file (preferred) or the
-          root equivalents in the per-host vault, or load the private key into
-          the ssh-agent. See inventory/host_vars/example/vault.yml.example.
+          vault_admin_password / vault_admin_ssh_private_key_file (preferred) or
+          the root equivalents in the per-host vault, or load the private key
+          into the ssh-agent. See inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ item.item }}: bootstrap identity = {{ item.stdout | trim }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
@@ -146,9 +147,9 @@
                     if (item.stdout | trim) == 'root:password'
                     else '' }}
           key: >-
-            {{ (hostvars[item.item].vault_admin_ssh_pubkey_file | default('') | regex_replace('\.pub$', ''))
+            {{ (hostvars[item.item].vault_admin_ssh_private_key_file | default(''))
                if (item.stdout | trim) == 'admin:key'
-               else (hostvars[item.item].vault_root_ssh_pubkey_file | default('') | regex_replace('\.pub$', ''))
+               else (hostvars[item.item].vault_root_ssh_private_key_file | default(''))
                     if (item.stdout | trim) == 'root:key'
                     else '' }}
           common_args: "-o PreferredAuthentications=password,publickey"

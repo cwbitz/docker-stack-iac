@@ -15,7 +15,6 @@
     ansible_host: "{{ ansible_host }}"
     ansible_user: "{{ vault_ansible_user | default('ansible') }}"
     ansible_password: "{{ vault_ansible_password }}"
-    ansible_ssh_private_key_file: >-
-      {{ vault_ansible_ssh_pubkey_file | default('') | regex_replace('\.pub$', '') }}
+    ansible_ssh_private_key_file: "{{ vault_ansible_ssh_private_key_file | default('') }}"
     ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
     ansible_become_password: "{{ vault_ansible_password }}"

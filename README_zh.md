@@ -25,7 +25,7 @@
 
 ## 1. 运行所需变量清单（Checklist）
 
-所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 密钥解析内部逻辑位于 `group_vars/docker_hosts/ssh.yml`（无需用户维护）。
+所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 连接选项内部逻辑位于 `group_vars/docker_hosts/main.yml`（无需用户维护）。
 
 ### 核心（必填）
 
@@ -33,9 +33,9 @@
 |---|---|
 | `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | 部署的服务账号与容器 PUID/PGID |
 | `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
-| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_generated.yml`，密钥可选 |
-| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` | 首选 bootstrap 身份（admin 优先） |
-| `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` | 兜底 bootstrap 身份（root 次之） |
+| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_generated.yml`，密钥可选（私钥路径需显式指定） |
+| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | 首选 bootstrap 身份（admin 优先） |
+| `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | 兜底 bootstrap 身份（root 次之） |
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
 | `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |

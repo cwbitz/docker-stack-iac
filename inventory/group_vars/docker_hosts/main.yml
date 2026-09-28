@@ -5,6 +5,22 @@
 # Applied to every SSH-managed host. Any value here can be overridden per host
 # in inventory/host_vars/<hostname>/main.yml.
 
+# --- SSH connection resolution ------------------------------------------------
+# Shared by every SSH-managed host (the docker_hosts group). Steady state
+# (playbooks/site.yml) connects as the `ansible` service account: password first
+# (always present, generated into vault_generated.yml) then the key when one is
+# configured. The `ansible` user has NOPASSWD sudo, so no become password is
+# needed. Bootstrap (playbooks/bootstrap.yml) connects as admin or root before
+# that account exists, with its own common args.
+#
+# Each identity's private key path is set explicitly in
+# host_vars/<hostname>/main.yml from the vault (vault_*_ssh_private_key_file); it
+# is never derived from the public key path.
+#
+# ansible_ssh_common_args is an Ansible-defined connection variable; try password
+# then key: the generated ansible_password is always available, the key optional.
+ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
+
 # Container timezone. Empty (default) resolves the host's IANA timezone once and
 # reuses it for every stack's TZ; set explicitly per host to override. Docker
 # containers do NOT inherit the host timezone, so the value is always rendered.

@@ -134,15 +134,15 @@
       ansible.builtin.assert:
         that:
           - >-
-            (ansible_ssh_pubkey_file | default('') | length > 0)
+            (ansible_ssh_private_key_file | default('') | length > 0)
             or (preflight_sshd.stdout | default('')
                 | regex_search('(?m)^passwordauthentication no$') is none)
         fail_msg: |-
           The ansible account on {{ inventory_hostname }} has no usable SSH login:
-          no key is configured (ansible_ssh_pubkey_file) and the effective sshd
-          config disables password authentication. Set
-          vault_ansible_ssh_pubkey_file in the per-host vault, or allow password
-          auth on the host.
+          no key is configured (ansible_ssh_private_key_file) and the effective
+          sshd config disables password authentication. Set
+          vault_ansible_ssh_private_key_file in the per-host vault, or allow
+          password auth on the host.
         success_msg: "ansible login path OK on {{ inventory_hostname }}"
 
 # Phase 2: Container Engine & Base Networks Deployment
