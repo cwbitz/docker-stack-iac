@@ -33,7 +33,7 @@
 |---|---|
 | `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | 部署的服务账号与容器 PUID/PGID |
 | `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
-| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_generated.yml`，密钥可选（私钥路径需显式指定） |
+| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_managed.yml`，密钥可选（私钥路径需显式指定） |
 | `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | 首选 bootstrap 身份（admin 优先） |
 | `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | 兜底 bootstrap 身份（root 次之） |
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
@@ -110,7 +110,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 | Dispatcharr | 内置 Postgres | 内置 Redis（AIO 镜像） | 自包含 |
 | qBittorrent、Sonarr、Radarr、Jellyfin 等 | — | — | 无数据库 |
 
-共享凭据（`vault_generated.yml`）按主机自动下发；各应用的角色/数据库由 `db` 角色幂等创建。
+共享凭据（`vault_managed.yml`）按主机自动下发；各应用的角色/数据库由 `db` 角色幂等创建。
 
 ---
 

@@ -3,7 +3,7 @@
 # Task: Deploy Nextcloud (roles/productivity/tasks/nextcloud_tasks.yml)
 # ==============================================================================
 # Official nextcloud image (apache) sharing the Postgres + Valkey backends
-# (roles/db/, vault_generated.yml). Five-service stack: nextcloud (web), nextcloud-cron
+# (roles/db/, vault_managed.yml). Five-service stack: nextcloud (web), nextcloud-cron
 # sidecar (same image, /cron.sh background jobs), nextcloud-imaginary (preview
 # generation, ghcr.io/nextcloud-releases/aio-imaginary — Nextcloud's maintained fork of
 # h2non/imaginary), notify_push (client push server, instant file-change push
@@ -20,7 +20,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "nextcloud"
-    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_vault_file: "vault_managed.yml"
     vault_secrets_list:
       - var: "vault_nextcloud_whiteboard_jwt_secret"
         type: "hex"

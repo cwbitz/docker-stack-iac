@@ -8,7 +8,7 @@
 #
 # THE single per-host variable file the user maintains. Real secrets stay in the
 # encrypted vault.yml next to this file, and role-generated secrets are written
-# to the encrypted vault_generated.yml next to it; shared SSH connection options
+# to the encrypted vault_managed.yml next to it; shared SSH connection options
 # live in group_vars/docker_hosts/main.yml (not user-maintained).
 
 # --- System & identity --------------------------------------------------------
@@ -20,7 +20,7 @@ sys_pgid: "{{ vault_sys_pgid }}"
 # --- Connection identities (aliases over the vault) ---------------------------
 # Three identities, all stored in vault.yml as vault_*:
 #   ansible_*  steady-state account created by bootstrap; password is generated
-#              into vault_generated.yml when vault_ansible_password is empty, and
+#              into vault_managed.yml when vault_ansible_password is empty, and
 #              the key is optional (password-first connection otherwise).
 #   admin_*    preferred bootstrap identity (least privilege).
 #   root_*     fallback bootstrap identity.

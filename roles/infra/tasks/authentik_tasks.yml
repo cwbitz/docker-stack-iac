@@ -7,10 +7,10 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique set of Authentik secrets per managed host and persists them in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_generated.yml
+#   inventory/host_vars/<hostname>/vault_managed.yml
 # Secrets are rendered into the stack's 0600 .env file at deploy time.
 # The database password is no longer provisioned here: Authentik's Postgres
-# lives in the shared database layer (roles/db/, vault_generated.yml).
+# lives in the shared database layer (roles/db/, vault_managed.yml).
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Provision per-host secrets in the encrypted vault"
   tags: [authentik]
@@ -19,7 +19,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "authentik"
-    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_vault_file: "vault_managed.yml"
     vault_secrets_list:
       - var: "vault_authentik_secret_key"
         type: "base64"

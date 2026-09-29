@@ -7,7 +7,7 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique ENCRYPTION_KEY and JWT_SECRET per managed host and persists them in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_generated.yml
+#   inventory/host_vars/<hostname>/vault_managed.yml
 # ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
   tags: [arcane]
@@ -16,7 +16,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "arcane"
-    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_vault_file: "vault_managed.yml"
     vault_secrets_list:
       - var: "vault_arcane_encryption_key"
         type: "base64"

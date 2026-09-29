@@ -2,7 +2,7 @@
 # ==============================================================================
 # Task: Deploy NetBox (roles/dev/tasks/netbox_tasks.yml)
 # ==============================================================================
-# IPAM/DCIM sharing the Postgres + Valkey backends (roles/db/, vault_generated.yml).
+# IPAM/DCIM sharing the Postgres + Valkey backends (roles/db/, vault_managed.yml).
 # NetBox's netbox role is granted CREATEDB in the shared initdb (it installs
 # its own extensions). Attaches backend_net (db/valkey), ingress_net (web via
 # Traefik) and egress_net (plugin downloads need outbound).
@@ -14,7 +14,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "netbox"
-    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_vault_file: "vault_managed.yml"
     vault_secrets_list:
       - var: "vault_netbox_secret_key"
         type: "base64"

@@ -25,7 +25,7 @@
 # first and registered here as a placeholder (keep the framework in sync).
 #
 # Role-generated secrets (CrowdSec/Authentik/Arcane/Observability/DB/etc.) do NOT belong
-# here: they are provisioned automatically into the encrypted vault_generated.yml
+# here: they are provisioned automatically into the encrypted vault_managed.yml
 # next to this file (see roles/helpers/tasks/vault_secrets_dispatch.yml) and must
 # not be edited.
 #
@@ -61,7 +61,7 @@ vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 
 # --- Connection identities ----------------------------------------------------
 # Three SSH identities. The ansible account is created by `make host-bootstrap`;
-# it is password-first (the password is auto-generated into vault_generated.yml
+# it is password-first (the password is auto-generated into vault_managed.yml
 # when vault_ansible_password is empty) with an optional key. Bootstrap tries
 # admin first, then root. Leave a *_user empty to skip that identity.
 # Each identity's private key path is specified explicitly next to its public key
@@ -69,7 +69,7 @@ vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 
 # Steady-state automation account.
 vault_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
-vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated into vault_generated.yml
+vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated into vault_managed.yml
 vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
 vault_ansible_ssh_private_key_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
 

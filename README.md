@@ -25,7 +25,7 @@ One control node, many hosts, zero repeated setup
 
 ## 1. Variables Checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. Role-generated secrets live in the auto-managed `vault_generated.yml` next to `vault.yml`.
+Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. Role-generated secrets live in the auto-managed `vault_managed.yml` next to `vault.yml`.
 
 ### Core (must fill)
 
@@ -33,7 +33,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 |---|---|
 | `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | Deployed service account and container PUID/PGID |
 | `vault_become_password` | Sudo password used by bootstrap to elevate as admin/root |
-| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | Steady-state `ansible` account; password auto-generated into `vault_generated.yml` when empty, key optional (private key path explicit) |
+| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | Steady-state `ansible` account; password auto-generated into `vault_managed.yml` when empty, key optional (private key path explicit) |
 | `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | Preferred bootstrap identity (admin first) |
 | `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | Fallback bootstrap identity (root second) |
 | `vault_domain_name` | Base domain routed through Traefik |
@@ -110,7 +110,7 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 | Dispatcharr | Bundled Postgres | Bundled Redis (AIO image) | self-contained |
 | qBittorrent, Sonarr, Radarr, Jellyfin, etc. | — | — | no database |
 
-Shared credentials (`vault_generated.yml`) are provisioned automatically per host; per-app roles/databases are created idempotently by the `db` role.
+Shared credentials (`vault_managed.yml`) are provisioned automatically per host; per-app roles/databases are created idempotently by the `db` role.
 
 ---
 

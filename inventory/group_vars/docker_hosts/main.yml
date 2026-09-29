@@ -8,7 +8,7 @@
 # --- SSH connection resolution ------------------------------------------------
 # Shared by every SSH-managed host (the docker_hosts group). Steady state
 # (playbooks/site.yml) connects as the `ansible` service account: password first
-# (always present, generated into vault_generated.yml) then the key when one is
+# (always present, generated into vault_managed.yml) then the key when one is
 # configured. The `ansible` user has NOPASSWD sudo, so no become password is
 # needed. Bootstrap (playbooks/bootstrap.yml) connects as admin or root before
 # that account exists, with its own common args.

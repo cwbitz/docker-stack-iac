@@ -79,7 +79,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "storyteller"
-    vault_secrets_vault_file: "vault_generated.yml"
+    vault_secrets_vault_file: "vault_managed.yml"
     vault_secrets_list:
       - var: "vault_storyteller_secret_key"
         type: "base64"

@@ -2,7 +2,7 @@
 # ==============================================================================
 # Task: Deploy Vaultwarden (roles/productivity/tasks/vaultwarden_tasks.yml)
 # ==============================================================================
-# Password manager sharing the Postgres backend (roles/db/, vault_generated.yml).
+# Password manager sharing the Postgres backend (roles/db/, vault_managed.yml).
 # Attaches backend_net (db), ingress_net (Traefik web route) and egress_net
 # (backend_net has no egress; Vaultwarden needs outbound).
 
