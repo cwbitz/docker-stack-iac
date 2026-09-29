@@ -15,6 +15,28 @@
 # Both are guarded with | default('') so an unfilled vault does not break the
 # deploy — the container simply starts without joining the mesh.
 
+- name: "[NetBird] Ensure IPv4 forwarding is enabled on the host"
+  tags: [netbird]
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+    sysctl_file: /etc/sysctl.d/99-netbird.conf
+  when: infra_netbird_manage_sysctl
+
+- name: "[NetBird] Ensure IPv6 forwarding is enabled on the host"
+  tags: [netbird]
+  ansible.posix.sysctl:
+    name: net.ipv6.conf.all.forwarding
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+    sysctl_file: /etc/sysctl.d/99-netbird.conf
+  when: infra_netbird_manage_sysctl and infra_netbird_ipv6_forwarding
+
 - name: "[NetBird] Deploy NetBird agent stack"
   tags: [netbird]
   ansible.builtin.include_role:

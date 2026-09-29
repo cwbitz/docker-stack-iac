@@ -9,6 +9,12 @@ infra_glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glanc
 infra_dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
 infra_arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 infra_netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
+# The NetBird container has /proc/sys mounted read-only, so it cannot enable IP
+# forwarding itself. The role provisions it on the host instead (a routing peer
+# needs forwarding to reach machines behind it). IPv6 forwarding is opt-in per
+# host; IPv4 forwarding is always ensured while netbird is enabled.
+infra_netbird_manage_sysctl: true
+infra_netbird_ipv6_forwarding: false
 
 infra_traefik_log_level: "INFO"
 

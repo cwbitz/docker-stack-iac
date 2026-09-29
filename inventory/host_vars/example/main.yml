@@ -99,6 +99,17 @@ hwaccel_enabled: false
 # (Vaultwarden/ntfy). Set when deb.debian.org is slow/unreachable from the host.
 # productivity_bootstrap_apt_mirror: "mirrors.tuna.tsinghua.edu.cn"
 
+# --- NetBird mesh agent (router peer) -----------------------------------------
+# The NetBird container's /proc/sys is read-only, so it cannot enable IP
+# forwarding itself; the role provisions it on the host (a routing peer needs
+# forwarding to reach machines behind it). IPv4 forwarding is always ensured
+# while netbird is enabled; IPv6 forwarding is opt-in per host.
+# [OPTIONAL] Set true to also persist net.ipv6.conf.all.forwarding=1 (e.g. when
+# using IPv6 overlay addressing). Default false.
+# infra_netbird_ipv6_forwarding: true
+# [OPTIONAL] Set false to leave host sysctl entirely to the supply layer.
+# infra_netbird_manage_sysctl: false
+
 # --- Runtime & cloud credentials (aliases over vault) -------------------------
 domain_name: "{{ vault_domain_name }}"
 admin_email: "{{ vault_admin_email }}"
