@@ -38,11 +38,6 @@ inventory/host_vars/*
 # inventory/hosts.yml.example.
 inventory/hosts.yml
 
-# Traefik dynamic routers template — contains real internal hostnames that
-# reveal the local network topology. Committed counterpart:
-#   roles/infra/templates/traefik/dynamic/routers.yml.j2.example
-roles/infra/templates/traefik/dynamic/routers.yml.j2
-
 # Project-local Ansible runtime environment (collections/modules/roles installed
 # via ansible-galaxy into .ansible/). Never commit installed collections.
 .ansible/

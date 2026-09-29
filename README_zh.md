@@ -41,7 +41,7 @@
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
 | `vault_hosts` | 本机真实主机名 + 管理 IP（`vault_hosts.hostname` / `vault_hosts.ip`） |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
-| `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Traefik 动态路由使用的基础设施 IP |
+| `vault_traefik_dynamic_routers` | 非 Docker 核心基础设施的 Traefik 路由（列表；内部主机名 + 字面后端 URL） |
 
 ### 登录密码（可选——留空则在首次启动自动生成；Phase 9 报告存放文件）
 

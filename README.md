@@ -41,7 +41,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 | `vault_hosts` | This host's real hostname + management IP (`vault_hosts.hostname` / `vault_hosts.ip`) |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
-| `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Core infrastructure IPs used by Traefik dynamic routers |
+| `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
 
 ### Login passwords (optional — empty = auto-generated on first boot; Phase 9 reports the holding file)
 

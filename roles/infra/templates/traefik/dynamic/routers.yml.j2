@@ -1,0 +1,41 @@
+# ==============================================================================
+# Dynamic Routers for Non-Docker Core Infrastructure
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+# Rendered from the operator-owned `vault_traefik_dynamic_routers` list (kept in
+# the encrypted per-host vault because the router hostnames reveal the internal
+# topology). Each entry: name (router id, <name>-backend service and default
+# Host label), url (backend URL), optional host / middlewares / entrypoints /
+# servers_transport. An empty list renders an empty (valid) routers file.
+# ==============================================================================
+
+http:
+{% if infra_traefik_dynamic_routers | length > 0 %}
+  routers:
+{% for r in infra_traefik_dynamic_routers %}
+    {{ r.name }}:
+      entryPoints:
+{% for ep in r.entrypoints | default(['websecure']) %}
+        - "{{ ep }}"
+{% endfor %}
+      rule: "Host(`{{ r.host | default(r.name) }}.{{ domain_name }}`)"
+      middlewares:
+{% for mw in r.middlewares | default(['chain-private@file']) %}
+        - "{{ mw }}"
+{% endfor %}
+      tls:
+        certResolver: "cloudflare"
+      service: "{{ r.name }}-backend"
+{% endfor %}
+  services:
+{% for r in infra_traefik_dynamic_routers %}
+    {{ r.name }}-backend:
+      loadBalancer:
+        serversTransport: "{{ r.servers_transport | default('selfsigned') }}"
+        servers:
+          - url: "{{ r.url }}"
+{% endfor %}
+{% else %}
+  routers: {}
+  services: {}
+{% endif %}

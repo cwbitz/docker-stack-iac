@@ -61,6 +61,17 @@ infra_traefik_crowdsec_plugin_url: >-
 # (= /plugins-local in the container), with sources under src/<module>.
 infra_traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ infra_traefik_crowdsec_plugin_module }}"
 infra_traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
+# Dynamic routers/services for non-Docker core infra (rendered into
+# dynamic/routers.yml). The data is operator-owned and kept in the encrypted
+# vault (`vault_traefik_dynamic_routers`, a list) because the router hostnames
+# reveal the internal topology; the committed template stays generic. Each entry:
+#   - name: <id>            router id, <id>-backend service, default Host label
+#     url: <backend-url>    e.g. https://192.0.2.10  or  https://192.0.2.10:8006
+#     host: <label>         optional; Host() label, defaults to <id>
+#     middlewares: [..]     optional; defaults to [chain-private@file]
+#     entrypoints: [..]     optional; defaults to [websecure]
+#     servers_transport: .. optional; defaults to selfsigned
+infra_traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
