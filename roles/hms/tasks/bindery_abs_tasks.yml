@@ -15,8 +15,8 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0770"
   loop:
     - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}"
@@ -27,8 +27,8 @@
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/bindery-abs/config"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0770"
 
 - name: "[BinderyAbs] Deploy Bindery (ABS) stack"

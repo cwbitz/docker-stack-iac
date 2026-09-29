@@ -201,7 +201,7 @@ hms_qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('q
 # (<root>/4k:/media and <root>/4k:/downloads) — isolation is enforced at the
 # mount level, so the 4K instance physically cannot scan/import the 1080p
 # library even if its UI root folder is misconfigured. The 4K subfolders are
-# created by the playbook (owner/group = sys_puid/sys_pgid) before the stack
+# created by the playbook (owner/group = data_puid/data_pgid) before the stack
 # deploys — no manual host-side setup. In the 4K instance UI, the root folder
 # is simply /media and the download client must use a separate category/save
 # path under <downloads_root>/4k. Main + 4K instances both feed the same

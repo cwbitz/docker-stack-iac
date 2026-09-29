@@ -10,7 +10,7 @@ services:
       # Container log acquisition via the Docker Engine API (GET-only) through
       # socket_proxy; no raw docker socket is mounted.
       - DOCKER_HOST=tcp://socket_proxy:2375
-      - GID={{ sys_pgid }}
+      - GID={{ data_pgid }}
       - TZ={{ timezone }}
       # BOUNCER_KEY_<name> is a CrowdSec image convention (fixed prefix + free
       # suffix that becomes the bouncer name): auto-registers the "traefik"

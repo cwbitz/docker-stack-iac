@@ -61,8 +61,8 @@
   ansible.builtin.copy:
     content: "{{ dev_gitlab_config.stat.checksum }}"
     dest: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0644"
   when: >-
     (dev_gitlab_config.stat.checksum | default(''))

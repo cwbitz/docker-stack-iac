@@ -10,8 +10,8 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0770"
   loop:
     - "{{ media_storage_root }}/music"

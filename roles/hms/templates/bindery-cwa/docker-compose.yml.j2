@@ -3,7 +3,7 @@ services:
     image: {{ docker_registry_ghcr_mirror }}ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
     container_name: bindery-cwa
     restart: unless-stopped
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     security_opt:
       - no-new-privileges:true
     environment:

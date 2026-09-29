@@ -37,7 +37,7 @@
 # ------------------------------------------------------------------------------
 # 1. System Access & Privilege Elevation
 # ------------------------------------------------------------------------------
-# Host user that owns the app data and that the containers run as (Docker
+# Shared data identity that owns the app data and that the containers run as (Docker
 # PUID/PGID). Part of the project-wide uid/gid scheme:
 #   0-999      system/OS accounts
 #   1000-2999  ordinary interactive logins
@@ -47,12 +47,12 @@
 #              roles/bootstrap/defaults/main.yml)
 # Keep this user in 5000-5999 and the `ansible` service account in 6000-6499,
 # so the shared data owner and the automation account never collide.
-vault_sys_user: "CHANGE_ME_SYS_USER"
+vault_data_user: "CHANGE_ME_DATA_USER"
 
 # Process Owner UID/GID for containerized services (e.g., Docker PUID/PGID).
 # Recommended: 5000 / 5000 (shared data identity).
-vault_sys_puid: "CHANGE_ME_PUID"
-vault_sys_pgid: "CHANGE_ME_PGID"
+vault_data_puid: "CHANGE_ME_PUID"
+vault_data_pgid: "CHANGE_ME_PGID"
 
 # Sudo/Become password for privilege escalation on target hosts (used by the
 # bootstrap phase, which connects as admin/root; the ansible account has

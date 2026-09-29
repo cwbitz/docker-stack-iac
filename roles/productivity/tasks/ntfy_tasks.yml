@@ -14,8 +14,8 @@
   ansible.builtin.file:
     path: "{{ data_path }}/ntfy"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0750"
 
 - name: "[ntfy] Provide the admin password"
@@ -32,8 +32,8 @@
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/ntfy"
     state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0755"
 
 # Derive the bcrypt hash ONCE and cache it: ntfy reads auth-users at startup, so

@@ -16,7 +16,7 @@
 #                              component tag differs (e.g. the 4K companions use
 #                              dir "sonarr-4k" but component tag "sonarr_4k").
 #   infra_stack_subdirs        (optional) Extra subdirectories to create under the stack
-#                              dir. A bare relative-path string gets owner/group sys_user
+#                              dir. A bare relative-path string gets owner/group data_user
 #                              and mode 0755; a mapping { path, owner, group, mode } sets
 #                              only the attributes it names, so a directory the container
 #                              manages itself (a bind-mounted config dir the app chowns)
@@ -45,8 +45,8 @@
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: directory
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0755"
 
 - name: "[ComposeStack] Create stack subdirectories"
@@ -54,8 +54,8 @@
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.path | default(item) }}"
     state: directory
-    owner: "{{ (item.owner if item is mapping else sys_user) | default(omit) }}"
-    group: "{{ (item.group if item is mapping else sys_user) | default(omit) }}"
+    owner: "{{ (item.owner if item is mapping else data_user) | default(omit) }}"
+    group: "{{ (item.group if item is mapping else data_user) | default(omit) }}"
     mode: "{{ (item.mode if item is mapping else '0755') | default(omit) }}"
   loop: "{{ infra_stack_subdirs | default([]) }}"
 
@@ -64,8 +64,8 @@
   ansible.builtin.template:
     src: "{{ infra_stack_templates_dir }}/{{ item.src }}"
     dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.dest }}"
-    owner: "{{ item.get('owner', sys_user) }}"
-    group: "{{ item.get('group', sys_user) }}"
+    owner: "{{ item.get('owner', data_user) }}"
+    group: "{{ item.get('group', data_user) }}"
     mode: "{{ item.mode }}"
   when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
   loop: "{{ infra_stack_files | default([]) }}"
@@ -75,8 +75,8 @@
   ansible.builtin.template:
     src: "{{ infra_stack_templates_dir }}/{{ infra_stack_name }}/docker-compose.yml.j2"
     dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/docker-compose.yml"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0644"
 
 - name: "[ComposeStack] Deploy stack via Docker Compose"

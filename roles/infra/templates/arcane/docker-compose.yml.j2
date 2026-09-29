@@ -11,8 +11,8 @@ services:
       - arcane-data:/app/data
     environment:
       - APP_URL=https://arcane.{{ domain_name }}
-      - PUID={{ sys_puid }}
-      - PGID={{ sys_pgid }}
+      - PUID={{ data_puid }}
+      - PGID={{ data_pgid }}
       - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
       - JWT_SECRET={{ vault_arcane_jwt_secret }}
       - TZ={{ timezone }}

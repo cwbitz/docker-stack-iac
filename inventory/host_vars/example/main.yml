@@ -11,11 +11,11 @@
 # to the encrypted vault_managed.yml next to it; shared SSH connection options
 # live in group_vars/docker_hosts/main.yml (not user-maintained).
 
-# --- System & identity --------------------------------------------------------
+# --- Data identity ------------------------------------------------------------
 # The `ansible` service account (uid/gid) that runs the deployed stacks.
-sys_user: "{{ vault_sys_user }}"
-sys_puid: "{{ vault_sys_puid }}"
-sys_pgid: "{{ vault_sys_pgid }}"
+data_user: "{{ vault_data_user }}"
+data_puid: "{{ vault_data_puid }}"
+data_pgid: "{{ vault_data_pgid }}"
 
 # --- Connection identities (aliases over the vault) ---------------------------
 # Three identities, all stored in vault.yml as vault_*:

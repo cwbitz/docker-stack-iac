@@ -31,7 +31,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 
 | Variable | Purpose |
 |---|---|
-| `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | Deployed service account and container PUID/PGID |
+| `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | Shared data identity (app-data owner) and container PUID/PGID |
 | `vault_become_password` | Sudo password used by bootstrap to elevate as admin/root |
 | `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | Steady-state `ansible` account; password auto-generated into `vault_managed.yml` when empty, key optional (private key path explicit) |
 | `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | Preferred bootstrap identity (admin first) |
@@ -70,7 +70,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 The single per-host file the user maintains. Shared defaults for all managed hosts live in `inventory/group_vars/docker_hosts/` and are overridden here per host (per-node settings are repeated per node — there is no `group_vars/all/main.yml`):
 
 - `timezone` — optional; empty (group default) resolves the host's IANA timezone once. Set to override the container `TZ` (and, when it differs, apply it to the host as an escape hatch).
-- `sys_user` / `sys_puid` / `sys_pgid` — system identity.
+- `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
 - Connection identities — `ansible_*` (steady state), `admin_*` / `root_*` (bootstrap); each is an alias over the vault (`vault_*`). The `ansible` key is optional (password-first connection otherwise).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.

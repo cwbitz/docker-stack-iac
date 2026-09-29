@@ -4,7 +4,7 @@ services:
     container_name: ntfy
     restart: unless-stopped
     init: true
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     security_opt:
       - no-new-privileges:true
     command:

@@ -31,7 +31,7 @@
 
 | 变量 | 用途 |
 |---|---|
-| `vault_sys_user` / `vault_sys_puid` / `vault_sys_pgid` | 部署的服务账号与容器 PUID/PGID |
+| `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | 共享数据身份（应用数据属主）与容器 PUID/PGID |
 | `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
 | `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_managed.yml`，密钥可选（私钥路径需显式指定） |
 | `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | 首选 bootstrap 身份（admin 优先） |
@@ -70,7 +70,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 用户维护的唯一 per-host 文件。所有托管主机的共享默认值位于 `inventory/group_vars/docker_hosts/`，并在此按主机覆盖（每节点设置在各节点重复，不再有 `group_vars/all/main.yml`）：
 
 - `timezone` —— 可选；留空（group 默认）时读取一次主机 IANA 时区。设置可覆盖容器 `TZ`（当与主机不同时作为逃生舱写回主机）。
-- `sys_user` / `sys_puid` / `sys_pgid` —— 系统身份。
+- `data_user` / `data_puid` / `data_pgid` —— 共享数据身份。
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
 - 连接身份 —— `ansible_*`（稳态）、`admin_*` / `root_*`（bootstrap）；均为 vault（`vault_*`）的别名。`ansible` 密钥可选（否则密码优先连接）。
 - `hwaccel_enabled` / `hwaccel_backend` —— GPU 加速开关与主机后端（`auto|nvidia|amd|intel`）；多卡主机支持按组件覆盖。

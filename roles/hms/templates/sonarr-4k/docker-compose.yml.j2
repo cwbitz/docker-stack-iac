@@ -6,8 +6,8 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      PUID: "{{ sys_puid }}"
-      PGID: "{{ sys_pgid }}"
+      PUID: "{{ data_puid }}"
+      PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
       SONARR__AUTH__APIKEY: "{{ vault_sonarr_4k_api_key }}"
     labels:

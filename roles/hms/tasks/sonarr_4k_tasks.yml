@@ -5,7 +5,7 @@
 # Optional second Sonarr instance for 4K content (hms_4k_instances.sonarr).
 # Mounts ONLY the 4K subfolders (<media>/4k and <downloads>/4k) so isolation is
 # enforced at the mount level — it cannot see the 1080p library. The subfolders
-# are created here (owner/group = sys_puid/sys_pgid) before the stack deploys.
+# are created here (owner/group = data_puid/data_pgid) before the stack deploys.
 # Use a separate download-client category/save path under <downloads>/4k.
 # The provisioned key is pre-shared with recyclarr (rendered into recyclarr.yml
 # as a sonarr-4k section).
@@ -15,8 +15,8 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0770"
   loop:
     - "{{ media_storage_root }}/{{ hms_4k_instances['sonarr'].media_subdir }}"

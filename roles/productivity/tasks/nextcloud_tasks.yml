@@ -31,8 +31,8 @@
   ansible.builtin.file:
     path: "{{ data_path }}/nextcloud"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0750"
 
 - name: "[Nextcloud] Provide the initial admin password"
@@ -72,7 +72,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "backgroundjobs_mode"]
   register: productivity_nextcloud_cfg_background_jobs
   changed_when: false
@@ -83,7 +83,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -107,7 +107,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "trusted_proxies"]
   register: productivity_nextcloud_cfg_trusted_proxies
   changed_when: false
@@ -117,7 +117,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -141,7 +141,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "forwarded_for_headers"]
   register: productivity_nextcloud_cfg_forwarded_for
   changed_when: false
@@ -151,7 +151,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -192,7 +192,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["rm", "-rf", "/var/www/html/apps/notify_push"]
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
@@ -205,8 +205,8 @@
          ~ productivity_notify_push_version
          ~ '/notify_push-' ~ productivity_notify_push_version ~ '.tar.gz' }}
     dest: "{{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0644"
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
@@ -224,7 +224,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "tar"
       - "-xzf"
@@ -245,7 +245,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -261,7 +261,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:app:get", "notify_push", "base_endpoint"]
   register: productivity_nextcloud_cfg_notify_push_endpoint
   changed_when: false
@@ -272,7 +272,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -309,7 +309,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["rm", "-rf", "/var/www/html/apps/whiteboard"]
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
@@ -322,8 +322,8 @@
          ~ productivity_whiteboard_version
          ~ '/whiteboard-' ~ productivity_whiteboard_version ~ '.tar.gz' }}
     dest: "{{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz"
-    owner: "{{ sys_user }}"
-    group: "{{ sys_user }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0644"
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
@@ -341,7 +341,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "tar"
       - "-xzf"
@@ -362,7 +362,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -376,7 +376,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:app:get", "whiteboard", "collabBackendUrl"]
   register: productivity_nextcloud_cfg_whiteboard_backend
   changed_when: false
@@ -387,7 +387,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -413,7 +413,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:app:get", "whiteboard", "jwt_secret_key"]
   register: productivity_nextcloud_cfg_whiteboard_jwt
   changed_when: false
@@ -424,7 +424,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -450,7 +450,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "maintenance_window_start"]
   register: productivity_nextcloud_cfg_maintenance_window
   changed_when: false
@@ -460,7 +460,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -480,7 +480,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "allow_local_remote_servers"]
   register: productivity_nextcloud_cfg_allow_local
   changed_when: false
@@ -490,7 +490,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -507,7 +507,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "preview_imaginary_url"]
   register: productivity_nextcloud_cfg_preview_url
   changed_when: false
@@ -518,7 +518,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -538,7 +538,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "config:system:get", "enabledPreviewProviders"]
   register: productivity_nextcloud_cfg_preview_providers
   changed_when: false
@@ -549,7 +549,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -580,7 +580,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "app:list"]
   register: productivity_nextcloud_app_list
   changed_when: false
@@ -591,7 +591,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "app:install", "user_oidc"]
   when: >-
     productivity_nextcloud_oidc_enabled | bool
@@ -601,7 +601,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
       - "php"
       - "occ"
@@ -626,7 +626,7 @@
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    user: "{{ sys_puid }}:{{ sys_pgid }}"
+    user: "{{ data_puid }}:{{ data_pgid }}"
     argv: ["php", "occ", "user_oidc:provider:delete", "authentik", "--force", "--no-interaction"]
   register: productivity_nextcloud_occ_oidc_delete
   changed_when: productivity_nextcloud_occ_oidc_delete.rc == 0

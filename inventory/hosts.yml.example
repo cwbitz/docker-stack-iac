@@ -35,7 +35,7 @@ all:
     # data_path + media_dir/downloads_dir/app_config_dir in host_vars.
     media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
     downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
-    default_app_config_root: "/home/{{ sys_user }}/{{ app_config_dir | default('stacks') }}"
+    default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
 
   children:
     # --------------------------------------------------------------------------

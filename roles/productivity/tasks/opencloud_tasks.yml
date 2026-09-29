@@ -13,8 +13,8 @@
   ansible.builtin.file:
     path: "{{ data_path }}/opencloud"
     state: directory
-    owner: "{{ sys_puid }}"
-    group: "{{ sys_pgid }}"
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
     mode: "0750"
 
 # The admin password is only read on the very first `opencloud init`; after
@@ -35,7 +35,7 @@
     productivity_opencloud_admin_password: "{{ admin_secret | default('') }}"
 
 # Docker creates the named config volume root-owned while the container runs as
-# sys_puid/sys_pgid, so `opencloud init` cannot write /etc/opencloud. Chown it
+# data_puid/data_pgid, so `opencloud init` cannot write /etc/opencloud. Chown it
 # with a throwaway container first (creates the volume when absent).
 - name: "[OpenCloud] Ensure the config volume is owned by the service user"
   tags: [opencloud]
@@ -52,7 +52,7 @@
       - "opencloud_config:/etc/opencloud"
       - "opencloudeu/opencloud:{{ productivity_opencloud_version }}"
       - "-c"
-      - "chown -R {{ sys_puid }}:{{ sys_pgid }} /etc/opencloud"
+      - "chown -R {{ data_puid }}:{{ data_pgid }} /etc/opencloud"
   changed_when: false
 
 - name: "[OpenCloud] Deploy OpenCloud stack"
