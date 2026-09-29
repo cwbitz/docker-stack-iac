@@ -2,17 +2,20 @@
 # ==============================================================================
 # Bootstrap playbook (playbooks/bootstrap.yml)
 # ==============================================================================
-# Creates the steady-state `ansible` service account on each managed host. Run
-# once per host before the first `site.yml` deploy, and again whenever the
-# connection identities change. Idempotent and safe to re-run.
+# Creates the steady-state `ansible` service account and, when configured, the
+# `admin` account on each managed host. Run once per host before the first
+# `site.yml` deploy, and again whenever the connection identities change.
+# Idempotent and safe to re-run.
 #
 #   make host-bootstrap            # all docker_hosts
 #   make host-bootstrap HOST=...   # not supported; use -e or --limit
 #
-# Credential order is FIXED: admin first (least privilege), then root; each
-# identity tries password then key. If no credential works the run fails with an
-# actionable message. The account is created, then verified with a fresh
-# connection; sshd is never touched, so existing access survives a failure.
+# Credential order is FIXED: ansible first (self-heal), then admin (least
+# privilege), then root; each identity tries password then key. If the probe
+# connects as `ansible`, its account is left untouched (only the mirrors and the
+# configured public keys are reconciled); otherwise the account is (re)created.
+# If no credential works the run fails with an actionable message. sshd is never
+# touched, so existing access survives a failure.
 # ==============================================================================
 
 # Play 1: probe every managed host from the control node and inject the chosen
@@ -33,10 +36,11 @@
         bootstrap_password_configured: >-
           {%- set ns = namespace(found=false) -%}
           {%- for h in groups['docker_hosts'] | default([]) -%}
-          {%-   if (hostvars[h].vault_admin_password | default('')) | length > 0
-                  or (hostvars[h].vault_root_password | default('')) | length > 0 -%}
-          {%-     set ns.found = true -%}
-          {%-   endif -%}
+          {%-   for ident in (hostvars[h].host_ssh_identities | default({})).values() -%}
+          {%-     if (ident.password | default('')) | length > 0 -%}
+          {%-       set ns.found = true -%}
+          {%-     endif -%}
+          {%-   endfor -%}
           {%- endfor -%}
           {{ ns.found }}
 
@@ -58,59 +62,51 @@
           A password bootstrap credential is configured but sshpass is not
           installed on the control node. Run `make ans-deps` (auto-installs
           sshpass), install it manually, or configure key-only bootstrap
-          credentials (vault_admin_ssh_private_key_file /
-          vault_root_ssh_private_key_file).
+          credentials (host_ssh_identities.<id>.privkey_file).
       when: bootstrap_password_configured | bool
 
-    - name: "[Bootstrap] Probe every managed host (admin then root; password then key)"  # noqa: run-once[task]
+    - name: "[Bootstrap] Probe every managed host (ansible then admin then root; password then key)"  # noqa: run-once[task]
       run_once: true
       ansible.builtin.shell: |
         set -u
-        addr="{{ hostvars[item].ansible_host | default(item) }}"
+        HOST="{{ hostvars[item].ansible_host | default(item) }}"
+        PORT="{{ hostvars[item].ansible_port | default(22) }}"
         opts="{{ bootstrap_probe_opts }}"
-        admin_user="{{ hostvars[item].vault_admin_user | default('') }}"
-        root_user="{{ hostvars[item].vault_root_user | default('root') }}"
-        admin_key="${ADMIN_KEY/#\~/$HOME}"
-        root_key="${ROOT_KEY/#\~/$HOME}"
-        result="none"
-        if [ -n "$admin_user" ] && [ -n "${ADMIN_PASSWORD:-}" ] && \
-           SSHPASS="$ADMIN_PASSWORD" sshpass -e ssh $opts \
-             -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-             "$admin_user@$addr" true 2>/dev/null; then
-          result="admin:password"
-        elif [ -n "$admin_user" ] && \
-             { ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
-                 "$admin_user@$addr" true 2>/dev/null \
-               || { [ -n "$admin_key" ] && ssh $opts -o BatchMode=yes -o IdentitiesOnly=yes \
-                      -i "$admin_key" -o PreferredAuthentications=publickey \
-                      "$admin_user@$addr" true 2>/dev/null; }; }; then
-          result="admin:key"
-        elif [ -n "${ROOT_PASSWORD:-}" ] && \
-             SSHPASS="$ROOT_PASSWORD" sshpass -e ssh $opts \
-               -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-               "$root_user@$addr" true 2>/dev/null; then
-          result="root:password"
-        elif [ -n "$root_user" ] && \
-             { ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
-                 "$root_user@$addr" true 2>/dev/null \
-               || { [ -n "$root_key" ] && ssh $opts -o BatchMode=yes -o IdentitiesOnly=yes \
-                      -i "$root_key" -o PreferredAuthentications=publickey \
-                      "$root_user@$addr" true 2>/dev/null; }; }; then
-          result="root:key"
-        fi
-        printf '%s\n' "$result"
+        try_identity() {
+          id="$1"
+          user=$(eval echo "\$PROBE_${id}_USER")
+          pw=$(eval echo "\$PROBE_${id}_PW")
+          key=$(eval echo "\$PROBE_${id}_KEY")
+          [ -z "$user" ] && return 1
+          key="${key/#\~/$HOME}"
+          kopt=""; [ -n "$key" ] && kopt="-i $key"
+          base="$opts -o Port=$PORT -o PreferredAuthentications=password,publickey -o NumberOfPasswordPrompts=1"
+          if [ -n "$pw" ]; then
+            SSHPASS="$pw" sshpass -e ssh $base $kopt "$user@$HOST" true >/dev/null 2>&1 && return 0
+          else
+            ssh $base -o BatchMode=yes $kopt "$user@$HOST" true >/dev/null 2>&1 && return 0
+          fi
+          return 1
+        }
+        for id in ANSIBLE ADMIN ROOT; do
+          if try_identity "$id"; then echo "$id"; exit 0; fi
+        done
+        exit 1
       args:
         executable: /bin/bash
       loop: "{{ groups['docker_hosts'] | default([]) }}"
       loop_control:
         label: "{{ item }}"
       environment:
-        ADMIN_PASSWORD: "{{ hostvars[item].vault_admin_password | default('') }}"
-        ROOT_PASSWORD: "{{ hostvars[item].vault_root_password | default('') }}"
-        ADMIN_KEY: >-
-          {{ hostvars[item].vault_admin_ssh_private_key_file | default('') }}
-        ROOT_KEY: >-
-          {{ hostvars[item].vault_root_ssh_private_key_file | default('') }}
+        PROBE_ANSIBLE_USER: "{{ hostvars[item].host_ssh_identities.ansible.user }}"
+        PROBE_ANSIBLE_PW: "{{ hostvars[item].host_ssh_identities.ansible.password }}"
+        PROBE_ANSIBLE_KEY: "{{ hostvars[item].host_ssh_identities.ansible.privkey_file }}"
+        PROBE_ADMIN_USER: "{{ hostvars[item].host_ssh_identities.admin.user }}"
+        PROBE_ADMIN_PW: "{{ hostvars[item].host_ssh_identities.admin.password }}"
+        PROBE_ADMIN_KEY: "{{ hostvars[item].host_ssh_identities.admin.privkey_file }}"
+        PROBE_ROOT_USER: "{{ hostvars[item].host_ssh_identities.root.user }}"
+        PROBE_ROOT_PW: "{{ hostvars[item].host_ssh_identities.root.password }}"
+        PROBE_ROOT_KEY: "{{ hostvars[item].host_ssh_identities.root.privkey_file }}"
       changed_when: false
       failed_when: false
       no_log: true
@@ -122,12 +118,12 @@
         that:
           - (item.stdout | default('none') | trim) != 'none'
         fail_msg: >-
-          Host '{{ item.item }}': no working bootstrap credential. Tried admin
-          (password then key), then root (password then key). Set
-          vault_admin_password / vault_admin_ssh_private_key_file (preferred) or
-          the root equivalents in the per-host vault, or load the private key
-          into the ssh-agent. See inventory/host_vars/example/vault.yml.example.
-        success_msg: "{{ item.item }}: bootstrap identity = {{ item.stdout | trim }}"
+          Host '{{ item.item }}': no working bootstrap credential. Tried
+          ansible, then admin, then root (password then key). Set
+          host_ssh_identities.<id>.password / .privkey_file in the per-host
+          vault, or load the private key into the ssh-agent. See
+          inventory/host_vars/example/vault.yml.example.
+        success_msg: "{{ item.item }}: bootstrap identity = {{ item.stdout | trim | lower }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         label: "{{ item.item }}"
@@ -135,23 +131,14 @@
     - name: "[Bootstrap] Inject the selected connection identity"
       ansible.builtin.add_host:
         name: "{{ item.item }}"
+        probe_identity: "{{ item.stdout | trim | lower }}"
         bootstrap_conn:
           user: >-
-            {{ (hostvars[item.item].vault_admin_user | default(''))
-               if (item.stdout | trim).startswith('admin:')
-               else (hostvars[item.item].vault_root_user | default('root')) }}
+            {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].user }}
           password: >-
-            {{ (hostvars[item.item].vault_admin_password | default(''))
-               if (item.stdout | trim) == 'admin:password'
-               else (hostvars[item.item].vault_root_password | default(''))
-                    if (item.stdout | trim) == 'root:password'
-                    else '' }}
+            {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].password }}
           key: >-
-            {{ (hostvars[item.item].vault_admin_ssh_private_key_file | default(''))
-               if (item.stdout | trim) == 'admin:key'
-               else (hostvars[item.item].vault_root_ssh_private_key_file | default(''))
-                    if (item.stdout | trim) == 'root:key'
-                    else '' }}
+            {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].privkey_file }}
           common_args: "-o PreferredAuthentications=password,publickey"
           become_password: "{{ hostvars[item.item].vault_become_password | default('') }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
@@ -159,7 +146,7 @@
         label: "{{ item.item }}"
 
 # Play 2: run the bootstrap role over the injected identity. Play vars shadow
-# the steady-state ansible_* host vars so the connection uses admin/root.
+# the steady-state ansible_* host vars so the connection uses the probed identity.
 - name: "Bootstrap the ansible service account"
   hosts: docker_hosts
   become: true

@@ -34,12 +34,12 @@
 | `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | 共享数据身份（应用数据属主）与容器 PUID/PGID |
 | `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
 | `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | 稳态 `ansible` 账号；密码为空时自动生成进 `vault_managed.yml`，密钥可选（私钥路径需显式指定） |
-| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | 首选 bootstrap 身份（admin 优先） |
-| `vault_root_user` / `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | 兜底 bootstrap 身份（root 次之） |
+| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | 排在 `ansible` 之后、`root` 之前探测的 bootstrap 身份；配置后会被创建/授权 |
+| `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | 兜底 bootstrap 身份（用户名恒为 root） |
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
 | `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
-| `vault_hosts` | 清单别名 → 真实主机名 + 管理 IP + SSH 公钥路径 |
+| `vault_hosts` | 本机真实主机名 + 管理 IP（`vault_hosts.hostname` / `vault_hosts.ip`） |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
 | `vault_rt_main_1_ip` / `vault_rt_ap_1_ip` / `vault_pve_prod_1_ip` | Traefik 动态路由使用的基础设施 IP |
 
@@ -72,7 +72,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 - `timezone` —— 可选；留空（group 默认）时读取一次主机 IANA 时区。设置可覆盖容器 `TZ`（当与主机不同时作为逃生舱写回主机）。
 - `data_user` / `data_puid` / `data_pgid` —— 共享数据身份。
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
-- 连接身份 —— `ansible_*`（稳态）、`admin_*` / `root_*`（bootstrap）；均为 vault（`vault_*`）的别名。`ansible` 密钥可选（否则密码优先连接）。
+- 连接身份 —— `host_ssh_identities.{ansible,admin,root}`（各含 `user`/`password`/`privkey_file`/`pubkey_file`，为 vault `vault_*` 的别名）。`make host-bootstrap` 按 `[ansible, admin, root]` 顺序探测；会创建/修复 `ansible`（除非已以其身份连接），并在配置后创建/授权 `admin`。`root` 始终存在。
 - `hwaccel_enabled` / `hwaccel_backend` —— GPU 加速开关与主机后端（`auto|nvidia|amd|intel`）；多卡主机支持按组件覆盖。
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` —— 运行时 vault 别名。
 - `<role>_<component>_enabled` —— 可选组件开关（默认关闭）。
@@ -83,7 +83,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 - `openssl`；vault 密码文件 `~/.config/projects/docker-stack-iac/ansible_vault_password`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
 - `sshpass` —— 仅在用密码凭据引导时需要（纯密钥引导不需要）；`make check-deps` 会自动安装（有免密 sudo 则用 apt，否则 rootless 装到 `~/.local/bin`），仍缺失时 bootstrap 会带提示快速失败。
 - Keychain 3 —— 控制节点的 ssh-agent 管理器（pinned zipapp）。`make check-keychain` 自动下载/校验/安装，`make agent-setup` 写入 `~/.bashrc`。用于私钥权限无法修复（如 WSL `/mnt/c`）时仍能加载（`ssh-add - < key`）；部署/引导目标会自动启动 agent 并加载密钥。
-- 连接凭据：用于 bootstrap 的 admin 或 root 身份（密码或密钥），以及可选的 `ansible` 密钥；`ansible` 密码未提供时自动生成。
+- 连接凭据：按 `[ansible, admin, root]` 顺序探测（密码或密钥）；`ansible` 密码未提供时自动生成，`admin` 配置后会被创建/授权。
 - 目标机上的 `docker`（Engine + Compose v2 插件）——仅由 preflight 检测、绝不自动安装（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
 
 ---
@@ -123,7 +123,7 @@ make ans-deps
 make ans-vault-init   # 若缺失则生成 ~/.config/projects/docker-stack-iac/ansible_vault_password
 ```
 
-在每主机 vault 中登记连接身份：`ansible` 账号（密码为空时自动生成，密钥可选）以及 bootstrap 身份（首选 `vault_admin_*`，兜底 `vault_root_*`）。
+在每主机 vault 中登记连接身份（`host_ssh_identities`）：按 `[ansible, admin, root]` 顺序探测；`ansible` 账号密码为空时自动生成、密钥可选；`admin` 配置密码/公钥后由 bootstrap 创建/授权；`root` 始终存在。
 
 从模板创建清单与每主机目录（真实的 `hosts.yml` 与每个 `host_vars/<hostname>/` 目录均被 gitignore）：
 

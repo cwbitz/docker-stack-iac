@@ -8,7 +8,8 @@
 #
 # Real values (IPs, SSH keys, credentials) are resolved from the encrypted
 # per-host inventory/host_vars/<hostname>/vault.yml via {{ vault_hosts.* }} /
-# {{ vault_* }}. Inventory names are REAL hostnames; each real
+# {{ vault_* }} (each host's vault describes that host). Inventory names are
+# REAL hostnames; each real
 # host_vars/<hostname>/ directory is also gitignored (only host_vars/example/ is
 # committed). See inventory/host_vars/example/vault.yml.example.
 #
@@ -41,12 +42,12 @@ all:
     # --------------------------------------------------------------------------
     # Managed Nodes (control-node over SSH)
     #    Add every managed host here (one entry per real hostname); each entry
-    #    needs only ansible_host (real value via {{ vault_hosts.<hostname>.ip }}),
-    #    plus a matching inventory/host_vars/<hostname>/ directory created from
-    #    inventory/host_vars/example/. Use bracket notation when the hostname
-    #    contains hyphens (e.g. {{ vault_hosts['docker-1'].ip }}).
+    #    needs only ansible_host (real value via {{ vault_hosts.ip }} resolved
+    #    from that host's own vault), plus a matching
+    #    inventory/host_vars/<hostname>/ directory created from
+    #    inventory/host_vars/example/.
     # --------------------------------------------------------------------------
     docker_hosts:
       hosts:
         docker-1:
-          ansible_host: "{{ vault_hosts['docker-1'].ip }}"
+          ansible_host: "{{ vault_hosts.ip }}"

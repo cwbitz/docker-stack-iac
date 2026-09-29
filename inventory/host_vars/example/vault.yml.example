@@ -37,8 +37,8 @@
 # ------------------------------------------------------------------------------
 # 1. System Access & Privilege Elevation
 # ------------------------------------------------------------------------------
-# Shared data identity that owns the app data and that the containers run as (Docker
-# PUID/PGID). Part of the project-wide uid/gid scheme:
+# Shared data identity that owns the app data and that the containers run as
+# (Docker PUID/PGID). Part of the project-wide uid/gid scheme:
 #   0-999      system/OS accounts
 #   1000-2999  ordinary interactive logins
 #   3000-4999  TrueNAS-managed (auto users + Apps) - never assigned here
@@ -60,12 +60,15 @@ vault_data_pgid: "CHANGE_ME_PGID"
 vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 
 # --- Connection identities ----------------------------------------------------
-# Three SSH identities. The ansible account is created by `make host-bootstrap`;
-# it is password-first (the password is auto-generated into vault_managed.yml
-# when vault_ansible_password is empty) with an optional key. Bootstrap tries
-# admin first, then root. Leave a *_user empty to skip that identity.
-# Each identity's private key path is specified explicitly next to its public key
-# path; it is never derived from the public key path.
+# Three SSH identities, mapped by host_ssh_identities in host_vars/<host>/main.yml.
+# `make host-bootstrap` probes [ansible, admin, root] and uses the first that
+# works: the ansible account is created/repaired unless the probe already
+# connected as it, the admin account is created/authorized when configured, and
+# root always exists. Each identity may set a password AND/OR a private key; SSH
+# tries the password, then the key. Leave a *_user empty to skip that identity.
+# Each identity's private key path is explicit; it is never derived from the
+# public key path. A configured pubkey_file is authorized for its account on the
+# target (empty/unset is ignored; keys are never generated).
 
 # Steady-state automation account.
 vault_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
@@ -73,14 +76,14 @@ vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated 
 vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
 vault_ansible_ssh_private_key_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
 
-# Preferred bootstrap identity (least privilege).
+# Preferred bootstrap identity (least privilege). Created/authorized by bootstrap
+# when a password and/or pubkey_file is set (never when user is root).
 vault_admin_user: "CHANGE_ME_ADMIN_USER"
 vault_admin_password: "CHANGE_ME_ADMIN_PASSWORD"
 vault_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
 vault_admin_ssh_private_key_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
 
-# Fallback bootstrap identity.
-vault_root_user: "root"
+# Fallback bootstrap identity (user is always root).
 vault_root_password: "CHANGE_ME_ROOT_PASSWORD"
 vault_root_ssh_pubkey_file: "CHANGE_ME_ROOT_SSH_PUBKEY_FILE"
 vault_root_ssh_private_key_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
@@ -101,16 +104,13 @@ vault_admin_email: "admin@example.com"
 vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 
 # ------------------------------------------------------------------------------
-# 4. Host Topology (inventory hostname -> management IP)
-#    Consumed by inventory/hosts.yml (ansible_host).
-#    The keys here are the REAL inventory hostnames (same as hosts.yml).
-#    Reference them with bracket notation when the hostname has hyphens:
-#    {{ vault_hosts['docker-1'].ip }}.
+# 4. Host Topology (this host's real hostname + management IP)
+#    Consumed by inventory/hosts.yml (ansible_host) and netbird (NB_HOSTNAME).
+#    One vault per host, so this describes THIS host only.
 # ------------------------------------------------------------------------------
 vault_hosts:
-  docker-1:
-    hostname: "CHANGE_ME_HOSTNAME"
-    ip: "CHANGE_ME_MANAGEMENT_IP"
+  hostname: "CHANGE_ME_HOSTNAME"
+  ip: "CHANGE_ME_MANAGEMENT_IP"
 
 # ------------------------------------------------------------------------------
 # 5. LAN & Internal Networking
