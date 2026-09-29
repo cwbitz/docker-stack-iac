@@ -211,7 +211,9 @@ vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
 vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 
 # NetBird mesh VPN client agent join credentials (agent env: NB_SETUP_KEY +
-# NB_MANAGEMENT_URL)
+# NB_MANAGEMENT_URL). The management URL is a plain URL; leave the port out
+# for the default (https://host implies 443), e.g. https://api.netbird.io
+# (Cloud) or https://netbird.example.com (self-hosted). Omit for NetBird Cloud.
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 vault_netbird_management_url: "CHANGE_ME_NETBIRD_MANAGEMENT_URL"
 
