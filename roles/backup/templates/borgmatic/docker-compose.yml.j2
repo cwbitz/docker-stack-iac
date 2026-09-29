@@ -16,8 +16,8 @@ services:
 {% if vault_borgmatic_local_repo | default('') %}
       - {{ data_path }}/backups:{{ vault_borgmatic_local_repo }}
 {% endif %}
-{% if vault_borgmatic_ssh_key_path | default('') %}
-      - {{ vault_borgmatic_ssh_key_path }}:/root/.ssh/id_ed25519:ro
+{% if vault_borgmatic_ssh_private_key_file | default('') %}
+      - {{ vault_borgmatic_ssh_private_key_file }}:/root/.ssh/id_ed25519:ro
 {% endif %}
       - borgmatic_config:/root/.config/borg
       - borgmatic_state:/root/.local/state/borgmatic

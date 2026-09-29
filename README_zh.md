@@ -63,7 +63,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 | 变量 | 用途 / 留空行为 |
 |---|---|
 | `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | 备份仓库目标；全部为空则跳过备份阶段 |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_private_key_file` | 备份仓库目标；全部为空则跳过备份阶段 |
 
 ### 每主机（`inventory/host_vars/<hostname>/main.yml`）
 

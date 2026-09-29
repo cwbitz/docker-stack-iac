@@ -225,7 +225,7 @@ vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
 vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
 # Host path to the SSH private key used to reach the remote repo; mounted
 # read-only into the borgmatic container at /root/.ssh/id_ed25519
-vault_borgmatic_ssh_key_path: "CHANGE_ME_BORGMATIC_SSH_KEY_PATH"
+vault_borgmatic_ssh_private_key_file: "CHANGE_ME_BORGMATIC_SSH_PRIVATE_KEY_FILE"
 
 # ------------------------------------------------------------------------------
 # 8. Authentik SSO normal user (non-admin) used to log into the OIDC apps

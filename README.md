@@ -63,7 +63,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` (+ optional `vault_netbird_management_url`) | NetBird mesh join credentials (required to join) |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_key_path` | Backup repository targets; all empty = backup phase skipped |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_private_key_file` | Backup repository targets; all empty = backup phase skipped |
 
 ### Per-host (`inventory/host_vars/<hostname>/main.yml`)
 

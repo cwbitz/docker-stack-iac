@@ -8,7 +8,7 @@
 #     full dump of every shared database via the postgresql hook (db_postgres on
 #     backend_net, PG superuser from vault_managed.yml)
 #   - repositories: vault-driven and off by default. vault_borgmatic_local_repo
-#     enables a local repo; vault_borgmatic_ssh_repo + vault_borgmatic_ssh_key_path
+#     enables a local repo; vault_borgmatic_ssh_repo + vault_borgmatic_ssh_private_key_file
 #     (both non-empty) enable an SSH remote.
 #   - scheduling: a host systemd timer (staging_tasks.yml) stages volumes then
 #     runs borgmatic daily.
