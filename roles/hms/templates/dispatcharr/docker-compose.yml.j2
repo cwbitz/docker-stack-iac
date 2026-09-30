@@ -10,7 +10,7 @@ services:
       DISPATCHARR_TRUSTED_PROXIES: 172.20.0.0/16
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.dispatcharr.rule=Host(`iptv.{{ domain_name }}`)"
+      - "traefik.http.routers.dispatcharr.rule=Host(`dispatcharr.{{ domain_name }}`)"
       - "traefik.http.routers.dispatcharr.entrypoints=websecure"
       - "traefik.http.routers.dispatcharr.middlewares=chain-private@file"
       - "traefik.http.services.dispatcharr.loadbalancer.server.port=9191"
