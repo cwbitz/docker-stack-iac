@@ -33,11 +33,26 @@ export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
         ans-creds ans-flush ans-vars ans-tags-list ans-ping gpu-bench \
         clean
 
-help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+##@ General
 
-# -------------------------------------------------------------- Vault ----
+help: ## Show grouped targets and overridable variables
+	@printf '\nUsage: make <target> [VAR=value ...]\n'
+	@awk 'BEGIN {FS = ":.*?## "} \
+		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next } \
+		/^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-23s\033[0m %s\n", $$1, $$2 }' \
+		$(MAKEFILE_LIST)
+	@printf '\n\033[1mVariables (override on the command line)\033[0m\n'
+	@printf '  \033[36m%-23s\033[0m %s\n' \
+		'HOST'          'per-host target for ans-vars/ans-vault-edit/view (default: docker-1)' \
+		'TAGS'          'focused tags for ans-tags/ans-check/ans-flush, e.g. TAGS=traefik,postgres' \
+		'KEYCHAIN_PYZ'  'path to a local Keychain asset (offline install)' \
+		'KEYCHAIN_BIN'  'Keychain install path (default: ~/.local/bin/keychain)' \
+		'KEYCHAIN_CACHE' 'Keychain download cache (default: ~/.cache/docker-stack-iac)' \
+		'KEYCHAIN_URL'  'Keychain download URL override' \
+		'SSHPASS_BIN'   'rootless sshpass install path (default: ~/.local/bin/sshpass)'
+	@printf '\n'
+
+##@ Vault
 
 ans-vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
@@ -90,7 +105,7 @@ ans-vault-edit: ans-vault-init ## Edit encrypted per-host vault (HOST=<hostname>
 ans-vault-view: ans-vault-init ## View decrypted per-host vault (read-only) (HOST=<hostname>, default docker-1)
 	ansible-vault view inventory/host_vars/$(HOST)/vault.yml
 
-# --------------------------------------------- Dependencies & quality ----
+##@ Dependencies
 
 # Control-node CLI tooling. sshpass is needed ONLY for password bootstrap and is
 # installed automatically (passwordless sudo when available, otherwise rootless
@@ -132,6 +147,8 @@ install-sshpass-local: ## (internal) install sshpass into ~/.local without root
 	mkdir -p "$(dir $(SSHPASS_BIN))"; \
 	install -m 0755 root/usr/bin/sshpass "$(SSHPASS_BIN)"; \
 	echo "sshpass installed: $(SSHPASS_BIN)"
+
+##@ Keychain (SSH agent)
 
 keychain-fetch: ## (internal) download the pinned Keychain asset into the cache
 	@set -e; \
@@ -192,6 +209,8 @@ check-ssh-agent: check-keychain ## Ensure the Keychain agent has identities load
 		exit 1; \
 	fi
 
+##@ Ansible
+
 ans-deps: check-deps ## Install control-node prerequisites + collections from requirements.yml
 	ansible-galaxy install -r requirements.yml
 
@@ -222,7 +241,7 @@ ans-check: ans-vault-init check-deps ssh-agent-load ## Dry-run (--check --diff),
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-# -------------------------------------------------------------- Deploy ----
+##@ Deploy
 
 ans-site: ans-vault-init check-deps ssh-agent-load ## Full baseline deploy (playbooks/site.yml, phases 2-9)
 	@$(KEYCHAIN_AGENT); \
@@ -266,7 +285,7 @@ ans-backup: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 8 (host-lev
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/site.yml --tags backup
 
-# ---------------------------------------------------------- Operations ----
+##@ Operations
 
 ans-creds: ans-vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
 	ansible-playbook playbooks/site.yml --tags creds
@@ -290,7 +309,7 @@ ans-tags-list: ## List all component tags from roles and playbooks/site.yml
 ans-ping: ans-vault-init ## Connectivity check of docker_hosts (over SSH)
 	ansible docker_hosts -m ping
 
-# --------------------------------------------------------- Housekeeping ----
+##@ Housekeeping
 
 clean: ## Remove local fact cache and retry files
 	rm -rf .ansible_cache
