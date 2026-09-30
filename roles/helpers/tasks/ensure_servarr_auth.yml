@@ -23,7 +23,7 @@
 #   servarr_tag         tag for these tasks (defaults to servarr_container)
 # ==============================================================================
 
-- name: "[{{ servarr_container }}] Read the current authentication config"
+- name: "[Servarr] Read the current authentication config ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
     argv:
@@ -44,10 +44,13 @@
   delay: 5
   until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
 
-- name: "[{{ servarr_container }}] Stop the container to edit config.xml safely"
+- name: "[Servarr] Stop the container to edit config.xml safely ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
-    argv: ["docker", "stop", "{{ servarr_container }}"]
+    argv:
+      - docker
+      - stop
+      - "{{ servarr_container }}"
   changed_when: true
   when: >-
     not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
@@ -55,7 +58,7 @@
          and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
          in (servarr_auth_current.stdout | default('')))
 
-- name: "[{{ servarr_container }}] Require the Forms login"
+- name: "[Servarr] Require the Forms login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
     argv:
@@ -80,10 +83,13 @@
          and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
          in (servarr_auth_current.stdout | default('')))
 
-- name: "[{{ servarr_container }}] Start the container"
+- name: "[Servarr] Start the container ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
-    argv: ["docker", "start", "{{ servarr_container }}"]
+    argv:
+      - docker
+      - start
+      - "{{ servarr_container }}"
   changed_when: true
   when: >-
     not ('<AuthenticationMethod>Forms</AuthenticationMethod>'

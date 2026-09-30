@@ -49,7 +49,10 @@
 # ansible user's own sessions here is safe.
 - name: "[Bootstrap] Stop the ansible user's lingering sessions (uid change)"
   ansible.builtin.command:
-    argv: ["loginctl", "terminate-user", "{{ bootstrap_service_user }}"]
+    argv:
+      - loginctl
+      - terminate-user
+      - "{{ bootstrap_service_user }}"
   changed_when: false
   failed_when: false
   when: not (bootstrap_service_connected | bool)

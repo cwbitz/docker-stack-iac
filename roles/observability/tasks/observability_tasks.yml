@@ -103,7 +103,11 @@
   tags: [observability]
   community.docker.docker_container_exec:
     container: prometheus
-    argv: ["wget", "--post-data=", "-qO-", "http://localhost:9090/-/reload"]
+    argv:
+      - wget
+      - --post-data=
+      - -qO-
+      - "http://localhost:9090/-/reload"
   register: observability_prometheus_reload
   changed_when: false
   failed_when: false

@@ -49,7 +49,10 @@
 - name: "[GitLab] Restart GitLab to apply configuration changes"
   tags: [gitlab]
   ansible.builtin.command:
-    argv: ["docker", "restart", "gitlab"]
+    argv:
+      - docker
+      - restart
+      - gitlab
   changed_when: true
   when: >-
     (dev_gitlab_config_applied.content is defined)
