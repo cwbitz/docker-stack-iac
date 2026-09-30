@@ -1,0 +1,83 @@
+---
+# ==============================================================================
+# Helper: validate DNS-01 zone access for a Cloudflare API token
+# (roles/helpers/tasks/validate_dns_zone_access.yml)
+# ==============================================================================
+# Read-only preflight: verify the token can resolve (Zone:Read) at least one
+# Cloudflare zone covering each required hostname, so ACME DNS-01 fails fast with
+# actionable guidance instead of at certificate issuance. No DNS records are
+# created. Zone discovery mirrors certbot's dns-cloudflare plugin: the hostname
+# and every parent suffix (down to two labels) is queried.
+#
+# Params:
+#   dns_zone_api_token  : Cloudflare API token (sensitive; never logged)
+#   dns_zone_hostnames  : list of FQDNs that need ACME DNS-01
+#   dns_zone_label      : short label for task names/errors (e.g. "Traefik")
+#   dns_zone_tag        : caller's component tag, so these tasks run under
+#                         `--tags <component>` (default: dns_zone)
+#   dns_zone_max_labels : optional suffix depth limit (default 5)
+
+- name: "[ZoneAccess] Validate the call contract"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.assert:
+    that:
+      - dns_zone_api_token | length > 0
+      - dns_zone_hostnames | length > 0
+      - dns_zone_label | length > 0
+    fail_msg: "validate_dns_zone_access requires dns_zone_api_token, dns_zone_hostnames and dns_zone_label."
+
+- name: "[ZoneAccess] Reset the zone-name candidate list"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.set_fact:
+    dns_zone_candidates: []
+
+- name: "[ZoneAccess] Build the zone-name candidates"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.set_fact:
+    dns_zone_candidates: >-
+      {{ dns_zone_candidates
+         + [ {'host': item.0, 'zone': item.0.split('.')[item.1:] | join('.')} ] }}
+  loop: "{{ dns_zone_hostnames | unique | product(range(0, dns_zone_max_labels | default(5) | int)) | list }}"
+  loop_control:
+    label: "{{ item.0 }}"
+  when: (item.0.split('.') | length) > (item.1 + 1)
+
+- name: "[ZoneAccess] Resolve candidate zones with the API token"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones?name={{ item.zone }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ dns_zone_api_token }}"
+    status_code: [200]
+    return_content: true
+  register: dns_zone_query
+  loop: "{{ dns_zone_candidates }}"
+  loop_control:
+    label: "{{ item.host }} -> {{ item.zone }}"
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: "[ZoneAccess] Determine which required hostnames are manageable"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.set_fact:
+    dns_zone_resolved: >-
+      {{ dns_zone_query.results
+         | selectattr('json.result', 'defined')
+         | selectattr('json.result', 'ne', [])
+         | map(attribute='item.host') | unique | list }}
+  no_log: true
+
+- name: "[ZoneAccess] Fail when the token cannot manage a required zone"
+  tags: "{{ dns_zone_tag | default('dns_zone') }}"
+  ansible.builtin.assert:
+    that:
+      - ((dns_zone_hostnames | unique) | difference(dns_zone_resolved)) | length == 0
+    fail_msg: >-
+      The Cloudflare token cannot resolve a zone for {{ dns_zone_label }}
+      hostname(s): {{ (dns_zone_hostnames | unique) | difference(dns_zone_resolved) | join(', ') }}.
+      In the Cloudflare dashboard edit the token's Zone Resources →
+      Include → Specific zone (add each zone) and ensure it grants
+      'Zone → Zone → Read' (to resolve the zone id) and 'Zone → DNS → Edit'
+      (to write the _acme-challenge TXT record), then retry.

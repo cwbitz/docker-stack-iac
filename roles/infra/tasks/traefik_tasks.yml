@@ -83,6 +83,18 @@
   changed_when: true
   when: infra_traefik_plugin_needs_install | bool
 
+- name: "[Traefik] Validate Cloudflare access to the wildcard zone"
+  tags: [traefik]
+  vars:
+    dns_zone_api_token: "{{ cloudflare_api_token }}"
+    dns_zone_hostnames:
+      - "{{ domain_name }}"
+    dns_zone_label: "Traefik"
+    dns_zone_tag: "traefik"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: validate_dns_zone_access
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
