@@ -236,6 +236,15 @@ vault_remnawave_hy2_obfs_password: ''
 # token above must have DNS-edit rights for this hostname's zone.
 vault_remnawave_hy2_server_name: ''
 
+# Remnawave REALITY camouflage target/SNI — the site whose TLS handshake REALITY
+# imitates. Choose a site that supports TLS 1.3 + HTTP/2, is NOT blocked where
+# your clients are, and is geographically close to the proxy Node. Avoid the
+# values Xray flags as GFW-blocking risks: server names ending in .ru/.ir/.cn,
+# or containing apple/icloud/microsoft (e.g. www.microsoft.com). Empty = built-in
+# fallback (www.cloudflare.com). A change here also changes the SNI clients must
+# present, so refresh subscriptions after applying it.
+vault_remnawave_reality_server_name: ''
+
 # Remnawave REALITY X25519 private key. Empty = generated with openssl (matching
 # `xray x25519`) into vault_managed.yml as vault_remnawave_reality_privkey_auto.
 vault_remnawave_reality_privkey: ''

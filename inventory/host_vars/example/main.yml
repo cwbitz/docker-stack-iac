@@ -129,8 +129,8 @@ acme_email: "{{ admin_email }}"
 #   infra_remnawave_hy2_server_name: "hy2.{{ domain_name }}"
 #   infra_remnawave_hy2_port: "20000-20100"
 #   infra_remnawave_reality_port: 443
-#   infra_remnawave_reality_target: "www.microsoft.com:443"
-#   infra_remnawave_reality_server_names: ["www.microsoft.com"]
+#   infra_remnawave_reality_server_name: "www.cloudflare.com"   # vault-backed: vault_remnawave_reality_server_name
+#   infra_remnawave_reality_target: "<server_name>:443"
 #   infra_remnawave_reality_short_ids: ["a7c420e2dcc525fe", "d20f11435cf9c6a9", "8046a56e5f9deacf"]
 #   infra_remnawave_acme_email: "{{ admin_email }}"
 #   infra_remnawave_hy2_obfs_enabled: true

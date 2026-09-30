@@ -262,14 +262,22 @@ infra_remnawave_profile_name: "reality-hy2"
 # the stock one is removed once no proxy Node references it (converges the panel
 # to a single managed profile).
 infra_remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
-# REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision). The camouflage
-# target/serverNames should be a local, reachable site for the Nodes' region;
-# the port must be free on the Node. All are operator-overridable per host in
-# host_vars/<hostname>/main.yml.
+# REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision). The port must be
+# free on the Node; 443 is strongly preferred (Xray warns on other ports).
+# REALITY "steals" the TLS handshake from the camouflage target, so pick a site
+# that supports TLS 1.3 + HTTP/2, is NOT blocked where your clients are, sits
+# geographically close to the Node, and avoids the values Xray flags (server
+# names ending in .ru/.ir/.cn, or containing apple/icloud/microsoft) — Xray warns
+# those raise the chance of the Node IP being blocked by the GFW. The real site
+# is set per host via vault_remnawave_reality_server_name (empty = the built-in
+# fallback); the target and the accepted serverNames both use it. Advanced setups
+# can override infra_remnawave_reality_target per host in
+# host_vars/<hostname>/main.yml (keep it consistent with the serverName).
 infra_remnawave_reality_port: 443
-infra_remnawave_reality_target: "www.microsoft.com:443"
-infra_remnawave_reality_server_names:
-  - "www.microsoft.com"
+infra_remnawave_reality_server_name: >-
+  {{ (vault_remnawave_reality_server_name | default('', true) | string | trim)
+     or 'www.cloudflare.com' }}
+infra_remnawave_reality_target: "{{ infra_remnawave_reality_server_name }}:443"
 # shortIds are NOT secret (0-16 hex chars; "" is valid). Three values give one
 # active id plus room to rotate/isolate clients without changing the profile.
 # The defaults below are shared by every deployment; override per host (or with

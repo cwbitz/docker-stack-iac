@@ -19,7 +19,7 @@
           "show": false,
           "target": "{{ infra_remnawave_reality_target }}",
           "xver": 0,
-          "serverNames": {{ infra_remnawave_reality_server_names | to_json }},
+          "serverNames": ["{{ infra_remnawave_reality_server_name }}"],
           "privateKey": "{{ infra_remnawave_reality_privkey }}",
           "shortIds": {{ infra_remnawave_reality_short_ids | to_json }}
         }
