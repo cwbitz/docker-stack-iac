@@ -235,6 +235,9 @@ infra_netbird_version: "0.77.0"
 # A generated superadmin password (empty vault_remnawave_admin_password) is
 # applied when the role registers the first user (the first registered user is
 # the superadmin).
+# Public hostname labels under domain_name (operator-overridable per host in
+# host_vars/<hostname>/main.yml when a label collides with another service).
+# The panel is admin-only; the subscription page is publicly reachable.
 infra_remnawave_subdomain: "remnawave"
 infra_remnawave_subscription_subdomain: "sub"
 infra_remnawave_admin_username: "admin"
@@ -254,35 +257,55 @@ infra_remnawave_valkey_version: "9.1.2-alpine"
 # credentials in it are the REALITY private key and the HY2 obfuscation password,
 # generated/persisted in vault_managed.yml (see remnawave_tasks.yml).
 infra_remnawave_profile_name: "reality-hy2"
-# REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision)
+# Reserved UUID of Remnawave's stock "Default-Profile", created at first boot.
+# This IaC manages the only intended profile (infra_remnawave_profile_name), so
+# the stock one is removed once no proxy Node references it (converges the panel
+# to a single managed profile).
+infra_remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
+# REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision). The camouflage
+# target/serverNames should be a local, reachable site for the Nodes' region;
+# the port must be free on the Node. All are operator-overridable per host in
+# host_vars/<hostname>/main.yml.
 infra_remnawave_reality_port: 443
 infra_remnawave_reality_target: "www.microsoft.com:443"
 infra_remnawave_reality_server_names:
   - "www.microsoft.com"
-# shortIds are NOT secret (0-16 hex chars; "" is valid). Three random values give
-# one active id plus room to rotate/isolate clients without changing the profile.
+# shortIds are NOT secret (0-16 hex chars; "" is valid). Three values give one
+# active id plus room to rotate/isolate clients without changing the profile.
+# The defaults below are shared by every deployment; override per host (or with
+# freshly generated random ids) so ids are not reused across Nodes.
 infra_remnawave_reality_short_ids:
   - "a7c420e2dcc525fe"
   - "d20f11435cf9c6a9"
   - "8046a56e5f9deacf"
 # Hysteria2 inbound. infra_remnawave_hy2_port is a single UDP port or a listening
-# range ("20000-50000") clients hop within; a single value disables hopping.
-# Hysteria2 requires its own TLS certificate (the Node is not behind Traefik);
-# set infra_remnawave_hy2_server_name to the Node's HY2 hostname, or to "" to
-# disable the HY2 inbound and its certificate entirely (a warning is emitted).
-infra_remnawave_hy2_port: "20000-50000"
-infra_remnawave_hy2_server_name: "hy2.{{ domain_name }}"
+# range clients hop within; a single value disables hopping. Keep the range small
+# (tens of ports): Xray binds every port in the range, and a large range (e.g.
+# "20000-50000") can fail to bind and abort core startup.
+# Hysteria2 is NOT served by Traefik: infra_remnawave_hy2_server_name is the
+# public hostname clients dial and the subject of the HY2 TLS certificate
+# (issued via Cloudflare DNS-01), so it need not belong to the Traefik domain.
+# Real hostname lives in the vault as vault_remnawave_hy2_server_name; empty
+# falls back to hy2.<domain>. Override infra_remnawave_hy2_server_name per host
+# (host_vars/<hostname>/main.yml) to use a different name/zone, or set it to ""
+# to disable the HY2 inbound and its certificate entirely (a warning is emitted).
+infra_remnawave_hy2_port: "20000-20100"
+infra_remnawave_hy2_server_name: >-
+  {{ (vault_remnawave_hy2_server_name | default('', true) | string | trim)
+     or ('hy2.' ~ domain_name) }}
 infra_remnawave_hy2_enabled: "{{ (infra_remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
 # Salamander UDP obfuscation (Gecko); disable to fall back to plain BBR.
 infra_remnawave_hy2_obfs_enabled: true
 infra_remnawave_hy2_obfs_packet_size: "512-1200"
 # ACME TLS certificate for infra_remnawave_hy2_server_name, issued via the
-# Cloudflare DNS-01 challenge (reuses vault_cloudflare_api_token) into
-# infra_remnawave_cert_root and mounted read-only into the panel, which pushes it
-# to Nodes. infra_remnawave_cert_container_dir is the path inside a Node.
+# Cloudflare DNS-01 challenge (reuses vault_cloudflare_api_token, so the token
+# must cover the HY2 hostname's zone) into infra_remnawave_cert_root and mounted
+# read-only into the panel, which pushes it to Nodes.
+# infra_remnawave_cert_container_dir is the path inside a Node.
 infra_remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 infra_remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 infra_remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
+# Certificate contact address; default reuses the admin email.
 infra_remnawave_acme_email: "{{ admin_email }}"
 # renovate: datasource=docker depName=certbot/dns-cloudflare
 infra_remnawave_certbot_version: "v5.8.0"

@@ -228,6 +228,14 @@ vault_remnawave_admin_username: 'CHANGE_ME_REMNAWAVE_ADMIN_USERNAME'
 # vault_managed.yml as vault_remnawave_hy2_obfs_password_auto (>=16 bytes).
 vault_remnawave_hy2_obfs_password: ''
 
+# Remnawave Hysteria2 public hostname: the name clients dial and the subject of
+# the HY2 TLS certificate (issued via the Cloudflare DNS-01 challenge). It is
+# NOT served by Traefik, so it may live in a different zone than vault_domain_name.
+# Must be created as a DNS record pointing at the proxy Node. Empty = falls back
+# to hy2.<domain>; set to a different FQDN when that name is taken. The Cloudflare
+# token above must have DNS-edit rights for this hostname's zone.
+vault_remnawave_hy2_server_name: ''
+
 # Remnawave REALITY X25519 private key. Empty = generated with openssl (matching
 # `xray x25519`) into vault_managed.yml as vault_remnawave_reality_privkey_auto.
 vault_remnawave_reality_privkey: ''

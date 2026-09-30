@@ -452,3 +452,51 @@
     - infra_remnawave_profile_uuid | length > 0
     - (infra_remnawave_profile_current | to_nice_json)
       != (infra_remnawave_profile_config | to_nice_json)
+
+# ------------------------------------------------------------------------------
+# Stock "Default-Profile" cleanup: Remnawave ships a reserved default profile
+# (fixed UUID, see infra_remnawave_stock_profile_uuid) that this IaC does not use.
+# Remove it so the panel converges to the single managed profile. Refuses to
+# delete while a proxy Node still references it (point the Node at
+# infra_remnawave_profile_name first).
+# ------------------------------------------------------------------------------
+- name: "[Remnawave] List the proxy Nodes"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/nodes"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200]
+  register: infra_remnawave_nodes
+  no_log: true
+
+- name: "[Remnawave] Warn when the stock config profile is still referenced by a Node"
+  tags: [remnawave]
+  ansible.builtin.debug:
+    msg: >-
+      The stock 'Default-Profile' is referenced by a proxy Node and was NOT
+      removed; point that Node at '{{ infra_remnawave_profile_name }}' first.
+  when:
+    - (infra_remnawave_profiles.json.response.configProfiles | default([])
+       | selectattr('uuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+    - (infra_remnawave_nodes.json.response | default([])
+       | selectattr('configProfileUuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+
+- name: "[Remnawave] Remove the stock config profile when present and unused"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles/{{ infra_remnawave_stock_profile_uuid }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200, 204]
+  no_log: true
+  changed_when: true
+  when:
+    - (infra_remnawave_profiles.json.response.configProfiles | default([])
+       | selectattr('uuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+    - (infra_remnawave_nodes.json.response | default([])
+       | selectattr('configProfileUuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) == 0
