@@ -13,13 +13,22 @@
     infra_stack_name: "sabnzbd"
 
 # SABnzbd rejects requests whose Host header is not in [misc] host_whitelist
-# ("Hostname verification failed"). The public hostname is not a default entry,
-# so ensure it is whitelisted. SABnzbd rewrites sabnzbd.ini on shutdown, so the
-# edit is done while the container is stopped (throwaway run of the same image).
+# ("Hostname verification failed") and treats any client IP outside its
+# RFC1918 defaults as external ("External internet access denied"). The public
+# hostname and the CGNAT range used by mesh VPN clients (NetBird/Tailscale) are
+# not defaults, so both are ensured here. SABnzbd rewrites sabnzbd.ini on
+# shutdown, so the edits are done while the container is stopped (throwaway run
+# of the same image).
 - name: "[SABnzbd] Wait for the container config file to appear"
   tags: [sabnzbd]
   ansible.builtin.command:
-    argv: ["docker", "exec", "sabnzbd", "test", "-f", "/config/sabnzbd.ini"]
+    argv:
+      - docker
+      - exec
+      - sabnzbd
+      - test
+      - -f
+      - /config/sabnzbd.ini
   register: hms_sabnzbd_ini_wait
   changed_when: false
   failed_when: false
@@ -27,22 +36,37 @@
   delay: 5
   until: hms_sabnzbd_ini_wait.rc == 0
 
-- name: "[SABnzbd] Read the persisted host whitelist"
+- name: "[SABnzbd] Read the persisted host whitelist and local ranges"
   tags: [sabnzbd]
   ansible.builtin.command:
-    argv: ["docker", "exec", "sabnzbd", "grep", "^host_whitelist", "/config/sabnzbd.ini"]
-  register: hms_sabnzbd_whitelist
+    argv:
+      - docker
+      - exec
+      - sabnzbd
+      - grep
+      - -E
+      - "^(host_whitelist|local_ranges) ="
+      - /config/sabnzbd.ini
+  register: hms_sabnzbd_config
   changed_when: false
   failed_when: false
+
+- name: "[SABnzbd] Evaluate which persisted config entries are missing"
+  tags: [sabnzbd]
+  ansible.builtin.set_fact:
+    hms_sabnzbd_host_missing: "{{ ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_config.stdout | default('')) }}"
+    hms_sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (hms_sabnzbd_local_ranges | join(',')) ~ ',') not in (hms_sabnzbd_config.stdout | default('')) }}"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
   tags: [sabnzbd]
   ansible.builtin.command:
-    argv: ["docker", "stop", "sabnzbd"]
+    argv:
+      - docker
+      - stop
+      - sabnzbd
   register: hms_sabnzbd_stop
   changed_when: hms_sabnzbd_stop.rc == 0
-  when: >-
-    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))
+  when: hms_sabnzbd_host_missing | bool or hms_sabnzbd_ranges_missing | bool
 
 - name: "[SABnzbd] Whitelist the public hostname"
   tags: [sabnzbd]
@@ -57,16 +81,41 @@
       - "sabnzbd_config:/config"
       - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
       - -c
-      - "sed -i 's|^host_whitelist = |host_whitelist = sabnzbd.{{ domain_name }},|' /config/sabnzbd.ini"
+      - |
+        sed -i -E \
+          -e 's|^host_whitelist = *(.*[^,[:space:]])[,[:space:]]*$|host_whitelist = \1,sabnzbd.{{ domain_name }},|' \
+          -e 's|^host_whitelist = *[,[:space:]]*$|host_whitelist = sabnzbd.{{ domain_name }},|' \
+          /config/sabnzbd.ini
   changed_when: true
-  when: >-
-    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))
+  when: hms_sabnzbd_host_missing | bool
 
-- name: "[SABnzbd] Start the container with the updated whitelist"
+- name: "[SABnzbd] Add the CGNAT range to the local ranges"
   tags: [sabnzbd]
   ansible.builtin.command:
-    argv: ["docker", "start", "sabnzbd"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "sabnzbd_config:/config"
+      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
+      - -c
+      - |
+        sed -i -E \
+          -e 's|^local_ranges = .*|local_ranges = {{ hms_sabnzbd_local_ranges | join(',') }},|' \
+          /config/sabnzbd.ini
+  changed_when: true
+  when: hms_sabnzbd_ranges_missing | bool
+
+- name: "[SABnzbd] Start the container with the updated config"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - start
+      - sabnzbd
   register: hms_sabnzbd_start
   changed_when: hms_sabnzbd_start.rc == 0
-  when: >-
-    ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_whitelist.stdout | default(''))
+  when: hms_sabnzbd_host_missing | bool or hms_sabnzbd_ranges_missing | bool

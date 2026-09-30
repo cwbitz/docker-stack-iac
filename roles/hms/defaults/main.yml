@@ -95,6 +95,20 @@ hms_immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('im
 hms_qbittorrent_version: "5.2.3_v2.0.14-ls472"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/sabnzbd versioning=regex:^version-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 hms_sabnzbd_version: "version-5.1.0"
+# SABnzbd treats a client as local only when its address matches [misc]
+# local_ranges, and defining that setting replaces its RFC1918 auto-detection.
+# The private ranges are therefore listed explicitly; the CGNAT range covers
+# mesh VPN clients (NetBird/Tailscale). Add a host's own ranges when it is
+# reached from another network.
+hms_sabnzbd_local_ranges:
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+  - "169.254.0.0/16"
+  - "127.0.0.0/8"
+  - "100.64.0.0/10"
+  - "fc00::/7"
+  - "fe80::/10"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/prowlarr versioning=loose
 hms_prowlarr_version: "2.5.2.5491-ls156"
 # renovate: datasource=docker depName=ghcr.io/flaresolverr/flaresolverr
