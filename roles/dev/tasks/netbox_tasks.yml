@@ -27,7 +27,8 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_user: "{{ vault_netbox_superuser_password | default('') }}"
-    admin_secret_path: "{{ default_app_config_root }}/netbox/.bootstrap_password"
+    admin_secret_auto_var: "vault_netbox_superuser_password_auto"
+    admin_secret_legacy_path: "{{ default_app_config_root }}/netbox/.bootstrap_password"
 
 - name: "[NetBox] Set superuser password fact"
   tags: [netbox]

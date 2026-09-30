@@ -42,7 +42,8 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
-    admin_secret_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+    admin_secret_auto_var: "vault_nextcloud_admin_password_auto"
+    admin_secret_legacy_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
 
 - name: "[Nextcloud] Set admin password fact"
   tags: [nextcloud]
@@ -73,7 +74,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "backgroundjobs_mode"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - backgroundjobs_mode
   register: productivity_nextcloud_cfg_background_jobs
   changed_when: false
   failed_when: false
@@ -85,11 +90,11 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "backgroundjobs_mode"
-      - "--value=cron"
+      - backgroundjobs_mode
+      - --value=cron
   register: productivity_nextcloud_occ_background_jobs
   when: productivity_nextcloud_cron_enabled and (productivity_nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
@@ -108,7 +113,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "trusted_proxies"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - trusted_proxies
   register: productivity_nextcloud_cfg_trusted_proxies
   changed_when: false
   failed_when: false
@@ -119,11 +128,11 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "trusted_proxies"
-      - "--type=json"
+      - trusted_proxies
+      - --type=json
       - "--value={{ [docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | to_json }}"
   register: productivity_nextcloud_occ_trusted_proxies
   when: >-
@@ -142,7 +151,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "forwarded_for_headers"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - forwarded_for_headers
   register: productivity_nextcloud_cfg_forwarded_for
   changed_when: false
   failed_when: false
@@ -153,11 +166,11 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "forwarded_for_headers"
-      - "--type=json"
+      - forwarded_for_headers
+      - --type=json
       - '--value=["HTTP_X_FORWARDED_FOR"]'
   register: productivity_nextcloud_occ_forwarded_for
   when: (productivity_nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
@@ -177,8 +190,8 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     argv:
-      - "sh"
-      - "-c"
+      - sh
+      - -c
       - >-
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/notify_push/appinfo/info.xml 2>/dev/null | head -1)"
@@ -193,7 +206,10 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["rm", "-rf", "/var/www/html/apps/notify_push"]
+    argv:
+      - rm
+      - -rf
+      - /var/www/html/apps/notify_push
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the notify_push app release"
@@ -226,19 +242,22 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "tar"
-      - "-xzf"
-      - "/tmp/notify_push-app.tar.gz"
-      - "-C"
-      - "/var/www/html/apps"
-      - "--no-same-owner"
+      - tar
+      - -xzf
+      - /tmp/notify_push-app.tar.gz
+      - -C
+      - /var/www/html/apps
+      - --no-same-owner
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the notify_push app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    argv: ["rm", "-f", "/tmp/notify_push-app.tar.gz"]
+    argv:
+      - rm
+      - -f
+      - /tmp/notify_push-app.tar.gz
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the notify_push app"
@@ -247,10 +266,10 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "app:enable"
-      - "notify_push"
+      - notify_push
   register: productivity_nextcloud_occ_app_enable_push
   changed_when: "'already' not in productivity_nextcloud_occ_app_enable_push.stdout"
   when: productivity_nextcloud_push_enabled
@@ -262,7 +281,12 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:app:get", "notify_push", "base_endpoint"]
+    argv:
+      - php
+      - occ
+      - "config:app:get"
+      - notify_push
+      - base_endpoint
   register: productivity_nextcloud_cfg_notify_push_endpoint
   changed_when: false
   failed_when: false
@@ -274,8 +298,8 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "notify_push:setup"
       - "https://nextcloud.{{ domain_name }}/push"
   register: productivity_nextcloud_occ_notify_push_setup
@@ -294,8 +318,8 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     argv:
-      - "sh"
-      - "-c"
+      - sh
+      - -c
       - >-
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/whiteboard/appinfo/info.xml 2>/dev/null | head -1)"
@@ -310,7 +334,10 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["rm", "-rf", "/var/www/html/apps/whiteboard"]
+    argv:
+      - rm
+      - -rf
+      - /var/www/html/apps/whiteboard
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the whiteboard app release"
@@ -343,19 +370,22 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "tar"
-      - "-xzf"
-      - "/tmp/whiteboard-app.tar.gz"
-      - "-C"
-      - "/var/www/html/apps"
-      - "--no-same-owner"
+      - tar
+      - -xzf
+      - /tmp/whiteboard-app.tar.gz
+      - -C
+      - /var/www/html/apps
+      - --no-same-owner
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the whiteboard app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
-    argv: ["rm", "-f", "/tmp/whiteboard-app.tar.gz"]
+    argv:
+      - rm
+      - -f
+      - /tmp/whiteboard-app.tar.gz
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the whiteboard app"
@@ -364,10 +394,10 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "app:enable"
-      - "whiteboard"
+      - whiteboard
   register: productivity_nextcloud_occ_app_enable_whiteboard
   changed_when: "'already' not in productivity_nextcloud_occ_app_enable_whiteboard.stdout"
   when: productivity_nextcloud_whiteboard_enabled
@@ -377,7 +407,12 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:app:get", "whiteboard", "collabBackendUrl"]
+    argv:
+      - php
+      - occ
+      - "config:app:get"
+      - whiteboard
+      - collabBackendUrl
   register: productivity_nextcloud_cfg_whiteboard_backend
   changed_when: false
   failed_when: false
@@ -389,11 +424,11 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:app:set"
-      - "whiteboard"
-      - "collabBackendUrl"
+      - whiteboard
+      - collabBackendUrl
       - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
   register: productivity_nextcloud_occ_whiteboard_backend
   when: >-
@@ -414,7 +449,12 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:app:get", "whiteboard", "jwt_secret_key"]
+    argv:
+      - php
+      - occ
+      - "config:app:get"
+      - whiteboard
+      - jwt_secret_key
   register: productivity_nextcloud_cfg_whiteboard_jwt
   changed_when: false
   failed_when: false
@@ -426,14 +466,14 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:app:set"
-      - "whiteboard"
-      - "jwt_secret_key"
-      - "--type=string"
+      - whiteboard
+      - jwt_secret_key
+      - --type=string
       - "--value={{ vault_nextcloud_whiteboard_jwt_secret }}"
-      - "--no-interaction"
+      - --no-interaction
   register: productivity_nextcloud_occ_whiteboard_jwt
   changed_when: "'is now set' in (productivity_nextcloud_occ_whiteboard_jwt.stdout | default(''))"
   until: >-
@@ -451,7 +491,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "maintenance_window_start"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - maintenance_window_start
   register: productivity_nextcloud_cfg_maintenance_window
   changed_when: false
   failed_when: false
@@ -462,13 +506,13 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "maintenance_window_start"
-      - "--type=integer"
-      - "--value=1"
-      - "--no-interaction"
+      - maintenance_window_start
+      - --type=integer
+      - --value=1
+      - --no-interaction
   register: productivity_nextcloud_occ_maintenance_window
   changed_when: productivity_nextcloud_occ_maintenance_window.rc == 0
   when: (productivity_nextcloud_cfg_maintenance_window.stdout | trim) != '1'
@@ -481,7 +525,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "allow_local_remote_servers"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - allow_local_remote_servers
   register: productivity_nextcloud_cfg_allow_local
   changed_when: false
   failed_when: false
@@ -492,13 +540,13 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "allow_local_remote_servers"
-      - "--type=boolean"
-      - "--value=true"
-      - "--no-interaction"
+      - allow_local_remote_servers
+      - --type=boolean
+      - --value=true
+      - --no-interaction
   register: productivity_nextcloud_occ_allow_local
   changed_when: productivity_nextcloud_occ_allow_local.rc == 0
   when: (productivity_nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
@@ -508,7 +556,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "preview_imaginary_url"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - preview_imaginary_url
   register: productivity_nextcloud_cfg_preview_url
   changed_when: false
   failed_when: false
@@ -520,10 +572,10 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "preview_imaginary_url"
+      - preview_imaginary_url
       - "--value=http://nextcloud-imaginary:9000"
   register: productivity_nextcloud_occ_preview_url
   when: productivity_nextcloud_imaginary_enabled and (productivity_nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
@@ -539,7 +591,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "config:system:get", "enabledPreviewProviders"]
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - enabledPreviewProviders
   register: productivity_nextcloud_cfg_preview_providers
   changed_when: false
   failed_when: false
@@ -551,11 +607,11 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "config:system:set"
-      - "enabledPreviewProviders"
-      - "0"
+      - enabledPreviewProviders
+      - 0
       - "--value=OC\\Preview\\Imaginary"
   register: productivity_nextcloud_occ_preview_provider
   when: >-
@@ -581,7 +637,10 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "app:list"]
+    argv:
+      - php
+      - occ
+      - "app:list"
   register: productivity_nextcloud_app_list
   changed_when: false
   failed_when: false
@@ -592,7 +651,11 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "app:install", "user_oidc"]
+    argv:
+      - php
+      - occ
+      - "app:install"
+      - user_oidc
   when: >-
     productivity_nextcloud_oidc_enabled | bool
     and 'user_oidc' not in (productivity_nextcloud_app_list.stdout | default(''))
@@ -603,18 +666,18 @@
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
     argv:
-      - "php"
-      - "occ"
+      - php
+      - occ
       - "user_oidc:provider"
-      - "authentik"
+      - authentik
       - "--clientid={{ vault_nextcloud_oidc_client_id }}"
-      - "--clientsecret-env=NC_OIDC_CLIENT_SECRET"
+      - --clientsecret-env=NC_OIDC_CLIENT_SECRET
       - "--discoveryuri=https://auth.{{ domain_name }}/application/o/nextcloud/.well-known/openid-configuration"
       - "--scope=openid email profile"
-      - "--unique-uid=1"
+      - --unique-uid=1
       - "--mapping-uid={{ sso_identity.anchor | default('preferred_username') }}"
-      - "--mapping-email=email"
-      - "--mapping-display-name=name"
+      - --mapping-email=email
+      - --mapping-display-name=name
     env:
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
   register: productivity_nextcloud_occ_oidc
@@ -627,7 +690,13 @@
   community.docker.docker_container_exec:
     container: nextcloud_app
     user: "{{ data_puid }}:{{ data_pgid }}"
-    argv: ["php", "occ", "user_oidc:provider:delete", "authentik", "--force", "--no-interaction"]
+    argv:
+      - php
+      - occ
+      - "user_oidc:provider:delete"
+      - authentik
+      - --force
+      - --no-interaction
   register: productivity_nextcloud_occ_oidc_delete
   changed_when: productivity_nextcloud_occ_oidc_delete.rc == 0
   failed_when: false

@@ -1,0 +1,124 @@
+services:
+  remnawave:
+    image: remnawave/backend:{{ infra_remnawave_version }}
+    container_name: remnawave
+    hostname: remnawave
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - .env
+    volumes:
+      - remnawave_valkey_socket:/var/run/valkey
+    networks:
+      - ingress_net
+      - egress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.remnawave.rule=Host(`{{ infra_remnawave_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.remnawave.entrypoints=websecure"
+      - "traefik.http.routers.remnawave.middlewares=chain-private@file"
+      - "traefik.http.services.remnawave.loadbalancer.server.port=3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      remnawave-db:
+        condition: service_healthy
+      remnawave-redis:
+        condition: service_healthy
+
+  remnawave-db:
+    image: postgres:{{ infra_remnawave_db_version }}
+    container_name: remnawave-db
+    hostname: remnawave-db
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 512mb
+    env_file:
+      - .env
+    environment:
+      # The Remnawave database must stay in UTC.
+      - TZ=UTC
+    volumes:
+      - remnawave_db_data:/var/lib/postgresql
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 10s
+      retries: 3
+
+  remnawave-redis:
+    image: valkey/valkey:{{ infra_remnawave_valkey_version }}
+    container_name: remnawave-redis
+    hostname: remnawave-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - remnawave_valkey_socket:/var/run/valkey
+    command:
+      - valkey-server
+      - --save
+      - ""
+      - --appendonly
+      - no
+      - --maxmemory-policy
+      - noeviction
+      - --loglevel
+      - warning
+      - --unixsocket
+      - /var/run/valkey/valkey.sock
+      - --unixsocketperm
+      - "777"
+      - --port
+      - "0"
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-s", "/var/run/valkey/valkey.sock", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 3
+
+{% if vault_remnawave_api_token | default('') | length > 0 %}
+  remnawave-subscription-page:
+    image: remnawave/subscription-page:{{ infra_remnawave_subscription_page_version }}
+    container_name: remnawave-subscription-page
+    hostname: remnawave-subscription-page
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - sub-page.env
+    networks:
+      - ingress_net
+      - backend_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.remnawave-sub.rule=Host(`{{ infra_remnawave_subscription_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.remnawave-sub.entrypoints=websecure"
+      - "traefik.http.routers.remnawave-sub.middlewares=chain-public@file"
+      - "traefik.http.services.remnawave-sub.loadbalancer.server.port=3010"
+{% endif %}
+
+volumes:
+  remnawave_db_data:
+    name: remnawave_db_data
+  remnawave_valkey_socket:
+    name: remnawave_valkey_socket
+
+networks:
+  ingress_net:
+    external: true
+  egress_net:
+    external: true
+  backend_net:
+    external: true

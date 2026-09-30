@@ -47,17 +47,17 @@
 #              roles/bootstrap/defaults/main.yml)
 # Keep this user in 5000-5999 and the `ansible` service account in 6000-6499,
 # so the shared data owner and the automation account never collide.
-vault_data_user: "CHANGE_ME_DATA_USER"
+vault_data_user: 'CHANGE_ME_DATA_USER'
 
 # Process Owner UID/GID for containerized services (e.g., Docker PUID/PGID).
 # Recommended: 5000 / 5000 (shared data identity).
-vault_data_puid: "CHANGE_ME_PUID"
-vault_data_pgid: "CHANGE_ME_PGID"
+vault_data_puid: 'CHANGE_ME_PUID'
+vault_data_pgid: 'CHANGE_ME_PGID'
 
 # Sudo/Become password for privilege escalation on target hosts (used by the
 # bootstrap phase, which connects as admin/root; the ansible account has
 # NOPASSWD sudo, so steady-state deploys do not need it)
-vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
+vault_become_password: 'CHANGE_ME_SUDO_PASSWORD'
 
 # --- Connection identities ----------------------------------------------------
 # Three SSH identities, mapped by host_ssh_identities in host_vars/<host>/main.yml.
@@ -71,37 +71,37 @@ vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 # target (empty/unset is ignored; keys are never generated).
 
 # Steady-state automation account.
-vault_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
-vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated into vault_managed.yml
-vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
-vault_ansible_ssh_private_key_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
+vault_ansible_user: 'CHANGE_ME_ANSIBLE_USER'          # e.g. "ansible"
+vault_ansible_password: 'CHANGE_ME_ANSIBLE_PASSWORD'  # empty => auto-generated into vault_managed.yml
+vault_ansible_ssh_pubkey_file: 'CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE'        # [OPTIONAL] control-node path to the ansible public key
+vault_ansible_ssh_private_key_file: 'CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE'  # [OPTIONAL] control-node path to the ansible private key
 
 # Preferred bootstrap identity (least privilege). Created/authorized by bootstrap
 # when a password and/or pubkey_file is set (never when user is root).
-vault_admin_user: "CHANGE_ME_ADMIN_USER"
-vault_admin_password: "CHANGE_ME_ADMIN_PASSWORD"
-vault_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
-vault_admin_ssh_private_key_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
+vault_admin_user: 'CHANGE_ME_ADMIN_USER'
+vault_admin_password: 'CHANGE_ME_ADMIN_PASSWORD'
+vault_admin_ssh_pubkey_file: 'CHANGE_ME_ADMIN_SSH_PUBKEY_FILE'
+vault_admin_ssh_private_key_file: 'CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE'
 
 # Fallback bootstrap identity (user is always root).
-vault_root_password: "CHANGE_ME_ROOT_PASSWORD"
-vault_root_ssh_pubkey_file: "CHANGE_ME_ROOT_SSH_PUBKEY_FILE"
-vault_root_ssh_private_key_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
+vault_root_password: 'CHANGE_ME_ROOT_PASSWORD'
+vault_root_ssh_pubkey_file: 'CHANGE_ME_ROOT_SSH_PUBKEY_FILE'
+vault_root_ssh_private_key_file: 'CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE'
 
 # ------------------------------------------------------------------------------
 # 2. Infrastructure Identity & Global Domain Configuration
 # ------------------------------------------------------------------------------
 # Base domain name for public/internal service routing
-vault_domain_name: "example.com"
+vault_domain_name: 'example.com'
 
 # Primary administrator email address (used for Let's Encrypt / SSL cert notifications)
-vault_admin_email: "admin@example.com"
+vault_admin_email: 'admin@example.com'
 
 # ------------------------------------------------------------------------------
 # 3. Third-Party Integrations & API Credentials
 # ------------------------------------------------------------------------------
 # API Token with DNS edit permissions for automated SSL certificate issuance (DNS-01)
-vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
+vault_cloudflare_api_token: 'CHANGE_ME_CLOUDFLARE_API_TOKEN'
 
 # ------------------------------------------------------------------------------
 # 4. Host Topology (this host's real hostname + management IP)
@@ -109,15 +109,15 @@ vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 #    One vault per host, so this describes THIS host only.
 # ------------------------------------------------------------------------------
 vault_hosts:
-  hostname: "CHANGE_ME_HOSTNAME"
-  ip: "CHANGE_ME_MANAGEMENT_IP"
+  hostname: 'CHANGE_ME_HOSTNAME'
+  ip: 'CHANGE_ME_MANAGEMENT_IP'
 
 # ------------------------------------------------------------------------------
 # 5. LAN & Internal Networking
 #    Consumed by group_vars/all/main.yml (docker_network_macvlan_*).
 # ------------------------------------------------------------------------------
-vault_macvlan_subnet: "CHANGE_ME_LAN_SUBNET"
-vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
+vault_macvlan_subnet: 'CHANGE_ME_LAN_SUBNET'
+vault_macvlan_gateway: 'CHANGE_ME_LAN_GATEWAY'
 
 # ------------------------------------------------------------------------------
 # 6. Core Infrastructure Topology
@@ -128,67 +128,110 @@ vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
 #    no extra routers. Put the literal backend IP/host directly in each url.
 # ------------------------------------------------------------------------------
 vault_traefik_dynamic_routers:
-  - name: "CHANGE_ME_ROUTER_NAME"
-    url: "https://CHANGE_ME_ROUTER_IP"
+  - name: 'CHANGE_ME_ROUTER_NAME'
+    url: 'https://CHANGE_ME_ROUTER_IP'
+
+# ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
 # 7. Manual Per-Host Secrets (user-filled; NEVER auto-generated by vault_secrets)
-#    Either vault_secrets cannot generate them (external credentials) or they
-#    are user-owned login credentials. Referenced with | default('') guards so
-#    an unfilled value does not break deploys. Fill the real values in vault.yml
-#    (this file; one per host).
-# ------------------------------------------------------------------------------
-# WebUI login passwords are USER-MANAGED (never auto-generated by vault_secrets):
-# credentials you type to log in, so you choose them. Referenced with a
-# default('') guard; empty-value behavior is noted below. Grafana is NOT
-# registered here (it falls back to admin/admin and forces a change on first
-# login).
+#    User-overridable app credentials. Each may be left empty; for the ones a
+#    role can generate, an empty value falls back to the effective value stored
+#    in the encrypted vault_managed.yml under the matching `<var>_auto` key
+#    (generated once and reused; MERGE-preserving). Fill one here to override it.
+#    Referenced with | default('') guards so an unfilled value does not break
+#    deploys.
 #
-# After changing any of these passwords in the app's UI, backfill the new value
-# here. The tooling never overwrites the persisted auto-generated file, so an
-# empty entry keeps reporting the ORIGINAL value (and the file path Phase 9
-# reports goes stale) until the new value is filled in.
+#    WebUI login passwords are USER-MANAGED: you choose them. After changing one
+#    in an app's UI, backfill the new value here; while this value is set it wins
+#    over the generated `<var>_auto`.
+# ------------------------------------------------------------------------------
 
-# Authentik akadmin password. The bootstrap token (auto-generated separately) only
-# authenticates the API used to provision SSO/OIDC apps; it is NOT the login
-# password. Empty = a random one is auto-generated on a fresh database's first
-# start and printed in the site.yml Phase 9 summary; once the database exists a
-# change here is IGNORED (change it in the UI instead). No password change is
-# forced on first login.
-vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
+# Authentik akadmin password. Empty = generated into vault_managed.yml as
+# vault_authentik_admin_password_auto. Applied only on a fresh Authentik
+# database's first start; a later change is IGNORED (change it in the UI). The
+# bootstrap token (auto-generated separately) only authenticates the
+# SSO/OIDC-provisioning API and is NOT the login password.
+vault_authentik_admin_password: 'CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD'
+
+# Borgmatic repository targets (all empty = backup disabled; the whole backup
+# phase is skipped until at least one target is configured).
+# Local repo: container-side path inside the borgmatic container, backed by the
+# bind at {{ data_path }}/backups. e.g. /mnt/borg-repository
+vault_borgmatic_local_repo: 'CHANGE_ME_BORGMATIC_LOCAL_REPO'
+# Host path to the SSH private key used to reach the remote repo; mounted
+# read-only into the borgmatic container at /root/.ssh/id_ed25519
+vault_borgmatic_ssh_private_key_file: 'CHANGE_ME_BORGMATIC_SSH_PRIVATE_KEY_FILE'
+# SSH remote repo: only enabled when BOTH it and the private key above are
+# non-empty. Repo URL, e.g. ssh://user@host:22/./repo
+vault_borgmatic_ssh_repo: 'CHANGE_ME_BORGMATIC_SSH_REPO'
 
 # GitLab root password. When empty GitLab auto-generates a random one on first
 # reconfigure (written to the /etc/gitlab host bind as initial_root_password and
 # shown in docker logs); when set it is written to the rendered gitlab.rb. The
 # bootstrap value is exposed in a config/log either way, so change it in the
 # webui after first login (GitLab does not force the change).
-vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
+vault_gitlab_root_password: 'CHANGE_ME_GITLAB_ROOT_PASSWORD'
 
-# NetBox superuser password (empty = a random one is auto-generated on first
-# boot and printed in the site.yml Phase 9 summary; change it in the web UI
-# after first login)
-vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
+# Grafana admin password. Empty = Grafana falls back to admin/admin and forces a
+# change on first login.
+vault_grafana_admin_password: 'CHANGE_ME_GRAFANA_ADMIN_PASSWORD'
 
-# Nextcloud admin password (empty = a random one is auto-generated on first
-# boot and printed in the site.yml Phase 9 summary; change it in the web UI
-# after first login)
-vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"
+# n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
+# the Assistant model (the sandbox stack still deploys).
+vault_n8n_ai_model_api_key: 'CHANGE_ME_N8N_AI_MODEL_API_KEY'
+
+# NetBird mesh VPN client agent join credentials (agent env: NB_SETUP_KEY +
+# NB_MANAGEMENT_URL). The management URL is a plain URL; leave the port out for
+# the default (https://host implies 443), e.g. https://api.netbird.io (Cloud) or
+# https://netbird.example.com (self-hosted). Omit for NetBird Cloud.
+vault_netbird_management_url: 'CHANGE_ME_NETBIRD_MANAGEMENT_URL'
+vault_netbird_setup_key: 'CHANGE_ME_NETBIRD_SETUP_KEY'
+
+# NetBox superuser password (empty = generated into vault_managed.yml as
+# vault_netbox_superuser_password_auto; change it in the web UI after first login)
+vault_netbox_superuser_password: 'CHANGE_ME_NETBOX_SUPERUSER_PASSWORD'
+
+# Nextcloud admin password (empty = generated into vault_managed.yml as
+# vault_nextcloud_admin_password_auto; change it in the web UI after first login)
+vault_nextcloud_admin_password: 'CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD'
+
+# ntfy admin password (user: admin; the server is deny-all by default). Empty =
+# generated into vault_managed.yml as vault_ntfy_admin_password_auto; use it to
+# log in and to mint access tokens for senders.
+vault_ntfy_admin_password: 'CHANGE_ME_NTFY_ADMIN_PASSWORD'
+
+# Obsidian Self-hosted LiveSync backend (CouchDB) admin password (user: admin).
+# Empty = generated into vault_managed.yml as vault_obsidian_couchdb_password_auto;
+# also used to configure the Obsidian LiveSync plugin.
+vault_obsidian_couchdb_password: 'CHANGE_ME_OBSIDIAN_COUCHDB_PASSWORD'
 
 # OpenCloud admin password (user: admin). Only read on the very first init
 # (`opencloud init`); afterwards the password lives in the persisted config and
-# changes to this value are IGNORED — change it in the UI. Empty = a random one
-# is auto-generated on first boot and printed in the site.yml Phase 9 summary.
-vault_opencloud_admin_password: "CHANGE_ME_OPENCLOUD_ADMIN_PASSWORD"
+# changes to this value are IGNORED — change it in the UI. Empty = generated into
+# vault_managed.yml as vault_opencloud_admin_password_auto.
+vault_opencloud_admin_password: 'CHANGE_ME_OPENCLOUD_ADMIN_PASSWORD'
 
-# Obsidian Self-hosted LiveSync backend (CouchDB) admin password (user: admin).
-# Empty = a random one is auto-generated on first boot and printed in the
-# site.yml Phase 9 summary; also used to configure the Obsidian LiveSync plugin.
-vault_obsidian_couchdb_password: "CHANGE_ME_OBSIDIAN_COUCHDB_PASSWORD"
+# Remnawave panel superadmin password. The role registers the FIRST user of a
+# fresh panel as the superadmin with it; empty = generated into vault_managed.yml
+# as vault_remnawave_admin_password_auto (>=24 chars with upper+lower+digit). Once
+# the account exists a change here is IGNORED — change it in the UI. The
+# subscription page's API token is NOT set here: the role creates it via the panel
+# API and stores it in vault_managed.yml automatically.
+vault_remnawave_admin_password: 'CHANGE_ME_REMNAWAVE_ADMIN_PASSWORD'
 
-# ntfy admin password (user: admin; the server is deny-all by default). Empty =
-# a random one is auto-generated on first boot and printed in the site.yml
-# Phase 9 summary; use it to log in and to mint access tokens for senders.
-vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
+# Remnawave panel superadmin username. Empty = falls back to vault_managed.yml's
+# vault_remnawave_admin_username_auto (seeded to "admin").
+vault_remnawave_admin_username: 'CHANGE_ME_REMNAWAVE_ADMIN_USERNAME'
+
+# Authentik SSO normal user (non-admin) used to log into the OIDC apps
+# (referenced by containers.yml: sso_identity). The user + its non-admin group are
+# created/kept in Authentik by authentik_tasks. `akadmin` is for Authentik
+# administration only and is not used for app logins.
+vault_sso_email: 'CHANGE_ME_SSO_EMAIL'
+# Empty = generated into vault_managed.yml as vault_sso_password_auto.
+vault_sso_password: ''
+vault_sso_username: 'authentik'
 
 # Vaultwarden admin panel password — the plaintext token the user types to log
 # into /admin (NOT the vault master password). With SIGNUPS_ALLOWED=false the
@@ -196,9 +239,8 @@ vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 # account becomes the owner. The deploy derives an Argon2id PHC hash from this
 # password at deploy time (throwaway debian:bookworm-slim container,
 # deterministic salt) and sets ADMIN_TOKEN to the hash, so the plaintext never
-# reaches the rendered .env. Empty = a random password is auto-generated and
-# printed in the site.yml Phase 9 summary (the only way to create the first
-# user).
+# reaches the rendered .env. Empty = generated into vault_managed.yml as
+# vault_vaultwarden_admin_password_auto (the only way to create the first user).
 #
 # First-boot flow (vaultwarden):
 #   1. Set this password (e.g. openssl rand -base64 48) BEFORE the first deploy.
@@ -208,39 +250,4 @@ vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 #      invitee registers directly at https://vault.<domain>/#/signup with that
 #      email; the first registered account becomes the owner.
 #   5. Log in and enable 2FA on the owner account.
-vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
-
-# n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
-# the Assistant model (the sandbox stack still deploys).
-vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
-
-# NetBird mesh VPN client agent join credentials (agent env: NB_SETUP_KEY +
-# NB_MANAGEMENT_URL). The management URL is a plain URL; leave the port out for
-# the default (https://host implies 443), e.g. https://api.netbird.io (Cloud) or
-# https://netbird.example.com (self-hosted). Omit for NetBird Cloud.
-vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
-vault_netbird_management_url: "CHANGE_ME_NETBIRD_MANAGEMENT_URL"
-
-# Borgmatic repository targets (all empty by default = backup disabled; the
-# whole backup phase is skipped until at least one target is configured).
-# Local repo: container-side path inside the borgmatic container, backed by the
-# bind at {{ data_path }}/backups. e.g. /mnt/borg-repository
-vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
-# SSH remote repo: only enabled when BOTH of the following are non-empty.
-# Repo URL, e.g. ssh://user@host:22/./repo
-vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
-# Host path to the SSH private key used to reach the remote repo; mounted
-# read-only into the borgmatic container at /root/.ssh/id_ed25519
-vault_borgmatic_ssh_private_key_file: "CHANGE_ME_BORGMATIC_SSH_PRIVATE_KEY_FILE"
-
-# ------------------------------------------------------------------------------
-# 8. Authentik SSO normal user (non-admin) used to log into the OIDC apps
-#    (referenced by containers.yml: sso_identity). The user + its non-admin group
-#    are created/kept in Authentik by authentik_tasks. `akadmin` is for Authentik
-#    administration only and is not used for app logins.
-# ------------------------------------------------------------------------------
-vault_sso_username: "authentik"
-vault_sso_email: "CHANGE_ME_SSO_EMAIL"
-# Empty = a random password is generated and persisted to
-# <cfg>/authentik/.sso_user_password (Phase 9 reports the path).
-vault_sso_password: ""
+vault_vaultwarden_admin_password: 'CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD'

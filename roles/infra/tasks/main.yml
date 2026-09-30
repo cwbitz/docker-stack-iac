@@ -81,3 +81,18 @@
     infra_stack_name: "netbird"
   tags: [netbird]
   when: not infra_netbird_enabled
+
+# 7. Proxy Management Panel (control plane) (optional)
+- name: "[Infra] Deploy Remnawave Panel"
+  ansible.builtin.include_tasks: remnawave_tasks.yml
+  tags: [remnawave]
+  when: infra_remnawave_enabled
+
+- name: "[Infra] Remove Remnawave Panel (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "remnawave"
+  tags: [remnawave]
+  when: not infra_remnawave_enabled

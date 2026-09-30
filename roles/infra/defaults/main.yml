@@ -9,6 +9,7 @@ infra_glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glanc
 infra_dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
 infra_arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 infra_netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
+infra_remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
 # The NetBird container has /proc/sys mounted read-only, so it cannot enable IP
 # forwarding itself. The role provisions it on the host instead (a routing peer
 # needs forwarding to reach machines behind it). IPv6 forwarding is opt-in per
@@ -223,3 +224,27 @@ infra_arcane_version: "v2.8.0"
 # Mesh VPN client agent
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
 infra_netbird_version: "0.77.0"
+
+# Remnawave proxy-management panel (control plane only; proxy NODES are separate
+# servers). Self-contained stack: a dedicated Postgres + Valkey (unix socket) in
+# the same compose project, plus the bundled subscription page. The panel is
+# admin-only (chain-private); the subscription page is publicly reachable
+# (chain-public) because end-user proxy clients fetch subscription links from
+# anywhere. The subscription page authenticates to the panel with an API token
+# that the role creates once via the panel API and persists in vault_managed.yml.
+# A generated superadmin password (empty vault_remnawave_admin_password) is
+# applied when the role registers the first user (the first registered user is
+# the superadmin).
+infra_remnawave_subdomain: "remnawave"
+infra_remnawave_subscription_subdomain: "sub"
+infra_remnawave_admin_username: "admin"
+infra_remnawave_api_token_name: "subscription-page"
+infra_remnawave_api_token_expires_days: 3650
+# renovate: datasource=docker depName=remnawave/backend
+infra_remnawave_version: "3.4.4"
+# renovate: datasource=docker depName=remnawave/subscription-page
+infra_remnawave_subscription_page_version: "8.0.0"
+# renovate: datasource=docker depName=postgres
+infra_remnawave_db_version: "18.6"
+# renovate: datasource=docker depName=valkey/valkey
+infra_remnawave_valkey_version: "9.1.2-alpine"

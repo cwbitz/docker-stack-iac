@@ -13,7 +13,8 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_user: "{{ vault_vaultwarden_admin_password | default('') }}"
-    admin_secret_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
+    admin_secret_auto_var: "vault_vaultwarden_admin_password_auto"
+    admin_secret_legacy_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
 
 # Derive the ADMIN_TOKEN Argon2id PHC hash from the plaintext admin passwordword
 # (admin_secret) in a throwaway debian container on this host. The salt is

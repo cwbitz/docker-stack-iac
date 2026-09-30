@@ -48,6 +48,8 @@ containers:
       oidc_enabled: false
     netbird:
       enabled: true
+    remnawave:
+      enabled: true
   observability:
     prometheus:
       enabled: true

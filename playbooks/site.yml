@@ -22,7 +22,7 @@
       ansible.builtin.command:
         argv:
           - "{{ ansible_playbook_python }}"
-          - "-c"
+          - -c
           - "import importlib.metadata as m; print(m.version('ansible-core'))"
       register: preflight_ansible_core_cmd
       changed_when: false
@@ -79,7 +79,10 @@
   tasks:
     - name: "[Preflight] Check Docker Engine and Compose v2 plugin"
       ansible.builtin.command:
-        argv: ["docker", "compose", "version"]
+        argv:
+          - docker
+          - compose
+          - version
       register: preflight_docker_cmd
       changed_when: false
       failed_when: false
@@ -124,7 +127,9 @@
   tasks:
     - name: "[Preflight] Read the effective sshd configuration"
       ansible.builtin.command:
-        argv: ["/usr/sbin/sshd", "-T"]
+        argv:
+          - /usr/sbin/sshd
+          - -T
       register: preflight_sshd
       changed_when: false
       failed_when: false
@@ -241,10 +246,11 @@
       tags: [backup]
 
 # Phase 9: Report where auto-generated bootstrap credentials are stored
-# One-time auto-generated credentials (when the matching vault var was left
-# empty) are NOT printed: the console reports only the host file that holds each
-# secret, so passwords never reach terminal scrollback or CI logs. Tagged
-# [creds] so it can be re-run standalone via `make ans-creds`.
+# One-time credentials (when the matching vault var was left empty) are NOT
+# printed: the console reports only where each secret lives (the encrypted
+# vault_managed.yml `<var>_auto` key, or a host file for GitLab), so passwords
+# never reach terminal scrollback or CI logs. Tagged [creds] so it can be re-run
+# standalone via `make ans-creds`.
 - name: Report auto-generated bootstrap credential locations
   hosts: all
   become: true
@@ -258,50 +264,69 @@
         vault_var: "vault_gitlab_root_password"
         file: "{{ default_app_config_root }}/gitlab/etc/initial_root_password"
         note: "GitLab removes this file after 24h; change the password in the web UI."
+    phase9_vault_secrets:
+      - label: "AUTHENTIK AKADMIN PASSWORD"
+        user: "akadmin"
+        login: "https://auth.{{ domain_name }}"
+        vault_var: "vault_authentik_admin_password"
+        vault_auto: "vault_authentik_admin_password_auto"
+        compose: "authentik"
+        note: "Applied only on a fresh Authentik database; change it in the UI."
       - label: "NETBOX SUPERUSER PASSWORD"
         user: "admin"
         login: "https://netbox.{{ domain_name }}"
         vault_var: "vault_netbox_superuser_password"
-        file: "{{ default_app_config_root }}/netbox/.bootstrap_password"
+        vault_auto: "vault_netbox_superuser_password_auto"
+        compose: "netbox"
         note: "Change the password in the web UI after first login."
       - label: "VAULTWARDEN ADMIN PANEL PASSWORD"
         user: "(no username; admin panel)"
         login: "https://vault.{{ domain_name }}/admin"
         vault_var: "vault_vaultwarden_admin_password"
-        file: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
+        vault_auto: "vault_vaultwarden_admin_password_auto"
+        compose: "vaultwarden"
         note: "Open the admin panel, then invite the first user (the first registered account becomes the owner)."
       - label: "NEXTCLOUD ADMIN PASSWORD"
         user: "admin"
         login: "https://nextcloud.{{ domain_name }}"
         vault_var: "vault_nextcloud_admin_password"
-        file: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
+        vault_auto: "vault_nextcloud_admin_password_auto"
+        compose: "nextcloud"
         note: "Change the password in the web UI after first login."
       - label: "OPENCLOUD ADMIN PASSWORD"
         user: "admin"
         login: "https://opencloud.{{ domain_name }}"
         vault_var: "vault_opencloud_admin_password"
-        file: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
+        vault_auto: "vault_opencloud_admin_password_auto"
+        compose: "opencloud"
         note: "Honored only on the first `opencloud init`; change it in the UI."
       - label: "OBSIDIAN LIVESYNC COUCHDB ADMIN PASSWORD"
         user: "admin"
         login: "https://obsidian.{{ domain_name }}"
         vault_var: "vault_obsidian_couchdb_password"
-        file: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
+        vault_auto: "vault_obsidian_couchdb_password_auto"
+        compose: "obsidian"
         note: "Enter it in the Obsidian Self-hosted LiveSync plugin settings."
       - label: "NTFY ADMIN PASSWORD"
         user: "admin"
         login: "https://ntfy.{{ domain_name }}"
         vault_var: "vault_ntfy_admin_password"
-        file: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
+        vault_auto: "vault_ntfy_admin_password_auto"
+        compose: "ntfy"
         note: "Log in and mint access tokens for senders."
-      - label: "AUTHENTIK AKADMIN PASSWORD"
-        user: "akadmin"
-        login: "https://auth.{{ domain_name }}"
-        vault_var: "vault_authentik_admin_password"
-        file: "{{ default_app_config_root }}/authentik/.bootstrap_password"
-        note: "Applied only on a fresh Authentik database; change it in the UI."
+      - label: "REMNAWAVE SUPERADMIN PASSWORD"
+        user: "admin"
+        login: "https://remnawave.{{ domain_name }}"
+        vault_var: "vault_remnawave_admin_password"
+        vault_auto: "vault_remnawave_admin_password_auto"
+        compose: "remnawave"
+        note: >-
+          Used to register the first (superadmin) user (username:
+          vault_remnawave_admin_username / _auto). The subscription page is at
+          https://sub.{{ domain_name }} (its API token is auto-created and
+          stored in vault_managed.yml).
   tasks:
-    - name: "[Creds] Locate the auto-generated credential files"
+    - name: "[Creds] Locate the legacy file-based credentials"
       tags: [creds]
       ansible.builtin.stat:
         path: "{{ item.file }}"
@@ -311,7 +336,7 @@
       register: phase9_secret_file_stats
       when: lookup('vars', item.vault_var, default='') | length == 0
 
-    - name: "[Creds] Print where the auto-generated credentials are stored"
+    - name: "[Creds] Print where the file-based credentials are stored"
       tags: [creds]
       ansible.builtin.debug:
         msg: |-
@@ -328,16 +353,54 @@
       loop_control:
         label: "{{ item.item.label }}"
 
-    - name: "[Creds] Report the Authentik SSO normal user password file"
+    - name: "[Creds] Select the vault-stored credentials still using the generated value"
+      tags: [creds]
+      ansible.builtin.set_fact:
+        phase9_vault_unset: >-
+          {{ phase9_vault_unset | default([])
+             + ([item] if (lookup('vars', item.vault_var, default='') | length == 0) else []) }}
+      loop: "{{ phase9_vault_secrets }}"
+      loop_control:
+        label: "{{ item.label }}"
+
+    - name: "[Creds] Check which of those stacks are deployed here"
+      tags: [creds]
+      ansible.builtin.stat:
+        path: "{{ default_app_config_root }}/{{ item.compose }}/docker-compose.yml"
+      loop: "{{ phase9_vault_unset | default([]) }}"
+      loop_control:
+        label: "{{ item.label }}"
+      register: phase9_vault_stats
+
+    - name: "[Creds] Print where the vault-stored credentials live"
+      tags: [creds]
+      ansible.builtin.debug:
+        msg: |-
+          ============================================================
+          {{ item.item.label }} ({{ inventory_hostname }})
+          user: {{ item.item.user }}
+          login: {{ item.item.login }}
+          password: encrypted in vault_managed.yml as {{ item.item.vault_auto }}
+          read it with: make ans-vars HOST={{ inventory_hostname }}
+          override it by setting {{ item.item.vault_var }} in vault.yml
+          {{ item.item.note }}
+          ============================================================
+      loop: >-
+        {{ (phase9_vault_stats.results | default([]))
+           | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}
+      loop_control:
+        label: "{{ item.item.label }}"
+
+    - name: "[Creds] Report the Authentik SSO normal user credential"
       tags: [creds]
       ansible.builtin.debug:
         msg: |-
           ============================================================
           AUTHENTIK SSO NORMAL USER ({{ inventory_hostname }})
           user: {{ (sso_identity | default({})).username | default('') }}
-          password: the vault value `vault_sso_password`; when that is empty it
-          is generated and stored on the host at:
-            {{ default_app_config_root }}/authentik/.sso_user_password
+          password: the vault value `vault_sso_password`; when that is empty it is
+          encrypted in vault_managed.yml as `vault_sso_password_auto`
+          (read it with: make ans-vars HOST={{ inventory_hostname }}).
           Sign in to Authentik with this account; the OIDC apps then log you in
           as this non-admin user. (akadmin is for Authentik administration only.)
           ============================================================

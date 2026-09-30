@@ -27,7 +27,8 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_user: "{{ vault_opencloud_admin_password | default('') }}"
-    admin_secret_path: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
+    admin_secret_auto_var: "vault_opencloud_admin_password_auto"
+    admin_secret_legacy_path: "{{ default_app_config_root }}/opencloud/.bootstrap_password"
 
 - name: "[OpenCloud] Set admin password fact"
   tags: [opencloud]
@@ -41,17 +42,17 @@
   tags: [opencloud]
   ansible.builtin.command:
     argv:
-      - "docker"
-      - "run"
-      - "--rm"
-      - "--user"
+      - docker
+      - run
+      - --rm
+      - --user
       - "0:0"
-      - "--entrypoint"
-      - "/bin/sh"
-      - "--volume"
+      - --entrypoint
+      - /bin/sh
+      - --volume
       - "opencloud_config:/etc/opencloud"
       - "opencloudeu/opencloud:{{ productivity_opencloud_version }}"
-      - "-c"
+      - -c
       - "chown -R {{ data_puid }}:{{ data_pgid }} /etc/opencloud"
   changed_when: false
 
