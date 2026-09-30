@@ -85,6 +85,55 @@
     vault_secret_store_value: "{{ infra_remnawave_superadmin_username }}"
 
 # ------------------------------------------------------------------------------
+# REALITY X25519 private key and HY2 obfuscation password, resolved as vault.yml
+# override -> *_auto -> generate, and persisted in the encrypted vault_managed.yml.
+# The X25519 key is generated with openssl: the raw 32-byte key is base64url
+# encoded, matching `xray x25519` (openssl and xray derive identical public keys).
+# ------------------------------------------------------------------------------
+- name: "[Remnawave] Provide the REALITY private key"
+  tags: [remnawave]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_user: "{{ vault_remnawave_reality_privkey | default('') }}"
+    admin_secret_auto_var: "vault_remnawave_reality_privkey_auto"
+    admin_secret_command:
+      - sh
+      - -c
+      - "openssl genpkey -algorithm X25519 -outform DER | tail -c 32 | base64 -w0 | tr '+/' '-_' | tr -d '='"
+
+- name: "[Remnawave] Set the REALITY private key fact"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    infra_remnawave_reality_privkey: "{{ admin_secret | default('') }}"
+
+- name: "[Remnawave] Provide the Hysteria2 obfuscation password"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_user: "{{ vault_remnawave_hy2_obfs_password | default('') }}"
+    admin_secret_auto_var: "vault_remnawave_hy2_obfs_password_auto"
+    admin_secret_command: ["openssl", "rand", "-hex", "24"]
+
+- name: "[Remnawave] Set the Hysteria2 obfuscation password fact"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    infra_remnawave_hy2_obfs_password: >-
+      {{ admin_secret | default('') if infra_remnawave_hy2_enabled | bool else '' }}
+
+- name: "[Remnawave] Warn when the Hysteria2 inbound is disabled"
+  tags: [remnawave]
+  ansible.builtin.debug:
+    msg: >-
+      Hysteria2 is disabled (infra_remnawave_hy2_server_name is empty): the HY2
+      inbound is omitted from the Config Profile and no TLS certificate is issued.
+  when: not (infra_remnawave_hy2_enabled | bool)
+
+# ------------------------------------------------------------------------------
 # Deploy the panel (the subscription page is added by the re-deploy below only
 # once its API token exists; the template omits that service while empty).
 # ------------------------------------------------------------------------------
@@ -222,3 +271,171 @@
         dest: "sub-page.env"
         mode: "0600"
   when: infra_remnawave_needs_bootstrap | bool
+
+# ------------------------------------------------------------------------------
+# HY2 TLS certificate: issued/renewed via the Cloudflare DNS-01 challenge
+# (reusing vault_cloudflare_api_token) into infra_remnawave_cert_root, which the
+# panel mounts read-only and pushes to Nodes. A host systemd timer renews it.
+# Skipped entirely when infra_remnawave_hy2_enabled is false.
+# ------------------------------------------------------------------------------
+- name: "[Remnawave] Ensure the certificate directories exist"
+  tags: [remnawave]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - "{{ infra_remnawave_cert_root }}"
+    - "{{ infra_remnawave_certbot_dir }}"
+    - "{{ infra_remnawave_certbot_dir }}/letsencrypt"
+
+- name: "[Remnawave] Render the Cloudflare ACME credentials"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.template:
+    src: "remnawave/cloudflare.ini.j2"
+    dest: "{{ infra_remnawave_certbot_dir }}/cloudflare.ini"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: "[Remnawave] Install the certificate renewal script"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert.sh.j2"
+    dest: /usr/local/bin/remnawave-cert.sh
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "[Remnawave] Issue/renew the HY2 TLS certificate"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.command:
+    argv: ["/usr/local/bin/remnawave-cert.sh"]
+  register: infra_remnawave_cert_run
+  changed_when: false
+
+- name: "[Remnawave] Install the certificate renewal systemd service"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert-renew.service.j2"
+    dest: /etc/systemd/system/remnawave-cert-renew.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "[Remnawave] Install the certificate renewal systemd timer"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert-renew.timer.j2"
+    dest: /etc/systemd/system/remnawave-cert-renew.timer
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "[Remnawave] Enable the certificate renewal timer"
+  tags: [remnawave]
+  when: infra_remnawave_hy2_enabled | bool
+  ansible.builtin.systemd:
+    name: remnawave-cert-renew.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: "[Remnawave] Disable the certificate renewal timer when HY2 is disabled"
+  tags: [remnawave]
+  when: not (infra_remnawave_hy2_enabled | bool)
+  block:
+    - name: "[Remnawave] Check for the certificate renewal timer unit"
+      ansible.builtin.stat:
+        path: /etc/systemd/system/remnawave-cert-renew.timer
+      register: infra_remnawave_cert_timer_unit
+
+    - name: "[Remnawave] Stop and disable the certificate renewal timer"
+      ansible.builtin.systemd:
+        name: remnawave-cert-renew.timer
+        enabled: false
+        state: stopped
+        daemon_reload: true
+      when: infra_remnawave_cert_timer_unit.stat.exists
+
+# ------------------------------------------------------------------------------
+# Config Profile upsert (idempotent) via the panel API using the persisted API
+# token. The GET response and the pushed body contain the REALITY private key,
+# so the tasks are no_log.
+# ------------------------------------------------------------------------------
+- name: "[Remnawave] Render the managed Config Profile config"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    infra_remnawave_profile_config: >-
+      {{ lookup('ansible.builtin.template',
+                role_path ~ '/templates/remnawave/config-profile-reality-hy2.json.j2') | from_json }}
+  no_log: true
+
+- name: "[Remnawave] List the existing Config Profiles"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200]
+  register: infra_remnawave_profiles
+  no_log: true
+
+- name: "[Remnawave] Look up the managed Config Profile"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    infra_remnawave_profile_uuid: >-
+      {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
+          | selectattr('name', 'equalto', infra_remnawave_profile_name)
+          | map(attribute='uuid') | list | first) | default('', true) }}
+    infra_remnawave_profile_current: >-
+      {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
+          | selectattr('name', 'equalto', infra_remnawave_profile_name)
+          | map(attribute='config') | list | first) | default({}, true) }}
+  no_log: true
+
+- name: "[Remnawave] Create the Config Profile"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    body_format: json
+    body: >-
+      {{ {'name': infra_remnawave_profile_name, 'config': infra_remnawave_profile_config} | to_json }}
+    validate_certs: true
+    status_code: [201]
+  no_log: true
+  when: infra_remnawave_profile_uuid | length == 0
+
+- name: "[Remnawave] Update the Config Profile"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    body_format: json
+    body: >-
+      {{ {'uuid': infra_remnawave_profile_uuid, 'config': infra_remnawave_profile_config} | to_json }}
+    validate_certs: true
+    status_code: [200]
+  no_log: true
+  changed_when: >-
+    (infra_remnawave_profile_current | to_nice_json)
+    != (infra_remnawave_profile_config | to_nice_json)
+  when:
+    - infra_remnawave_profile_uuid | length > 0
+    - (infra_remnawave_profile_current | to_nice_json)
+      != (infra_remnawave_profile_config | to_nice_json)

@@ -10,6 +10,9 @@ services:
       - .env
     volumes:
       - remnawave_valkey_socket:/var/run/valkey
+      # HY2 TLS certificate (issued by remnawave_tasks.yml); the panel pushes it
+      # to Nodes when a Config Profile references it.
+      - "{{ infra_remnawave_cert_root }}:{{ infra_remnawave_cert_container_dir }}:ro"
     networks:
       - ingress_net
       - egress_net

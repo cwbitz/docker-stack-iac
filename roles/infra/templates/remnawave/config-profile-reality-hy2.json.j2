@@ -1,0 +1,105 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "vless-reality",
+      "listen": "0.0.0.0",
+      "port": {{ infra_remnawave_reality_port | int }},
+      "protocol": "vless",
+      "settings": {
+        "clients": [],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "target": "{{ infra_remnawave_reality_target }}",
+          "xver": 0,
+          "serverNames": {{ infra_remnawave_reality_server_names | to_json }},
+          "privateKey": "{{ infra_remnawave_reality_privkey }}",
+          "shortIds": {{ infra_remnawave_reality_short_ids | to_json }}
+        }
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
+    }{% if infra_remnawave_hy2_enabled | bool %},
+    {
+      "tag": "hysteria2",
+      "listen": "0.0.0.0",
+      "port": {% if infra_remnawave_hy2_port | string | regex_search('^[0-9]+$') %}{{ infra_remnawave_hy2_port | int }}{% else %}"{{ infra_remnawave_hy2_port }}"{% endif %},
+      "protocol": "hysteria",
+      "settings": {
+        "version": 2,
+        "clients": []
+      },
+      "streamSettings": {
+        "network": "hysteria",
+        "hysteriaSettings": {
+          "version": 2,
+          "udpIdleTimeout": 60
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "alpn": ["h3"],
+          "certificates": [
+            {
+              "certificateFile": "{{ infra_remnawave_cert_container_dir }}/fullchain.pem",
+              "keyFile": "{{ infra_remnawave_cert_container_dir }}/privkey.pem"
+            }
+          ]
+        },
+{% if infra_remnawave_hy2_obfs_enabled | bool %}
+        "finalmask": {
+          "udp": [
+            {
+              "type": "salamander",
+              "settings": {
+                "password": "{{ infra_remnawave_hy2_obfs_password }}",
+                "packetSize": "{{ infra_remnawave_hy2_obfs_packet_size }}"
+              }
+            }
+          ],
+          "quicParams": {
+            "congestion": "bbr"
+          }
+        }
+{% else %}
+        "finalmask": {
+          "quicParams": {
+            "congestion": "bbr"
+          }
+        }
+{% endif %}
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
+    }{% endif %}
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    },
+    {
+      "tag": "block",
+      "protocol": "blackhole"
+    }
+  ],
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "ip": ["geoip:private"],
+        "outboundTag": "block"
+      }
+    ]
+  }
+}

@@ -248,3 +248,41 @@ infra_remnawave_subscription_page_version: "8.0.0"
 infra_remnawave_db_version: "18.6"
 # renovate: datasource=docker depName=valkey/valkey
 infra_remnawave_valkey_version: "9.1.2-alpine"
+
+# Config Profile pushed to proxy Nodes (VLESS+REALITY and Hysteria2) and the HY2
+# TLS certificate. The profile holds the structural Xray config; the only
+# credentials in it are the REALITY private key and the HY2 obfuscation password,
+# generated/persisted in vault_managed.yml (see remnawave_tasks.yml).
+infra_remnawave_profile_name: "reality-hy2"
+# REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision)
+infra_remnawave_reality_port: 443
+infra_remnawave_reality_target: "www.microsoft.com:443"
+infra_remnawave_reality_server_names:
+  - "www.microsoft.com"
+# shortIds are NOT secret (0-16 hex chars; "" is valid). Three random values give
+# one active id plus room to rotate/isolate clients without changing the profile.
+infra_remnawave_reality_short_ids:
+  - "a7c420e2dcc525fe"
+  - "d20f11435cf9c6a9"
+  - "8046a56e5f9deacf"
+# Hysteria2 inbound. infra_remnawave_hy2_port is a single UDP port or a listening
+# range ("20000-50000") clients hop within; a single value disables hopping.
+# Hysteria2 requires its own TLS certificate (the Node is not behind Traefik);
+# set infra_remnawave_hy2_server_name to the Node's HY2 hostname, or to "" to
+# disable the HY2 inbound and its certificate entirely (a warning is emitted).
+infra_remnawave_hy2_port: "20000-50000"
+infra_remnawave_hy2_server_name: "hy2.{{ domain_name }}"
+infra_remnawave_hy2_enabled: "{{ (infra_remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
+# Salamander UDP obfuscation (Gecko); disable to fall back to plain BBR.
+infra_remnawave_hy2_obfs_enabled: true
+infra_remnawave_hy2_obfs_packet_size: "512-1200"
+# ACME TLS certificate for infra_remnawave_hy2_server_name, issued via the
+# Cloudflare DNS-01 challenge (reuses vault_cloudflare_api_token) into
+# infra_remnawave_cert_root and mounted read-only into the panel, which pushes it
+# to Nodes. infra_remnawave_cert_container_dir is the path inside a Node.
+infra_remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
+infra_remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
+infra_remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
+infra_remnawave_acme_email: "{{ admin_email }}"
+# renovate: datasource=docker depName=certbot/dns-cloudflare
+infra_remnawave_certbot_version: "v5.8.0"

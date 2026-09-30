@@ -224,6 +224,14 @@ vault_remnawave_admin_password: 'CHANGE_ME_REMNAWAVE_ADMIN_PASSWORD'
 # vault_remnawave_admin_username_auto (seeded to "admin").
 vault_remnawave_admin_username: 'CHANGE_ME_REMNAWAVE_ADMIN_USERNAME'
 
+# Remnawave Hysteria2 (Salamander) obfuscation password. Empty = generated into
+# vault_managed.yml as vault_remnawave_hy2_obfs_password_auto (>=16 bytes).
+vault_remnawave_hy2_obfs_password: ''
+
+# Remnawave REALITY X25519 private key. Empty = generated with openssl (matching
+# `xray x25519`) into vault_managed.yml as vault_remnawave_reality_privkey_auto.
+vault_remnawave_reality_privkey: ''
+
 # Authentik SSO normal user (non-admin) used to log into the OIDC apps
 # (referenced by containers.yml: sso_identity). The user + its non-admin group are
 # created/kept in Authentik by authentik_tasks. `akadmin` is for Authentik
