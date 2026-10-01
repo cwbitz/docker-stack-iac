@@ -55,6 +55,7 @@ borgmatic_named_volumes:
   - grafana-data
   # infra
   - arcane-data
+  - dockhand_data
   # productivity
   - vaultwarden_data
   - netbird_config

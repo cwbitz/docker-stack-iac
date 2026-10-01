@@ -7,7 +7,7 @@ services:
       - no-new-privileges:true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./data:/app/data
+      - dockhand_data:/app/data
     networks:
       - ingress_net
     labels:
@@ -16,6 +16,10 @@ services:
       - "traefik.http.routers.dockhand.entrypoints=websecure"
       - "traefik.http.routers.dockhand.middlewares=chain-private@file"
       - "traefik.http.services.dockhand.loadbalancer.server.port=3000"
+
+volumes:
+  dockhand_data:
+    name: dockhand_data
 
 networks:
   ingress_net:

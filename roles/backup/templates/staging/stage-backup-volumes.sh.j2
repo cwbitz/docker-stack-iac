@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Stage docker named volumes as tarballs into {{ backup_staging_dir }} so the
+# Stage docker named volumes as tarballs into {{ borgmatic_staging_dir }} so the
 # borgmatic container (which only reads bind mounts) can archive them. Runs on
 # the host before each borgmatic run (see borgmatic-backup.service).
 # Rendered by Ansible - Do NOT edit directly on target host
 set -euo pipefail
 
-STAGING="{{ backup_staging_dir }}"
+STAGING="{{ borgmatic_staging_dir }}"
 mkdir -p "$STAGING"
 
 # Tar each configured named volume (skip ones not yet created)
-{% for vol in backup_named_volumes %}
+{% for vol in borgmatic_named_volumes %}
 if docker volume inspect {{ vol }} >/dev/null 2>&1; then
     docker run --rm -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine:{{ backup_alpine_version }} \
         tar czf "/out/{{ vol }}.tar.gz" -C /v .
@@ -25,12 +25,6 @@ if docker container inspect gitlab >/dev/null 2>&1; then
     if [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
         tar czf "$STAGING/gitlab-etc.tar.gz" -C "{{ default_app_config_root }}/gitlab/etc" .
     fi
-fi
-
-# Dockhand stores its SQLite app data in a bind dir under the stack (not a
-# named volume); stage it alongside the volumes.
-if [ -d "{{ default_app_config_root }}/dockhand/data" ]; then
-    tar czf "$STAGING/dockhand-data.tar.gz" -C "{{ default_app_config_root }}/dockhand/data" .
 fi
 
 chmod 0640 "$STAGING"/*.tar.gz 2>/dev/null || true
