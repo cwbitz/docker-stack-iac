@@ -4,7 +4,7 @@
 # ==============================================================================
 # Host-level scheduled backups via the borgmatic container
 # (ghcr.io/borgmatic-collective/borgmatic):
-#   - sources: staged named-volume tarballs ({{ backup_staging_dir }}) plus a
+#   - sources: staged named-volume tarballs ({{ borgmatic_staging_dir }}) plus a
 #     full dump of every shared database via the postgresql hook (db_postgres on
 #     backend_net, PG superuser from vault_managed.yml)
 #   - repositories: vault-driven and off by default. vault_borgmatic_local_repo
@@ -36,7 +36,7 @@
     path: "{{ data_path }}/backups"
     state: directory
     mode: "0750"
-  when: vault_borgmatic_local_repo | default('')
+  when: (vault_borgmatic_local_repo | default('')) | length > 0
 
 - name: "[Borgmatic] Deploy Borgmatic stack"
   tags: [borgmatic]

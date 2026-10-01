@@ -12,20 +12,33 @@ backup_borgmatic_version: "2.1.7"
 # renovate: datasource=docker depName=alpine
 backup_alpine_version: "3.24"
 
-# Backup phase enable switch (off by default; set true per host in host_vars).
-# Deploying still requires at least one vault_borgmatic_*_repo to be configured.
-backup_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
+# Borgmatic backup component enable switch (off by default; set true per host in
+# host_vars). Deploying still requires at least one vault_borgmatic_*_repo to be
+# configured (see borgmatic_repo_configured). Named for the scheme, not the
+# domain, so the backup role can host additional schemes alongside it.
+borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
 
-# Local time (HH:MM) the host systemd timer triggers the backup run
+# True when at least one Borgmatic repository target is configured: a local
+# repo, or an SSH remote together with its private key (both required). With no
+# target the borgmatic stack/timer are skipped and any previous deployment torn
+# down.
+borgmatic_repo_configured: >-
+  {{
+    (vault_borgmatic_local_repo | default('')) | length > 0
+    or ((vault_borgmatic_ssh_repo | default('')) | length > 0
+        and (vault_borgmatic_ssh_private_key_file | default('')) | length > 0)
+  }}
+
+# Local time (HH:MM) the host systemd timer triggers the borgmatic run
 # (staging_tasks.yml renders it into borgmatic-backup.timer).
-backup_schedule_time: "02:30"
+borgmatic_schedule_time: "02:30"
 
 # Staging directory on the host where named docker volumes are tarred before a
 # borgmatic run (borgmatic only sees bind mounts, not volumes). Re-staged on
 # every backup run and drained by the retention policy.
-backup_staging_dir: "{{ data_path }}/backup-staging"
+borgmatic_staging_dir: "{{ data_path }}/backup-staging"
 
-# Named docker volumes staged (tarred) into backup_staging_dir before borgmatic
+# Named docker volumes staged (tarred) into borgmatic_staging_dir before borgmatic
 # runs, ordered to match the canonical container list (infra → observability →
 # db → productivity → dev → hms → backup). Deliberately excluded:
 #   postgres_data / valkey_data / immich_pg_data - covered by the borgmatic
@@ -37,7 +50,7 @@ backup_staging_dir: "{{ data_path }}/backup-staging"
 # gitlab_data is NOT tarred wholesale (live omnibus PG datadir) - the staging
 # script runs gitlab-backup create first and stages only the resulting backups
 # dir plus /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind.
-backup_named_volumes:
+borgmatic_named_volumes:
   # observability
   - grafana-data
   # infra

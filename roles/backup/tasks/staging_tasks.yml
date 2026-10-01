@@ -3,14 +3,14 @@
 # Task: Backup staging + scheduling (roles/backup/tasks/staging_tasks.yml)
 # ==============================================================================
 # Host-side mechanism that feeds borgmatic: a script tars the configured named
-# docker volumes into {{ backup_staging_dir }} (borgmatic only reads bind
+# docker volumes into {{ borgmatic_staging_dir }} (borgmatic only reads bind
 # mounts), then a systemd timer orchestrates staging + `docker exec borgmatic
-# borgmatic` daily at {{ backup_schedule_time }}.
+# borgmatic` daily at {{ borgmatic_schedule_time }}.
 
 - name: "[Staging] Create backup staging directory"
   tags: [staging]
   ansible.builtin.file:
-    path: "{{ backup_staging_dir }}"
+    path: "{{ borgmatic_staging_dir }}"
     state: directory
     owner: root
     group: root

@@ -1,6 +1,6 @@
 # Borgmatic configuration (secrets rendered from the encrypted per-host vault)
 # Managed by Ansible - Do NOT edit directly on target host
-# Backup scope: staged named-volume tarballs ({{ backup_staging_dir }}) plus a
+# Backup scope: staged named-volume tarballs ({{ borgmatic_staging_dir }}) plus a
 # full dump of the shared Postgres layer via the postgresql hook. Bind-mounted
 # data roots (data_path incl. media/downloads) and rendered compose stacks are
 # NOT backed up (handled upstream / git-managed).
