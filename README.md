@@ -2,7 +2,7 @@
 
 # Ansible Docker Stack Deployer
 
-[简体中文](README_zh.md) | English
+[English](README.md) | [简体中文](README.zh-CN.md)
 
 Ansible control node that deploys a Docker Compose application stack onto Debian hosts
 

@@ -2,7 +2,7 @@
 
 # Ansible Docker Stack Deployer
 
-简体中文 | [English](README.md)
+[English](README.md) | [简体中文](README.zh-CN.md)
 
 面向 Debian 主机、用 Docker Compose 部署整套应用栈的 Ansible 控制节点
 
