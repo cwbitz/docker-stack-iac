@@ -19,13 +19,17 @@ services:
       - "traefik.http.routers.bindery-cwa.middlewares=chain-private@file"
       - "traefik.http.services.bindery-cwa.loadbalancer.server.port={{ hms_bindery_instances['cwa'].container_port }}"
     volumes:
-      - ./config:/config
+      - "{{ hms_bindery_instances['cwa'].config_volume }}:/config"
       - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:/downloads"
       - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}:{{ hms_bindery_instances['cwa'].library_dir }}"
       - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}:{{ hms_bindery_instances['cwa'].cwa_ingest_dir }}"
     networks:
       - hms_net
       - ingress_net
+
+volumes:
+  "{{ hms_bindery_instances['cwa'].config_volume }}":
+    name: "{{ hms_bindery_instances['cwa'].config_volume }}"
 
 networks:
   hms_net:

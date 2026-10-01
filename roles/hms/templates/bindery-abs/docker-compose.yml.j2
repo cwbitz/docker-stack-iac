@@ -19,12 +19,16 @@ services:
       - "traefik.http.routers.bindery-abs.middlewares=chain-private@file"
       - "traefik.http.services.bindery-abs.loadbalancer.server.port={{ hms_bindery_instances['abs'].container_port }}"
     volumes:
-      - ./config:/config
+      - "{{ hms_bindery_instances['abs'].config_volume }}:/config"
       - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}:/downloads"
       - "{{ media_storage_root }}/{{ hms_bindery_instances['abs'].library_subdir }}:{{ hms_bindery_instances['abs'].library_dir }}"
     networks:
       - hms_net
       - ingress_net
+
+volumes:
+  "{{ hms_bindery_instances['abs'].config_volume }}":
+    name: "{{ hms_bindery_instances['abs'].config_volume }}"
 
 networks:
   hms_net:

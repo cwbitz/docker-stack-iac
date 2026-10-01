@@ -24,15 +24,6 @@
     - "{{ downloads_storage_root }}/{{ hms_bindery_instances['st'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ hms_bindery_instances['st'].library_subdir }}"
 
-- name: "[BinderySt] Ensure bindery config directory exists"
-  tags: [bindery_st]
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/bindery-st/config"
-    state: directory
-    owner: "{{ data_puid }}"
-    group: "{{ data_pgid }}"
-    mode: "0770"
-
 - name: "[BinderySt] Deploy Bindery (Storyteller) stack"
   tags: [bindery_st]
   ansible.builtin.include_role:

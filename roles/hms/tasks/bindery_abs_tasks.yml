@@ -22,15 +22,6 @@
     - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ hms_bindery_instances['abs'].library_subdir }}"
 
-- name: "[BinderyAbs] Ensure bindery config directory exists"
-  tags: [bindery_abs]
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/bindery-abs/config"
-    state: directory
-    owner: "{{ data_puid }}"
-    group: "{{ data_pgid }}"
-    mode: "0770"
-
 - name: "[BinderyAbs] Deploy Bindery (ABS) stack"
   tags: [bindery_abs]
   ansible.builtin.include_role:

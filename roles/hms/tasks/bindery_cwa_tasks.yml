@@ -22,15 +22,6 @@
     - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}"
 
-- name: "[BinderyCwa] Ensure bindery config directory exists"
-  tags: [bindery_cwa]
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/bindery-cwa/config"
-    state: directory
-    owner: "{{ data_puid }}"
-    group: "{{ data_pgid }}"
-    mode: "0770"
-
 - name: "[BinderyCwa] Deploy Bindery (CWA) stack"
   tags: [bindery_cwa]
   ansible.builtin.include_role:
