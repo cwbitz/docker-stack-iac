@@ -19,7 +19,7 @@ One control node, many hosts, zero repeated setup
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
 - **Supported platform**: Debian-family Linux (tested) with Docker Engine + Compose v2 preinstalled. Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
-- **Self-service credentials**: leave a login-password variable empty and the project auto-generates it, then prints it once in the Phase 9 summary.
+- **Self-service credentials**: leave a login-password variable empty and the project generates it once and writes it back into `vault.yml` (read it with `make print`); `make list` shows the deployed web UI URLs and login usernames.
 
 ---
 
@@ -43,7 +43,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
 | `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
 
-### Login passwords (optional — empty = auto-generated on first boot; Phase 9 reports the holding file)
+### Login passwords (optional — empty = generated once and stored in `vault.yml`)
 
 | Variable | Empty behavior |
 |---|---|
@@ -142,18 +142,18 @@ make vault-edit HOST=<hostname>  # fill the variables (vi)
 
 Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
 
-### Step 3 — Bootstrap, then deploy
+### Step 3 — Deploy
 
 ```bash
-# One-time per host: create the ansible service account (probes admin then root)
-make host-bootstrap
-
-# Full baseline (phases 2–8) + Phase 9 credential summary
+# One-shot: bootstrap the connection accounts, then run the full baseline
 make deploy
 
 # Focused run on one component (e.g. deploy only vaultwarden)
 make deploy TAGS=vaultwarden
 ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
+
+# Bootstrap only (idempotent; when you don't want to run the site deploy)
+make host-bootstrap
 
 # Dry-run before touching a live host
 make dry-run TAGS=<tag>
@@ -173,9 +173,9 @@ The preflight play validates the running ansible-core engine against the support
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | Generate the vault password, create/edit/view per-host vaults |
 | `lint` | `--syntax-check` + `ansible-lint` all playbooks |
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
-| `host-bootstrap` | Create the `ansible` service account on each host (`playbooks/bootstrap.yml`) |
-| `deploy` | Full baseline deploy (phases 2–9); focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
-| `creds` | Re-print Phase 9 auto-generated bootstrap credentials |
+| `host-bootstrap` | Bootstrap only: create the `ansible`/`admin` accounts (`playbooks/bootstrap.yml`) |
+| `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
+| `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
 | `gpu-bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
 
@@ -183,21 +183,21 @@ For the removed convenience targets, use the underlying Ansible commands directl
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
-After the run, **Phase 9 reports the host file where each auto-generated credential is stored** — it never prints the password value. Read the password on the host, then:
+After the run, a user-overridable credential left empty is generated once and written back into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. The two native first-boot credentials are not in the vault (GitLab writes `/etc/gitlab/initial_root_password`, qBittorrent prints its temporary password in `docker logs`). Log in and change them:
 
 | Component | First-login action |
 |---|---|
-| **GitLab** | Log in as `root` with the password from the reported file (or `vault_gitlab_root_password`); change it in the web UI. |
-| **NetBox** | Log in as `admin` with the password from the reported file; change it in the web UI. |
-| **Nextcloud** | Log in as `admin` with the password from the reported file; change it in the web UI. |
-| **OpenCloud** | Log in as `admin` with the password from the reported file; it is only honored on first init, so change it in the UI. |
-| **Obsidian** | Use the password from the reported file with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
-| **ntfy** | Log in as `admin` with the password from the reported file, then mint access tokens for senders. |
-| **Vaultwarden** | Use the password from the reported file at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
-| **qBittorrent** | The first-boot password is in `docker logs qbittorrent` (Phase 9 prints the command); log in as `admin` and change it in the web UI. |
+| **GitLab** | Log in as `root` with the `vault.yml` value (or `vault_gitlab_root_password`); change it in the web UI. |
+| **NetBox** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
+| **Nextcloud** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
+| **OpenCloud** | Log in as `admin` with the `vault.yml` value; it is only honored on first init, so change it in the UI. |
+| **Obsidian** | Use the `vault.yml` value with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
+| **ntfy** | Log in as `admin` with the `vault.yml` value, then mint access tokens for senders. |
+| **Vaultwarden** | Use the `vault.yml` value at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
+| **qBittorrent** | The first-boot password is in `docker logs qbittorrent`; log in as `admin` and change it in the web UI. |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
 | **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
-| **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password` (or the password from the reported file); the bootstrap token is only the SSO-provisioning API credential. |
+| **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password` (or the `vault.yml` value); the bootstrap token is only the SSO-provisioning API credential. |
 
 **Convention**: after changing any of these passwords in an app's UI, backfill the new value into the matching `vault_*_password`. The persisted auto-generated file is never overwritten, so an empty entry keeps reporting the original (stale) value.
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |

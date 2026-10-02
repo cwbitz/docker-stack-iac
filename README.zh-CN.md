@@ -19,7 +19,7 @@
 - **真实主机名清单**：主机以真实主机名寻址，但 `inventory/hosts.yml` 与每个真实的 `inventory/host_vars/<hostname>/` 目录均为本地文件（gitignore），仓库永不泄露网络拓扑。
 - **仅从控制机执行**：playbook 始终在控制机驱动，所有被控主机经 SSH 访问——不存在本机执行模式。
 - **支持的平台**：Debian 系 Linux（已测试），需预装 Docker Engine + Compose v2。时区探测等低成本环节尽量保持可移植，但非 Debian 主机为尽力而为，不作承诺。
-- **凭据自助**：登录密码变量留空即自动生成，并在 Phase 9 汇总中打印一次。
+- **凭据自助**：登录密码变量留空即生成一次并写回 `vault.yml`（用 `make print` 读取）；`make list` 列出已部署的 Web UI 地址与登录用户名。
 
 ---
 
@@ -43,7 +43,7 @@
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
 | `vault_traefik_dynamic_routers` | 非 Docker 核心基础设施的 Traefik 路由（列表；内部主机名 + 字面后端 URL） |
 
-### 登录密码（可选——留空则在首次启动自动生成；Phase 9 报告存放文件）
+### 登录密码（可选——留空则生成一次并写入 `vault.yml`）
 
 | 变量 | 留空行为 |
 |---|---|
@@ -145,12 +145,15 @@ make vault-edit HOST=<hostname>  # 填写变量（vi）
 ### 第三步：部署
 
 ```bash
-# 完整基线（阶段 1–8）+ Phase 9 凭据汇总
+# 一键：先创建连接账号，再跑完整基线
 make deploy
 
 # 聚焦运行单一组件（如仅部署 vaultwarden）
 make deploy TAGS=vaultwarden
 ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
+
+# 仅 bootstrap（幂等；不需要跑 site 部署时单独执行）
+make host-bootstrap
 
 # 触碰线上主机前先演练
 make dry-run TAGS=<tag>
@@ -170,9 +173,9 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | 生成 vault 密码、创建/编辑/查看每主机 vault |
 | `lint` | 对全部 playbook 执行 `--syntax-check` + `ansible-lint` |
 | `dry-run` | 演练 `--check --diff`（可选 `TAGS=...`） |
-| `host-bootstrap` | 在各主机创建 `ansible` 服务账号（`playbooks/bootstrap.yml`） |
-| `deploy` | 完整基线部署（阶段 2–9）；聚焦部署用 `TAGS=...`，如 `make deploy TAGS=traefik,postgres`；`FLUSH=1` 绕过缓存 |
-| `creds` | 重新打印 Phase 9 自动生成的引导凭据 |
+| `host-bootstrap` | 仅 bootstrap：创建 `ansible`/`admin` 账号（`playbooks/bootstrap.yml`） |
+| `deploy` | 先创建账号再完整基线部署；聚焦部署用 `TAGS=...`，如 `make deploy TAGS=traefik,postgres`；`FLUSH=1` 绕过缓存 |
+| `list` | 列出已部署 Web UI 地址与登录用户名（读取运行中的 stack） |
 | `print` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
 | `gpu-bench` | 对 hwaccel 容器的 GPU 路径做基准测试（可选、串行） |
 
@@ -180,21 +183,21 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 
 ### 第四步：执行结束后的配置（输出/待办）
 
-运行结束后，**Phase 9 只报告每个自动生成凭据在主机上的存放文件，绝不打印密码本身**。请到主机读取密码，然后：
+运行结束后，留空的用户可覆盖凭据会生成一次并写回 `vault.yml` 的同名变量（用 `make print HOST=<hostname>` 读取）；`make list` 列出所有已部署 Web UI 地址与登录用户名。两个原生首启凭据不在 vault 中（GitLab 写 `/etc/gitlab/initial_root_password`，qBittorrent 在 `docker logs` 打印临时密码）。登录后请修改：
 
 | 组件 | 首次登录动作 |
 |---|---|
-| **GitLab** | 以 `root` + 报告文件中的密码（或 `vault_gitlab_root_password`）登录，并在 web UI 修改密码。 |
-| **NetBox** | 以 `admin` + 报告文件中的密码登录，并在 web UI 修改。 |
-| **Nextcloud** | 以 `admin` + 报告文件中的密码登录，并在 web UI 修改。 |
-| **OpenCloud** | 以 `admin` + 报告文件中的密码登录；该密码仅在首次 init 时生效，之后请在 UI 修改。 |
-| **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与报告文件中的密码（URI `https://obsidian.<domain>`）。 |
-| **ntfy** | 以 `admin` + 报告文件中的密码登录，然后为发送方签发访问令牌。 |
-| **Vaultwarden** | 用报告文件中的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
-| **qBittorrent** | 首次启动的 WebUI 密码在 `docker logs qbittorrent`（Phase 9 输出取回命令）；以 `admin` 登录并在 web UI 修改。 |
+| **GitLab** | 以 `root` + `vault.yml` 中的密码（或 `vault_gitlab_root_password`）登录，并在 web UI 修改密码。 |
+| **NetBox** | 以 `admin` + `vault.yml` 中的密码登录，并在 web UI 修改。 |
+| **Nextcloud** | 以 `admin` + `vault.yml` 中的密码登录，并在 web UI 修改。 |
+| **OpenCloud** | 以 `admin` + `vault.yml` 中的密码登录；该密码仅在首次 init 时生效，之后请在 UI 修改。 |
+| **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与 `vault.yml` 中的密码（URI `https://obsidian.<domain>`）。 |
+| **ntfy** | 以 `admin` + `vault.yml` 中的密码登录，然后为发送方签发访问令牌。 |
+| **Vaultwarden** | 用 `vault.yml` 中的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
+| **qBittorrent** | 首次启动的 WebUI 密码在 `docker logs qbittorrent`；以 `admin` 登录并在 web UI 修改。 |
 | **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
 | **Arcane** | 默认 `arcane`/`arcane-admin`，首次登录强制改密。 |
-| **Authentik** | 以 `akadmin` + `vault_authentik_admin_password`（或报告文件中的密码）登录；bootstrap token 仅用于 SSO 下发 API。 |
+| **Authentik** | 以 `akadmin` + `vault_authentik_admin_password`登录；bootstrap token 仅用于 SSO 下发 API。 |
 
 **约定**：在任一应用 UI 中改密后，请把新值回填到对应的 `vault_*_password`。持久化的自动生成文件永不被覆盖，因此留空会一直报告原始（过期）值。
 | **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
