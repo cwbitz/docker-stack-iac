@@ -1,0 +1,360 @@
+---
+# ==============================================================================
+# Web UI endpoint list (playbooks/list.yml)
+# ==============================================================================
+# Reads each host's rendered compose stacks, extracts the Traefik `Host(...)`
+# rule and `container_name` of every UI-exposed service, then writes one flat
+# table (grouped by role) of directly-usable URLs and login usernames to
+# .ansible_cache/endpoints.txt. `make list` prints it; passwords are never
+# printed, vault-stored credentials are looked up in vault.yml.
+# ==============================================================================
+
+- name: List deployed web UI endpoints
+  hosts: all
+  become: true
+  gather_facts: false
+  tags: [list]
+  vars:
+    list_output_dir: "{{ playbook_dir }}/../.ansible_cache"
+    list_output_file: "{{ playbook_dir }}/../.ansible_cache/endpoints.txt"
+    list_vault_path: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
+    # Role display order and the per-container login metadata (first-login path,
+    # username, remark). URLs come from the running stacks at runtime; this map
+    # only carries what the compose files do not: a non-root first-login path and
+    # the login username.
+    list_role_order:
+      - infra
+      - observability
+      - productivity
+      - dev
+      - hms
+    list_meta:
+      traefik:
+        role: infra
+        path: /dashboard/
+        user: "-"
+        note: "SSO; trailing slash required"
+      authentik_server:
+        role: infra
+        path: /if/admin/
+        user: akadmin
+        note: "initial setup at /if/flow/initial-setup/"
+      arcane:
+        role: infra
+        path: /
+        user: arcane
+        note: "forces a password change on first login"
+      dockhand:
+        role: infra
+        path: /
+        user: ""
+        note: "app-level login"
+      glance:
+        role: infra
+        path: /
+        user: "-"
+        note: "SSO"
+      remnawave:
+        role: infra
+        path: /
+        user: admin
+        note: ""
+      remnawave-subscription-page:
+        role: infra
+        path: /
+        user: "-"
+        note: "subscription links at /<shortUuid>"
+      grafana:
+        role: observability
+        path: /login
+        user: admin
+        note: "default admin/admin when the password is empty"
+      prometheus:
+        role: observability
+        path: /
+        user: "-"
+        note: "SSO"
+      pyroscope:
+        role: observability
+        path: /
+        user: "-"
+        note: "SSO"
+      vaultwarden:
+        role: productivity
+        path: /admin
+        user: "-"
+        note: "admin token; not the user vault"
+      n8n:
+        role: productivity
+        path: /setup
+        user: "owner email"
+        note: "first-run owner signup"
+      searxng:
+        role: productivity
+        path: /
+        user: "-"
+        note: "SSO"
+      sub_store:
+        role: productivity
+        path: /
+        user: "-"
+        note: ""
+      nextcloud_app:
+        role: productivity
+        path: /
+        user: admin
+        note: ""
+      opencloud:
+        role: productivity
+        path: /
+        user: admin
+        note: ""
+      obsidian_couchdb:
+        role: productivity
+        path: /_utils/
+        user: admin
+        note: "CouchDB Fauxton"
+      ntfy:
+        role: productivity
+        path: /
+        user: admin
+        note: ""
+      netbox:
+        role: dev
+        path: /
+        user: admin
+        note: ""
+      gitlab:
+        role: dev
+        path: /
+        user: root
+        note: "initial root password file on the host"
+      infisical:
+        role: dev
+        path: /
+        user: "first signup"
+        note: ""
+      seerr:
+        role: hms
+        path: /
+        user: "first-run wizard"
+        note: ""
+      jellyfin:
+        role: hms
+        path: /web/
+        user: "first-run wizard"
+        note: ""
+      immich_server:
+        role: hms
+        path: /
+        user: "first signup"
+        note: "first user becomes admin"
+      audiobookshelf:
+        role: hms
+        path: /
+        user: "first-run setup"
+        note: ""
+      navidrome:
+        role: hms
+        path: /
+        user: "first-run setup"
+        note: ""
+      calibre_web_automated:
+        role: hms
+        path: /
+        user: admin
+        note: "default password admin123; change on first login"
+      sabnzbd:
+        role: hms
+        path: /sabnzbd
+        user: "-"
+        note: "default url_base"
+      qbittorrent:
+        role: hms
+        path: /
+        user: admin
+        note: "temp password in docker logs"
+      sonarr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      sonarr-4k:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      radarr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      radarr-4k:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      lidarr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      whisparr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      prowlarr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      bazarr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: "Forms login"
+      cleanuparr:
+        role: hms
+        path: /
+        user: "first-run create"
+        note: ""
+      storyteller:
+        role: hms
+        path: /
+        user: "-"
+        note: ""
+      dispatcharr:
+        role: hms
+        path: /
+        user: "first-run setup"
+        note: ""
+      bindery-cwa:
+        role: hms
+        path: /
+        user: "-"
+        note: ""
+      bindery-abs:
+        role: hms
+        path: /
+        user: "-"
+        note: ""
+      bindery-st:
+        role: hms
+        path: /
+        user: "-"
+        note: ""
+      feishin:
+        role: hms
+        path: /
+        user: "-"
+        note: "points to navidrome"
+  tasks:
+    # One host round-trip: find every stack's compose file and base64 it behind
+    # a marker (instead of one privileged slurp task per file, which is slow).
+    - name: "[list] Read rendered compose stacks in one pass"  # noqa: risky-shell-pipe
+      ansible.builtin.shell: >-
+        find {{ default_app_config_root | quote }} -mindepth 2 -maxdepth 2 -name docker-compose.yml
+        | while IFS= read -r file; do printf '===FILE===%s\n' "$file"; base64 -w0 "$file"; printf '\n'; done
+      register: list_scan
+      changed_when: false
+      no_log: true
+
+    - name: "[list] Extract the UI container and its Host rule"
+      ansible.builtin.set_fact:
+        list_entries: >-
+          {%- set ns = namespace(entries=[]) -%}
+          {%- for block in (list_scan.stdout | default('', true)).split('===FILE===') -%}
+          {%-   set lines = block.split('\n') -%}
+          {%-   if (lines | length) >= 2 -%}
+          {%-     set doc = (lines[1] | b64decode | from_yaml) | default({}, true) -%}
+          {%-     for service_name, service in (doc.get('services') | default({}, true)).items() -%}
+          {%-       set container = service.get('container_name', service_name) -%}
+          {%-       if container in list_meta -%}
+          {%-         set rule = service.get('labels', [])
+                 | select('search', 'traefik.http.routers') | select('search', '.rule=') | list | first | default('') -%}
+          {%-         set host = (rule | regex_findall('`([^`]+)`') | first) | default('', true) -%}
+          {%-         if (host | length) > 0 -%}
+          {%-           set ns.entries = ns.entries + [{'container': container, 'host': host}] -%}
+          {%-         endif -%}
+          {%-       endif -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.entries | unique(attribute='container') | list }}
+      no_log: true
+
+    - name: "[list] Build the ordered, de-duplicated rows"
+      ansible.builtin.set_fact:
+        list_rows: >-
+          {%- set ns = namespace(rows=[], hosts=[]) -%}
+          {%- for role in list_role_order -%}
+          {%-   for entry in list_entries | sort(attribute='container') -%}
+          {%-     set meta = list_meta.get(entry.container, {}) -%}
+          {%-     if meta.get('role') == role and entry.host not in ns.hosts -%}
+          {%-       set ns.hosts = ns.hosts + [entry.host] -%}
+          {%-       set ns.rows = ns.rows + [{
+                     'role': role,
+                     'container': entry.container,
+                     'url': 'https://' ~ entry.host ~ (meta.get('path') | default('/')),
+                     'user': meta.get('user') | default('-'),
+                     'note': meta.get('note') | default('') }] -%}
+          {%-     endif -%}
+          {%-   endfor -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+      no_log: true
+
+    - name: "[list] Render the endpoint table"
+      ansible.builtin.set_fact:
+        list_lines: >-
+          {%- set rows = list_rows -%}
+          {%- set cols = ['role', 'container', 'url', 'user', 'note'] -%}
+          {%- set titles = {'role': 'ROLE', 'container': 'CONTAINER', 'url': 'URL', 'user': 'USERNAME', 'note': 'REMARK'} -%}
+          {%- set ns = namespace(widths={}) -%}
+          {%- for c in cols -%}
+          {%-   set _ = ns.widths.update({c: ([titles[c] | length] + (rows | map(attribute=c) | map('length') | list)) | max}) -%}
+          {%- endfor -%}
+          {%- set bars = namespace(seg=[]) -%}
+          {%- for c in cols -%}
+          {%-   set _ = bars.seg.append('-' * (ns.widths[c] + 2)) -%}
+          {%- endfor -%}
+          {%- set frames = namespace(top='+' ~ (bars.seg | join('+')) ~ '+',
+                                     mid='+' ~ (bars.seg | join('+')) ~ '+',
+                                     bot='+' ~ (bars.seg | join('+')) ~ '+') -%}
+          {%- set header = namespace(cells=[]) -%}
+          {%- for c in cols -%}
+          {%-   set _ = header.cells.append(' ' ~ titles[c].ljust(ns.widths[c]) ~ ' ') -%}
+          {%- endfor -%}
+          {%- set out = namespace(lines=[frames.top, '|' ~ (header.cells | join('|')) ~ '|', frames.mid], previous='') -%}
+          {%- for row in rows -%}
+          {%-   if row.role != out.previous and out.previous != '' -%}
+          {%-     set out.lines = out.lines + [frames.mid] -%}
+          {%-   endif -%}
+          {%-   set rc = namespace(cells=[]) -%}
+          {%-   for c in cols -%}
+          {%-     set value = '' if (c == 'role' and row.role == out.previous) else (row[c] | string) -%}
+          {%-     set _ = rc.cells.append(' ' ~ value.ljust(ns.widths[c]) ~ ' ') -%}
+          {%-   endfor -%}
+          {%-   set out.previous = row.role -%}
+          {%-   set out.lines = out.lines + ['|' ~ (rc.cells | join('|')) ~ '|'] -%}
+          {%- endfor -%}
+          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords are stored in ' ~ list_vault_path ~ '.'] -%}
+          {{ out.lines }}
+      no_log: true
+
+    - name: "[list] Ensure the output directory exists"
+      ansible.builtin.file:
+        path: "{{ list_output_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      become: false
+
+    - name: "[list] Write the endpoint table"
+      ansible.builtin.copy:
+        dest: "{{ list_output_file }}"
+        content: "{{ list_lines | join('\n') }}\n"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
