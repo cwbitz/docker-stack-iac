@@ -30,21 +30,18 @@ TAGS ?=
 
 export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
-.PHONY: help \
-        install check-deps install-sshpass-local \
-        keychain-fetch keychain-verify keychain-install \
+# Public targets, listed by `make help`. Internal install/agent helpers
+# (ensure-*, keychain-*, agent-needed, agent-fallback) are deliberately absent:
+# they are only invoked by `install` and the agent fallback.
+.PHONY: help install \
         agent-setup agent-load agent-check \
         vault-init vault-new vault-edit vault-view vault-rekey \
         lint dry-run deploy host-bootstrap \
-        creds flush-cache print list-tags ping gpu-bench \
-        clean
+        creds flush-cache print gpu-bench
 
-##@ General
-
-help: ## Show grouped targets and overridable variables
-	@printf '\nUsage: make <target> [VAR=value ...]\n'
+help: ## List targets and overridable variables
+	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} \
-		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next } \
 		/^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-23s\033[0m %s\n", $$1, $$2 }' \
 		$(MAKEFILE_LIST)
 	@printf '\n\033[1mVariables (override on the command line)\033[0m\n'
@@ -52,38 +49,93 @@ help: ## Show grouped targets and overridable variables
 		'HOST'          'per-host target for print/vault-* (auto-detected when one host)' \
 		'FILE'          'vault file for vault-view/vault-edit, e.g. FILE=vault_managed.yml' \
 		'TAGS'          'focused tags for deploy/dry-run/flush-cache, e.g. TAGS=traefik,postgres' \
-		'KEYCHAIN_PYZ'  'path to a local Keychain asset (offline install)' \
 		'KEYCHAIN_BIN'  'Keychain install path (default: ~/.local/bin/keychain)' \
-		'KEYCHAIN_CACHE' 'Keychain download cache (default: ~/.cache/docker-stack-iac)' \
-		'KEYCHAIN_URL'  'Keychain download URL override' \
 		'SSHPASS_BIN'   'rootless sshpass install path (default: ~/.local/bin/sshpass)'
 	@printf '\n'
 
-##@ Setup
+# ------------------------------------------------------------------------------
+# Setup
+# ------------------------------------------------------------------------------
 
-# Control-node CLI tooling. sshpass is needed ONLY for password bootstrap and is
-# installed automatically (passwordless sudo when available, otherwise rootless
-# into ~/.local/bin). Keychain 3 (pinned, single zipapp) provides the
-# long-running ssh-agent so private keys whose permissions cannot be fixed (e.g.
-# on the WSL /mnt/c mount) can still be loaded via stdin (`ssh-add - < key`).
+# `install` is the single entry point that ensures every control-node dependency
+# is present and fails loudly otherwise. The helpers below are internal (not
+# shown by `make help` and not in the public .PHONY set).
+SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
+
+# (internal) Ensure sshpass is installed: passwordless sudo => apt-get, else a
+# rootless extract into SSHPASS_BIN. Aborts when neither path works.
+ensure-sshpass:
+	@set -e; \
+	if command -v sshpass >/dev/null 2>&1 || [ -x "$(SSHPASS_BIN)" ]; then \
+		echo "sshpass: present"; exit 0; \
+	fi; \
+	if sudo -n true >/dev/null 2>&1 && sudo -n apt-get install -y sshpass >/dev/null 2>&1; then \
+		echo "sshpass: installed via apt-get"; exit 0; \
+	fi; \
+	echo "sshpass: installing rootless into $(dir $(SSHPASS_BIN))..."; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	if ( cd "$$tmp" && apt-get download sshpass >/dev/null 2>&1 && dpkg-deb -x sshpass_*.deb root ) \
+	   && [ -x "$$tmp/root/usr/bin/sshpass" ]; then \
+		mkdir -p "$(dir $(SSHPASS_BIN))"; \
+		install -m 0755 "$$tmp/root/usr/bin/sshpass" "$(SSHPASS_BIN)"; \
+		echo "sshpass installed: $(SSHPASS_BIN)"; exit 0; \
+	fi; \
+	echo "ERROR: could not install sshpass on the control node."; \
+	echo "Install it manually, or use key-only bootstrap credentials (no sshpass needed)."; \
+	exit 1
+
+# Keychain 3 (single pinned zipapp) is the control node's ssh-agent fallback: it
+# is only needed when a configured private key has file permissions OpenSSH
+# refuses (e.g. the WSL /mnt/c mount, mode 0777). The download URL is fixed; a
+# failure aborts so the operator can place the asset manually and re-run.
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
 KEYCHAIN_SHA256  := $(shell awk '!/^#/ && NF {print $$2; exit}' $(KEYCHAIN_PIN) | sed 's/^sha256://')
-KEYCHAIN_URL     ?= https://github.com/danielrobbins/keychain/releases/download/$(KEYCHAIN_VERSION)/keychain-$(KEYCHAIN_VERSION).pyz
 KEYCHAIN_BIN     ?= $(HOME)/.local/bin/keychain
-KEYCHAIN_CACHE   ?= $(HOME)/.cache/docker-stack-iac
-KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
-KEYCHAIN_PYZ     ?=
+KEYCHAIN_ASSET   := $(HOME)/.cache/docker-stack-iac/keychain-$(KEYCHAIN_VERSION).pyz
 # Start (or reuse) the Keychain agent in the CURRENT shell; --eval prints the
 # SSH_AUTH_SOCK / SSH_AGENT_PID exports on stdout (banner goes to stderr).
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
-SSHPASS_BIN      ?= $(HOME)/.local/bin/sshpass
+AGENT_ENV        := $(HOME)/.cache/docker-stack-iac/agent.env
 
-# Install the pinned control-node toolchain (mise/asdf) and the Ansible
-# collections declared in requirements.yml. The pinned toolchain lives in
-# .tool-versions (asdf format, read by mise, asdf and other managers), so the
-# step is manager-agnostic.
-install: ## Install the pinned control-node toolchain + Ansible collections
+# (internal) download the pinned Keychain asset into the fixed cache path
+keychain-fetch:
+	@set -e; \
+	if [ -f "$(KEYCHAIN_ASSET)" ] \
+	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c - >/dev/null 2>&1; then \
+		exit 0; \
+	fi; \
+	mkdir -p "$(dir $(KEYCHAIN_ASSET))"; \
+	echo "downloading keychain $(KEYCHAIN_VERSION)..."; \
+	if ! curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" \
+	     "https://github.com/danielrobbins/keychain/releases/download/$(KEYCHAIN_VERSION)/keychain-$(KEYCHAIN_VERSION).pyz"; then \
+		rm -f "$(KEYCHAIN_ASSET).tmp"; \
+		echo "ERROR: failed to download Keychain v$(KEYCHAIN_VERSION)."; \
+		echo "Download it manually to $(KEYCHAIN_ASSET) and re-run."; \
+		exit 1; \
+	fi; \
+	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
+
+# (internal) verify the pinned Keychain asset SHA256 (no install)
+keychain-verify: keychain-fetch
+	@printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -
+	@echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
+
+# (internal) ensure Keychain 3 is installed at the pinned version
+ensure-keychain: keychain-fetch
+	@set -e; \
+	if [ -f "$(KEYCHAIN_BIN)" ] \
+	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_BIN)" | sha256sum -c - >/dev/null 2>&1; then \
+		echo "keychain: v$(KEYCHAIN_VERSION) ($(KEYCHAIN_BIN))"; exit 0; \
+	fi; \
+	printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -; \
+	mkdir -p "$(dir $(KEYCHAIN_BIN))"; \
+	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
+	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
+
+# Install the pinned control-node toolchain (mise/asdf), the Ansible collections
+# declared in requirements.yml, and the control-node CLI dependencies.
+install: ensure-sshpass ensure-keychain ## Install toolchain + collections + control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -98,58 +150,31 @@ install: ## Install the pinned control-node toolchain + Ansible collections
 	fi
 	ansible-galaxy install -r requirements.yml
 
-check-deps: ## Ensure control-node CLI prerequisites (sshpass; auto-installs)
-	@set -e; \
-	if command -v sshpass >/dev/null 2>&1 || [ -x "$(SSHPASS_BIN)" ]; then \
-		echo "sshpass: present"; \
-	elif sudo -n true >/dev/null 2>&1; then \
-		echo "sshpass: installing via sudo apt-get..."; \
-		sudo -n apt-get install -y sshpass; \
-	else \
-		echo "sshpass: installing rootless into $(dir $(SSHPASS_BIN))..."; \
-		$(MAKE) --no-print-directory install-sshpass-local; \
-	fi
+# (internal) Exit 0 when a configured private key has unsafe permissions (group/
+# other bits set, e.g. 0777), i.e. OpenSSH would refuse it; exit 1 otherwise.
+# Reads the decrypted key paths from the inventory.
+agent-needed:
+	@ansible-inventory --list 2>/dev/null | python3 -c "import json,os,sys; d=json.load(sys.stdin); vs=d.get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in ('vault_ansible_ssh_private_key_file','vault_admin_ssh_private_key_file','vault_root_ssh_private_key_file') if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)" 2>/dev/null
 
-# (internal) install sshpass into ~/.local without root
-install-sshpass-local:
+# (internal) Activate the Keychain ssh-agent only when the control node needs it,
+# and export its socket into AGENT_ENV for the deploy recipe to source. With safe
+# key permissions the key files are used directly (no agent needed).
+agent-fallback:
 	@set -e; \
-	tmp=$$(mktemp -d); \
-	trap 'rm -rf "$$tmp"' EXIT; \
-	cd "$$tmp"; \
-	apt-get download sshpass >/dev/null 2>&1; \
-	dpkg-deb -x sshpass_*.deb root; \
-	mkdir -p "$(dir $(SSHPASS_BIN))"; \
-	install -m 0755 root/usr/bin/sshpass "$(SSHPASS_BIN)"; \
-	echo "sshpass installed: $(SSHPASS_BIN)"
-
-# (internal) download the pinned Keychain asset into the cache
-keychain-fetch:
-	@set -e; \
-	mkdir -p "$(KEYCHAIN_CACHE)"; \
-	if [ -n "$(KEYCHAIN_PYZ)" ] || [ -f "$(KEYCHAIN_ASSET)" ]; then exit 0; fi; \
-	echo "downloading keychain $(KEYCHAIN_VERSION)..."; \
-	curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_URL)"; \
-	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
-
-keychain-verify: keychain-fetch ## Verify the pinned Keychain asset SHA256 (no install)
-	@set -e; \
-	src="$(if $(KEYCHAIN_PYZ),$(KEYCHAIN_PYZ),$(KEYCHAIN_ASSET))"; \
-	printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$$src" | sha256sum -c -; \
-	echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
-
-keychain-install: keychain-fetch ## Ensure Keychain 3 (pinned) is installed (auto-download + SHA256)
-	@set -e; \
-	if [ -f "$(KEYCHAIN_BIN)" ] \
-	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_BIN)" | sha256sum -c - >/dev/null 2>&1; then \
-		echo "keychain: v$(KEYCHAIN_VERSION) ($(KEYCHAIN_BIN))"; exit 0; \
+	rm -f "$(AGENT_ENV)"; \
+	if [ -n "$${SSH_AUTH_SOCK:-}" ]; then \
+		echo "ssh-agent already configured (SSH_AUTH_SOCK set)"; exit 0; \
 	fi; \
-	src="$(if $(KEYCHAIN_PYZ),$(KEYCHAIN_PYZ),$(KEYCHAIN_ASSET))"; \
-	printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$$src" | sha256sum -c -; \
-	mkdir -p "$$(dirname "$(KEYCHAIN_BIN)")"; \
-	install -m 0755 "$$src" "$(KEYCHAIN_BIN)"; \
-	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
+	if ! $(MAKE) --no-print-directory agent-needed >/dev/null 2>&1; then \
+		echo "ssh-agent fallback not needed (private keys have safe permissions)"; exit 0; \
+	fi; \
+	echo "unsafe private-key permissions detected; starting Keychain ssh-agent"; \
+	$(MAKE) --no-print-directory ensure-keychain; \
+	eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"; \
+	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(AGENT_ENV)"; \
+	ansible-playbook playbooks/ssh_agent_load.yml
 
-agent-setup: keychain-install ## Append Keychain agent startup to ~/.bashrc (idempotent)
+agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
 	@set -e; \
 	rc="$$HOME/.bashrc"; \
 	begin="# >>> docker-stack-iac keychain >>>"; \
@@ -168,11 +193,11 @@ agent-setup: keychain-install ## Append Keychain agent startup to ~/.bashrc (ide
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-agent-load: vault-init keychain-install ## Load the connection keys into the Keychain ssh-agent
+agent-load: vault-init ensure-keychain ## Load the connection keys into the Keychain ssh-agent
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/ssh_agent_load.yml
 
-agent-check: keychain-install ## Ensure the Keychain agent has identities loaded
+agent-check: ensure-keychain ## Ensure the Keychain agent has identities loaded
 	@$(KEYCHAIN_AGENT); \
 	if ssh-add -l >/dev/null 2>&1; then \
 		echo "ssh-agent: identities loaded"; \
@@ -182,7 +207,9 @@ agent-check: keychain-install ## Ensure the Keychain agent has identities loaded
 		exit 1; \
 	fi
 
-##@ Vault
+# ------------------------------------------------------------------------------
+# Vault
+# ------------------------------------------------------------------------------
 
 vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
@@ -255,7 +282,9 @@ vault-view: vault-init ## View decrypted per-host vault file(s) (HOST=, FILE=; d
 		fi; \
 	done
 
-##@ Server
+# ------------------------------------------------------------------------------
+# Server
+# ------------------------------------------------------------------------------
 
 lint: vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/site.yml
@@ -264,20 +293,22 @@ lint: vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/gpu_bench.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml
 
-dry-run: vault-init check-deps agent-load ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
-	@$(KEYCHAIN_AGENT); \
+dry-run: vault-init agent-fallback ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init check-deps agent-load ## Full baseline deploy; focused via TAGS=... (e.g. TAGS=traefik,postgres)
-	@$(KEYCHAIN_AGENT); \
+deploy: vault-init agent-fallback ## Full baseline deploy; focused via TAGS=... (e.g. TAGS=traefik,postgres)
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/site.yml $(if $(TAGS),--tags $(TAGS))
 
 # Bootstrap the ansible service account (run once per host before deploy).
-host-bootstrap: vault-init check-deps agent-load ## Create the ansible service account on each host (bootstrap.yml)
-	@$(KEYCHAIN_AGENT); \
+host-bootstrap: vault-init agent-fallback ## Create the ansible service account on each host (bootstrap.yml)
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/bootstrap.yml
 
-##@ Operations
+# ------------------------------------------------------------------------------
+# Operations
+# ------------------------------------------------------------------------------
 
 creds: vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
 	ansible-playbook playbooks/site.yml --tags creds
@@ -289,21 +320,6 @@ print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
 	@$(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
-list-tags: ## List all component tags from roles and playbooks/site.yml
-	@grep -rhoE 'tags:[[:space:]]*\[[^]]*\]' roles playbooks/site.yml 2>/dev/null \
-		| grep -oE '[a-z][a-z0-9_]*' \
-		| grep -v '^tags$$' \
-		| sort -u
-
-ping: vault-init ## Connectivity check of docker_hosts (over SSH)
-	ansible docker_hosts -m ping
-
-gpu-bench: vault-init check-deps agent-load ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
-	@$(KEYCHAIN_AGENT); \
+gpu-bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/gpu_bench.yml
-
-##@ Housekeeping
-
-clean: ## Remove local fact cache and retry files
-	rm -rf .ansible_cache
-	rm -f *.retry

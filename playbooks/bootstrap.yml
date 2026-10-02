@@ -61,7 +61,7 @@
         fail_msg: >-
           A password bootstrap credential is configured but sshpass is not
           installed on the control node. Run `make install` (installs the
-          pinned toolchain + collections) or `make check-deps` (auto-installs
+          pinned toolchain, collections and control-node dependencies incl.
           sshpass), install it manually, or configure key-only bootstrap
           credentials (host_ssh_identities.<id>.privkey_file).
       when: bootstrap_password_configured | bool

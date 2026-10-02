@@ -9,7 +9,9 @@
 # (vault_{ansible,admin,root}_ssh_private_key_file), so the operator does not
 # have to remember the paths.
 #
-# Run via `make agent-load`, which starts/reuses the pinned Keychain agent
+# Run via the public `make agent-load` action, or automatically by the agent
+# fallback that deploy/dry-run/host-bootstrap use only when a configured private
+# key has unsafe permissions. Both start/reuse the pinned Keychain agent
 # (`keychain agent start --eval`) in the current shell first. Keys that OpenSSH
 # rejects due to file permissions (e.g. on the WSL /mnt/c mount, mode 0777) are
 # loaded via stdin (`ssh-add - < key`), which skips the permission check. This is
