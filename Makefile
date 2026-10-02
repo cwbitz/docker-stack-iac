@@ -6,7 +6,7 @@ SHELL := /bin/bash
 # ==============================================================================
 
 # Ansible vault password file lives OUTSIDE the repo (never committed).
-# Generated idempotently by 'ans-vault-init'. Legacy locations are migrated on
+# Generated idempotently by 'vault-init'. Legacy locations are migrated on
 # first run so existing encrypted vaults keep working.
 ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 LEGACY_ANSIBLE_VAULT_PASSWORDS := \
@@ -15,22 +15,28 @@ LEGACY_ANSIBLE_VAULT_PASSWORDS := \
 	$(HOME)/.ansible/vault_pass
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
-# Per-host vault target (HOST=<hostname>, e.g. HOST=docker-1)
-HOST ?= docker-1
+# Per-host vault target. HOST=<hostname> overrides; otherwise the single managed
+# host is auto-detected from the inventory (which requires the vault password,
+# so it is resolved at recipe time, after vault-init has run).
+HOST ?=
+EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
+HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
-# Focused-deploy tag(s) for ans-tags / ans-check / ans-flush (comma-separated)
+# Vault filename for vault-view / vault-edit (empty => view both files, edit vault.yml)
+FILE ?=
+
+# Focused-deploy tag(s) for deploy / dry-run / flush-cache (comma-separated)
 TAGS ?=
 
 export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
 .PHONY: help \
-        ans-vault-init ans-vault-new ans-vault-edit ans-vault-view ans-vault-rekey \
-        check-deps install-sshpass-local keychain-fetch verify-keychain-pin check-keychain \
-        agent-setup ssh-agent-load check-ssh-agent \
-        ans-deps ans-deps-tools ans-lint ans-check \
-        ans-site host-bootstrap ans-bootstrap ans-tags ans-docker ans-db ans-infra \
-        ans-observability ans-productivity ans-dev ans-hms ans-backup \
-        ans-creds ans-flush ans-vars ans-tags-list ans-ping gpu-bench \
+        install check-deps install-sshpass-local \
+        keychain-fetch keychain-verify keychain-install \
+        agent-setup agent-load agent-check \
+        vault-init vault-new vault-edit vault-view vault-rekey \
+        lint dry-run deploy host-bootstrap \
+        creds flush-cache print list-tags ping gpu-bench \
         clean
 
 ##@ General
@@ -43,8 +49,9 @@ help: ## Show grouped targets and overridable variables
 		$(MAKEFILE_LIST)
 	@printf '\n\033[1mVariables (override on the command line)\033[0m\n'
 	@printf '  \033[36m%-23s\033[0m %s\n' \
-		'HOST'          'per-host target for ans-vars/ans-vault-edit/view (default: docker-1)' \
-		'TAGS'          'focused tags for ans-tags/ans-check/ans-flush, e.g. TAGS=traefik,postgres' \
+		'HOST'          'per-host target for print/vault-* (auto-detected when one host)' \
+		'FILE'          'vault file for vault-view/vault-edit, e.g. FILE=vault_managed.yml' \
+		'TAGS'          'focused tags for deploy/dry-run/flush-cache, e.g. TAGS=traefik,postgres' \
 		'KEYCHAIN_PYZ'  'path to a local Keychain asset (offline install)' \
 		'KEYCHAIN_BIN'  'Keychain install path (default: ~/.local/bin/keychain)' \
 		'KEYCHAIN_CACHE' 'Keychain download cache (default: ~/.cache/docker-stack-iac)' \
@@ -52,60 +59,7 @@ help: ## Show grouped targets and overridable variables
 		'SSHPASS_BIN'   'rootless sshpass install path (default: ~/.local/bin/sshpass)'
 	@printf '\n'
 
-##@ Vault
-
-ans-vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
-	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
-	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
-		migrated=""; \
-		for legacy in $(LEGACY_ANSIBLE_VAULT_PASSWORDS); do \
-			if [ -s "$$legacy" ]; then \
-				cp "$$legacy" $(ANSIBLE_VAULT_PASSWORD); \
-				chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-				migrated="$$legacy"; \
-				break; \
-			fi; \
-		done; \
-		if [ -n "$$migrated" ]; then \
-			echo "vault password migrated: $$migrated -> $(ANSIBLE_VAULT_PASSWORD)"; \
-			if [ "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -lt 44 ]; then \
-				echo "WARN: migrated password is weak (< 44 bytes); rotate it via 'make ans-vault-rekey'"; \
-			fi; \
-		else \
-			openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
-			chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-			echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
-			test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
-		fi; \
-	else \
-		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
-	fi
-
-ans-vault-rekey: ans-vault-init ## Re-encrypt all per-host vaults with a fresh strong password
-	@openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD).new
-	@chmod 600 $(ANSIBLE_VAULT_PASSWORD).new
-	@for f in $$(find inventory/host_vars -type f -name 'vault*.yml'); do \
-		ansible-vault rekey --new-vault-password-file $(ANSIBLE_VAULT_PASSWORD).new "$$f" || exit 1; \
-	done
-	@mv $(ANSIBLE_VAULT_PASSWORD).new $(ANSIBLE_VAULT_PASSWORD)
-	@echo "vault password rotated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"
-
-ans-vault-new: ans-vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
-	@mkdir -p inventory/host_vars/$(HOST)
-	@if [ ! -s inventory/host_vars/$(HOST)/vault.yml ]; then \
-		ansible-vault encrypt --output=inventory/host_vars/$(HOST)/vault.yml $(VAULT_EXAMPLE); \
-		echo "encrypted vault created: inventory/host_vars/$(HOST)/vault.yml (fill via 'make ans-vault-edit HOST=$(HOST)')"; \
-	else \
-		echo "vault file exists: inventory/host_vars/$(HOST)/vault.yml"; \
-	fi
-
-ans-vault-edit: ans-vault-init ## Edit encrypted per-host vault (HOST=<hostname>, default docker-1)
-	ansible-vault edit inventory/host_vars/$(HOST)/vault.yml
-
-ans-vault-view: ans-vault-init ## View decrypted per-host vault (read-only) (HOST=<hostname>, default docker-1)
-	ansible-vault view inventory/host_vars/$(HOST)/vault.yml
-
-##@ Dependencies
+##@ Setup
 
 # Control-node CLI tooling. sshpass is needed ONLY for password bootstrap and is
 # installed automatically (passwordless sudo when available, otherwise rootless
@@ -125,6 +79,25 @@ KEYCHAIN_PYZ     ?=
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
 SSHPASS_BIN      ?= $(HOME)/.local/bin/sshpass
 
+# Install the pinned control-node toolchain (mise/asdf) and the Ansible
+# collections declared in requirements.yml. The pinned toolchain lives in
+# .tool-versions (asdf format, read by mise, asdf and other managers), so the
+# step is manager-agnostic.
+install: ## Install the pinned control-node toolchain + Ansible collections
+	@if command -v mise >/dev/null 2>&1; then \
+		echo "installing pinned toolchain with mise..."; \
+		mise install; \
+	elif command -v asdf >/dev/null 2>&1; then \
+		echo "installing pinned toolchain with asdf..."; \
+		asdf install; \
+	else \
+		echo "ERROR: neither mise nor asdf found on the control node."; \
+		echo "Install mise (https://mise.jdx.dev) or asdf (https://asdf-vm.com),"; \
+		echo "then re-run 'make install'."; \
+		exit 1; \
+	fi
+	ansible-galaxy install -r requirements.yml
+
 check-deps: ## Ensure control-node CLI prerequisites (sshpass; auto-installs)
 	@set -e; \
 	if command -v sshpass >/dev/null 2>&1 || [ -x "$(SSHPASS_BIN)" ]; then \
@@ -137,7 +110,8 @@ check-deps: ## Ensure control-node CLI prerequisites (sshpass; auto-installs)
 		$(MAKE) --no-print-directory install-sshpass-local; \
 	fi
 
-install-sshpass-local: ## (internal) install sshpass into ~/.local without root
+# (internal) install sshpass into ~/.local without root
+install-sshpass-local:
 	@set -e; \
 	tmp=$$(mktemp -d); \
 	trap 'rm -rf "$$tmp"' EXIT; \
@@ -148,9 +122,8 @@ install-sshpass-local: ## (internal) install sshpass into ~/.local without root
 	install -m 0755 root/usr/bin/sshpass "$(SSHPASS_BIN)"; \
 	echo "sshpass installed: $(SSHPASS_BIN)"
 
-##@ Keychain (SSH agent)
-
-keychain-fetch: ## (internal) download the pinned Keychain asset into the cache
+# (internal) download the pinned Keychain asset into the cache
+keychain-fetch:
 	@set -e; \
 	mkdir -p "$(KEYCHAIN_CACHE)"; \
 	if [ -n "$(KEYCHAIN_PYZ)" ] || [ -f "$(KEYCHAIN_ASSET)" ]; then exit 0; fi; \
@@ -158,13 +131,13 @@ keychain-fetch: ## (internal) download the pinned Keychain asset into the cache
 	curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_URL)"; \
 	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
 
-verify-keychain-pin: keychain-fetch ## Verify the pinned Keychain asset SHA256 (no install)
+keychain-verify: keychain-fetch ## Verify the pinned Keychain asset SHA256 (no install)
 	@set -e; \
 	src="$(if $(KEYCHAIN_PYZ),$(KEYCHAIN_PYZ),$(KEYCHAIN_ASSET))"; \
 	printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$$src" | sha256sum -c -; \
 	echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
 
-check-keychain: keychain-fetch ## Ensure Keychain 3 (pinned) is installed (auto-download + SHA256)
+keychain-install: keychain-fetch ## Ensure Keychain 3 (pinned) is installed (auto-download + SHA256)
 	@set -e; \
 	if [ -f "$(KEYCHAIN_BIN)" ] \
 	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_BIN)" | sha256sum -c - >/dev/null 2>&1; then \
@@ -176,7 +149,7 @@ check-keychain: keychain-fetch ## Ensure Keychain 3 (pinned) is installed (auto-
 	install -m 0755 "$$src" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
-agent-setup: check-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
+agent-setup: keychain-install ## Append Keychain agent startup to ~/.bashrc (idempotent)
 	@set -e; \
 	rc="$$HOME/.bashrc"; \
 	begin="# >>> docker-stack-iac keychain >>>"; \
@@ -195,119 +168,139 @@ agent-setup: check-keychain ## Append Keychain agent startup to ~/.bashrc (idemp
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-ssh-agent-load: ans-vault-init check-keychain ## Load the connection keys into the Keychain ssh-agent
+agent-load: vault-init keychain-install ## Load the connection keys into the Keychain ssh-agent
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/ssh_agent_load.yml
 
-check-ssh-agent: check-keychain ## Ensure the Keychain agent has identities loaded
+agent-check: keychain-install ## Ensure the Keychain agent has identities loaded
 	@$(KEYCHAIN_AGENT); \
 	if ssh-add -l >/dev/null 2>&1; then \
 		echo "ssh-agent: identities loaded"; \
 	else \
 		echo "ERROR: the Keychain ssh-agent has no identities loaded."; \
-		echo "Load the connection keys with: make ssh-agent-load"; \
+		echo "Load the connection keys with: make agent-load"; \
 		exit 1; \
 	fi
 
-##@ Ansible
+##@ Vault
 
-ans-deps: check-deps ## Install control-node prerequisites + collections from requirements.yml
-	ansible-galaxy install -r requirements.yml
-
-# The pinned control-node toolchain lives in .tool-versions (asdf format, read
-# by mise, asdf and other managers). This target is manager-agnostic.
-ans-deps-tools: ## Install the pinned toolchain via the detected version manager (mise/asdf)
-	@if command -v mise >/dev/null 2>&1; then \
-		echo "installing pinned toolchain with mise..."; \
-		mise install; \
-	elif command -v asdf >/dev/null 2>&1; then \
-		echo "installing pinned toolchain with asdf..."; \
-		asdf install; \
+vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
+	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
+	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
+		migrated=""; \
+		for legacy in $(LEGACY_ANSIBLE_VAULT_PASSWORDS); do \
+			if [ -s "$$legacy" ]; then \
+				cp "$$legacy" $(ANSIBLE_VAULT_PASSWORD); \
+				chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
+				migrated="$$legacy"; \
+				break; \
+			fi; \
+		done; \
+		if [ -n "$$migrated" ]; then \
+			echo "vault password migrated: $$migrated -> $(ANSIBLE_VAULT_PASSWORD)"; \
+			if [ "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -lt 44 ]; then \
+				echo "WARN: migrated password is weak (< 44 bytes); rotate it via 'make vault-rekey'"; \
+			fi; \
+		else \
+			openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
+			chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
+			echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
+			test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
+		fi; \
 	else \
-		echo "ERROR: neither mise nor asdf found on the control node."; \
-		echo "Install mise (https://mise.jdx.dev) or asdf (https://asdf-vm.com),"; \
-		echo "then re-run 'make ans-deps-tools'."; \
-		exit 1; \
+		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
 	fi
 
-ans-lint: ans-vault-init ## Syntax-check + ansible-lint all playbooks
+vault-rekey: vault-init ## Re-encrypt all per-host vaults with a fresh strong password
+	@openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD).new
+	@chmod 600 $(ANSIBLE_VAULT_PASSWORD).new
+	@for f in $$(find inventory/host_vars -type f -name 'vault*.yml'); do \
+		ansible-vault rekey --new-vault-password-file $(ANSIBLE_VAULT_PASSWORD).new "$$f" || exit 1; \
+	done
+	@mv $(ANSIBLE_VAULT_PASSWORD).new $(ANSIBLE_VAULT_PASSWORD)
+	@echo "vault password rotated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"
+
+vault-new: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
+	@$(HOST_GUARD); \
+	mkdir -p inventory/host_vars/$(EFFECTIVE_HOST); \
+	if [ ! -s inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml ]; then \
+		ansible-vault encrypt --output=inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml $(VAULT_EXAMPLE); \
+		echo "encrypted vault created: inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml (fill via 'make vault-edit HOST=$(EFFECTIVE_HOST)')"; \
+	else \
+		echo "vault file exists: inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml"; \
+	fi
+
+vault-edit: vault-init ## Edit a per-host vault file, plaintext auto-encrypted first (HOST=, FILE=)
+	@$(HOST_GUARD); \
+	d="inventory/host_vars/$(EFFECTIVE_HOST)"; \
+	f="$$d/$(if $(FILE),$(FILE),vault.yml)"; \
+	mkdir -p "$$d"; \
+	if [ ! -f "$$f" ]; then echo "ERROR: $$f not found"; exit 1; fi; \
+	if ansible-vault view "$$f" >/dev/null 2>&1; then \
+		ansible-vault edit "$$f"; \
+	else \
+		echo "$$f is plaintext; encrypting before edit..."; \
+		ansible-vault encrypt "$$f"; \
+		ansible-vault edit "$$f"; \
+	fi
+
+vault-view: vault-init ## View decrypted per-host vault file(s) (HOST=, FILE=; default both)
+	@$(HOST_GUARD); \
+	for f in $(if $(FILE),$(FILE),vault.yml vault_managed.yml); do \
+		if [ -f "inventory/host_vars/$(EFFECTIVE_HOST)/$$f" ]; then \
+			echo "===== $$f ====="; \
+			ansible-vault view "inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
+		else \
+			echo "===== $$f (absent) ====="; \
+		fi; \
+	done
+
+##@ Server
+
+lint: vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/site.yml
 	ansible-playbook --syntax-check playbooks/bootstrap.yml
 	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
 	ansible-playbook --syntax-check playbooks/gpu_bench.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml
 
-ans-check: ans-vault-init check-deps ssh-agent-load ## Dry-run (--check --diff), optional TAGS=... (e.g. TAGS=docker)
+dry-run: vault-init check-deps agent-load ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-##@ Deploy
-
-ans-site: ans-vault-init check-deps ssh-agent-load ## Full baseline deploy (playbooks/site.yml, phases 2-9)
+deploy: vault-init check-deps agent-load ## Full baseline deploy; focused via TAGS=... (e.g. TAGS=traefik,postgres)
 	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml
+	ansible-playbook playbooks/site.yml $(if $(TAGS),--tags $(TAGS))
 
-ans-tags: ans-vault-init check-deps ssh-agent-load ## Focused deploy by tag(s): make ans-tags TAGS=traefik,postgres
-	@test -n "$(TAGS)" || { echo "ERROR: specify TAGS=<tags> (see 'make ans-tags-list')"; exit 1; }
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags $(TAGS)
-
-# Bootstrap the ansible service account (run once per host before site.yml).
-host-bootstrap: ans-vault-init check-deps ssh-agent-load ## Create the ansible service account on each host (bootstrap.yml)
+# Bootstrap the ansible service account (run once per host before deploy).
+host-bootstrap: vault-init check-deps agent-load ## Create the ansible service account on each host (bootstrap.yml)
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/bootstrap.yml
 
-ans-bootstrap: host-bootstrap ## Alias of host-bootstrap
-
-# Per-phase presets (equivalent to 'make ans-tags TAGS=<phase>')
-ans-docker: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 2 (Docker Engine + networks)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags docker
-ans-db: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 3 (shared Postgres + Valkey)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags db
-ans-infra: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 4 (infra stacks)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags infra
-ans-observability: ans-vault-init check-deps ssh-agent-load ## Deploy the observability stack
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags observability
-ans-productivity: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 5 (productivity stacks)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags productivity
-ans-dev: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 6 (dev tooling stacks)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags dev
-ans-hms: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 7 (HMS media stacks)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags hms
-ans-backup: ans-vault-init check-deps ssh-agent-load ## Deploy Phase 8 (host-level backups)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/site.yml --tags backup
-
 ##@ Operations
 
-ans-creds: ans-vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
+creds: vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
 	ansible-playbook playbooks/site.yml --tags creds
 
-gpu-bench: ans-vault-init check-deps ssh-agent-load ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
-	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/gpu_bench.yml
-
-ans-flush: ans-vault-init ## Bypass the 24h fact cache, optional TAGS=... (use after topology changes)
+flush-cache: vault-init ## Bypass the 24h fact cache, optional TAGS=... (use after topology changes)
 	ansible-playbook playbooks/site.yml --flush-cache $(if $(TAGS),--tags $(TAGS))
 
-ans-vars: ans-vault-init ## Print resolved per-host vars (HOST=<hostname>, default docker-1)
-	ansible-inventory --host $(HOST) --yaml
+print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
+	@$(HOST_GUARD); \
+	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
-ans-tags-list: ## List all component tags from roles and playbooks/site.yml
+list-tags: ## List all component tags from roles and playbooks/site.yml
 	@grep -rhoE 'tags:[[:space:]]*\[[^]]*\]' roles playbooks/site.yml 2>/dev/null \
 		| grep -oE '[a-z][a-z0-9_]*' \
 		| grep -v '^tags$$' \
 		| sort -u
 
-ans-ping: ans-vault-init ## Connectivity check of docker_hosts (over SSH)
+ping: vault-init ## Connectivity check of docker_hosts (over SSH)
 	ansible docker_hosts -m ping
+
+gpu-bench: vault-init check-deps agent-load ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
+	@$(KEYCHAIN_AGENT); \
+	ansible-playbook playbooks/gpu_bench.yml
 
 ##@ Housekeeping
 

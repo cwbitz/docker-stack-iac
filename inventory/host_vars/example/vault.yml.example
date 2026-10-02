@@ -6,7 +6,7 @@
 # Usage Instructions
 # ------------------
 # 1. Create the real vault file for each host (the encrypted per-host vault):
-#      make ans-vault-new HOST=<hostname>          (encrypts this example)
+#      make vault-new HOST=<hostname>          (encrypts this example)
 #    or manually:
 #      cp inventory/host_vars/example/vault.yml.example \
 #         inventory/host_vars/<hostname>/vault.yml
@@ -16,7 +16,7 @@
 #    vault.yml. All values in this example are redacted placeholders — it is
 #    provided for structure and schema reference only.
 # 3. To edit later:
-#      make ans-vault-edit HOST=<hostname>
+#      make vault-edit HOST=<hostname>
 #    (edit handles decryption and re-encryption automatically)
 #
 # vault.yml is the SINGLE SOURCE OF TRUTH for the values YOU set: real

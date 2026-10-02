@@ -9,7 +9,7 @@
 # (vault_{ansible,admin,root}_ssh_private_key_file), so the operator does not
 # have to remember the paths.
 #
-# Run via `make ssh-agent-load`, which starts/reuses the pinned Keychain agent
+# Run via `make agent-load`, which starts/reuses the pinned Keychain agent
 # (`keychain agent start --eval`) in the current shell first. Keys that OpenSSH
 # rejects due to file permissions (e.g. on the WSL /mnt/c mount, mode 0777) are
 # loaded via stdin (`ssh-add - < key`), which skips the permission check. This is
@@ -28,7 +28,7 @@
         that:
           - lookup('ansible.builtin.env', 'SSH_AUTH_SOCK') | length > 0
         fail_msg: >-
-          SSH_AUTH_SOCK is not set. Run `make ssh-agent-load` (starts/reuses the
+          SSH_AUTH_SOCK is not set. Run `make agent-load` (starts/reuses the
           Keychain agent and loads the connection keys), or `make agent-setup` to
           initialize the agent in every new shell.
 

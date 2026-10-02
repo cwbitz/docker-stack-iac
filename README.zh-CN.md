@@ -79,10 +79,10 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 
 ### 控制节点前置条件
 
-- Ansible core 处于支持范围（pin 在 `.tool-versions`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `mise install`（或 `make ans-deps-tools`）安装 pin 的工具链；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。再执行 `ansible-galaxy install -r requirements.yml`（或 `make ans-deps`）。
-- `openssl`；vault 密码文件 `~/.config/projects/docker-stack-iac/ansible_vault_password`（vault 加密时必需，由 `make ans-vault-init` 幂等自动生成）。
+- Ansible core 处于支持范围（pin 在 `.tool-versions`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `make install` 安装 pin 的工具链与集合（或仅 `mise install` 安装工具链）；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。
+- `openssl`；vault 密码文件 `~/.config/projects/docker-stack-iac/ansible_vault_password`（vault 加密时必需，由 `make vault-init` 幂等自动生成）。
 - `sshpass` —— 仅在用密码凭据引导时需要（纯密钥引导不需要）；`make check-deps` 会自动安装（有免密 sudo 则用 apt，否则 rootless 装到 `~/.local/bin`），仍缺失时 bootstrap 会带提示快速失败。
-- Keychain 3 —— 控制节点的 ssh-agent 管理器（pinned zipapp）。`make check-keychain` 自动下载/校验/安装，`make agent-setup` 写入 `~/.bashrc`。用于私钥权限无法修复（如 WSL `/mnt/c`）时仍能加载（`ssh-add - < key`）；部署/引导目标会自动启动 agent 并加载密钥。
+- Keychain 3 —— 控制节点的 ssh-agent 管理器（pinned zipapp）。`make keychain-install` 自动下载/校验/安装，`make agent-setup` 写入 `~/.bashrc`。用于私钥权限无法修复（如 WSL `/mnt/c`）时仍能加载（`ssh-add - < key`）；部署/引导目标会自动启动 agent 并加载密钥。
 - 连接凭据：按 `[ansible, admin, root]` 顺序探测（密码或密钥）；`ansible` 密码未提供时自动生成，`admin` 配置后会被创建/授权。
 - 目标机上的 `docker`（Engine + Compose v2 插件）——仅由 preflight 检测、绝不自动安装（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
 
@@ -119,8 +119,8 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 ### 第一步：准备控制节点
 
 ```bash
-make ans-deps
-make ans-vault-init   # 若缺失则生成 ~/.config/projects/docker-stack-iac/ansible_vault_password
+make install
+make vault-init   # 若缺失则生成 ~/.config/projects/docker-stack-iac/ansible_vault_password
 ```
 
 在每主机 vault 中登记连接身份（`host_ssh_identities`）：按 `[ansible, admin, root]` 顺序探测；`ansible` 账号密码为空时自动生成、密钥可选；`admin` 配置密码/公钥后由 bootstrap 创建/授权；`root` 始终存在。
@@ -136,8 +136,8 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### 第二步：配置加密 vault
 
 ```bash
-make ans-vault-new HOST=<hostname>   # 从示例创建该主机的加密 vault
-make ans-vault-edit HOST=<hostname>  # 填写变量（vi）
+make vault-new HOST=<hostname>   # 从示例创建该主机的加密 vault
+make vault-edit HOST=<hostname>  # 填写变量（vi）
 ```
 
 按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<hostname>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。
@@ -146,14 +146,14 @@ make ans-vault-edit HOST=<hostname>  # 填写变量（vi）
 
 ```bash
 # 完整基线（阶段 1–8）+ Phase 9 凭据汇总
-make ans-site
+make deploy
 
 # 聚焦运行单一组件（如仅部署 vaultwarden）
-make ans-tags TAGS=vaultwarden
+make deploy TAGS=vaultwarden
 ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
 
 # 触碰线上主机前先演练
-make ans-check TAGS=<tag>
+make dry-run TAGS=<tag>
 ansible-playbook playbooks/site.yml --tags <tag> --check --diff
 ```
 
@@ -161,24 +161,25 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 
 ### Makefile 目标
 
-`make` 封装了常用工作流，且所有部署/lint 目标都依赖 `ans-vault-init`，确保 vault 密码始终就位。完整列表见 `make help`：
+`make` 封装了常用工作流，且所有部署/lint 目标都依赖 `vault-init`，确保 vault 密码始终就位。完整列表见 `make help`：
 
 | 目标 | 用途 |
 |---|---|
-| `ans-vault-init` / `new` / `edit` / `view` / `rekey` | 生成/迁移 vault 密码、创建/编辑/查看每主机 vault、轮换密码 |
-| `ans-deps` | 从 `requirements.yml` 安装集合 |
-| `ans-deps-tools` | 按 `.tool-versions` 用检测到的版本管理器（mise/asdf）安装 pin 的控制节点工具链 |
-| `ans-lint` | `--syntax-check` + `ansible-lint` both playbooks |
-| `ans-check` | 演练 `--check --diff`（可选 `TAGS=...`） |
-| `ans-bootstrap` | 在各主机创建 `ansible` 服务账号（`playbooks/bootstrap.yml`） |
-| `ans-site` | 完整基线部署（阶段 2–9） |
-| `ans-tags` | 聚焦部署：`make ans-tags TAGS=traefik,postgres` |
-| `ans-docker` … `ans-backup` | 按阶段部署（`--tags <phase>`；`ans-observability` 部署 observability 栈） |
-| `ans-creds` | 重新打印 Phase 9 自动生成的引导凭据 |
-| `ans-flush` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
-| `ans-vars` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
-| `ans-tags-list` | 列出 `roles` + `playbooks/site.yml` 中所有组件 tag |
-| `ans-ping` | 连通性检查 `docker_hosts` |
+| `install` | 安装 pin 的工具链与 `requirements.yml` 中的集合 |
+| `check-deps` | 确保控制节点 CLI 前置条件（自动安装 `sshpass`） |
+| `keychain-install` / `agent-setup` | 安装 pin 的 Keychain 3 / 将其 agent 写入 `~/.bashrc` |
+| `agent-load` / `agent-check` | 将连接密钥加载进 agent / 查看已加载身份 |
+| `vault-init` / `vault-new` / `vault-edit` / `vault-view` / `vault-rekey` | 生成/迁移 vault 密码、创建/编辑/查看每主机 vault、轮换密码 |
+| `lint` | 对全部 playbook 执行 `--syntax-check` + `ansible-lint` |
+| `dry-run` | 演练 `--check --diff`（可选 `TAGS=...`） |
+| `host-bootstrap` | 在各主机创建 `ansible` 服务账号（`playbooks/bootstrap.yml`） |
+| `deploy` | 完整基线部署（阶段 2–9）；聚焦部署用 `TAGS=...`，如 `make deploy TAGS=traefik,postgres` |
+| `creds` | 重新打印 Phase 9 自动生成的引导凭据 |
+| `flush-cache` | 绕过 24 小时事实缓存（可选 `TAGS=...`） |
+| `print` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
+| `list-tags` | 列出 `roles` + `playbooks/site.yml` 中所有组件 tag |
+| `ping` | 连通性检查 `docker_hosts` |
+| `gpu-bench` | 对 hwaccel 容器的 GPU 路径做基准测试（可选、串行） |
 | `clean` | 删除 `.ansible_cache/` 与 `*.retry` |
 
 ### 第四步：执行结束后的配置（输出/待办）

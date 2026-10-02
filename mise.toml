@@ -12,18 +12,22 @@
 # Every task is a thin wrapper around the Makefile (the single implementation),
 # so `make ...` and `mise run ...` always do exactly the same thing.
 
+[tasks.install]
+description = "Install the pinned toolchain + collections (make install)"
+run = "make install"
+
 [tasks.lint]
-description = "Syntax check + ansible-lint (make ans-lint)"
-run = "make ans-lint"
+description = "Syntax check + ansible-lint (make lint)"
+run = "make lint"
 
-[tasks.deps]
-description = "Install the pinned toolchain + collections (make ans-deps)"
-run = "make ans-deps"
-
-[tasks.bootstrap]
-description = "Create the ansible service account (make host-bootstrap)"
-run = "make host-bootstrap"
+[tasks.dry-run]
+description = "Dry-run deploy (make dry-run)"
+run = "make dry-run"
 
 [tasks.deploy]
-description = "Full baseline deploy (make ans-site)"
-run = "make ans-site"
+description = "Full baseline deploy (make deploy)"
+run = "make deploy"
+
+[tasks.host-bootstrap]
+description = "Create the ansible service account (make host-bootstrap)"
+run = "make host-bootstrap"

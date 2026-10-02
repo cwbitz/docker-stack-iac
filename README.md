@@ -79,10 +79,10 @@ The single per-host file the user maintains. Shared defaults for all managed hos
 
 ### Control-node prerequisites
 
-- Ansible core within the supported range (pinned in `.tool-versions`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain with `mise install` (or `make ans-deps-tools`). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine. Then `ansible-galaxy install -r requirements.yml` (or `make ans-deps`).
-- `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make ans-vault-init` (required when the vault is encrypted).
+- Ansible core within the supported range (pinned in `.tool-versions`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain + collections with `make install` (or `mise install` for the toolchain alone). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine.
+- `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make vault-init` (required when the vault is encrypted).
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make check-deps` auto-installs it (passwordless sudo, else rootless into `~/.local/bin`), and the bootstrap run fails fast with a hint if it is still missing.
-- Keychain 3 — the control node's ssh-agent manager (pinned zipapp). `make check-keychain` auto-downloads/verifies/installs it, `make agent-setup` wires it into `~/.bashrc`. Needed so private keys whose permissions cannot be fixed (e.g. WSL `/mnt/c`) can still be loaded (`ssh-add - < key`); the deploy/bootstrap targets start the agent and load keys for you.
+- Keychain 3 — the control node's ssh-agent manager (pinned zipapp). `make keychain-install` auto-downloads/verifies/installs it, `make agent-setup` wires it into `~/.bashrc`. Needed so private keys whose permissions cannot be fixed (e.g. WSL `/mnt/c`) can still be loaded (`ssh-add - < key`); the deploy/bootstrap targets start the agent and load keys for you.
 - Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `ansible` key; the `ansible` password is auto-generated if not supplied.
 - `docker` (Engine + Compose v2 plugin) on each target host — a prerequisite the preflight only checks, never installs (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
 
@@ -119,8 +119,8 @@ Shared credentials (`vault_managed.yml`) are provisioned automatically per host;
 ### Step 1 — Prepare the control node
 
 ```bash
-make ans-deps
-make ans-vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
+make install
+make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
 ```
 
 Record the connection identities in the per-host vault: the `ansible` account (password auto-generated if empty, key optional) and a bootstrap identity (`vault_admin_*` preferred, `vault_root_*` fallback).
@@ -136,8 +136,8 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-make ans-vault-new HOST=<hostname>   # creates the encrypted per-host vault from the example
-make ans-vault-edit HOST=<hostname>  # fill the variables (vi)
+make vault-new HOST=<hostname>   # creates the encrypted per-host vault from the example
+make vault-edit HOST=<hostname>  # fill the variables (vi)
 ```
 
 Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
@@ -149,14 +149,14 @@ Fill the core variables from the checklist (or edit directly with `ansible-vault
 make host-bootstrap
 
 # Full baseline (phases 2–8) + Phase 9 credential summary
-make ans-site
+make deploy
 
 # Focused run on one component (e.g. deploy only vaultwarden)
-make ans-tags TAGS=vaultwarden
+make deploy TAGS=vaultwarden
 ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
 
 # Dry-run before touching a live host
-make ans-check TAGS=<tag>
+make dry-run TAGS=<tag>
 ansible-playbook playbooks/site.yml --tags <tag> --check --diff
 ```
 
@@ -164,27 +164,25 @@ The preflight play validates the running ansible-core engine against the support
 
 ### Makefile targets
 
-`make` wraps the common workflows so the vault password is always in place first (every deploy/lint target depends on `ans-vault-init`). Run `make help` for the full list:
+`make` wraps the common workflows so the vault password is always in place first (every deploy/lint target depends on `vault-init`). Run `make help` for the full list:
 
 | Target | Purpose |
 |---|---|
-| `ans-vault-init` / `new` / `edit` / `view` / `rekey` | Generate/migrate the vault password, create/edit/view per-host vaults, rotate the password |
+| `install` | Install the pinned toolchain + collections from `requirements.yml` |
 | `check-deps` | Ensure control-node CLI prerequisites (auto-installs `sshpass`) |
-| `check-keychain` / `agent-setup` | Install the pinned Keychain 3 / wire its agent into `~/.bashrc` |
-| `ssh-agent-load` / `check-ssh-agent` | Load the connection keys into the agent / inspect loaded identities |
-| `ans-deps` | Install control-node prerequisites + collections from `requirements.yml` |
-| `ans-deps-tools` | Install the pinned control-node toolchain (`.tool-versions`) via the detected manager (mise/asdf) |
-| `ans-lint` | `--syntax-check` + `ansible-lint` both playbooks |
-| `ans-check` | Dry-run `--check --diff` (optional `TAGS=...`) |
-| `ans-bootstrap` | Create the `ansible` service account on each host (`playbooks/bootstrap.yml`) |
-| `ans-site` | Full baseline deploy (phases 2–9) |
-| `ans-tags` | Focused deploy: `make ans-tags TAGS=traefik,postgres` |
-| `ans-docker` … `ans-backup` | Per-phase deploys (`--tags <phase>`; `ans-observability` deploys the observability stack) |
-| `ans-creds` | Re-print Phase 9 auto-generated bootstrap credentials |
-| `ans-flush` | Bypass the 24h fact cache (optional `TAGS=...`) |
-| `ans-vars` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
-| `ans-tags-list` | List all component tags from `roles` + `playbooks/site.yml` |
-| `ans-ping` | Connectivity check of `docker_hosts` |
+| `keychain-install` / `agent-setup` | Install the pinned Keychain 3 / wire its agent into `~/.bashrc` |
+| `agent-load` / `agent-check` | Load the connection keys into the agent / inspect loaded identities |
+| `vault-init` / `vault-new` / `vault-edit` / `vault-view` / `vault-rekey` | Generate/migrate the vault password, create/edit/view per-host vaults, rotate the password |
+| `lint` | `--syntax-check` + `ansible-lint` all playbooks |
+| `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
+| `host-bootstrap` | Create the `ansible` service account on each host (`playbooks/bootstrap.yml`) |
+| `deploy` | Full baseline deploy (phases 2–9); focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres` |
+| `creds` | Re-print Phase 9 auto-generated bootstrap credentials |
+| `flush-cache` | Bypass the 24h fact cache (optional `TAGS=...`) |
+| `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
+| `list-tags` | List all component tags from `roles` + `playbooks/site.yml` |
+| `ping` | Connectivity check of `docker_hosts` |
+| `gpu-bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
 | `clean` | Remove `.ansible_cache/` and `*.retry` |
 
 ### Step 4 — Post-execution configuration (printed / to do)

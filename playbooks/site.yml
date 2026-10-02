@@ -248,9 +248,9 @@
 # Phase 9: Report where auto-generated bootstrap credentials are stored
 # One-time credentials (when the matching vault var was left empty) are NOT
 # printed: the console reports only where each secret lives (the encrypted
-# vault_managed.yml `<var>_auto` key, or a host file for GitLab), so passwords
+# vault.yml `<var>` key, or a host file for GitLab), so passwords
 # never reach terminal scrollback or CI logs. Tagged [creds] so it can be re-run
-# standalone via `make ans-creds`.
+# standalone via `make creds`.
 - name: Report auto-generated bootstrap credential locations
   hosts: all
   become: true
@@ -380,9 +380,9 @@
           {{ item.item.label }} ({{ inventory_hostname }})
           user: {{ item.item.user }}
           login: {{ item.item.login }}
-          password: encrypted in vault_managed.yml as {{ item.item.vault_auto }}
-          read it with: make ans-vars HOST={{ inventory_hostname }}
-          override it by setting {{ item.item.vault_var }} in vault.yml
+          password: encrypted in vault.yml as {{ item.item.vault_var }}
+          read it with: make print HOST={{ inventory_hostname }}
+          leave {{ item.item.vault_var }} empty to keep the generated value, or set it to override
           {{ item.item.note }}
           ============================================================
       loop: >-
@@ -398,9 +398,9 @@
           ============================================================
           AUTHENTIK SSO NORMAL USER ({{ inventory_hostname }})
           user: {{ (sso_identity | default({})).username | default('') }}
-          password: the vault value `vault_sso_password`; when that is empty it is
-          encrypted in vault_managed.yml as `vault_sso_password_auto`
-          (read it with: make ans-vars HOST={{ inventory_hostname }}).
+          password: encrypted in vault.yml as `vault_sso_password`
+          (a non-empty value is the effective one; when empty it is generated once).
+          read it with: make print HOST={{ inventory_hostname }}.
           Sign in to Authentik with this account; the OIDC apps then log you in
           as this non-admin user. (akadmin is for Authentik administration only.)
           ============================================================
