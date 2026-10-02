@@ -269,60 +269,52 @@
         user: "akadmin"
         login: "https://auth.{{ domain_name }}"
         vault_var: "vault_authentik_admin_password"
-        vault_auto: "vault_authentik_admin_password_auto"
         compose: "authentik"
         note: "Applied only on a fresh Authentik database; change it in the UI."
       - label: "NETBOX SUPERUSER PASSWORD"
         user: "admin"
         login: "https://netbox.{{ domain_name }}"
         vault_var: "vault_netbox_superuser_password"
-        vault_auto: "vault_netbox_superuser_password_auto"
         compose: "netbox"
         note: "Change the password in the web UI after first login."
       - label: "VAULTWARDEN ADMIN PANEL PASSWORD"
         user: "(no username; admin panel)"
         login: "https://vault.{{ domain_name }}/admin"
         vault_var: "vault_vaultwarden_admin_password"
-        vault_auto: "vault_vaultwarden_admin_password_auto"
         compose: "vaultwarden"
         note: "Open the admin panel, then invite the first user (the first registered account becomes the owner)."
       - label: "NEXTCLOUD ADMIN PASSWORD"
         user: "admin"
         login: "https://nextcloud.{{ domain_name }}"
         vault_var: "vault_nextcloud_admin_password"
-        vault_auto: "vault_nextcloud_admin_password_auto"
         compose: "nextcloud"
         note: "Change the password in the web UI after first login."
       - label: "OPENCLOUD ADMIN PASSWORD"
         user: "admin"
         login: "https://opencloud.{{ domain_name }}"
         vault_var: "vault_opencloud_admin_password"
-        vault_auto: "vault_opencloud_admin_password_auto"
         compose: "opencloud"
         note: "Honored only on the first `opencloud init`; change it in the UI."
       - label: "OBSIDIAN LIVESYNC COUCHDB ADMIN PASSWORD"
         user: "admin"
         login: "https://obsidian.{{ domain_name }}"
         vault_var: "vault_obsidian_couchdb_password"
-        vault_auto: "vault_obsidian_couchdb_password_auto"
         compose: "obsidian"
         note: "Enter it in the Obsidian Self-hosted LiveSync plugin settings."
       - label: "NTFY ADMIN PASSWORD"
         user: "admin"
         login: "https://ntfy.{{ domain_name }}"
         vault_var: "vault_ntfy_admin_password"
-        vault_auto: "vault_ntfy_admin_password_auto"
         compose: "ntfy"
         note: "Log in and mint access tokens for senders."
       - label: "REMNAWAVE SUPERADMIN PASSWORD"
         user: "admin"
         login: "https://remnawave.{{ domain_name }}"
         vault_var: "vault_remnawave_admin_password"
-        vault_auto: "vault_remnawave_admin_password_auto"
         compose: "remnawave"
         note: >-
           Used to register the first (superadmin) user (username:
-          vault_remnawave_admin_username / _auto). The subscription page is at
+          vault_remnawave_admin_username). The subscription page is at
           https://sub.{{ domain_name }} (its API token is auto-created and
           stored in vault_managed.yml).
   tasks:
@@ -353,21 +345,11 @@
       loop_control:
         label: "{{ item.item.label }}"
 
-    - name: "[Creds] Select the vault-stored credentials still using the generated value"
-      tags: [creds]
-      ansible.builtin.set_fact:
-        phase9_vault_unset: >-
-          {{ phase9_vault_unset | default([])
-             + ([item] if (lookup('vars', item.vault_var, default='') | length == 0) else []) }}
-      loop: "{{ phase9_vault_secrets }}"
-      loop_control:
-        label: "{{ item.label }}"
-
-    - name: "[Creds] Check which of those stacks are deployed here"
+    - name: "[Creds] Check which vault-stored credential stacks are deployed here"
       tags: [creds]
       ansible.builtin.stat:
         path: "{{ default_app_config_root }}/{{ item.compose }}/docker-compose.yml"
-      loop: "{{ phase9_vault_unset | default([]) }}"
+      loop: "{{ phase9_vault_secrets }}"
       loop_control:
         label: "{{ item.label }}"
       register: phase9_vault_stats

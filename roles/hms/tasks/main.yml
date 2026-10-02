@@ -6,9 +6,9 @@
 # egress) + ingress_net for any Traefik-exposed UI.
 # One task file per app (flat, *_tasks suffix, matching roles/infra and
 # roles/productivity). sonarr/radarr provision their own API keys (in the
-# generated vault_managed.yml), pre-shared with recyclarr which renders them
+# generated vault.yml), pre-shared with recyclarr which renders them
 # into recyclarr.yml. seerr consumes the shared Postgres (roles/db/,
-# vault_managed.yml); the linuxserver apps store state in named volumes
+# vault.yml); the linuxserver apps store state in named volumes
 # (PUID/PGID = data_puid/pgid).
 # Each optional app is torn down (compose project removed, volumes kept) when
 # its enable flag is false (and, for the 4K companions, when not in hms_4k_enabled).

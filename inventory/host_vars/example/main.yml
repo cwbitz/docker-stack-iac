@@ -7,9 +7,10 @@
 # under host_vars/; every real <hostname>/ directory is gitignored.
 #
 # THE single per-host variable file the user maintains. Real secrets stay in the
-# encrypted vault.yml next to this file, and role-generated secrets are written
-# to the encrypted vault_managed.yml next to it; shared SSH connection options
-# live in group_vars/docker_hosts/main.yml (not user-maintained).
+# encrypted vault.yml next to this file (control-authoritative input), and values
+# a host returns to the control node are written to the encrypted
+# vault_managed.yml next to it; shared SSH connection options live in
+# group_vars/docker_hosts/main.yml (not user-maintained).
 
 # --- Data identity ------------------------------------------------------------
 # The shared data identity (user + uid/gid) that owns app data and that the
@@ -30,25 +31,25 @@ data_pgid: "{{ vault_data_pgid }}"
 # is ignored (keys are never generated). Only paths, never raw key strings.
 #
 #   ansible  steady-state account created by bootstrap; its password is always
-#            persisted into vault_managed.yml (key optional).
+#            persisted into vault.yml (key optional).
 #   admin    preferred bootstrap identity; created/authorized when configured.
 #   root     fallback bootstrap identity (user is always root).
 host_ssh_identities:
   ansible:
-    user: "{{ vault_ansible_user | default('ansible') }}"
-    password: "{{ vault_ansible_password | default('') }}"
-    privkey_file: "{{ vault_ansible_ssh_private_key_file | default('') }}"
-    pubkey_file: "{{ vault_ansible_ssh_pubkey_file | default('') }}"
+    user: "{{ vault_ansible_user | default('ansible', true) }}"
+    password: "{{ vault_ansible_password | default('', true) }}"
+    privkey_file: "{{ vault_ansible_ssh_private_key_file | default('', true) }}"
+    pubkey_file: "{{ vault_ansible_ssh_pubkey_file | default('', true) }}"
   admin:
-    user: "{{ vault_admin_user | default('admin') }}"
-    password: "{{ vault_admin_password | default('') }}"
-    privkey_file: "{{ vault_admin_ssh_private_key_file | default('') }}"
-    pubkey_file: "{{ vault_admin_ssh_pubkey_file | default('') }}"
+    user: "{{ vault_admin_user | default('admin', true) }}"
+    password: "{{ vault_admin_password | default('', true) }}"
+    privkey_file: "{{ vault_admin_ssh_private_key_file | default('', true) }}"
+    pubkey_file: "{{ vault_admin_ssh_pubkey_file | default('', true) }}"
   root:
     user: "root"
-    password: "{{ vault_root_password | default('') }}"
-    privkey_file: "{{ vault_root_ssh_private_key_file | default('') }}"
-    pubkey_file: "{{ vault_root_ssh_pubkey_file | default('') }}"
+    password: "{{ vault_root_password | default('', true) }}"
+    privkey_file: "{{ vault_root_ssh_private_key_file | default('', true) }}"
+    pubkey_file: "{{ vault_root_ssh_pubkey_file | default('', true) }}"
 
 # Steady-state Ansible connection interface (fixed names; sourced from the
 # `ansible` identity above). Shared connection options live in

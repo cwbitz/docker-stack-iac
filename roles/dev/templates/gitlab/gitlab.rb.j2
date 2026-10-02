@@ -5,7 +5,7 @@ external_url 'https://gitlab.{{ domain_name }}'
 gitlab_rails['time_zone'] = '{{ timezone }}'
 # When initial_root_password is unset GitLab generates a random root password
 # on first reconfigure (printed once in the reconfigure output).
-{% if vault_gitlab_root_password | default('') | length > 0 %}
+{% if vault_gitlab_root_password | default('', true) | length > 0 %}
 gitlab_rails['initial_root_password'] = '{{ vault_gitlab_root_password }}'
 {% endif %}
 

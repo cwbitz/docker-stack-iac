@@ -8,11 +8,11 @@
 # Each app gets a dedicated role + database, provisioned by an idempotent
 # data-driven SQL that runs both on first init (/docker-entrypoint-initdb.d)
 # and on every deploy (convergent ensure task), so pre-existing volumes
-# converge too. Credentials in vault_managed.yml.
+# converge too. Credentials in vault.yml.
 # The stacks only attach backend_net (internal, no egress).
 #
 # Per-component layout (mirrors roles/infra/): main.yml is the entry point that
-# provisions the shared vault_managed.yml secrets in a single vault_secrets
+# provisions the shared vault.yml secrets in a single vault_secrets
 # call (all db vars at once), then includes one subtask file per container
 # stack:
 #   tasks/postgres_tasks.yml (tag: postgres)
@@ -25,7 +25,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "db"
-    vault_secrets_vault_file: "vault_managed.yml"
+    vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
       - var: "vault_db_pg_superuser"
         type: "base64"

@@ -255,7 +255,7 @@ infra_remnawave_valkey_version: "9.1.2-alpine"
 # Config Profile pushed to proxy Nodes (VLESS+REALITY and Hysteria2) and the HY2
 # TLS certificate. The profile holds the structural Xray config; the only
 # credentials in it are the REALITY private key and the HY2 obfuscation password,
-# generated/persisted in vault_managed.yml (see remnawave_tasks.yml).
+# generated/persisted in vault.yml (see remnawave_tasks.yml).
 infra_remnawave_profile_name: "reality-hy2"
 # Reserved UUID of Remnawave's stock "Default-Profile", created at first boot.
 # This IaC manages the only intended profile (infra_remnawave_profile_name), so

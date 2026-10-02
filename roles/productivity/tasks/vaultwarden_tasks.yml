@@ -2,7 +2,7 @@
 # ==============================================================================
 # Task: Deploy Vaultwarden (roles/productivity/tasks/vaultwarden_tasks.yml)
 # ==============================================================================
-# Password manager sharing the Postgres backend (roles/db/, vault_managed.yml).
+# Password manager sharing the Postgres backend (roles/db/, vault.yml).
 # Attaches backend_net (db), ingress_net (Traefik web route) and egress_net
 # (backend_net has no egress; Vaultwarden needs outbound).
 
@@ -12,8 +12,7 @@
     name: helpers
     tasks_from: ensure_admin_secret
   vars:
-    admin_secret_user: "{{ vault_vaultwarden_admin_password | default('') }}"
-    admin_secret_auto_var: "vault_vaultwarden_admin_password_auto"
+    admin_secret_var: "vault_vaultwarden_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
 
 # Derive the ADMIN_TOKEN Argon2id PHC hash from the plaintext admin passwordword
@@ -37,13 +36,13 @@
     executable: /bin/bash
   register: productivity_vaultwarden_admin_hash_cmd
   changed_when: false
-  when: admin_secret | default('') | length > 0
+  when: admin_secret | default('', true) | length > 0
 
 - name: "[Vaultwarden] Set admin token hash fact"
   tags: [vaultwarden]
   ansible.builtin.set_fact:
     productivity_vaultwarden_admin_token_hash: "{{ productivity_vaultwarden_admin_hash_cmd.stdout | trim }}"
-  when: admin_secret | default('') | length > 0
+  when: admin_secret | default('', true) | length > 0
 
 - name: "[Vaultwarden] Deploy Vaultwarden stack"
   tags: [vaultwarden]

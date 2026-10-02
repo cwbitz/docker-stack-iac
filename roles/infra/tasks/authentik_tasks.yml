@@ -7,10 +7,10 @@
 # Per-host secret provisioning (idempotent) via the shared helper. Generates a
 # unique set of Authentik secrets per managed host and persists them in the
 # encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault_managed.yml
+#   inventory/host_vars/<hostname>/vault.yml
 # Secrets are rendered into the stack's 0600 .env file at deploy time.
 # The database password is no longer provisioned here: Authentik's Postgres
-# lives in the shared database layer (roles/db/, vault_managed.yml).
+# lives in the shared database layer (roles/db/, vault.yml).
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Provision per-host secrets in the encrypted vault"
   tags: [authentik]
@@ -19,7 +19,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "authentik"
-    vault_secrets_vault_file: "vault_managed.yml"
+    vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
       - var: "vault_authentik_secret_key"
         type: "base64"
@@ -67,14 +67,13 @@
     name: helpers
     tasks_from: ensure_admin_secret
   vars:
-    admin_secret_user: "{{ vault_authentik_admin_password | default('') }}"
-    admin_secret_auto_var: "vault_authentik_admin_password_auto"
+    admin_secret_var: "vault_authentik_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.bootstrap_password"
 
 - name: "[Authentik] Set the akadmin password fact"
   tags: [authentik]
   ansible.builtin.set_fact:
-    infra_authentik_admin_password: "{{ admin_secret | default('') }}"
+    infra_authentik_admin_password: "{{ admin_secret | default('', true) }}"
 
 # ------------------------------------------------------------------------------
 # Authentik deployment
@@ -619,8 +618,7 @@
     name: helpers
     tasks_from: ensure_admin_secret
   vars:
-    admin_secret_user: "{{ (sso_identity | default({})).password | default('') }}"
-    admin_secret_auto_var: "vault_sso_password_auto"
+    admin_secret_var: "vault_sso_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.sso_user_password"
   when: infra_authentik_sso_username | length > 0
 

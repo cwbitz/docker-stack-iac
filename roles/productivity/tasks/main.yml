@@ -6,7 +6,7 @@
 #   vaultwarden, n8n, searxng, sub_store, nextcloud, opencloud, obsidian, ntfy
 # The shared database layer (roles/db/) serves the DB consumers here:
 # vaultwarden/n8n/nextcloud use Postgres (+ Valkey where noted) on
-# backend_net, with matching per-app credentials from vault_managed.yml.
+# backend_net, with matching per-app credentials from vault.yml.
 # opencloud/obsidian/ntfy are self-contained (embedded IDM / CouchDB / SQLite).
 # Developer tooling (netbox/gitlab/infisical) lives in roles/dev/.
 # Each optional app is torn down (compose project removed, volumes kept) when

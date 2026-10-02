@@ -24,8 +24,7 @@
     name: helpers
     tasks_from: ensure_admin_secret
   vars:
-    admin_secret_user: "{{ vault_ntfy_admin_password | default('') }}"
-    admin_secret_auto_var: "vault_ntfy_admin_password_auto"
+    admin_secret_var: "vault_ntfy_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
 
 - name: "[ntfy] Ensure stack directory exists"

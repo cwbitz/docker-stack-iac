@@ -3,7 +3,7 @@
 # Task: Deploy Radarr (roles/hms/tasks/radarr_tasks.yml)
 # ==============================================================================
 # movies; hms_net + ingress_net.
-# The API key provisioned here (vault_managed.yml) is pre-shared with recyclarr,
+# The API key provisioned here (vault.yml) is pre-shared with recyclarr,
 # which renders it into recyclarr.yml — paste the same key into the Radarr UI
 # once (Settings > General).
 
@@ -26,7 +26,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "radarr"
-    vault_secrets_vault_file: "vault_managed.yml"
+    vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
       - var: "vault_radarr_api_key"
         type: "base64"

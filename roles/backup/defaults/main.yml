@@ -24,9 +24,9 @@ borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmat
 # down.
 borgmatic_repo_configured: >-
   {{
-    (vault_borgmatic_local_repo | default('')) | length > 0
-    or ((vault_borgmatic_ssh_repo | default('')) | length > 0
-        and (vault_borgmatic_ssh_private_key_file | default('')) | length > 0)
+    (vault_borgmatic_local_repo | default('', true)) | length > 0
+    or ((vault_borgmatic_ssh_repo | default('', true)) | length > 0
+        and (vault_borgmatic_ssh_private_key_file | default('', true)) | length > 0)
   }}
 
 # Local time (HH:MM) the host systemd timer triggers the borgmatic run

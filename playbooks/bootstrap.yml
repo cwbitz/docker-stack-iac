@@ -141,7 +141,7 @@
           key: >-
             {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].privkey_file }}
           common_args: "-o PreferredAuthentications=password,publickey"
-          become_password: "{{ hostvars[item.item].vault_become_password | default('') }}"
+          become_password: "{{ hostvars[item.item].vault_become_password | default('', true) }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         label: "{{ item.item }}"

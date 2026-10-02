@@ -14,7 +14,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "searxng"
-    vault_secrets_vault_file: "vault_managed.yml"
+    vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
       - var: "vault_searxng_secret"
         type: "hex"

@@ -13,10 +13,10 @@ services:
     volumes:
       - ./config.yaml:/etc/borgmatic.d/config.yaml:ro
       - {{ borgmatic_staging_dir }}:/mnt/source/staging:ro
-{% if vault_borgmatic_local_repo | default('') %}
+{% if vault_borgmatic_local_repo | default('', true) %}
       - {{ data_path }}/backups:{{ vault_borgmatic_local_repo }}
 {% endif %}
-{% if vault_borgmatic_ssh_private_key_file | default('') %}
+{% if vault_borgmatic_ssh_private_key_file | default('', true) %}
       - {{ vault_borgmatic_ssh_private_key_file }}:/root/.ssh/id_ed25519:ro
 {% endif %}
       - borgmatic_config:/root/.config/borg

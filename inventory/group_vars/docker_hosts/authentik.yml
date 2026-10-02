@@ -9,10 +9,10 @@
 # locally on first SSO login and anchors its username to `anchor`. Only relevant
 # while an app's `oidc_enabled` is true; other apps do not use or create it.
 sso_identity:
-  username: "{{ vault_sso_username | default('authentik') }}"
-  email: "{{ vault_sso_email | default('') }}"
+  username: "{{ vault_sso_username | default('authentik', true) }}"
+  email: "{{ vault_sso_email | default('', true) }}"
   groups:
     - "app-users"
   anchor: "preferred_username"
   # Empty = a random password is generated and persisted (Phase 9 reports the file).
-  password: "{{ vault_sso_password | default('') }}"
+  password: "{{ vault_sso_password | default('', true) }}"

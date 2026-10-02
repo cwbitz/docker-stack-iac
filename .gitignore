@@ -16,17 +16,17 @@
 .vault_pass*
 *.vault_pass
 
-# Ignore ALL Ansible Vault credential/secret files recursively.
+# Ignore per-host Ansible Vault credential/secret files.
 # This covers:
-#   - inventory/host_vars/<hostname>/vault.yml           (user-set real secrets + topology)
-#   - inventory/host_vars/<hostname>/vault_managed.yml (role-generated secrets)
+#   - inventory/host_vars/<hostname>/vault.yml           (control-authoritative: user input + control-generated secrets)
+#   - inventory/host_vars/<hostname>/vault_managed.yml   (host-authoritative: values a managed host returns)
 # The committed schema reference is
 # inventory/host_vars/example/vault.yml.example.
-# NEVER commit a vault*.yml file (even encrypted) to eliminate brute-force risk.
-# Note: scoped to vault.yml + vault_*.yml (NOT vault*.yml) so application task
-# files like roles/productivity/tasks/vaultwarden_tasks.yml stay trackable.
-**/vault.yml
-**/vault_*.yml
+# NEVER commit a real vault file (even encrypted) to eliminate brute-force risk.
+# Scoped to inventory/host_vars/ so role task files named vault_*.yml (e.g.
+# roles/helpers/tasks/vault_read.yml) stay trackable.
+inventory/host_vars/**/vault.yml
+inventory/host_vars/**/vault_*.yml
 
 # Real per-host inventory is local-only: each real host has its own
 # inventory/host_vars/<hostname>/ directory. Only the example/ template folder

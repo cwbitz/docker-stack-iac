@@ -3,7 +3,7 @@
 # Task: Deploy Nextcloud (roles/productivity/tasks/nextcloud_tasks.yml)
 # ==============================================================================
 # Official nextcloud image (apache) sharing the Postgres + Valkey backends
-# (roles/db/, vault_managed.yml). Five-service stack: nextcloud (web), nextcloud-cron
+# (roles/db/, vault.yml). Five-service stack: nextcloud (web), nextcloud-cron
 # sidecar (same image, /cron.sh background jobs), nextcloud-imaginary (preview
 # generation, ghcr.io/nextcloud-releases/aio-imaginary — Nextcloud's maintained fork of
 # h2non/imaginary), notify_push (client push server, instant file-change push
@@ -20,7 +20,7 @@
     tasks_from: vault_secrets_dispatch
   vars:
     vault_secrets_component: "nextcloud"
-    vault_secrets_vault_file: "vault_managed.yml"
+    vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
       - var: "vault_nextcloud_whiteboard_jwt_secret"
         type: "hex"
@@ -41,14 +41,13 @@
     name: helpers
     tasks_from: ensure_admin_secret
   vars:
-    admin_secret_user: "{{ vault_nextcloud_admin_password | default('') }}"
-    admin_secret_auto_var: "vault_nextcloud_admin_password_auto"
+    admin_secret_var: "vault_nextcloud_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
 
 - name: "[Nextcloud] Set admin password fact"
   tags: [nextcloud]
   ansible.builtin.set_fact:
-    productivity_nextcloud_admin_password: "{{ admin_secret | default('') }}"
+    productivity_nextcloud_admin_password: "{{ admin_secret | default('', true) }}"
 
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
