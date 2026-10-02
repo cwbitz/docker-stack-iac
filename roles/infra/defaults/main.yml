@@ -239,7 +239,7 @@ infra_netbird_version: "0.77.0"
 # host_vars/<hostname>/main.yml when a label collides with another service).
 # The panel is admin-only; the subscription page is publicly reachable.
 infra_remnawave_subdomain: "remnawave"
-infra_remnawave_subscription_subdomain: "sub"
+infra_remnawave_subscription_subdomain: "remnawave-sub"
 infra_remnawave_admin_username: "admin"
 infra_remnawave_api_token_name: "subscription-page"
 infra_remnawave_api_token_expires_days: 3650
