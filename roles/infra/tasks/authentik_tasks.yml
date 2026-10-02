@@ -59,7 +59,7 @@
 # Initial akadmin password: user-provided (vault_authentik_admin_password), or
 # generated once and persisted (0600) when empty. Authentik applies it only on a
 # fresh database's first start (the bootstrap token marks setup complete), so a
-# later change to this value is ignored; printed in the site.yml Phase 9 summary.
+# later change to this value is ignored; stored in vault.yml as vault_authentik_admin_password.
 # ------------------------------------------------------------------------------
 - name: "[Authentik] Provide the initial akadmin password"
   tags: [authentik]

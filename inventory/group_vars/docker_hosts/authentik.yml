@@ -14,5 +14,5 @@ sso_identity:
   groups:
     - "app-users"
   anchor: "preferred_username"
-  # Empty = a random password is generated and persisted (Phase 9 reports the file).
+  # Empty = a random password is generated and persisted in vault.yml under vault_sso_password.
   password: "{{ vault_sso_password | default('', true) }}"
