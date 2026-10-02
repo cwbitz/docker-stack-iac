@@ -33,7 +33,7 @@ export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
         agent-setup \
         vault-init host-init vault-edit vault-view \
         lint dry-run deploy host-bootstrap \
-        creds print gpu-bench
+        list print gpu-bench
 
 help: ## List targets and overridable variables
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -215,8 +215,6 @@ vault-init: ## One-time: generate vault password (idempotent, auto-generates if 
 		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
 		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
 		test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
-	else \
-		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
 	fi
 
 host-init: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
@@ -263,17 +261,20 @@ lint: vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/bootstrap.yml
 	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
 	ansible-playbook --syntax-check playbooks/gpu_bench.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml
+	ansible-playbook --syntax-check playbooks/list.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml
 
 dry-run: vault-init agent-fallback ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init agent-fallback ## Full baseline deploy; focused via TAGS=...; FLUSH=1 to bypass the fact cache
+deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	ansible-playbook playbooks/bootstrap.yml; \
 	ansible-playbook playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
-# Bootstrap the ansible service account (run once per host before deploy).
+# Bootstrap only (idempotent): create the ansible service account and any
+# configured admin account, without running the site deploy.
 host-bootstrap: vault-init agent-fallback ## Create the ansible service account on each host (bootstrap.yml)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/bootstrap.yml
@@ -282,8 +283,14 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 # Operations
 # ------------------------------------------------------------------------------
 
-creds: vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
-	ansible-playbook playbooks/site.yml --tags creds
+list: vault-init ## List deployed web UI URLs and login usernames
+	@log=$$(mktemp); \
+	if ansible-playbook playbooks/list.yml >"$$log" 2>&1; then \
+		cat .ansible_cache/endpoints.txt; \
+	else \
+		cat "$$log"; rm -f "$$log"; exit 1; \
+	fi; \
+	rm -f "$$log"
 
 print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
 	@$(HOST_GUARD); \
