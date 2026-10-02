@@ -6,13 +6,8 @@ SHELL := /bin/bash
 # ==============================================================================
 
 # Ansible vault password file lives OUTSIDE the repo (never committed).
-# Generated idempotently by 'vault-init'. Legacy locations are migrated on
-# first run so existing encrypted vaults keep working.
+# Generated idempotently by 'vault-init'.
 ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
-LEGACY_ANSIBLE_VAULT_PASSWORDS := \
-	$(HOME)/.config/projects/docker-stack-iac/vault_password \
-	$(HOME)/.config/projects/ansible-docker-stack-deployer/vault_pass \
-	$(HOME)/.ansible/vault_pass
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
 # Per-host vault target. HOST=<hostname> overrides; otherwise the single managed
@@ -25,19 +20,20 @@ HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine H
 # Vault filename for vault-view / vault-edit (empty => view both files, edit vault.yml)
 FILE ?=
 
-# Focused-deploy tag(s) for deploy / dry-run / flush-cache (comma-separated)
+# Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
 
 export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
 # Public targets, listed by `make help`. Internal install/agent helpers
-# (ensure-*, keychain-*, agent-needed, agent-fallback) are deliberately absent:
-# they are only invoked by `install` and the agent fallback.
+# (ensure-*, keychain-*, agent-needed, agent-fallback, agent-load, agent-check)
+# are deliberately absent: they are only invoked by `install` and the agent
+# fallback.
 .PHONY: help install \
-        agent-setup agent-load agent-check \
-        vault-init vault-new vault-edit vault-view vault-rekey \
+        agent-setup \
+        vault-init host-init vault-edit vault-view \
         lint dry-run deploy host-bootstrap \
-        creds flush-cache print gpu-bench
+        creds print gpu-bench
 
 help: ## List targets and overridable variables
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -48,9 +44,8 @@ help: ## List targets and overridable variables
 	@printf '  \033[36m%-23s\033[0m %s\n' \
 		'HOST'          'per-host target for print/vault-* (auto-detected when one host)' \
 		'FILE'          'vault file for vault-view/vault-edit, e.g. FILE=vault_managed.yml' \
-		'TAGS'          'focused tags for deploy/dry-run/flush-cache, e.g. TAGS=traefik,postgres' \
-		'KEYCHAIN_BIN'  'Keychain install path (default: ~/.local/bin/keychain)' \
-		'SSHPASS_BIN'   'rootless sshpass install path (default: ~/.local/bin/sshpass)'
+		'TAGS'          'focused tags for deploy/dry-run, e.g. TAGS=traefik,postgres' \
+		'FLUSH'         'set FLUSH=1 on deploy to bypass the 24h fact cache'
 	@printf '\n'
 
 # ------------------------------------------------------------------------------
@@ -193,11 +188,13 @@ agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idem
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-agent-load: vault-init ensure-keychain ## Load the connection keys into the Keychain ssh-agent
+# (internal) Load the connection keys into the Keychain ssh-agent
+agent-load: vault-init ensure-keychain
 	@$(KEYCHAIN_AGENT); \
 	ansible-playbook playbooks/ssh_agent_load.yml
 
-agent-check: ensure-keychain ## Ensure the Keychain agent has identities loaded
+# (internal) Ensure the Keychain agent has identities loaded
+agent-check: ensure-keychain
 	@$(KEYCHAIN_AGENT); \
 	if ssh-add -l >/dev/null 2>&1; then \
 		echo "ssh-agent: identities loaded"; \
@@ -214,40 +211,15 @@ agent-check: ensure-keychain ## Ensure the Keychain agent has identities loaded
 vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
 	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
-		migrated=""; \
-		for legacy in $(LEGACY_ANSIBLE_VAULT_PASSWORDS); do \
-			if [ -s "$$legacy" ]; then \
-				cp "$$legacy" $(ANSIBLE_VAULT_PASSWORD); \
-				chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-				migrated="$$legacy"; \
-				break; \
-			fi; \
-		done; \
-		if [ -n "$$migrated" ]; then \
-			echo "vault password migrated: $$migrated -> $(ANSIBLE_VAULT_PASSWORD)"; \
-			if [ "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -lt 44 ]; then \
-				echo "WARN: migrated password is weak (< 44 bytes); rotate it via 'make vault-rekey'"; \
-			fi; \
-		else \
-			openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
-			chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-			echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
-			test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
-		fi; \
+		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
+		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
+		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
+		test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
 	else \
 		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
 	fi
 
-vault-rekey: vault-init ## Re-encrypt all per-host vaults with a fresh strong password
-	@openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD).new
-	@chmod 600 $(ANSIBLE_VAULT_PASSWORD).new
-	@for f in $$(find inventory/host_vars -type f -name 'vault*.yml'); do \
-		ansible-vault rekey --new-vault-password-file $(ANSIBLE_VAULT_PASSWORD).new "$$f" || exit 1; \
-	done
-	@mv $(ANSIBLE_VAULT_PASSWORD).new $(ANSIBLE_VAULT_PASSWORD)
-	@echo "vault password rotated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"
-
-vault-new: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
+host-init: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
 	@$(HOST_GUARD); \
 	mkdir -p inventory/host_vars/$(EFFECTIVE_HOST); \
 	if [ ! -s inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml ]; then \
@@ -297,9 +269,9 @@ dry-run: vault-init agent-fallback ## Dry-run (--check --diff); optional TAGS=..
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init agent-fallback ## Full baseline deploy; focused via TAGS=... (e.g. TAGS=traefik,postgres)
+deploy: vault-init agent-fallback ## Full baseline deploy; focused via TAGS=...; FLUSH=1 to bypass the fact cache
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/site.yml $(if $(TAGS),--tags $(TAGS))
+	ansible-playbook playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
 # Bootstrap the ansible service account (run once per host before deploy).
 host-bootstrap: vault-init agent-fallback ## Create the ansible service account on each host (bootstrap.yml)
@@ -312,9 +284,6 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 
 creds: vault-init ## Re-print Phase 9 auto-generated bootstrap credentials
 	ansible-playbook playbooks/site.yml --tags creds
-
-flush-cache: vault-init ## Bypass the 24h fact cache, optional TAGS=... (use after topology changes)
-	ansible-playbook playbooks/site.yml --flush-cache $(if $(TAGS),--tags $(TAGS))
 
 print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
 	@$(HOST_GUARD); \
