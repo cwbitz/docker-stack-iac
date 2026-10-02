@@ -20,3 +20,11 @@ dev_gitlab_version: "19.2.2-ce.0"
 dev_infisical_version: "v0.162.20"
 # renovate: datasource=docker depName=redis
 dev_infisical_redis_version: "7-alpine"
+
+# GitLab omnibus footprint. Puma web workers and Sidekiq background-job
+# concurrency are the two biggest memory knobs; each Puma worker and Sidekiq
+# thread has a per-process cost. 2/10 suits personal and small-team hosts; raise
+# them per host (host_vars/<host>/main.yml) for many concurrent web users or
+# heavy parallel CI.
+dev_gitlab_puma_workers: 2
+dev_gitlab_sidekiq_max_concurrency: 10
