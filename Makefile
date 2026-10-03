@@ -31,23 +31,22 @@ TAGS ?=
 # (ensure-*, keychain-*, agent-needed, agent-fallback, agent-load, agent-check)
 # are deliberately absent: they are only invoked by `install` and the agent
 # fallback.
+# Public targets, listed by `make help` in this exact order. Internal helpers
+# (ensure-*, keychain-*, agent-*) are deliberately not listed.
+HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-view \
+                lint dry-run deploy list print bench restore
+
 .PHONY: help install \
-        agent-setup \
         vault-init host-init vault-edit vault-view \
         lint dry-run deploy host-bootstrap \
-        list print gpu-bench
+        list print bench restore
 
-help: ## List targets and overridable variables
+help: ## List targets (variables are overridable per target, e.g. make deploy TAGS=...)
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
-	@awk 'BEGIN {FS = ":.*?## "} \
-		/^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-23s\033[0m %s\n", $$1, $$2 }' \
+	@awk -v order="$(HELP_TARGETS)" 'BEGIN { FS=":.*?## "; n=split(order, a, " "); for (i=1;i<=n;i++) rank[a[i]]=i } \
+		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 in rank) desc[$$1]=$$2 } \
+		END { for (i=1;i<=n;i++) { t=a[i]; if (t in desc) printf "  \033[36m%-23s\033[0m %s\n", t, desc[t] } }' \
 		$(MAKEFILE_LIST)
-	@printf '\n\033[1mVariables (override on the command line)\033[0m\n'
-	@printf '  \033[36m%-23s\033[0m %s\n' \
-		'HOST'          'per-host target for print/vault-* (auto-detected when one host)' \
-		'FILE'          'vault file for vault-view/vault-edit, e.g. FILE=vault_managed.yml' \
-		'TAGS'          'focused tags for deploy/dry-run, e.g. TAGS=traefik,postgres' \
-		'FLUSH'         'set FLUSH=1 on deploy to bypass the 24h fact cache'
 	@printf '\n'
 
 # ------------------------------------------------------------------------------
@@ -171,25 +170,6 @@ agent-fallback:
 	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(AGENT_ENV)"; \
 	ansible-playbook playbooks/ssh_agent_load.yml
 
-agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
-	@set -e; \
-	rc="$$HOME/.bashrc"; \
-	begin="# >>> docker-stack-iac keychain >>>"; \
-	end="# <<< docker-stack-iac keychain <<<"; \
-	touch "$$rc"; \
-	if grep -qF "$$begin" "$$rc"; then \
-		echo "agent-setup: block already present in $$rc"; exit 0; \
-	fi; \
-	{ \
-		echo ""; \
-		echo "$$begin"; \
-		echo 'if command -v keychain >/dev/null 2>&1; then'; \
-		echo '  eval "$$(keychain agent start --eval --quiet 2>/dev/null)"'; \
-		echo 'fi'; \
-		echo "$$end"; \
-	} >> "$$rc"; \
-	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
-
 # (internal) Load the connection keys into the Keychain ssh-agent
 agent-load: vault-init ensure-keychain
 	@$(KEYCHAIN_AGENT); \
@@ -269,7 +249,8 @@ lint: vault-init ## Syntax-check + ansible-lint all playbooks
 	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
 	ansible-playbook --syntax-check playbooks/gpu_bench.yml
 	ansible-playbook --syntax-check playbooks/list.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml
+	ansible-playbook --syntax-check playbooks/restore.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml
 
 dry-run: vault-init agent-fallback ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
@@ -303,6 +284,11 @@ print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
 	@$(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
-gpu-bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
+bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	ansible-playbook playbooks/gpu_bench.yml
+
+restore: vault-init agent-fallback ## Restore from a backup archive (BACKUP_BACKEND=borgmatic|borgui ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	BACKUP_BACKEND="$(BACKUP_BACKEND)" ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
+	ansible-playbook playbooks/restore.yml

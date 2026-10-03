@@ -31,8 +31,7 @@
           - lookup('ansible.builtin.env', 'SSH_AUTH_SOCK') | length > 0
         fail_msg: >-
           SSH_AUTH_SOCK is not set. Run `make agent-load` (starts/reuses the
-          Keychain agent and loads the connection keys), or `make agent-setup` to
-          initialize the agent in every new shell.
+          Keychain agent and loads the connection keys).
 
     - name: "[SSHAgent] Collect the configured private-key file paths (per host)"
       ansible.builtin.set_fact:
