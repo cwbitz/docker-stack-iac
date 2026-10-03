@@ -82,7 +82,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 - Ansible core 处于支持范围（pin 在 `.tool-versions`，当前 `>= 2.19, < 2.20`）+ Python 3：用 `make install` 安装 pin 的工具链与集合（或仅 `mise install` 安装工具链）；apt/pip/pipx 等其它安装方式同样可用，playbook preflight 会校验引擎版本。
 - `openssl`；vault 密码文件 `~/.config/projects/docker-stack-iac/ansible_vault_password`（vault 加密时必需，由 `make vault-init` 幂等自动生成）。
 - `sshpass` —— 仅在用密码凭据引导时需要（纯密钥引导不需要）；`make install` 会安装它（有免密 sudo 则用 apt，否则 rootless 装到 `~/.local/bin`），两条路径都失败即明确报错；bootstrap 中若仍缺失也会带提示快速失败。
-- Keychain 3 —— 控制节点的 ssh-agent **兜底**（pinned zipapp），仅当私钥文件权限被 OpenSSH 拒绝时才需要（如 WSL `/mnt/c`，mode 0777）。`make install` 负责下载/校验/安装；`make agent-setup` 将其 agent 写入 `~/.bashrc`。部署/引导默认直接用私钥文件连接，仅在检测到此类权限问题时才自动启动 agent 并加载密钥。
+- Keychain 3 —— 控制节点的 ssh-agent **兜底**（pinned zipapp），仅当私钥文件权限被 OpenSSH 拒绝时才需要（如 WSL `/mnt/c`，mode 0777）。`make install` 负责下载/校验/安装。部署/引导默认直接用私钥文件连接，仅在检测到此类权限问题时才自动启动 agent 并加载密钥。
 - 连接凭据：按 `[ansible, admin, root]` 顺序探测（密码或密钥）；`ansible` 密码未提供时自动生成，`admin` 配置后会被创建/授权。
 - 目标机上的 `docker`（Engine + Compose v2 插件）——仅由 preflight 检测、绝不自动安装（部署时也用于派生 Vaultwarden 的 Argon2id `ADMIN_TOKEN` 与 ntfy 的 bcrypt 管理哈希）。
 
@@ -169,7 +169,6 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | 目标 | 用途 |
 |---|---|
 | `install` | 安装 pin 的工具链、集合与控制节点依赖（`sshpass`、Keychain 3）；任一依赖装不上即明确报错 |
-| `agent-setup` | 将 Keychain agent 写入 `~/.bashrc` |
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | 生成 vault 密码、创建/编辑/查看每主机 vault |
 | `lint` | 对全部 playbook 执行 `--syntax-check` + `ansible-lint` |
 | `dry-run` | 演练 `--check --diff`（可选 `TAGS=...`） |
@@ -177,7 +176,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | `deploy` | 先创建账号再完整基线部署；聚焦部署用 `TAGS=...`，如 `make deploy TAGS=traefik,postgres`；`FLUSH=1` 绕过缓存 |
 | `list` | 列出已部署 Web UI 地址与登录用户名（读取运行中的 stack） |
 | `print` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
-| `gpu-bench` | 对 hwaccel 容器的 GPU 路径做基准测试（可选、串行） |
+| `bench` | 对 hwaccel 容器的 GPU 路径做基准测试（可选、串行） |
 
 已移除的便捷目标改用底层 Ansible 命令：连通性检查用 `ansible docker_hosts -m ping`，组件 tag 列表用 `ansible-playbook playbooks/site.yml --list-tags`，本地缓存/重试文件手动删除（`rm -rf .ansible_cache *.retry`）。
 

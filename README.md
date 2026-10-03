@@ -82,7 +82,7 @@ The single per-host file the user maintains. Shared defaults for all managed hos
 - Ansible core within the supported range (pinned in `.tool-versions`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain + collections with `make install` (or `mise install` for the toolchain alone). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine.
 - `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make vault-init` (required when the vault is encrypted).
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
-- Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it; `make agent-setup` wires the agent into `~/.bashrc`. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected.
+- Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected.
 - Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `ansible` key; the `ansible` password is auto-generated if not supplied.
 - `docker` (Engine + Compose v2 plugin) on each target host — a prerequisite the preflight only checks, never installs (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
 
@@ -169,7 +169,6 @@ The preflight play validates the running ansible-core engine against the support
 | Target | Purpose |
 |---|---|
 | `install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
-| `agent-setup` | Wire the Keychain agent into `~/.bashrc` |
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | Generate the vault password, create/edit/view per-host vaults |
 | `lint` | `--syntax-check` + `ansible-lint` all playbooks |
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
@@ -177,7 +176,7 @@ The preflight play validates the running ansible-core engine against the support
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
-| `gpu-bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
+| `bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
 
 For the removed convenience targets, use the underlying Ansible commands directly: connectivity is `ansible docker_hosts -m ping`, component tags are `ansible-playbook playbooks/site.yml --list-tags`, and the local cache/retry files are removed by hand (`rm -rf .ansible_cache *.retry`).
 
