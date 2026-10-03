@@ -1,0 +1,260 @@
+---
+# ==============================================================================
+# Restore (playbooks/restore.yml)
+# ==============================================================================
+# Modular, data-driven restore of Docker named volumes + Postgres databases +
+# GitLab from a backup archive. Nothing is hardcoded: the volume list comes from
+# `backup_named_volumes` and the database list from the canonical `dump_modes`
+# map, so a new component is handled by updating those two sources only.
+#
+# Extraction uses each backend's own container (borgmatic's `borgmatic extract`,
+# borg-ui's bundled borg), so no extra image is pulled and the passphrase never
+# leaves the host/container.
+#
+# Usage:
+#   ansible-playbook playbooks/restore.yml \
+#     -e restore_backend=borgmatic|borgui \
+#     -e restore_archive=latest|<name> \
+#     -e restore_only=sonarr,vaultwarden   # optional component/db/volume names
+#   (or: make restore BACKUP_BACKEND=... ARCHIVE=... ONLY=...)
+
+- name: Restore backup archive
+  hosts: all
+  become: true
+  gather_facts: false
+  tags: [restore]
+  vars:
+    # BACKUP_BACKEND is optional: auto-selected when exactly one backend is
+    # enabled; must be given explicitly when both (or none) are enabled.
+    restore_backend_env: "{{ lookup('ansible.builtin.env', 'BACKUP_BACKEND') | default('', true) }}"
+    restore_borgmatic_on: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
+    restore_borgui_on: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
+    restore_backend: >-
+      {{ restore_backend_env if restore_backend_env | length > 0
+         else ('borgmatic' if (restore_borgmatic_on and not restore_borgui_on)
+               else ('borgui' if (restore_borgui_on and not restore_borgmatic_on) else '')) }}
+    restore_archive: "{{ lookup('ansible.builtin.env', 'ARCHIVE') | default('latest', true) }}"
+    restore_only_raw: "{{ lookup('ansible.builtin.env', 'ONLY') | default('', true) }}"
+    restore_only: >-
+      {{ restore_only_raw.split(',') | map('trim') | reject('equalto', '') | list }}
+    restore_borgui_repo: "/borgui/{{ inventory_hostname }}"
+    # Passphrase precedence: RESTORE_PASSPHRASE override -> vault value; if both
+    # are empty the play prompts for it interactively (see the pause task).
+    restore_passphrase_env: "{{ lookup('ansible.builtin.env', 'RESTORE_PASSPHRASE') | default('', true) }}"
+    restore_passphrase_vault: >-
+      {{ (vault_borgmatic_passphrase if restore_backend == 'borgmatic'
+          else vault_borgui_repo_passphrase) | default('', true) }}
+    restore_passphrase: "{{ restore_passphrase_env if restore_passphrase_env | length > 0 else restore_passphrase_vault }}"
+    restore_alpine_version: "3.24"
+    # Transient extraction area (host); separate from artifacts/repositories.
+    restore_workdir: "{{ data_path }}/backups/restore"
+    restore_workdir_in_container: >-
+      {{ '/tmp/restore' if restore_backend == 'borgmatic' else '/restore' }}
+  tasks:
+    - name: "[Restore] Load the canonical dump-mode map + volume list"
+      tags: [restore]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: dump_modes
+
+    - name: "[Restore] Validate the backend"
+      tags: [restore]
+      ansible.builtin.assert:
+        that:
+          - restore_backend in ['borgmatic', 'borgui']
+        fail_msg: >-
+          Could not determine the backup backend. Set BACKUP_BACKEND=borgmatic|borgui
+          explicitly — it is auto-selected only when exactly one backend is enabled
+          (borgmatic={{ restore_borgmatic_on }}, borgui={{ restore_borgui_on }}).
+
+    - name: "[Restore] Prompt for the repository passphrase (not in vault/RESTORE_PASSPHRASE)"
+      tags: [restore]
+      ansible.builtin.pause:
+        prompt: "Repository passphrase for {{ restore_backend }} (input hidden)"
+        echo: false
+      register: restore_pass_prompt
+      when: restore_passphrase | length == 0
+
+    - name: "[Restore] Record the interactively provided passphrase"
+      tags: [restore]
+      ansible.builtin.set_fact:
+        restore_passphrase: "{{ restore_pass_prompt.user_input | default('', true) }}"
+      when: restore_passphrase | length == 0
+      no_log: true
+
+    - name: "[Restore] Assert a passphrase is available"
+      tags: [restore]
+      ansible.builtin.assert:
+        that:
+          - restore_passphrase | length > 0
+        fail_msg: >-
+          No repository passphrase available. Provide it via RESTORE_PASSPHRASE
+          (`make restore PASSPHRASE=...`) or make sure the vault value exists.
+
+    - name: "[Restore] Prepare the restore work directory"
+      tags: [restore]
+      ansible.builtin.file:
+        path: "{{ restore_workdir }}"
+        state: directory
+        mode: "0750"
+
+    # --- resolve the archive name (latest -> explicit) -----------------------
+    - name: "[Restore] Resolve latest archive (borgmatic)"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec borgmatic borgmatic repo-list 2>/dev/null | tail -1 | awk '{print $1}'
+      register: restore_latest_borgmatic
+      changed_when: false
+      when: restore_backend == 'borgmatic' and restore_archive == 'latest'
+
+    - name: "[Restore] Resolve latest archive (borgui)"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec -e BORG_PASSPHRASE borgui borg list --last 1 --format '{archive}{NL}' "{{ restore_borgui_repo }}"
+      environment:
+        BORG_PASSPHRASE: "{{ restore_passphrase }}"
+      register: restore_latest_borgui
+      changed_when: false
+      when: restore_backend == 'borgui' and restore_archive == 'latest'
+
+    - name: "[Restore] Record the effective archive"
+      tags: [restore]
+      ansible.builtin.set_fact:
+        restore_archive_name: >-
+          {{ restore_archive if restore_archive != 'latest'
+             else ((restore_latest_borgmatic.stdout | default('', true) if restore_backend == 'borgmatic'
+                    else restore_latest_borgui.stdout | default('', true)) | trim) }}
+
+    # --- extract -------------------------------------------------------------
+    - name: "[Restore] Extract the archive (borgmatic)"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec borgmatic rm -rf {{ restore_workdir_in_container }}
+        docker exec borgmatic mkdir -p {{ restore_workdir_in_container }}
+        docker exec borgmatic borgmatic extract --archive "{{ restore_archive_name }}" --destination {{ restore_workdir_in_container }}
+        docker cp "borgmatic:{{ restore_workdir_in_container }}/." "{{ restore_workdir }}/"
+      changed_when: false
+      when: restore_backend == 'borgmatic'
+
+    - name: "[Restore] Extract the archive (borgui)"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec -e BORG_PASSPHRASE borgui sh -c '
+          rm -rf {{ restore_workdir_in_container }} &&
+          mkdir -p {{ restore_workdir_in_container }} &&
+          cd {{ restore_workdir_in_container }} &&
+          borg extract "{{ restore_borgui_repo }}::{{ restore_archive_name }}"'
+      environment:
+        BORG_PASSPHRASE: "{{ restore_passphrase }}"
+      changed_when: false
+      when: restore_backend == 'borgui'
+
+    # --- volumes -------------------------------------------------------------
+    - name: "[Restore] Restore named volumes"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        name="{{ item }}"
+        if ! docker volume inspect "$name" >/dev/null 2>&1; then docker volume create "$name" >/dev/null; fi
+        src="$(find {{ restore_workdir }} -type f -name "${name}.tar.gz" | head -1)"
+        if [ -z "$src" ]; then echo "skip $name (no archive)"; exit 0; fi
+        docker run --rm -v "${name}:/v" -v "$(dirname "$src"):/in:ro" alpine:{{ restore_alpine_version }} \
+          sh -c 'rm -rf /v/* /v/.[!.]* 2>/dev/null || true; tar xzf "/in/'"$(basename "$src")"'" -C /v'
+        echo "restored $name"
+      loop: "{{ backup_named_volumes }}"
+      when: >-
+        (restore_only | length == 0)
+        or (item in restore_only)
+        or ((dump_modes | default({}) | dict2items
+             | selectattr('value.volume', 'defined') | selectattr('value.volume', 'equalto', item)
+             | map(attribute='key') | list | first | default('')) in restore_only)
+      changed_when: false
+
+    # --- databases -----------------------------------------------------------
+    - name: "[Restore] Flatten the per-database restore targets"
+      tags: [restore]
+      ansible.builtin.set_fact:
+        backup_restore_db_targets: >-
+          {%- set ns = namespace(t=[]) -%}
+          {%- for comp, m in (dump_modes | default({})).items() -%}
+          {%-   if (m.db | default('')) == 'hook' and m.conn is defined -%}
+          {%-     for db in (m.conn.databases | default([m.conn.database | default('all')])) -%}
+          {%-       set _ = ns.t.append({
+                      'component': comp,
+                      'server': m.conn.hostname,
+                      'username': m.conn.username,
+                      'format': m.conn.format | default('custom'),
+                      'db': db }) -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.t }}
+
+    - name: "[Restore] Restore Postgres databases"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        server="{{ item.server }}"
+        db="{{ item.db }}"
+        # borgmatic stores per-DB dumps under postgresql_databases/<server>:5432/<db>;
+        # borg-ui stores them under dumps/<server>-<db>.dump.
+        src="$(find {{ restore_workdir }} -type f \( -path "*postgresql_databases/${server}:*/${db}" -o -name "${server}-${db}.dump" \) | head -1)"
+        if [ -z "$src" ]; then echo "skip ${db} (no dump)"; exit 0; fi
+        docker cp "$src" "${server}:/tmp/restore-${db}.dump"
+        if [ "{{ item.format }}" = "custom" ]; then
+          docker exec "${server}" pg_restore -U "{{ item.username }}" -d "$db" --clean --if-exists --no-owner "/tmp/restore-${db}.dump"
+        else
+          docker exec "${server}" psql -U "{{ item.username }}" -d "$db" -f "/tmp/restore-${db}.dump"
+        fi
+        docker exec "${server}" rm -f "/tmp/restore-${db}.dump"
+        echo "restored ${db} on ${server}"
+      loop: "{{ backup_restore_db_targets }}"
+      loop_control:
+        label: "{{ item.component }}/{{ item.db }}"
+      when: >-
+        (restore_only | length == 0)
+        or (item.component in restore_only)
+        or (item.db in restore_only)
+      changed_when: false
+
+    # --- GitLab --------------------------------------------------------------
+    - name: "[Restore] Restore GitLab files (if present in the archive)"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        [ -d "{{ restore_workdir }}" ] || exit 0
+        bk="$(find {{ restore_workdir }} -name 'gitlab-backups.tar.gz' | head -1)"
+        [ -z "$bk" ] && { echo "no gitlab backup"; exit 0; }
+        docker exec gitlab ls /var/opt/gitlab/backups >/dev/null 2>&1 || { echo "gitlab not running"; exit 0; }
+        docker run --rm -v gitlab_data:/v -v "$(dirname "$bk"):/in:ro" alpine:{{ restore_alpine_version }} \
+          sh -c 'rm -rf /v/backups/* 2>/dev/null || true; tar xzf /in/gitlab-backups.tar.gz -C /v'
+        etc="$(find {{ restore_workdir }} -name 'gitlab-etc.tar.gz' | head -1)"
+        if [ -n "$etc" ] && [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
+          tar xzf "$etc" -C "{{ default_app_config_root }}/gitlab/etc"
+        fi
+        echo "gitlab files staged (run: docker exec gitlab gitlab-backup restore)"
+      changed_when: false
+
+    # --- start stacks --------------------------------------------------------
+    - name: "[Restore] Start the rendered stacks"
+      tags: [restore]
+      ansible.builtin.shell: |
+        set -euo pipefail
+        find {{ default_app_config_root }} -mindepth 2 -maxdepth 2 -name docker-compose.yml -print0 \
+          | while IFS= read -r -d "" f; do
+              docker compose -f "$f" up -d >/dev/null 2>&1 || true
+            done
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "[Restore] Summary"
+      tags: [restore]
+      ansible.builtin.debug:
+        msg: >-
+          Restored {{ restore_backend }} archive {{ restore_archive_name }} into
+          {{ restore_workdir }}{% if restore_only | length > 0 %} (only: {{ restore_only | join(', ') }}){% endif %}.
