@@ -28,6 +28,7 @@
       - productivity
       - dev
       - hms
+      - backup
     list_meta:
       traefik:
         role: infra
@@ -47,7 +48,7 @@
       dockhand:
         role: infra
         path: /
-        user: ""
+        user: "<app-level login>"
         note: "app-level login"
       glance:
         role: infra
@@ -57,7 +58,7 @@
       remnawave:
         role: infra
         path: /
-        user: admin
+        user: "{{ infra_remnawave_admin_username | default('admin') }}"
         note: ""
       remnawave-subscription-page:
         role: infra
@@ -87,7 +88,7 @@
       n8n:
         role: productivity
         path: /setup
-        user: "owner email"
+        user: "<owner email>"
         note: "first-run owner signup"
       searxng:
         role: productivity
@@ -132,32 +133,32 @@
       infisical:
         role: dev
         path: /
-        user: "first signup"
+        user: "<first signup>"
         note: ""
       seerr:
         role: hms
         path: /
-        user: "first-run wizard"
+        user: "<first-run wizard>"
         note: ""
       jellyfin:
         role: hms
         path: /web/
-        user: "first-run wizard"
+        user: "<first-run wizard>"
         note: ""
       immich_server:
         role: hms
         path: /
-        user: "first signup"
+        user: "<first signup>"
         note: "first user becomes admin"
       audiobookshelf:
         role: hms
         path: /
-        user: "first-run setup"
+        user: "<first-run setup>"
         note: ""
       navidrome:
         role: hms
         path: /
-        user: "first-run setup"
+        user: "<first-run setup>"
         note: ""
       calibre_web_automated:
         role: hms
@@ -177,47 +178,47 @@
       sonarr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       sonarr-4k:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       radarr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       radarr-4k:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       lidarr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       whisparr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       prowlarr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       bazarr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: "Forms login"
       cleanuparr:
         role: hms
         path: /
-        user: "first-run create"
+        user: "<first-run create>"
         note: ""
       storyteller:
         role: hms
@@ -227,7 +228,7 @@
       dispatcharr:
         role: hms
         path: /
-        user: "first-run setup"
+        user: "<first-run setup>"
         note: ""
       bindery-cwa:
         role: hms
@@ -249,6 +250,11 @@
         path: /
         user: "-"
         note: "points to navidrome"
+      borgui:
+        role: backup
+        path: /
+        user: admin
+        note: "borg-ui panel; own scheduler"
   tasks:
     # One host round-trip: find every stack's compose file and base64 it behind
     # a marker (instead of one privileged slurp task per file, which is slow).
@@ -282,6 +288,26 @@
           {%-   endif -%}
           {%- endfor -%}
           {{ ns.entries | unique(attribute='container') | list }}
+      no_log: true
+
+    # Gate on deployment state: a disabled component's compose file may still be
+    # present on disk (teardown removes the project, not the rendered file), so
+    # only endpoints whose container is actually running are shown. Running
+    # implies the component is enabled and deployed.
+    - name: "[list] List running containers"
+      ansible.builtin.command: docker ps --format json
+      register: list_running
+      changed_when: false
+      no_log: true
+
+    - name: "[list] Keep only endpoints whose container is running"
+      ansible.builtin.set_fact:
+        list_entries: >-
+          {{ list_entries | selectattr('container', 'in', list_running_names) | list }}
+      vars:
+        list_running_names: >-
+          {{ list_running.stdout_lines | default([])
+             | map('from_json') | map(attribute='Names') | list }}
       no_log: true
 
     - name: "[list] Build the ordered, de-duplicated rows"
