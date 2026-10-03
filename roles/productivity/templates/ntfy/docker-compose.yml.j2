@@ -24,10 +24,14 @@ services:
       - "traefik.http.routers.ntfy.middlewares=chain-private@file"
       - "traefik.http.services.ntfy.loadbalancer.server.port=80"
     volumes:
-      - {{ data_path }}/ntfy:/var/lib/ntfy
+      - ntfy_data:/var/lib/ntfy
       - ./server.yml:/etc/ntfy/server.yml:ro
     networks:
       - ingress_net
+
+volumes:
+  ntfy_data:
+    name: ntfy_data
 
 networks:
   ingress_net:

@@ -72,6 +72,11 @@ productivity_searxng_version: "2026.9.20-2e624bed4"
 # renovate: datasource=docker depName=debian
 productivity_vaultwarden_bootstrap_version: "12-slim"
 
+# Throwaway Alpine container used to initialize ownership of a fresh named volume
+# whose runtime user is non-root (e.g. ntfy's /var/lib/ntfy, owned by data_puid).
+# renovate: datasource=docker depName=alpine
+productivity_alpine_version: "3.24"
+
 # Debian APT mirror host used inside the throwaway hash-derivation container.
 # The image's default (deb.debian.org) is slow or unreachable on some networks;
 # set per host (host_vars/<hostname>/main.yml) to a reachable Debian mirror that

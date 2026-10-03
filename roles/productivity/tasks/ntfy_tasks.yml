@@ -9,14 +9,28 @@
 # (throwaway Debian container) and cached at .admin.hash so the rendered config
 # stays stable across redeploys.
 
-- name: "[ntfy] Ensure data directory exists"
+# Data lives in the fixed-name ntfy_data volume (DB-class state prefers a named
+# volume so the backup scheme can address it uniformly). Docker initializes a
+# fresh named volume from the image path, which is root-owned, so chown it to the
+# non-root runtime identity the container uses.
+- name: "[ntfy] Ensure the data volume exists"
   tags: [ntfy]
-  ansible.builtin.file:
-    path: "{{ data_path }}/ntfy"
-    state: directory
-    owner: "{{ data_puid }}"
-    group: "{{ data_pgid }}"
-    mode: "0750"
+  community.docker.docker_volume:
+    name: ntfy_data
+    state: present
+
+- name: "[ntfy] Own the data volume by the data identity"
+  tags: [ntfy]
+  community.docker.docker_container:
+    name: ntfy_volume_init
+    image: alpine:{{ productivity_alpine_version }}
+    command: "chown -R {{ data_puid }}:{{ data_pgid }} /data"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - ntfy_data:/data
+  changed_when: false
 
 - name: "[ntfy] Provide the admin password"
   tags: [ntfy]

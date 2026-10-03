@@ -17,10 +17,22 @@ services:
       - "traefik.http.routers.obsidian.middlewares=chain-public@file"
       - "traefik.http.services.obsidian.loadbalancer.server.port=5984"
     volumes:
-      - {{ data_path }}/obsidian:/opt/couchdb/data
+      - obsidian_data:/opt/couchdb/data
       - ./local.ini:/opt/couchdb/etc/local.d/local.ini:ro
     networks:
       - ingress_net
+
+volumes:
+  # Bind-backed named volume: docker manages it as a named volume (the backup
+  # scheme can address and archive it uniformly) while the bytes stay on the
+  # data disk at {{ data_path }}/obsidian, so no data migration is needed.
+  obsidian_data:
+    name: obsidian_data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "{{ data_path }}/obsidian"
 
 networks:
   ingress_net:
