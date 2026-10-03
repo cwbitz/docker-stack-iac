@@ -5,10 +5,14 @@ SHELL := /bin/bash
 # docker-stack-iac convenience wrapper
 # ==============================================================================
 
-# Ansible vault password file lives OUTSIDE the repo (never committed).
-# Generated idempotently by 'vault-init'.
-ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
+# Ansible Vault password file (outside the repo), exported under Ansible's own
+# env-var name so every ansible-* invocation picks it up.
+export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
+
+# Unified operator hint, printed only when a vault command cannot decrypt a
+# file (the vault password is missing or does not match).
+VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
 # Per-host vault target. HOST=<hostname> overrides; otherwise the single managed
 # host is auto-detected from the inventory (which requires the vault password,
@@ -22,8 +26,6 @@ FILE ?=
 
 # Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
-
-export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
 # Public targets, listed by `make help`. Internal install/agent helpers
 # (ensure-*, keychain-*, agent-needed, agent-fallback, agent-load, agent-check)
@@ -209,12 +211,20 @@ agent-check: ensure-keychain
 # ------------------------------------------------------------------------------
 
 vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
-	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
-	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
-		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
-		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
-		test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }; \
+	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
+	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
+		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		chmod 600 $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD_FILE) (BACK IT UP in a password manager)"; \
+	fi
+	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD_FILE))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
+	@f=""; \
+	for c in $$(find inventory -type f -name 'vault*.yml' 2>/dev/null); do \
+		if head -c 16 "$$c" | grep -q 'ANSIBLE_VAULT'; then f="$$c"; break; fi; \
+	done; \
+	if [ -n "$$f" ] && command -v ansible-vault >/dev/null 2>&1; then \
+		ansible-vault view "$$f" >/dev/null 2>&1 \
+			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
 host-init: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
@@ -229,27 +239,24 @@ host-init: vault-init ## Create an encrypted per-host vault from the example (HO
 
 vault-edit: vault-init ## Edit a per-host vault file, plaintext auto-encrypted first (HOST=, FILE=)
 	@$(HOST_GUARD); \
-	d="inventory/host_vars/$(EFFECTIVE_HOST)"; \
-	f="$$d/$(if $(FILE),$(FILE),vault.yml)"; \
-	mkdir -p "$$d"; \
-	if [ ! -f "$$f" ]; then echo "ERROR: $$f not found"; exit 1; fi; \
-	if ansible-vault view "$$f" >/dev/null 2>&1; then \
-		ansible-vault edit "$$f"; \
-	else \
-		echo "$$f is plaintext; encrypting before edit..."; \
+	f="inventory/host_vars/$(EFFECTIVE_HOST)/$(if $(FILE),$(FILE),vault.yml)"; \
+	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
+	if grep -q 'ANSIBLE_VAULT' "$$f"; then :; else \
+		echo "Encrypting plaintext $$f before editing..."; \
 		ansible-vault encrypt "$$f"; \
-		ansible-vault edit "$$f"; \
-	fi
+	fi; \
+	ansible-vault edit "$$f"
 
 vault-view: vault-init ## View decrypted per-host vault file(s) (HOST=, FILE=; default both)
 	@$(HOST_GUARD); \
 	for f in $(if $(FILE),$(FILE),vault.yml vault_managed.yml); do \
-		if [ -f "inventory/host_vars/$(EFFECTIVE_HOST)/$$f" ]; then \
-			echo "===== $$f ====="; \
-			ansible-vault view "inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
-		else \
-			echo "===== $$f (absent) ====="; \
-		fi; \
+		p="inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
+		printf '\n\033[1m== %s ==\033[0m\n' "$$p"; \
+		if [ ! -f "$$p" ]; then echo "(missing)"; continue; fi; \
+		if grep -q 'ANSIBLE_VAULT' "$$p"; then \
+			ansible-vault view "$$p" 2>/dev/null \
+				|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
+		else cat "$$p"; fi; \
 	done
 
 # ------------------------------------------------------------------------------
