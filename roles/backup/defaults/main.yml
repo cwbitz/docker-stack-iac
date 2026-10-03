@@ -8,9 +8,15 @@
 backup_borgmatic_version: "2.1.7"
 
 # Throwaway alpine container used by the host staging script to tar named docker
-# volumes (stage-backup-volumes.sh.j2). Pinned so Renovate tracks it.
+# volumes. Pinned so Renovate tracks it.
 # renovate: datasource=docker depName=alpine
 backup_alpine_version: "3.24"
+
+# Throwaway container used by backup-sqlite-volume.sh to copy SQLite databases
+# through the Online Backup API. It ships sqlite3, so there is no per-volume
+# package install (one container handles every SQLite volume per backup run).
+# renovate: datasource=docker depName=keinos/sqlite3
+backup_sqlite_image: "keinos/sqlite3:3.46.0"
 
 # Borgmatic backup component enable switch (off by default; set true per host in
 # host_vars). Deploying still requires at least one vault_borgmatic_*_repo to be
@@ -29,69 +35,89 @@ borgmatic_repo_configured: >-
         and (vault_borgmatic_ssh_private_key_file | default('', true)) | length > 0)
   }}
 
-# Local time (HH:MM) the host systemd timer triggers the borgmatic run
-# (staging_tasks.yml renders it into borgmatic-backup.timer).
-borgmatic_schedule_time: "02:30"
+# borg-ui backup scheme (optional; evaluation alternative to borgmatic). A web
+# panel with its own repositories/schedules that must not target borgmatic's
+# repository. It keeps its own SQLite state (borgui_data) and uses the shared
+# Valkey only as a cache. Built-in login, so the route stays chain-private;
+# OIDC is opt-in and finished in the borg-ui UI.
+borgui_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
+borgui_oidc_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
+borgui_subdomain: "borgui"
+# renovate: datasource=docker depName=ainullcode/borg-ui
+backup_borgui_version: "2.3.9"
+# Dedicated privileged socket proxy for borg-ui's Docker hook scripts. Same
+# image as the read-only infra socket_proxy, pinned here (backup role) so the
+# scheme is self-contained.
+# renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
+backup_borgui_socket_proxy_version: "v0.5.0"
 
-# Staging directory on the host where named docker volumes are tarred before a
-# borgmatic run (borgmatic only sees bind mounts, not volumes). Re-staged on
-# every backup run and drained by the retention policy.
-borgmatic_staging_dir: "{{ data_path }}/backup-staging"
+# borg-ui API automation (tasks/borgui_api.yml). When borgui_api_configure is
+# true the role logs into the running panel with the generated admin credential
+# and idempotently creates a repository + backup plan (created only if missing).
+# These are operator knobs, overridable per host in host_vars/<host>/main.yml.
+# The repository passphrase is generated into the encrypted vault
+# (vault_borgui_repo_passphrase); the plan archives the staged dump directory.
+borgui_api_configure: false
+borgui_api_base_url: "https://{{ borgui_subdomain }}.{{ domain_name }}"
+borgui_api_username: "admin"
+borgui_api_repo_name: "{{ inventory_hostname }}"
+borgui_api_repo_path: "/borgui/{{ inventory_hostname }}"
+borgui_api_repo_encryption: "repokey"
+borgui_api_repo_compression: "lz4"
+borgui_api_source_dirs:
+  - "/staging"
+  - "/dumps"
+borgui_api_plan_name: "{{ inventory_hostname }}"
+borgui_api_archive_template: "{plan_name}-{now}"
+borgui_api_schedule_enabled: false
+borgui_api_cron: ""
+borgui_api_timezone: "{{ timezone | default('UTC') }}"
+borgui_api_run_after_configure: false
 
-# Named docker volumes staged (tarred) into borgmatic_staging_dir before borgmatic
-# runs, ordered to match the canonical container list (infra → observability →
-# db → productivity → dev → hms → backup). Deliberately excluded:
-#   postgres_data / valkey_data / immich_pg_data - covered by the borgmatic
-#     postgresql hook (shared DBs) / immich_db_dump volume (immich's own PG)
-#   immich_ml_cache, nextcloud_app, gitlab_logs, recyclarr_cache,
-#     jellyfin_cache, prometheus/loki/tempo/pyroscope/alloy *-data,
-#     traefik_acme/plugins, crowdsec-*, borgmatic_config/state - regenerable or
-#     self-state
-# gitlab_data is NOT tarred wholesale (live omnibus PG datadir) - the staging
-# script runs gitlab-backup create first and stages only the resulting backups
-# dir plus /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind.
-borgmatic_named_volumes:
-  # observability
-  - grafana-data
-  # infra
-  - arcane-data
-  - dockhand_data
-  # productivity
-  - vaultwarden_data
-  - netbird_config
-  - substore_data
-  - n8n_data
-  - opencloud_config
-  # dev
-  - netbox_media
-  - infisical_redis_data
-  # hms - shared download clients & indexer
-  - qbittorrent_config
-  - sabnzbd_config
-  - prowlarr_config
-  # hms - video/TV&movies stack
-  - jellyfin_config
-  - bazarr_config
-  - cleanuparr_data
-  - seerr_config
-  - radarr_config
-  - radarr_4k_config
-  - sonarr_config
-  - sonarr_4k_config
-  - whisparr_config
-  - subgen_data
-  - dispatcharr_data
-  # hms - music streaming stack
-  - lidarr_config
-  - navidrome_data
-  # hms - book servers + bindery instances
-  - bindery_cwa_data
-  - bindery_abs_data
-  - bindery_st_data
-  - cwa_config
-  - cwa_library
-  - abs_config
-  - abs_metadata
-  - storyteller_data
-  # hms - photo stack
-  - immich_db_dump
+# Staging/dump production is backend-agnostic: run it whenever any backend (or a
+# future scheme) is enabled, so a backend never depends on another being on.
+backup_needs_staging: "{{ (borgmatic_enabled | bool) or (borgui_enabled | bool) }}"
+
+# Local time (HH:MM) the host systemd timer triggers staging (then the borgmatic
+# run, when borgmatic is enabled). Rendered into backup-staging.timer.
+backup_schedule_time: "02:30"
+
+# borgmatic consistency-check frequency for the throttled checks (the
+# repository check runs every time; these two are periodic).
+borgmatic_check_archives_frequency: "2 weeks"
+borgmatic_check_data_frequency: "4 weeks"
+
+# Single host root for all backup artifacts: the per-backend repositories
+# (<root>/<scheme>/<host>) plus the shared staging + DB-dump directories
+# consumed by every backend. Keeping them under one root makes "where are the
+# backups" unambiguous and lets a future scheme be added without new top-level
+# paths.
+backup_root: "{{ data_path }}/backups"
+
+# Staging directory on the host where named docker volumes are tarred (and
+# SQLite databases are consistently copied) before a backup run (borgmatic only
+# sees bind mounts, not volumes; borg-ui mirrors it read-only). Re-staged on
+# every backup run.
+backup_staging_dir: "{{ backup_root }}/staging"
+
+# Host helper that produces a crash-consistent copy of one SQLite-bearing named
+# volume (SQLite Online Backup API) as <volume>.tar.gz in the staging dir.
+backup_sqlite_helper: /usr/local/bin/backup-sqlite-volume.sh
+
+# Host directory with logical Postgres dumps of every distinct DB server, written
+# by the staging script (pg_dump against the DB containers). borgmatic streams
+# its own dumps via the postgresql hook; this on-disk copy exists so any backend
+# (borg-ui, a future scheme) can archive the same data. Mirrored read-only into
+# the borg-ui container at /dumps.
+backup_dumps_dir: "{{ backup_root }}/dumps"
+
+# Transient workspace for restore extraction (decrypted+extracted archive files
+# before they are loaded into volumes / DBs). Kept separate from the artifacts
+# and repositories so "what is a backup" stays unambiguous. Mirrored into the
+# borg-ui container at /restore.
+backup_work_dir: "{{ backup_root }}/restore"
+
+# The canonical staged-volume list (backup_named_volumes) and the per-component
+# dump_modes map live in the shared helpers library
+# (roles/helpers/vars/dump_modes.yml), loaded via `helpers tasks_from=dump_modes`,
+# so the backup role, borg-ui and the restore playbook all read one source.

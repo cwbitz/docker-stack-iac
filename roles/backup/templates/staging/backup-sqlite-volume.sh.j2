@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Produce crash-consistent copies of one or more SQLite-bearing named docker
+# volumes as <volume>.tar.gz in {{ backup_staging_dir }}. Every SQLite database
+# found in a volume is replaced by a copy taken through the SQLite Online Backup
+# API (sqlite3 ".backup"), which is consistent even while the owning container is
+# running. All requested volumes are handled by ONE throwaway container (the
+# image ships sqlite3, so there is no per-volume package install).
+# Rendered by Ansible - Do NOT edit directly on target host
+#
+# Usage: backup-sqlite-volume.sh <volume> [<volume> ...]
+set -euo pipefail
+
+STAGING="{{ backup_staging_dir }}"
+IMAGE="{{ backup_sqlite_image }}"
+mkdir -p "$STAGING"
+
+mounts=()
+n=0
+for v in "$@"; do
+    if docker volume inspect "$v" >/dev/null 2>&1; then
+        mounts+=(-v "$v:/vols/$v")
+        n=$((n + 1))
+    fi
+done
+# Nothing to do when no requested volume exists (component not deployed).
+[ "$n" -gt 0 ] || exit 0
+
+docker run --rm --user 0:0 --entrypoint /bin/sh "${mounts[@]}" -v "$STAGING:/out" "$IMAGE" -euc '
+    for vdir in /vols/*; do
+        [ -d "$vdir" ] || continue
+        v=$(basename "$vdir")
+        rm -rf /tmp/w; mkdir -p /tmp/w
+        cp -a "$vdir/." /tmp/w/ 2>/dev/null || true
+        find "$vdir" -type f \( -name "*.db" -o -name "*.sqlite" -o -name "*.sqlite3" \) -print0 |
+        while IFS= read -r -d "" src; do
+            if [ "$(head -c 15 "$src" 2>/dev/null || true)" = "SQLite format 3" ]; then
+                rel="${src#/vols/$v/}"
+                if sqlite3 "$src" ".backup \"/tmp/w/$rel\"" 2>/dev/null; then
+                    rm -f "/tmp/w/${rel}-wal" "/tmp/w/${rel}-shm"
+                fi
+            fi
+        done
+        tar czf "/out/${v}.tar.gz" -C /tmp/w .
+    done
+'
+
+chmod 0640 "$STAGING"/*.tar.gz 2>/dev/null || true

@@ -1,0 +1,25 @@
+---
+# ==============================================================================
+# Scheme: borg-ui (roles/backup/tasks/borgui.yml)
+# ==============================================================================
+# The borg-ui backup scheme: an optional web panel that is an alternative backup
+# backend to borgmatic (evaluation). It runs its own repositories/schedules and
+# must never target the same repository as the borgmatic scheme. It keeps its own
+# SQLite application state in a named volume and uses the shared Valkey only as
+# an archive cache; its Docker hook scripts need container lifecycle/exec access,
+# so the stack ships a DEDICATED privileged socket proxy (not the read-only
+# socket_proxy). Dispatched from main.yml.
+
+- name: "[BorgUI] Deploy"
+  tags: [borgui]
+  ansible.builtin.include_tasks: borgui_tasks.yml
+  when: borgui_enabled | bool
+
+- name: "[BorgUI] Remove (disabled)"
+  tags: [borgui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "borgui"
+  when: not (borgui_enabled | bool)

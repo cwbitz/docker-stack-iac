@@ -1,9 +1,9 @@
 # Borgmatic configuration (secrets rendered from the encrypted per-host vault)
 # Managed by Ansible - Do NOT edit directly on target host
-# Backup scope: staged named-volume tarballs ({{ borgmatic_staging_dir }}) plus a
-# full dump of the shared Postgres layer via the postgresql hook. Bind-mounted
-# data roots (data_path incl. media/downloads) and rendered compose stacks are
-# NOT backed up (handled upstream / git-managed).
+# Backup scope: staged named-volume tarballs ({{ backup_staging_dir }}) plus a
+# logical dump of every distinct Postgres server via the postgresql hook. Bind
+# data roots (media/downloads/nextcloud/opencloud) and rendered compose stacks
+# are NOT backed up (handled upstream / git-managed).
 
 source_directories:
   - /mnt/source/staging
@@ -26,9 +26,23 @@ archive_name_format: '{{ inventory_hostname }}-{now:%Y-%m-%d-%H%M%S}'
 
 encryption_passphrase: "{{ vault_borgmatic_passphrase }}"
 
+# The repository's container-side mount path is a project decision and may change
+# (Borg identifies a repo by its ID, not its path, and warns on a path change).
+relocated_repo_access_is_ok: true
+
 keep_daily: 7
 keep_weekly: 4
 keep_monthly: 6
+
+# Integrity checks run as part of each `borgmatic create` (in addition to the
+# separate verify run). repository is cheap and always on; archives/data are
+# throttled by frequency so a big repository does not pay the full cost nightly.
+checks:
+  - name: repository
+  - name: archives
+    frequency: {{ borgmatic_check_archives_frequency }}
+  - name: data
+    frequency: {{ borgmatic_check_data_frequency }}
 
 statistics: true
 
@@ -39,10 +53,20 @@ loki:
     hostname: __hostname
   send_logs: true
 
+# One postgresql_databases entry per distinct Postgres server, derived from the
+# canonical dump_modes map (only hook entries that carry a conn). Apps on the
+# shared Postgres are covered by the single `all` dump here.
 postgresql_databases:
-  - name: all
-    hostname: db_postgres
-    port: 5432
-    username: postgres
-    password: "{{ vault_db_pg_superuser }}"
-    format: custom
+{% for component, mode in (dump_modes | default({})).items() %}
+{% if (mode.db | default('')) == 'hook' and mode.conn is defined %}
+{% set dbs = mode.conn.databases | default([mode.conn.database | default('all')]) %}
+{% for db in dbs %}
+  - name: {{ db }}
+    hostname: {{ mode.conn.hostname }}
+    port: {{ mode.conn.port | default(5432) }}
+    username: {{ mode.conn.username }}
+    password: "{{ lookup('vars', mode.conn.password_var) }}"
+    format: {{ mode.conn.format | default('custom') }}
+{% endfor %}
+{% endif %}
+{% endfor %}

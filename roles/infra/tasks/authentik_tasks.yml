@@ -54,6 +54,12 @@
       - var: "vault_gitlab_oidc_client_secret"
         type: "base64"
         length: 32
+      - var: "vault_borgui_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_borgui_oidc_client_secret"
+        type: "base64"
+        length: 32
 
 # ------------------------------------------------------------------------------
 # Initial akadmin password: user-provided (vault_authentik_admin_password), or

@@ -14,22 +14,40 @@
 # Scheme registry (add a scheme here + a matching <scheme>.yml task file):
 #   borgmatic -> tasks/borgmatic.yml   (borgmatic_enabled / \
 #   borgmatic_repo_configured)
+#   borgui    -> tasks/borgui.yml      (borgui_enabled; panel, own scheduler)
 
 - name: "[Backup] Resolve the configured backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
     backup_schemes_enabled: >-
-      {{ ['borgmatic'] if (borgmatic_enabled | bool) else [] }}
+      {{ (['borgmatic'] if (borgmatic_enabled | bool) else [])
+         + (['borgui'] if (borgui_enabled | bool) else []) }}
 
 - name: "[Backup] No backup scheme enabled"
   tags: [backup]
   ansible.builtin.debug:
     msg: >-
       No backup scheme is enabled. Enable one in containers.yml
-      (backup.<scheme>.enabled) — currently the only scheme is borgmatic,
-      which also needs a repository target: vault_borgmatic_local_repo and/or
-      vault_borgmatic_ssh_repo + vault_borgmatic_ssh_private_key_file.
+      (backup.<scheme>.enabled). borgmatic also needs a repository target
+      (vault_borgmatic_local_repo and/or vault_borgmatic_ssh_repo +
+      vault_borgmatic_ssh_private_key_file); borg-ui is configured in its UI.
   when: backup_schemes_enabled | length == 0
+
+# Backend-agnostic staging: produced whenever any backend needs it, so no
+# backend depends on another being enabled.
+- name: "[Backup] Deploy backup staging + scheduling"
+  ansible.builtin.include_tasks: staging_tasks.yml
+  tags: [backup, staging]
+  when: backup_needs_staging | bool
+
+- name: "[Backup] Stop backup staging (no backend needs it)"
+  ansible.builtin.systemd:
+    name: backup-staging.timer
+    state: stopped
+    enabled: false
+  failed_when: false
+  tags: [backup, staging]
+  when: not (backup_needs_staging | bool)
 
 - name: "[Backup] Dispatch each enabled backup scheme"
   tags: [backup]

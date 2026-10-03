@@ -173,3 +173,9 @@ containers:
   backup:
     borgmatic:
       enabled: true
+    # Alternative backup backend to the host-side borgmatic scheme (evaluation
+    # only; runs its own scheduler, so do not point it at borgmatic's repo).
+    # Built-in login (route stays chain-private); app-level OIDC is opt-in.
+    borgui:
+      enabled: false
+      oidc_enabled: false

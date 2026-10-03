@@ -1,0 +1,163 @@
+---
+# ==============================================================================
+# Canonical per-component dump-mode map (roles/helpers/vars/dump_modes.yml)
+# ==============================================================================
+# INTERNAL ONLY - never exposed in the operator-facing `containers` map and never
+# overridden per host. This is the single source of truth for HOW each component's
+# state is turned into a crash-consistent artifact before it is archived. Both
+# backup backends (borgmatic and borg-ui) render their actions from it, so
+# switching a component's dump strategy after an image upgrade is a one-line edit
+# here and neither backend carries component-specific backup knowledge.
+#
+# Per component:
+#   db:     native | hook | api | quiesce | none
+#   cache:  snapshot | quiesce | none
+#   container: container_name (required for quiesce/native; used to stop/exec)
+#   volume:    named volume holding the state (required for api/quiesce)
+#   conn:      connection details for db: hook (hostname/username/password_var/
+#              database/format); each hook entry renders a borgmatic
+#              postgresql_databases item (or a borg-ui generated pg_dump script).
+#
+# Mode semantics:
+#   native   app's own consistent backup command (e.g. gitlab-backup create)
+#   hook     database-native logical dump via a client (pg_dump) over the network
+#   api      engine's online/consistent export API (SQLite Online Backup API,
+#            i.e. sqlite3 ".backup"); safe on a live database file
+#   quiesce  stop the container, copy its (now static) state, start it again
+#   snapshot engine point-in-time snapshot (e.g. Redis/Valkey BGSAVE)
+#   none     not backed up (regenerable, cache-only, or no persistence)
+#
+# Only data-bearing components appear. Voltages excluded by design (bind user
+# data such as media/downloads/nextcloud) are not listed.
+dump_modes:
+  # --- infra -----------------------------------------------------------------
+  # Apps on the shared Postgres carry db: hook but NO conn: they are covered by
+  # the single `postgres` dump (database: all) below, so they do not each produce
+  # a postgresql_databases entry. Only distinct database servers (postgres,
+  # immich, remnawave) define conn.
+  authentik: {db: hook}
+  netbox: {db: hook}
+  dockhand: {db: api, container: dockhand, volume: dockhand_data}
+  arcane: {db: api, container: arcane, volume: arcane-data}
+  netbird: {db: none, container: netbird, volume: netbird_config}
+  remnawave:
+    db: hook
+    conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
+  remnawave-redis: {cache: none}
+  borgui: {db: none, container: borgui, volume: borgui_data}
+
+  # --- observability ---------------------------------------------------------
+  grafana: {db: api, container: grafana, volume: grafana-data}
+
+  # --- db --------------------------------------------------------------------
+  # Shared Postgres: per-DB custom dumps (one entry per app database) so a single
+  # database can be restored by name. Enumerated from the db role's db_pg_apps;
+  # cluster globals (roles/passwords) are reproduced by Ansible's db_pg_apps SQL,
+  # and the host dump script also writes a globals-only file for pure DR.
+  postgres:
+    db: hook
+    conn:
+      hostname: db_postgres
+      username: postgres
+      password_var: vault_postgres_superuser
+      format: custom
+      databases: [authentik, netbox, n8n, nextcloud, seerr, vaultwarden, infisical]
+  valkey: {cache: none}
+
+  # --- productivity ----------------------------------------------------------
+  vaultwarden: {db: hook}
+  n8n: {db: hook, cache: none}
+  nextcloud: {db: hook, cache: none}
+  infisical:
+    db: hook
+    cache: quiesce
+    container: infisical_redis
+    volume: infisical_redis_data
+  ntfy: {db: api, container: ntfy, volume: ntfy_data}
+  opencloud: {db: quiesce, container: opencloud, volume: opencloud_config}
+  obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
+  substore: {db: none, container: sub_store, volume: substore_data}
+
+  # --- dev -------------------------------------------------------------------
+  gitlab: {db: native, container: gitlab}
+  immich:
+    db: hook
+    conn: {hostname: immich_postgres, username: immich, password_var: vault_immich_db_password, database: immich, format: custom}
+
+  # --- hms -------------------------------------------------------------------
+  seerr: {db: hook}
+  prowlarr: {db: api, container: prowlarr, volume: prowlarr_config}
+  bazarr: {db: api, container: bazarr, volume: bazarr_config}
+  cleanuparr: {db: api, container: cleanuparr, volume: cleanuparr_data}
+  jellyfin: {db: api, container: jellyfin, volume: jellyfin_config}
+  navidrome: {db: api, container: navidrome, volume: navidrome_data}
+  storyteller: {db: api, container: storyteller, volume: storyteller_data}
+  radarr: {db: api, container: radarr, volume: radarr_config}
+  radarr_4k: {db: api, container: radarr-4k, volume: radarr_4k_config}
+  sonarr: {db: api, container: sonarr, volume: sonarr_config}
+  sonarr_4k: {db: api, container: sonarr-4k, volume: sonarr_4k_config}
+  whisparr: {db: api, container: whisparr, volume: whisparr_config}
+  lidarr: {db: api, container: lidarr, volume: lidarr_config}
+  bindery_cwa: {db: api, container: bindery-cwa, volume: bindery_cwa_data}
+  bindery_abs: {db: api, container: bindery-abs, volume: bindery_abs_data}
+  bindery_st: {db: api, container: bindery-st, volume: bindery_st_data}
+  calibre_web_automated: {db: api, container: calibre_web_automated, volume: cwa_config}
+  audiobookshelf: {db: api, container: audiobookshelf, volume: abs_config}
+  dispatcharr: {db: quiesce, cache: quiesce, container: dispatcharr, volume: dispatcharr_data}
+  qbittorrent: {db: quiesce, container: qbittorrent, volume: qbittorrent_config}
+  sabnzbd: {db: quiesce, container: sabnzbd, volume: sabnzbd_config}
+
+# Named docker volumes that carry application state and are staged (tarred or,
+# for `api` mode, copied through the SQLite Online Backup API) into the shared
+# staging dir. Ordered by the canonical role list (infra → observability → db →
+# productivity → dev → hms → backup). Postgres data volumes are excluded (their
+# databases are dumped per-DB), as are regenerable/self-state volumes and
+# bind-mounted user data. Kept here (not in a role default) so any backend or the
+# restore playbook can read the same canonical list.
+backup_named_volumes:
+  # observability
+  - grafana-data
+  # infra
+  - arcane-data
+  - dockhand_data
+  # productivity
+  - vaultwarden_data
+  - netbird_config
+  - substore_data
+  - n8n_data
+  - opencloud_config
+  - ntfy_data
+  - obsidian_data
+  # dev
+  - netbox_media
+  - netbox_reports
+  - netbox_scripts
+  - infisical_redis_data
+  # hms - shared download clients & indexer
+  - qbittorrent_config
+  - sabnzbd_config
+  - prowlarr_config
+  # hms - video/TV&movies stack
+  - jellyfin_config
+  - bazarr_config
+  - cleanuparr_data
+  - seerr_config
+  - radarr_config
+  - radarr_4k_config
+  - sonarr_config
+  - sonarr_4k_config
+  - whisparr_config
+  - subgen_data
+  - dispatcharr_data
+  # hms - music streaming stack
+  - lidarr_config
+  - navidrome_data
+  # hms - book servers + bindery instances
+  - bindery_cwa_data
+  - bindery_abs_data
+  - bindery_st_data
+  - cwa_config
+  - cwa_library
+  - abs_config
+  - abs_metadata
+  - storyteller_data

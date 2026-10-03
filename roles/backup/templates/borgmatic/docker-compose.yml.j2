@@ -10,11 +10,16 @@ services:
       TZ: "{{ timezone }}"
       CRON: "false"
       EXTRA_PKGS: "postgresql-client"
+      # The repository's container-side mount path is a project decision and may
+      # change; Borg identifies a repo by ID and prompts on a path change. Accept
+      # relocation non-interactively (belt-and-braces with the config option).
+      BORG_RELOCATED_REPO_ACCESS_IS_OK: "yes"
+      BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK: "yes"
     volumes:
       - ./config.yaml:/etc/borgmatic.d/config.yaml:ro
-      - {{ borgmatic_staging_dir }}:/mnt/source/staging:ro
+      - {{ backup_staging_dir }}:/mnt/source/staging:ro
 {% if vault_borgmatic_local_repo | default('', true) %}
-      - {{ data_path }}/backups:{{ vault_borgmatic_local_repo }}
+      - {{ backup_root }}/borgmatic/{{ inventory_hostname }}:{{ vault_borgmatic_local_repo }}
 {% endif %}
 {% if vault_borgmatic_ssh_private_key_file | default('', true) %}
       - {{ vault_borgmatic_ssh_private_key_file }}:/root/.ssh/id_ed25519:ro
@@ -24,6 +29,9 @@ services:
     networks:
       - backend_net
       - egress_net
+      # hms_net is needed to reach the dedicated Immich Postgres (immich_postgres)
+      # for its pg_dump hook; the shared/remnawave DBs are already on backend_net.
+      - hms_net
 
 volumes:
   borgmatic_config:
@@ -35,4 +43,6 @@ networks:
   backend_net:
     external: true
   egress_net:
+    external: true
+  hms_net:
     external: true

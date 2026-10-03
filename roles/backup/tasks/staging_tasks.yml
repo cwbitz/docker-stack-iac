@@ -2,19 +2,55 @@
 # ==============================================================================
 # Task: Backup staging + scheduling (roles/backup/tasks/staging_tasks.yml)
 # ==============================================================================
-# Host-side mechanism that feeds borgmatic: a script tars the configured named
-# docker volumes into {{ borgmatic_staging_dir }} (borgmatic only reads bind
-# mounts), then a systemd timer orchestrates staging + `docker exec borgmatic
-# borgmatic` daily at {{ borgmatic_schedule_time }}.
+# Backend-agnostic staging: a set of host scripts produces every backup artifact
+# (named-volume tarballs into {{ backup_staging_dir }}, SQLite `.backup` copies,
+# GitLab native backup, per-DB Postgres dumps into {{ backup_dumps_dir }}), then
+# a systemd timer runs staging daily and triggers the borgmatic run when
+# borgmatic is enabled. Any backend (borgmatic, borg-ui, a future scheme)
+# consumes these directories, so none depends on another being enabled. Dump
+# actions are derived from the canonical dump_modes map.
 
-- name: "[Staging] Create backup staging directory"
+- name: "[Staging] Load the canonical dump-mode map"
+  tags: [staging]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dump_modes
+
+- name: "[Staging] Resolve the dump actions from dump_modes"
+  tags: [staging]
+  ansible.builtin.set_fact:
+    backup_api_volumes: >-
+      {{ dump_modes | default({}) | dict2items
+         | selectattr('value.db', 'defined') | selectattr('value.db', 'equalto', 'api')
+         | map(attribute='value.volume') | list | unique }}
+    backup_quiesce_containers: >-
+      {{ ((dump_modes | default({}) | dict2items
+           | selectattr('value.db', 'defined') | selectattr('value.db', 'equalto', 'quiesce')
+           | map(attribute='value.container') | list)
+          + (dump_modes | default({}) | dict2items
+             | selectattr('value.cache', 'defined') | selectattr('value.cache', 'equalto', 'quiesce')
+             | map(attribute='value.container') | list)) | unique }}
+
+- name: "[Staging] Create backup staging + dump directories"
   tags: [staging]
   ansible.builtin.file:
-    path: "{{ borgmatic_staging_dir }}"
+    path: "{{ item }}"
     state: directory
     owner: root
     group: root
     mode: "0750"
+  loop:
+    - "{{ backup_staging_dir }}"
+    - "{{ backup_dumps_dir }}"
+
+- name: "[Staging] Deploy the SQLite volume backup helper"
+  tags: [staging]
+  ansible.builtin.template:
+    src: "staging/backup-sqlite-volume.sh.j2"
+    dest: "{{ backup_sqlite_helper }}"
+    owner: root
+    group: root
+    mode: "0700"
 
 - name: "[Staging] Deploy volume staging script"
   tags: [staging]
@@ -28,8 +64,8 @@
 - name: "[Staging] Deploy backup systemd service"
   tags: [staging]
   ansible.builtin.template:
-    src: "staging/borgmatic-backup.service.j2"
-    dest: /etc/systemd/system/borgmatic-backup.service
+    src: "staging/backup-staging.service.j2"
+    dest: /etc/systemd/system/backup-staging.service
     owner: root
     group: root
     mode: "0644"
@@ -37,11 +73,21 @@
 - name: "[Staging] Deploy backup systemd timer"
   tags: [staging]
   ansible.builtin.template:
-    src: "staging/borgmatic-backup.timer.j2"
-    dest: /etc/systemd/system/borgmatic-backup.timer
+    src: "staging/backup-staging.timer.j2"
+    dest: /etc/systemd/system/backup-staging.timer
     owner: root
     group: root
     mode: "0644"
+
+# Remove the pre-decoupling units (superseded by backup-staging.*).
+- name: "[Staging] Remove legacy backup systemd units"
+  tags: [staging]
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop:
+    - borgmatic-backup.service
+    - borgmatic-backup.timer
 
 - name: "[Staging] Reload systemd"
   tags: [staging]
@@ -51,6 +97,6 @@
 - name: "[Staging] Enable backup timer"
   tags: [staging]
   ansible.builtin.systemd:
-    name: borgmatic-backup.timer
+    name: backup-staging.timer
     enabled: true
     state: started

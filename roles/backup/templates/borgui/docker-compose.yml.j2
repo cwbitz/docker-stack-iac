@@ -1,0 +1,94 @@
+services:
+  borgui:
+    image: ainullcode/borg-ui:{{ backup_borgui_version }}
+    container_name: borgui
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.borgui.rule=Host(`{{ borgui_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.borgui.entrypoints=websecure"
+      - "traefik.http.routers.borgui.middlewares=chain-private@file"
+      - "traefik.http.services.borgui.loadbalancer.server.port=8081"
+    volumes:
+      - borgui_data:/data
+      - borgui_cache:/home/borg/.cache/borg
+      # Read-only artifacts: /staging (volume tarballs + GitLab) and /dumps
+      # (Postgres dumps) are the plan source directories and the raw restorable
+      # artifacts. /borgui holds this backend's encrypted Borg repositories
+      # (`/borgui/<host>`). /restore is a transient restore-extraction area.
+      - "{{ backup_staging_dir }}:/staging:ro"
+      - "{{ backup_dumps_dir }}:/dumps:ro"
+      - "{{ backup_root }}/borgui:/borgui:rw"
+      - "{{ backup_work_dir }}:/restore:rw"
+    networks:
+      - ingress_net
+      - backend_net
+      - egress_net
+
+  # Dedicated privileged Docker socket proxy for borg-ui. Least privilege: only
+  # the container read + lifecycle/exec surface its Docker hook scripts need.
+  # Kept on the internal backend_net and never published.
+  borgui_socket_proxy:
+    image: {{ docker_registry_ghcr_mirror }}ghcr.io/tecnativa/docker-socket-proxy:{{ backup_borgui_socket_proxy_version }}
+    container_name: borgui_socket_proxy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run
+      - /tmp
+      - /var/lib/haproxy
+    environment:
+      - PING=1
+      - VERSION=1
+      - CONTAINERS=1
+      - INFO=1
+      # Writable lifecycle surface required by Docker hook scripts.
+      - POST=1
+      - EXEC=1
+      - ALLOW_START=1
+      - ALLOW_STOP=1
+      - ALLOW_RESTARTS=1
+      # Explicitly deny everything else (least privilege).
+      - AUTH=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - SECRETS=0
+      - PLUGINS=0
+      - IMAGES=0
+      - VOLUMES=0
+      - DISTRIBUTION=0
+      - SESSION=0
+      - GRPC=0
+      - SWARM=0
+      - NODES=0
+      - SYSTEM=0
+      - EVENTS=0
+      - NETWORKS=0
+      - SERVICES=0
+      - TASKS=0
+      - ALLOW_PAUSE=0
+      - ALLOW_UNPAUSE=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - backend_net
+
+volumes:
+  borgui_data:
+    name: borgui_data
+  borgui_cache:
+    name: borgui_cache
+
+networks:
+  ingress_net:
+    external: true
+  backend_net:
+    external: true
+  egress_net:
+    external: true

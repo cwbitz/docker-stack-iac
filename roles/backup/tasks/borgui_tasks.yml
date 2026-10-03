@@ -1,0 +1,118 @@
+---
+# ==============================================================================
+# Task: Deploy borg-ui backup panel (roles/backup/tasks/borgui_tasks.yml)
+# ==============================================================================
+# borg-ui is an alternative backup backend to the host-side borgmatic scheme,
+# deployed opt-in for evaluation. It keeps its own application state in a SQLite
+# database under DATA_DIR (/data) and uses the shared Valkey only as an archive
+# cache. Its Docker hook scripts need to stop/inspect containers, so the stack
+# ships a DEDICATED privileged socket proxy (EXEC/POST/START/STOP) - never the
+# read-only socket_proxy used for log collection. The route is chain-private
+# (borg-ui has its own login); app-level OIDC is opt-in and finished in the
+# borg-ui UI (the Authentik provider/client are provisioned into the vault).
+
+- name: "[BorgUI] Provision per-host secrets in the encrypted vault"
+  tags: [borgui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
+  vars:
+    vault_secrets_component: "borgui"
+    vault_secrets_vault_file: "vault.yml"
+    vault_secrets_list:
+      - var: "vault_borgui_secret_key"
+        type: "base64"
+        length: 48
+      # Passphrase for the repository the API automation creates (repokey).
+      - var: "vault_borgui_repo_passphrase"
+        type: "base64"
+        length: 36
+
+- name: "[BorgUI] Provide the initial admin password"
+  tags: [borgui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_borgui_admin_password"
+    admin_secret_legacy_path: "{{ default_app_config_root }}/borgui/.bootstrap_password"
+
+- name: "[BorgUI] Ensure the local repository root exists"
+  tags: [borgui]
+  ansible.builtin.file:
+    path: "{{ backup_root }}/borgui"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0750"
+
+# One-time migration of a borg-ui repository that predates the per-scheme layout
+# ({{ data_path }}/borgui/<host> -> {{ backup_root }}/borgui/<host>). Idempotent
+# and fail-fast: on any error the legacy repository is left in place and the
+# deploy aborts. The container-side path (/borgui/<host>) is unchanged, so
+# borg-ui's own database references keep working.
+- name: "[BorgUI] Migrate legacy repository to the per-scheme layout"
+  tags: [borgui]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    OLD="{{ data_path }}/borgui/{{ inventory_hostname }}"
+    NEW="{{ backup_root }}/borgui/{{ inventory_hostname }}"
+    if [ ! -e "$OLD" ] || [ -e "$NEW" ]; then
+      exit 0
+    fi
+    docker stop borgui >/dev/null 2>&1 || true
+    mkdir -p "$(dirname "$NEW")"
+    mv "$OLD" "$NEW"
+    echo "migrated $OLD -> $NEW"
+  args:
+    executable: /bin/bash
+    creates: "{{ backup_root }}/borgui/{{ inventory_hostname }}"
+  register: backup_borgui_migration
+  changed_when: "'migrated' in backup_borgui_migration.stdout"
+
+- name: "[BorgUI] Ensure the host Postgres dump directory exists"
+  tags: [borgui]
+  ansible.builtin.file:
+    path: "{{ backup_dumps_dir }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0750"
+
+- name: "[BorgUI] Ensure the restore work directory exists"
+  tags: [borgui]
+  ansible.builtin.file:
+    path: "{{ backup_work_dir }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0750"
+
+- name: "[BorgUI] Deploy the borg-ui stack"
+  tags: [borgui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "borgui"
+    infra_stack_files:
+      - src: "borgui/.env.j2"
+        dest: ".env"
+        mode: "0600"
+
+- name: "[BorgUI] New installation hint"
+  tags: [borgui]
+  ansible.builtin.debug:
+    msg: >-
+      borg-ui is reachable at https://{{ borgui_subdomain }}.{{ domain_name }}
+      (log in with 'admin' + vault_borgui_admin_password). It keeps its own
+      repositories/schedules; do NOT point its scheduler at the same repository
+      borgmatic uses. If borgui_oidc_enabled, finish the OIDC settings in
+      Settings > System > OIDC using vault_borgui_oidc_client_id/secret.
+
+- name: "[BorgUI] Configure repository + plan via the API"
+  tags: [borgui]
+  ansible.builtin.include_tasks: borgui_api.yml
+  vars:
+    borgui_api_password: "{{ admin_secret }}"
+  when: borgui_api_configure | bool

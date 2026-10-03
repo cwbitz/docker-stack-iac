@@ -1,23 +1,61 @@
 #!/usr/bin/env bash
-# Stage docker named volumes as tarballs into {{ borgmatic_staging_dir }} so the
-# borgmatic container (which only reads bind mounts) can archive them. Runs on
-# the host before each borgmatic run (see borgmatic-backup.service).
+# Produce every backup artifact for the host into the shared directories consumed
+# by all backup backends: volume tarballs into {{ backup_staging_dir }} and
+# logical Postgres dumps into {{ backup_dumps_dir }}. Runs on the host before a
+# backup run (see the backup systemd timer).
+#
+# Flow:
+#   1. quiesce: stop the running containers whose state cannot be dumped live
+#      (embedded databases); a trap guarantees they are started again.
+#   2. api: for SQLite-bearing volumes, produce a consistent copy via
+#      backup-sqlite-volume.sh (SQLite Online Backup API).
+#   3. tar: archive every remaining named volume.
+#   4. native: GitLab runs its own consistent backup first, then its output and
+#      /etc/gitlab are staged.
+#   5. dumps: per-DB pg_dump of every distinct server (driven by dump_modes), so
+#      backends without DB hooks (borg-ui) archive the same data.
 # Rendered by Ansible - Do NOT edit directly on target host
 set -euo pipefail
 
-STAGING="{{ borgmatic_staging_dir }}"
-mkdir -p "$STAGING"
+STAGING="{{ backup_staging_dir }}"
+DUMPS="{{ backup_dumps_dir }}"
+mkdir -p "$STAGING" "$DUMPS"
+# Clear previous run's artifacts so a component that disappears is not archived
+# stale.
+rm -f "$STAGING"/*.tar.gz 2>/dev/null || true
+rm -f "$DUMPS"/* 2>/dev/null || true
 
-# Tar each configured named volume (skip ones not yet created)
-{% for vol in borgmatic_named_volumes %}
+# --- 1. quiesce ---------------------------------------------------------------
+QUIESCE="{{ backup_quiesce_containers | default([]) | join(' ') }}"
+stopped=""
+for c in $QUIESCE; do
+    if [ "$(docker inspect -f '{{ '{{' }}.State.Running{{ '}}' }}' "$c" 2>/dev/null || true)" = "true" ]; then
+        if docker stop -t 60 "$c" >/dev/null; then
+            stopped="$stopped $c"
+        fi
+    fi
+done
+restart() {
+    for c in $stopped; do
+        docker start "$c" >/dev/null 2>&1 || true
+    done
+}
+trap restart EXIT INT TERM
+
+# --- 2. api: consistent SQLite copies (one container for all volumes) ---------
+{% if (backup_api_volumes | default([])) | length > 0 %}
+"{{ backup_sqlite_helper }}" {{ backup_api_volumes | join(' ') }}
+{% endif %}
+
+# --- 3. tar the remaining named volumes ---------------------------------------
+{% for vol in backup_named_volumes if vol not in (backup_api_volumes | default([])) %}
 if docker volume inspect {{ vol }} >/dev/null 2>&1; then
     docker run --rm -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine:{{ backup_alpine_version }} \
         tar czf "/out/{{ vol }}.tar.gz" -C /v .
 fi
 {% endfor %}
 
-# GitLab: run its native backup, then stage the resulting backups dir plus
-# /etc/gitlab (gitlab.rb + gitlab-secrets.json) from the host bind
+# --- 4. GitLab: native backup, then the resulting backups dir + /etc/gitlab ----
 if docker container inspect gitlab >/dev/null 2>&1; then
     docker exec gitlab gitlab-backup create
     docker run --rm -v gitlab_data:/v:ro -v "$STAGING:/out" alpine:{{ backup_alpine_version }} \
@@ -27,4 +65,23 @@ if docker container inspect gitlab >/dev/null 2>&1; then
     fi
 fi
 
-chmod 0640 "$STAGING"/*.tar.gz 2>/dev/null || true
+# --- 5. Per-DB Postgres dumps (for backends without DB hooks) -----------------
+# Driven by the canonical dump_modes map: every hook server gets one custom-format
+# dump per database, plus a cluster globals (roles/passwords) file for pure DR.
+{% for component, mode in (dump_modes | default({})).items() %}
+{% if (mode.db | default('')) == 'hook' and mode.conn is defined %}
+{% set server = mode.conn.hostname %}
+{% set dbs = mode.conn.databases | default([mode.conn.database | default('all')]) %}
+if docker container inspect {{ server }} >/dev/null 2>&1; then
+{% for db in dbs %}
+    docker exec {{ server }} pg_dump -U {{ mode.conn.username }} -d {{ db }} -Fc > "$DUMPS/{{ server }}-{{ db }}.dump"
+{% endfor %}
+fi
+{% endif %}
+{% endfor %}
+# Cluster globals (roles + role passwords) for restoring to a fresh cluster.
+if docker container inspect db_postgres >/dev/null 2>&1; then
+    docker exec db_postgres pg_dumpall -U postgres --globals-only > "$DUMPS/db_postgres-globals.sql"
+fi
+
+chmod 0640 "$DUMPS"/* "$STAGING"/*.tar.gz 2>/dev/null || true

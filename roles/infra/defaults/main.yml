@@ -163,6 +163,15 @@ infra_authentik_oidc_catalog:
     client_id_var: "vault_gitlab_oidc_client_id"
     client_secret_var: "vault_gitlab_oidc_client_secret"
     redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
+  # borg-ui's OIDC settings live in its own UI (no env vars); the provider and
+  # client below are provisioned so the admin only has to paste them there.
+  borgui:
+    name: "Borg UI"
+    provider_name: "borgui"
+    oidc_enabled_var: "borgui_oidc_enabled"
+    client_id_var: "vault_borgui_oidc_client_id"
+    client_secret_var: "vault_borgui_oidc_client_secret"
+    redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
   # OpenCloud uses four PUBLIC clients (web/desktop/android/ios) that all
   # validate tokens against ONE issuer, so all four use Authentik GLOBAL issuer
   # mode with the same signing key and a shared discovery URL (a Traefik rewrite

@@ -174,3 +174,15 @@ acme_email: "{{ admin_email }}"
 #     gitlab: {oidc_enabled: true}
 #   backup:
 #     borgmatic: {enabled: false}
+#     borgui: {enabled: true, oidc_enabled: false}
+#
+# borg-ui API automation (optional; only when containers.backup.borgui.enabled):
+# create the repository + backup plan idempotently instead of via the UI. The
+# defaults archive the staged dump directory (/local) into a repo under /borgui.
+# borgui_api_configure: true
+# borgui_api_run_after_configure: true
+# borgui_api_repo_name: "my-host"
+# borgui_api_repo_path: "/borgui/my-host"
+# borgui_api_source_dirs: ["/local"]
+# borgui_api_schedule_enabled: true
+# borgui_api_cron: "0 3 * * *"

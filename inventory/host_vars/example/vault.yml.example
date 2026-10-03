@@ -166,7 +166,7 @@ vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 # Borgmatic repository targets (all empty = backup disabled; the whole backup
 # phase is skipped until at least one target is configured).
 # Local repo: container-side path inside the borgmatic container, backed by the
-# bind at {{ data_path }}/backups. e.g. /mnt/borg-repository
+# bind at {{ data_path }}/backups. e.g. /mnt/borg
 vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
 # Host path to the SSH private key used to reach the remote repo; mounted
 # read-only into the borgmatic container at /root/.ssh/id_ed25519
@@ -185,6 +185,10 @@ vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
 # Grafana admin password. Empty = Grafana falls back to admin/admin and forces a
 # change on first login.
 vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
+
+# borg-ui initial admin password (user 'admin'). Empty = generated once into this
+# key. Only applied on first start of borg-ui.
+vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
 
 # n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
 # the Assistant model (the sandbox stack still deploys).
