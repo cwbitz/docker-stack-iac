@@ -284,9 +284,9 @@ print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
 	@$(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
-bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers (opt-in, serial)
+bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/gpu_bench.yml
+	ansible-playbook playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
 
 restore: vault-init agent-fallback ## Restore from a backup archive (BACKUP_BACKEND=borgmatic|borgui ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \

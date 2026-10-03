@@ -7,6 +7,12 @@
 # The numbers are per-image (NVENC transcode vs matmul vs whisper) and are not
 # directly comparable. Runs serially: a single GPU is time-shared, so parallel
 # runs would contend and give meaningless numbers.
+#
+# A deployed container whose GPU path fails (no CUDA device, NVENC unavailable,
+# missing model) is reported and FAILS the run, so a broken GPU passthrough is
+# not hidden as a green run. A container that is simply not deployed is skipped.
+# Override with -e gpu_bench_allow_failures=true to report the failures without
+# failing (e.g. a host that intentionally runs some component on CPU).
 # ==============================================================================
 
 - name: Benchmark the GPU paths of the hardware-accelerated containers
@@ -19,6 +25,8 @@
     # adapts after a RAM upgrade without edits. Override with
     # -e gpu_bench_matmul_n=4096.
     gpu_bench_matmul_n: ""
+    # When true, a failed GPU path is reported but does not fail the run.
+    gpu_bench_allow_failures: false
   tasks:
     - name: "[GPUBench] Read the host available memory"
       tags: [gpu_bench]
@@ -34,27 +42,36 @@
              else (4096 if (gpu_bench_mem_mb.stdout | int) >= 8192
                    else (2048 if (gpu_bench_mem_mb.stdout | int) >= 2048 else 1024)) }}
 
+    # Each task prints exactly one machine-readable line:
+    #   GPUBENCH=OK:<component>:<metric> | GPUBENCH=FAIL:<component>:<reason> |
+    #   GPUBENCH=SKIP:<component>:<reason>
     - name: "[GPUBench] jellyfin: NVENC HEVC 1080p60 encode (1200 frames)"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
-        docker inspect jellyfin >/dev/null 2>&1 || { echo "jellyfin: not deployed"; exit 0; }
-        docker exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -benchmark \
-          -f lavfi -i testsrc2=s=1920x1080:r=60 -t 20 -c:v hevc_nvenc -preset p4 -f null - 2>&1 \
-          | grep -m1 'bench:'
+        docker inspect jellyfin >/dev/null 2>&1 || { echo "GPUBENCH=SKIP:jellyfin:not deployed"; exit 0; }
+        out="$(docker exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -benchmark \
+          -f lavfi -i testsrc2=s=1920x1080:r=60 -t 20 -c:v hevc_nvenc -preset p4 -f null - 2>&1)"; rc=$?
+        line="$(printf '%s\n' "$out" | grep -m1 'bench:' || true)"
+        if [ "$rc" -eq 0 ] && [ -n "$line" ]; then
+          echo "GPUBENCH=OK:jellyfin:$line"
+        else
+          echo "GPUBENCH=FAIL:jellyfin:$(printf '%s\n' "$out" | grep -iE 'error|nvenc|nvml|capable|cannot load' | head -1)"
+        fi
       args:
         executable: /bin/bash
       register: gpu_bench_jellyfin
       changed_when: false
       failed_when: false
 
-    - name: "[GPUBench] subgen: torch FP16 matmul 4096"
+    - name: "[GPUBench] subgen: torch FP16 matmul"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
-        docker inspect subgen >/dev/null 2>&1 || { echo "subgen: not deployed"; exit 0; }
-        docker exec -i subgen python3 - <<'PY'
+        docker inspect subgen >/dev/null 2>&1 || { echo "GPUBENCH=SKIP:subgen:not deployed"; exit 0; }
+        out="$(docker exec -i subgen python3 - <<'PY'
         import torch, time
+        assert torch.cuda.is_available(), 'torch reports CUDA unavailable'
         N = {{ gpu_bench_matmul_n }}
         a = torch.randn(N, N, device='cuda', dtype=torch.float16)
         b = torch.randn(N, N, device='cuda', dtype=torch.float16)
@@ -66,6 +83,12 @@
         dt = time.time() - t
         print('subgen torch fp16 matmul%d: %.2f TFLOPS (%.1f it/s)' % (N, 2 * N**3 * n / dt / 1e12, n / dt))
         PY
+        )"; rc=$?
+        if [ "$rc" -eq 0 ]; then
+          echo "GPUBENCH=OK:subgen:$(printf '%s\n' "$out" | tail -1)"
+        else
+          echo "GPUBENCH=FAIL:subgen:$(printf '%s\n' "$out" | tail -1)"
+        fi
       args:
         executable: /bin/bash
       register: gpu_bench_subgen
@@ -76,8 +99,8 @@
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
-        docker inspect immich_ml >/dev/null 2>&1 || { echo "immich_ml: not deployed"; exit 0; }
-        docker exec -i immich_ml /opt/venv/bin/python3 - <<'PY'
+        docker inspect immich_ml >/dev/null 2>&1 || { echo "GPUBENCH=SKIP:immich_ml:not deployed"; exit 0; }
+        out="$(docker exec -i immich_ml /opt/venv/bin/python3 - <<'PY'
         import time, numpy as np, onnx
         from onnx import helper, TensorProto
         import onnxruntime as ort
@@ -87,6 +110,7 @@
         model = helper.make_model(helper.make_graph([node], 'mm', [vi('A'), vi('B')], [vi('C')]), opset_imports=[helper.make_opsetid('', 17)])
         onnx.save(model, '/tmp/gpu_bench_mm.onnx')
         sess = ort.InferenceSession('/tmp/gpu_bench_mm.onnx', providers=['CUDAExecutionProvider'])
+        assert 'CUDAExecutionProvider' in sess.get_providers(), 'CUDA EP not active (fell back to %s)' % sess.get_providers()
         a = np.random.rand(N, N).astype(np.float16); b = np.random.rand(N, N).astype(np.float16)
         [sess.run(None, {'A': a, 'B': b}) for _ in range(3)]
         t = time.time(); n = 50
@@ -94,6 +118,12 @@
         dt = time.time() - t
         print('immich_ml ORT-CUDA fp16 matmul%d: %.2f TFLOPS (%.1f it/s)' % (N, 2 * N**3 * n / dt / 1e12, n / dt))
         PY
+        )"; rc=$?
+        if [ "$rc" -eq 0 ]; then
+          echo "GPUBENCH=OK:immich_ml:$(printf '%s\n' "$out" | tail -1)"
+        else
+          echo "GPUBENCH=FAIL:immich_ml:$(printf '%s\n' "$out" | tail -1)"
+        fi
       args:
         executable: /bin/bash
       register: gpu_bench_immich
@@ -104,25 +134,62 @@
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
-        docker inspect storyteller >/dev/null 2>&1 || { echo "storyteller: not deployed"; exit 0; }
-        docker exec -i storyteller sh -s <<'SH'
+        docker inspect storyteller >/dev/null 2>&1 || { echo "GPUBENCH=SKIP:storyteller:not deployed"; exit 0; }
+        out="$(docker exec -i storyteller sh -s <<'SH'
         W=$(find /home/storyteller/.local/share/ghost-story/whisper-cpp -name whisper-bench -type f 2>/dev/null | head -1)
         M=$(find /home/storyteller/.local/share/ghost-story/models -name 'ggml-*.bin' 2>/dev/null | head -1)
-        if [ -z "$W" ] || [ -z "$M" ]; then echo "storyteller: whisper-bench/model missing"; exit 0; fi
-        "$W" -m "$M" 2>&1 | grep -E 'encode time|decode time|total time'
+        if [ -z "$W" ] || [ -z "$M" ]; then echo "STORYTELLER_SKIP"; exit 0; fi
+        "$W" -m "$M" 2>&1
         SH
+        )"; rc=$?
+        if printf '%s\n' "$out" | grep -q 'STORYTELLER_SKIP'; then
+          echo "GPUBENCH=SKIP:storyteller:whisper-bench/model missing"
+        elif [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q 'total time'; then
+          echo "GPUBENCH=OK:storyteller:$(printf '%s\n' "$out" | grep -E 'encode time|decode time|total time' | tr '\n' ' ')"
+        else
+          echo "GPUBENCH=FAIL:storyteller:$(printf '%s\n' "$out" | tail -1)"
+        fi
       args:
         executable: /bin/bash
       register: gpu_bench_storyteller
       changed_when: false
       failed_when: false
 
+    - name: "[GPUBench] Collect results"
+      tags: [gpu_bench]
+      ansible.builtin.set_fact:
+        gpu_bench_report: >-
+          {%- set ns = namespace(rows=[], fails=[]) -%}
+          {%- for r in [gpu_bench_jellyfin, gpu_bench_subgen, gpu_bench_immich, gpu_bench_storyteller] -%}
+          {%-   set line = r.stdout | default('', true) | trim | split('\n') | last | default('', true) -%}
+          {%-   if line.startswith('GPUBENCH=') -%}
+          {%-     set _ = ns.rows.append(line[9:]) -%}
+          {%-     if line[9:].startswith('FAIL:') -%}
+          {%-       set _ = ns.fails.append(line.split(':', 2)[1]) -%}
+          {%-     endif -%}
+          {%-   else -%}
+          {%-     set _ = ns.rows.append('FAIL:unknown:no GPUBENCH output') -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ {'rows': ns.rows, 'fails': ns.fails} }}
+
     - name: "[GPUBench] Results"
       tags: [gpu_bench]
       ansible.builtin.debug:
         msg: |
           ===== GPU benchmark ({{ inventory_hostname }}) =====
-          [jellyfin]    {{ gpu_bench_jellyfin.stdout | default('') | trim }}
-          [subgen]      {{ gpu_bench_subgen.stdout | default('') | trim }}
-          [immich_ml]   {{ gpu_bench_immich.stdout | default('') | trim }}
-          [storyteller] {{ gpu_bench_storyteller.stdout | default('') | trim }}
+          {% for row in gpu_bench_report.rows %}  {{ row }}
+          {% endfor %}
+
+    - name: "[GPUBench] Fail when a deployed GPU path is unavailable"
+      tags: [gpu_bench]
+      ansible.builtin.fail:
+        msg: >-
+          GPU path failed for: {{ gpu_bench_report.fails | join(', ') }}.
+          Restart the affected containers (a stale injected driver after a host
+          driver update is the usual cause), or re-run with
+          -e gpu_bench_allow_failures=true / make bench ALLOW_FAILURES=1 to only
+          report.
+      when:
+        - gpu_bench_report.fails | length > 0
+        - not (gpu_bench_allow_failures | bool)
