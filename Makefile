@@ -162,7 +162,7 @@ agent-fallback:
 		echo "ssh-agent already configured (SSH_AUTH_SOCK set)"; exit 0; \
 	fi; \
 	if ! $(MAKE) --no-print-directory agent-needed >/dev/null 2>&1; then \
-		echo "ssh-agent fallback not needed (private keys have safe permissions)"; exit 0; \
+		exit 0; \
 	fi; \
 	echo "unsafe private-key permissions detected; starting Keychain ssh-agent"; \
 	$(MAKE) --no-print-directory ensure-keychain; \
