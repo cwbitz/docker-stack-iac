@@ -14,7 +14,7 @@
 -- ==============================================================================
 {% for app in db_pg_apps %}
 
-SELECT 'CREATE ROLE {{ app.name }} LOGIN{% if app.createdb | default(false) %} CREATEDB{% endif %} PASSWORD ' || quote_literal('{{ vars['vault_db_pg_' ~ app.name ~ '_password'] }}')
+SELECT 'CREATE ROLE {{ app.name }} LOGIN{% if app.createdb | default(false) %} CREATEDB{% endif %} PASSWORD ' || quote_literal('{{ vars['vault_postgres_' ~ app.name ~ '_password'] }}')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ app.name }}')
 \gexec
 

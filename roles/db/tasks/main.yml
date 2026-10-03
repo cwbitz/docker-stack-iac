@@ -27,31 +27,31 @@
     vault_secrets_component: "db"
     vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
-      - var: "vault_db_pg_superuser"
+      - var: "vault_postgres_superuser"
         type: "base64"
         length: 48
       - var: "vault_db_valkey_password"
         type: "base64"
         length: 32
-      - var: "vault_db_pg_authentik_password"
+      - var: "vault_postgres_authentik_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_netbox_password"
+      - var: "vault_postgres_netbox_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_n8n_password"
+      - var: "vault_postgres_n8n_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_nextcloud_password"
+      - var: "vault_postgres_nextcloud_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_seerr_password"
+      - var: "vault_postgres_seerr_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_vaultwarden_password"
+      - var: "vault_postgres_vaultwarden_password"
         type: "base64"
         length: 36
-      - var: "vault_db_pg_infisical_password"
+      - var: "vault_postgres_infisical_password"
         type: "base64"
         length: 36
 
