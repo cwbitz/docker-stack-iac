@@ -4,7 +4,15 @@
 # ==============================================================================
 # Sets <AuthenticationMethod>Forms</AuthenticationMethod> and
 # <AuthenticationRequired>Enabled</AuthenticationRequired>, so the app enforces
-# its own login on every request (the first visit creates the admin user).
+# its own login on every request.
+#
+# A fresh Servarr boots with <AuthenticationMethod>None</AuthenticationMethod>
+# (auth disabled) and its first-run wizard is what creates the admin user. Forcing
+# Forms on that unconfigured state locks the operator out: the login page appears
+# but no user exists. So this helper ENFORCES Forms+Enabled only once the app is
+# already configured (an AuthenticationMethod other than None is present); while
+# the app is unconfigured it leaves it open for the wizard, and enforces the Forms
+# login on a later run.
 #
 # Why Enabled and not DisabledForLocalAddresses: the app sits behind Traefik, so
 # every request arrives from a PRIVATE Docker address. DisabledForLocalAddresses
@@ -47,6 +55,28 @@
   # guards reference a skipped result.
   check_mode: false
 
+# A non-None AuthenticationMethod means the app is past its first-run wizard
+# (existing installs, or the operator already created the admin user). None (or a
+# missing line) means it is still unconfigured and must be left open.
+- name: "[Servarr] Decide whether the app is already configured ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.set_fact:
+    servarr_auth_configured: >-
+      {{ (servarr_auth_current.stdout | default(''))
+         is search('<AuthenticationMethod>(?!None</AuthenticationMethod>)') }}
+    servarr_auth_enforced: >-
+      {{ ('<AuthenticationMethod>Forms</AuthenticationMethod>' in (servarr_auth_current.stdout | default('')))
+         and ('<AuthenticationRequired>Enabled</AuthenticationRequired>' in (servarr_auth_current.stdout | default(''))) }}
+
+- name: "[Servarr] Keep the first-run setup open ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.debug:
+    msg: >-
+      [{{ servarr_container }}] is not configured yet (AuthenticationMethod=None);
+      leaving it open so the first-run wizard can create the admin user. Complete
+      the setup in the Web UI — the Forms login is enforced on a later deploy.
+  when: not (servarr_auth_configured | bool)
+
 - name: "[Servarr] Stop the container to edit config.xml safely ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
@@ -55,11 +85,9 @@
       - stop
       - "{{ servarr_container }}"
   changed_when: true
-  when: >-
-    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
-         in (servarr_auth_current.stdout | default(''))
-         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
-         in (servarr_auth_current.stdout | default('')))
+  when:
+    - servarr_auth_configured | bool
+    - not (servarr_auth_enforced | bool)
 
 - name: "[Servarr] Require the Forms login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
@@ -80,11 +108,9 @@
         -e 's#<AuthenticationRequired>.*</AuthenticationRequired>#<AuthenticationRequired>Enabled</AuthenticationRequired>#'
         /config/config.xml
   changed_when: true
-  when: >-
-    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
-         in (servarr_auth_current.stdout | default(''))
-         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
-         in (servarr_auth_current.stdout | default('')))
+  when:
+    - servarr_auth_configured | bool
+    - not (servarr_auth_enforced | bool)
 
 - name: "[Servarr] Start the container ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
@@ -94,8 +120,6 @@
       - start
       - "{{ servarr_container }}"
   changed_when: true
-  when: >-
-    not ('<AuthenticationMethod>Forms</AuthenticationMethod>'
-         in (servarr_auth_current.stdout | default(''))
-         and '<AuthenticationRequired>Enabled</AuthenticationRequired>'
-         in (servarr_auth_current.stdout | default('')))
+  when:
+    - servarr_auth_configured | bool
+    - not (servarr_auth_enforced | bool)
