@@ -3,9 +3,11 @@
 # Write a per-host vault file (roles/helpers/tasks/vault_write.yml)
 # ==============================================================================
 # Renders vault_write_data as YAML and encrypts it into
-# <vault_write_dir>/<vault_write_file> (mode 0600). Always writes through a
-# throwaway plaintext temp file, so every vault file stays encrypted at rest.
-# Callers gate the call on a real change (it always reports changed).
+# <vault_write_dir>/<vault_write_file> (mode 0600). Keys are written in
+# alphabetical order (sort_keys), so every rewrite produces the same deterministic
+# layout. Always writes through a throwaway plaintext temp file, so every vault
+# file stays encrypted at rest. Callers gate the call on a real change (it always
+# reports changed).
 #
 # Params (include vars):
 #   vault_write_dir   Absolute directory holding the vault file. Required (see
@@ -51,7 +53,7 @@
     - name: "[VaultWrite] Render the plaintext content"
       ansible.builtin.copy:
         dest: "{{ vault_write_tmp.path }}"
-        content: "{{ vault_write_data | to_nice_yaml }}"
+        content: "{{ vault_write_data | to_nice_yaml(sort_keys=true) }}"
         mode: "0600"
       no_log: true
       changed_when: false
