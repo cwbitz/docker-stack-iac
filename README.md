@@ -185,7 +185,7 @@ For the removed convenience targets, use the underlying Ansible commands directl
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
-After the run, a user-overridable credential left empty is generated once and written back into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. The two native first-boot credentials are not in the vault (GitLab writes `/etc/gitlab/initial_root_password`, qBittorrent prints its temporary password in `docker logs`). Log in and change them:
+After the run, a user-overridable credential left empty is generated once and written back into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. The one native first-boot credential is not in the vault (GitLab writes `/etc/gitlab/initial_root_password`). Log in and change them:
 
 | Component | First-login action |
 |---|---|
@@ -196,7 +196,7 @@ After the run, a user-overridable credential left empty is generated once and wr
 | **Obsidian** | Use the `vault.yml` value with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
 | **ntfy** | Log in as `admin` with the `vault.yml` value, then mint access tokens for senders. |
 | **Vaultwarden** | Use the `vault.yml` value at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
-| **qBittorrent** | The first-boot password is in `docker logs qbittorrent`; log in as `admin` and change it in the web UI. |
+| **qBittorrent** | Log in as `admin` with the `vault.yml` value (`vault_qbittorrent_admin_password`). |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
 | **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
 | **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password` (or the `vault.yml` value); the bootstrap token is only the SSO-provisioning API credential. |

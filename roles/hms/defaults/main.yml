@@ -206,6 +206,13 @@ qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbitt
 # devices such as the router). Set `containers.hms.qbittorrent.macvlan_ip` to an
 # address reserved outside the router's DHCP pool / static assignments.
 qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
+# WebUI login. The password is a user-overridable credential managed in vault.yml
+# (vault_qbittorrent_admin_password) and rendered as WebUI\Password_PBKDF2.
+qbittorrent_webui_username: "admin"
+# Current qBittorrent config migration version, pinned into the rendered
+# qBittorrent.conf so the app consumes it as-is instead of migrating it (a
+# migration rewrites the file and clears the WebUI credentials).
+qbittorrent_migration_version: 8
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).

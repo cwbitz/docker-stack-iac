@@ -225,6 +225,10 @@ vault_obsidian_couchdb_password: "CHANGE_ME_OBSIDIAN_COUCHDB_PASSWORD"
 # into this key.
 vault_opencloud_admin_password: "CHANGE_ME_OPENCLOUD_ADMIN_PASSWORD"
 
+# qBittorrent WebUI admin password (user: admin). Empty = generated once into
+# this key; rendered into qBittorrent.conf as WebUI\Password_PBKDF2.
+vault_qbittorrent_admin_password: "CHANGE_ME_QBITTORRENT_ADMIN_PASSWORD"
+
 # Remnawave panel superadmin password. The role registers the FIRST user of a
 # fresh panel as the superadmin with it; empty = generated once into this key
 # (>=24 chars with upper+lower+digit). Once

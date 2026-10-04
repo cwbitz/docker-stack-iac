@@ -17,7 +17,6 @@ services:
       - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
     volumes:
       - qbittorrent_config:/config
-      - ./qBittorrent.conf:/config/qBittorrent/qBittorrent.conf
       - "{{ downloads_storage_root }}:/downloads"
     networks:
       hms_net: {}

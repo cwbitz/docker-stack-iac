@@ -174,7 +174,7 @@
         role: hms
         path: /
         user: admin
-        note: "temp password in docker logs"
+        note: "password in vault.yml (vault_qbittorrent_admin_password)"
       sonarr:
         role: hms
         path: /

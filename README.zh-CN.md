@@ -184,7 +184,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 
 ### 第四步：执行结束后的配置（输出/待办）
 
-运行结束后，留空的用户可覆盖凭据会生成一次并写回 `vault.yml` 的同名变量（用 `make print HOST=<hostname>` 读取）；`make list` 列出所有已部署 Web UI 地址与登录用户名。两个原生首启凭据不在 vault 中（GitLab 写 `/etc/gitlab/initial_root_password`，qBittorrent 在 `docker logs` 打印临时密码）。登录后请修改：
+运行结束后，留空的用户可覆盖凭据会生成一次并写回 `vault.yml` 的同名变量（用 `make print HOST=<hostname>` 读取）；`make list` 列出所有已部署 Web UI 地址与登录用户名。原生首启凭据只有一个且不在 vault 中（GitLab 写 `/etc/gitlab/initial_root_password`）。登录后请修改：
 
 | 组件 | 首次登录动作 |
 |---|---|
@@ -195,7 +195,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | **Obsidian** | 在 Self-hosted LiveSync 插件中用 `admin` 与 `vault.yml` 中的密码（URI `https://obsidian.<domain>`）。 |
 | **ntfy** | 以 `admin` + `vault.yml` 中的密码登录，然后为发送方签发访问令牌。 |
 | **Vaultwarden** | 用 `vault.yml` 中的管理密码进入 `https://vault.<domain>/admin` → Invite User；首个注册账号成为 owner。 |
-| **qBittorrent** | 首次启动的 WebUI 密码在 `docker logs qbittorrent`；以 `admin` 登录并在 web UI 修改。 |
+| **qBittorrent** | 以 `admin` + `vault.yml` 中的密码（`vault_qbittorrent_admin_password`）登录。 |
 | **Grafana** | 默认 `admin`/`admin`，首次登录强制改密。 |
 | **Arcane** | 默认 `arcane`/`arcane-admin`，首次登录强制改密。 |
 | **Authentik** | 以 `akadmin` + `vault_authentik_admin_password`登录；bootstrap token 仅用于 SSO 下发 API。 |
