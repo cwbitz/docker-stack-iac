@@ -13,6 +13,7 @@ VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 # Fixed paths (not operator knobs): the playbooks and inventory are part of the
 # repo layout. Non-mainstream cases can call ansible directly.
 ANS_PLAY := ansible-playbook
+INV      := inventory/hosts.yml
 
 # Unified operator hint, printed only when a vault command cannot decrypt a
 # file (the vault password is missing or does not match).
@@ -56,7 +57,7 @@ HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-vie
 
 # Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        agent-fallback agent-load agent-check lint hostkey-init
+        agent-needed agent-fallback agent-ensure agent-load agent-check lint hostkey-init
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -111,7 +112,47 @@ KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
 # Start (or reuse) the Keychain agent in the CURRENT shell; --eval prints the
 # SSH_AUTH_SOCK / SSH_AGENT_PID exports on stdout (banner goes to stderr).
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
-AGENT_ENV        := $(HOME)/.cache/docker-stack-iac/agent.env
+
+# ------------------------------------------------ shared ssh-agent runner ----
+# Identical across the 5 IaC projects: the generic scripts/run-with-ssh-agent.sh
+# is driven by the SSH_AGENT_* environment variables, so only the per-project
+# values below differ (the private-key hostvar names, and the inventory/playbook
+# paths already defined above). The agent is prepared proactively only when a
+# configured key has permissions OpenSSH would refuse (e.g. WSL /mnt/c), and the
+# runner retries once on a refused-key failure as a safety net.
+SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
+SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
+# Per-project fork: hostvars holding the control-node private-key paths.
+SSH_AGENT_KEY_VARS ?= vault_ansible_ssh_private_key_file vault_admin_ssh_private_key_file vault_root_ssh_private_key_file
+export SSH_AGENT_ENV
+export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
+export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
+export SSH_AGENT_INVENTORY     := $(INV)
+export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
+
+# (shared) Probe: exit 0 when a configured private key has unsafe permissions
+# (group/other bits set, e.g. 0777), i.e. OpenSSH would refuse it.
+SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | SSH_AGENT_KEY_VARS="$(SSH_AGENT_KEY_VARS)" python3 -c "import json,os,sys; names=os.environ['SSH_AGENT_KEY_VARS'].split(); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in names if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
+
+# (shared) Canned recipe: prepare the Keychain ssh-agent. Reuse a loaded agent;
+# otherwise start Keychain and load the configured keys. SSH_AGENT_FORCE=1 skips
+# the permission probe. Writes SSH_AGENT_ENV for the runner to source.
+define SSH_AGENT_PREPARE
+	@set -e; \
+	mkdir -p "$$(dirname "$(SSH_AGENT_ENV)")"; \
+	rm -f "$(SSH_AGENT_ENV)"; \
+	if [ -n "$${SSH_AUTH_SOCK:-}" ] && ssh-add -l >/dev/null 2>&1; then \
+		echo "ssh-agent: reusing loaded agent"; \
+		echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(SSH_AGENT_ENV)"; exit 0; \
+	fi; \
+	if [ "$(SSH_AGENT_FORCE)" != "1" ] && ! $(SSH_AGENT_PROBE); then \
+		echo "ssh-agent: not needed (keys usable or password auth)"; exit 0; \
+	fi; \
+	echo "ssh-agent: starting Keychain and loading keys"; \
+	eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"; \
+	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(SSH_AGENT_ENV)"; \
+	$(ANS_PLAY) -i $(INV) $(SSH_AGENT_LOAD_PLAYBOOK)
+endef
 
 # (internal) download the pinned Keychain asset into the fixed cache path
 keychain-fetch:
@@ -164,29 +205,20 @@ install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collect
 	fi
 	ansible-galaxy install -r requirements.yml
 
-# (internal) Exit 0 when a configured private key has unsafe permissions (group/
-# other bits set, e.g. 0777), i.e. OpenSSH would refuse it; exit 1 otherwise.
-# Reads the decrypted key paths from the inventory.
-agent-needed:
-	@ansible-inventory --list 2>/dev/null | python3 -c "import json,os,sys; d=json.load(sys.stdin); vs=d.get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in ('vault_ansible_ssh_private_key_file','vault_admin_ssh_private_key_file','vault_root_ssh_private_key_file') if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)" 2>/dev/null
+# (internal) Diagnostic probe: exit 0 when a configured private key would be
+# refused by OpenSSH. Shared across the 5 projects.
+agent-needed: vault-init
+	@$(SSH_AGENT_PROBE)
 
-# (internal) Activate the Keychain ssh-agent only when the control node needs it,
-# and export its socket into AGENT_ENV for the deploy recipe to source. With safe
-# key permissions the key files are used directly (no agent needed).
-agent-fallback:
-	@set -e; \
-	rm -f "$(AGENT_ENV)"; \
-	if [ -n "$${SSH_AUTH_SOCK:-}" ]; then \
-		echo "ssh-agent already configured (SSH_AUTH_SOCK set)"; exit 0; \
-	fi; \
-	if ! $(MAKE) --no-print-directory agent-needed >/dev/null 2>&1; then \
-		exit 0; \
-	fi; \
-	echo "unsafe private-key permissions detected; starting Keychain ssh-agent"; \
-	$(MAKE) --no-print-directory ensure-keychain; \
-	eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"; \
-	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(AGENT_ENV)"; \
-	$(ANS_PLAY) playbooks/ssh_agent_load.yml
+# (internal) Prepare the Keychain ssh-agent, probe-gated (Ansible targets).
+agent-fallback: ensure-keychain
+	$(SSH_AGENT_PREPARE)
+
+# (internal) Prepare the Keychain ssh-agent unconditionally. Unused by this
+# Ansible-only project, kept so the block is identical across the 5 projects.
+agent-ensure: ensure-keychain
+	$(SSH_AGENT_PREPARE)
+agent-ensure: SSH_AGENT_FORCE := 1
 
 # (internal) Load the connection keys into the Keychain ssh-agent
 agent-load: vault-init ensure-keychain
@@ -298,22 +330,22 @@ hostkey-init: vault-init
 	echo "host keys refreshed in $$nh"
 
 dry-run: vault-init agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	@set -e; \
 	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
-	$(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
 deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; HOST_KEY=1 refreshes host keys first
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	@set -e; \
 	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
-	$(ANS_PLAY) playbooks/bootstrap.yml; \
-	$(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
 # Bootstrap only (idempotent): create the ansible service account and any
 # configured admin account, without running the site deploy.
 host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); HOST_KEY=1 refreshes host keys first
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	@set -e; \
 	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
-	$(ANS_PLAY) playbooks/bootstrap.yml
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
 # ------------------------------------------------------------------------------
 # Operations
@@ -333,10 +365,8 @@ print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
 bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	$(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
+	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
 
 restore: vault-init agent-fallback ## Restore from a backup archive (BACKUP_BACKEND=borgmatic|borgui ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	BACKUP_BACKEND="$(BACKUP_BACKEND)" ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
-	$(ANS_PLAY) playbooks/restore.yml
+	@BACKUP_BACKEND="$(BACKUP_BACKEND)" ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/restore.yml
