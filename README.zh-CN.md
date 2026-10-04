@@ -164,19 +164,21 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 
 ### Makefile 目标
 
-`make` 封装了常用工作流，且所有部署/lint 目标都依赖 `vault-init`，确保 vault 密码始终就位。完整列表见 `make help`：
+`make` 封装了常用工作流，且所有部署目标都依赖 `vault-init`，确保 vault 密码始终就位。完整列表见 `make help`：
 
 | 目标 | 用途 |
 |---|---|
 | `install` | 安装 pin 的工具链、集合与控制节点依赖（`sshpass`、Keychain 3）；任一依赖装不上即明确报错 |
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | 生成 vault 密码、创建/编辑/查看每主机 vault |
-| `lint` | 对全部 playbook 执行 `--syntax-check` + `ansible-lint` |
 | `dry-run` | 演练 `--check --diff`（可选 `TAGS=...`） |
 | `host-bootstrap` | 仅 bootstrap：创建 `ansible`/`admin` 账号（`playbooks/bootstrap.yml`） |
 | `deploy` | 先创建账号再完整基线部署；聚焦部署用 `TAGS=...`，如 `make deploy TAGS=traefik,postgres`；`FLUSH=1` 绕过缓存 |
 | `list` | 列出已部署 Web UI 地址与登录用户名（读取运行中的 stack） |
 | `print` | 打印已解析的每主机变量（`HOST=<hostname>`，含解密后的 vault 值） |
 | `bench` | 对 hwaccel 容器的 GPU 路径做基准测试（可选、串行） |
+
+`lint`（对全部 playbook 执行 `--syntax-check` + `ansible-lint`）是**内部**目标，由 CI
+调用；它有意不在 `make help` 中展示，但开发者仍可直接执行。
 
 已移除的便捷目标改用底层 Ansible 命令：连通性检查用 `ansible docker_hosts -m ping`，组件 tag 列表用 `ansible-playbook playbooks/site.yml --list-tags`，本地缓存/重试文件手动删除（`rm -rf .ansible_cache *.retry`）。
 

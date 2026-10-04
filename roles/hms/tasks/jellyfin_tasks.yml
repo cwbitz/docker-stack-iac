@@ -15,8 +15,8 @@
   vars:
     gpu_detect_prefix: "hms_jellyfin"
     gpu_detect_tag: "jellyfin"
-    gpu_detect_backend: "{{ (hms_jellyfin_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
-    gpu_detect_device: "{{ hms_jellyfin_hwaccel_device | default('') }}"
+    gpu_detect_backend: "{{ (jellyfin_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
+    gpu_detect_device: "{{ jellyfin_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
 - name: "[Jellyfin] Deploy Jellyfin stack"

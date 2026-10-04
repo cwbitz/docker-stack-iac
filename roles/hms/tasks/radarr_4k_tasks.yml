@@ -53,4 +53,4 @@
     servarr_container: "radarr-4k"
     servarr_volume: "radarr_4k_config"
     servarr_tag: ["radarr", "radarr_4k"]
-    servarr_image: "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/radarr:{{ hms_radarr_version }}"
+    servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/radarr:{{ radarr_version }}"

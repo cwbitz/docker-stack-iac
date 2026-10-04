@@ -1,6 +1,6 @@
 services:
   immich-server:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/immich-app/immich-server:{{ hms_immich_server_version }}
+    image: {{ ('ghcr.io/immich-app/immich-server:' ~ immich_server_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: immich_server
     restart: unless-stopped
     security_opt:
@@ -27,7 +27,7 @@ services:
 
 {% if hms_immich_ml_enabled %}
   immich-machine-learning:
-    image: {{ hms_immich_ml_image }}
+    image: {{ (hms_immich_ml_image) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: immich_ml
     restart: unless-stopped
     security_opt:
@@ -58,7 +58,7 @@ services:
 {% endif %}
 
   immich-redis:
-    image: valkey/valkey:{{ hms_immich_valkey_version }}
+    image: {{ ('valkey/valkey:' ~ immich_valkey_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: immich_redis
     restart: unless-stopped
     security_opt:
@@ -72,7 +72,7 @@ services:
       - hms_net
 
   immich-postgres:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/immich-app/postgres:{{ hms_immich_postgres_version }}
+    image: {{ ('ghcr.io/immich-app/postgres:' ~ immich_postgres_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: immich_postgres
     restart: unless-stopped
     security_opt:

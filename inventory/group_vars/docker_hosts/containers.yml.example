@@ -1,0 +1,187 @@
+---
+# ==============================================================================
+# Container configuration — SAFEST BASELINE scaffold
+# (inventory/group_vars/docker_hosts/containers.yml.example)
+# ==============================================================================
+# Copy this to inventory/group_vars/docker_hosts/containers.yml (gitignored,
+# local per-deployment override) and turn on what the host should run. This
+# example is deliberately MINIMAL/SAFE: only the mandatory edge + data-layer
+# containers are enabled; every optional container is OFF. Enable each one
+# explicitly once you understand its requirements (network/ports/credentials/
+# storage).
+#
+# keyed by role (infra/observability/db/productivity/hms/dev/backup), matching
+# roles/. Per-container attributes:
+#   required:         bool  mandatory container (always deployed; no switch)
+#   enabled:          bool  deploy this container (optional containers)
+#   oidc_enabled:     bool  also allow Authentik OIDC login (OIDC-capable apps;
+#                           the app's own built-in login always stays available)
+#   hwaccel_backend:  "" | auto|nvidia|amd|intel|none   (GPU-capable apps)
+#   hwaccel_device:   "" = all devices of the backend
+#   use_macvlan:      qBittorrent: bind a real LAN address
+#   ingress_ip:       qBittorrent: static ingress_net address for the WebUI
+#   macvlan_ip:       qBittorrent: optional static LAN address for the macvlan
+#                     attachment (empty = Docker auto-assigns from the subnet)
+#
+# Nested toggles for multi-service families (the family's main switch must be on):
+#   machine_learning_enabled:   immich: the immich-machine-learning container
+#   sandbox_enabled:            n8n: the Assistant sandbox (api + runner)
+#   cron_enabled / imaginary_enabled / push_enabled / whiteboard_enabled:
+#                               nextcloud: the cron / imaginary / notify_push /
+#                               whiteboard sidecar containers
+#
+# Override per host in inventory/host_vars/<hostname>/main.yml; a host_vars
+# `containers` dict replaces this one, and missing keys/attributes fall back to
+# their defaults (enabled=true, oidc_enabled=false, ...), so partial overrides
+# are fine. NOTE: because a missing key defaults to enabled=true, keep every
+# container you want OFF listed here with `enabled: false`.
+containers:
+  infra:
+    socket_proxy:
+      required: true
+    traefik:
+      required: true
+    crowdsec:
+      required: true
+    authentik:
+      required: true
+    glance:
+      enabled: false
+    dockhand:
+      enabled: false
+    arcane:
+      enabled: false
+      oidc_enabled: false
+    netbird:
+      enabled: false
+    remnawave:
+      enabled: false
+  observability:
+    prometheus:
+      enabled: false
+    loki:
+      enabled: false
+    tempo:
+      enabled: false
+    pyroscope:
+      enabled: false
+    alloy:
+      enabled: false
+    grafana:
+      enabled: false
+      oidc_enabled: false
+    nvidia_gpu_exporter:
+      enabled: false
+    amd_gpu_exporter:
+      enabled: false
+  db:
+    postgres:
+      required: true
+    valkey:
+      required: true
+  productivity:
+    vaultwarden:
+      enabled: false
+    ntfy:
+      enabled: false
+    n8n:
+      enabled: false
+      sandbox_enabled: false
+    searxng:
+      enabled: false
+    nextcloud:
+      enabled: false
+      oidc_enabled: false
+      cron_enabled: false
+      imaginary_enabled: false
+      push_enabled: false
+      whiteboard_enabled: false
+    opencloud:
+      enabled: false
+      oidc_enabled: false
+    obsidian:
+      enabled: false
+    substore:
+      enabled: false
+  hms:
+    prowlarr:
+      enabled: false
+    flaresolverr:
+      enabled: false
+    qbittorrent:
+      enabled: false
+      use_macvlan: false
+      ingress_ip: ""
+      macvlan_ip: ""
+    sabnzbd:
+      enabled: false
+    recyclarr:
+      enabled: false
+    cleanuparr:
+      enabled: false
+    bazarr:
+      enabled: false
+    subgen:
+      enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    seerr:
+      enabled: false
+    jellyfin:
+      enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    radarr:
+      enabled: false
+    radarr_4k:
+      enabled: false
+    sonarr:
+      enabled: false
+    sonarr_4k:
+      enabled: false
+    dispatcharr:
+      enabled: false
+    lidarr:
+      enabled: false
+    navidrome:
+      enabled: false
+    feishin:
+      enabled: false
+    calibre_web_automated:
+      enabled: false
+    audiobookshelf:
+      enabled: false
+    storyteller:
+      enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    bindery_cwa:
+      enabled: false
+    bindery_abs:
+      enabled: false
+    bindery_st:
+      enabled: false
+    whisparr:
+      enabled: false
+    immich:
+      enabled: false
+      machine_learning_enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
+  dev:
+    gitlab:
+      enabled: false
+      oidc_enabled: false
+    netbox:
+      enabled: false
+    infisical:
+      enabled: false
+  backup:
+    borgmatic:
+      enabled: false
+    # Alternative backup backend to the host-side borgmatic scheme (evaluation
+    # only; runs its own scheduler, so do not point it at borgmatic's repo).
+    # Built-in login (route stays private); app-level OIDC is opt-in.
+    borgui:
+      enabled: false
+      oidc_enabled: false

@@ -20,7 +20,7 @@ scrape_configs:
           instance: "docker-host"
 {% endif %}
     # Extra node-exporters from other nodes, added without editing this file
-    # (see observability_prometheus_extra_node_exporters / targets.d/extra.yml).
+    # (see prometheus_extra_node_exporters_endpoint / targets.d/extra.yml).
     file_sd_configs:
       - files: ["/etc/prometheus/targets.d/*.yml"]
 

@@ -72,14 +72,14 @@ hms_immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich
 # inherit the host value; empty device = use all devices of the chosen backend.
 # See roles/helpers/tasks/gpu_detect.yml.
 # ==============================================================================
-hms_jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
-hms_jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
-hms_subgen_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
-hms_subgen_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_device', '') }}"
-hms_storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_backend', '') }}"
-hms_storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
-hms_immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
-hms_immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
+jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
+jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
+subgen_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
+subgen_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_device', '') }}"
+storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_backend', '') }}"
+storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
+immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
+immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
 
 # ==============================================================================
 # Image version tags. Every image flows through these role-default vars so they
@@ -92,15 +92,15 @@ hms_immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('im
 # Shared download clients & indexer (matches enable-block order above)
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/linuxserver/qbittorrent versioning=loose
-hms_qbittorrent_version: "5.2.3_v2.0.14-ls472"
+qbittorrent_version: "5.2.3_v2.0.14-ls472"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/sabnzbd versioning=regex:^version-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-hms_sabnzbd_version: "version-5.1.0"
+sabnzbd_version: "version-5.1.0"
 # SABnzbd treats a client as local only when its address matches [misc]
 # local_ranges, and defining that setting replaces its RFC1918 auto-detection.
 # The private ranges are therefore listed explicitly; the CGNAT range covers
 # mesh VPN clients (NetBird/Tailscale). Add a host's own ranges when it is
 # reached from another network.
-hms_sabnzbd_local_ranges:
+sabnzbd_local_ranges:
   - "10.0.0.0/8"
   - "172.16.0.0/12"
   - "192.168.0.0/16"
@@ -110,89 +110,89 @@ hms_sabnzbd_local_ranges:
   - "fc00::/7"
   - "fe80::/10"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/prowlarr versioning=loose
-hms_prowlarr_version: "2.5.2.5491-ls156"
+prowlarr_version: "2.5.2.5491-ls156"
 # renovate: datasource=docker depName=ghcr.io/flaresolverr/flaresolverr
-hms_flaresolverr_version: "v3.5.0"
+flaresolverr_version: "v3.5.0"
 
 # ------------------------------------------------------------------------------
 # Video/TV&movies stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/jellyfin/jellyfin
-hms_jellyfin_version: "10.11.11"
+jellyfin_version: "10.11.11"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/bazarr
-hms_bazarr_version: "1.6.0"
+bazarr_version: "1.6.0"
 # renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
-hms_recyclarr_version: "8.7.1"
+recyclarr_version: "8.7.1"
 # renovate: datasource=docker depName=ghcr.io/cleanuparr/cleanuparr
-hms_cleanuparr_version: "2.10.5"
+cleanuparr_version: "2.10.5"
 # renovate: datasource=docker depName=ghcr.io/seerr-team/seerr
-hms_seerr_version: "v3.4.1"
+seerr_version: "v3.4.1"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/radarr
-hms_radarr_version: "6.3.0.10514-ls313"
+radarr_version: "6.3.0.10514-ls313"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/sonarr
-hms_sonarr_version: "4.0.19.2979-ls321"
+sonarr_version: "4.0.19.2979-ls321"
 # renovate: datasource=docker depName=ghcr.io/hotio/whisparr versioning=loose
-hms_whisparr_version: "v3-3.1.0.2116"
+whisparr_version: "v3-3.1.0.2116"
 # renovate: datasource=docker depName=mccloud/subgen
-hms_subgen_version: "2026.07.3"
+subgen_version: "2026.07.3"
 # renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
-hms_dispatcharr_version: "0.31.0"
+dispatcharr_version: "0.31.0"
 
 # ------------------------------------------------------------------------------
 # Music streaming stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
-hms_lidarr_version: "3.1.0.4875-ls39"
+lidarr_version: "3.1.0.4875-ls39"
 # renovate: datasource=docker depName=ghcr.io/navidrome/navidrome
-hms_navidrome_version: "0.63.2"
+navidrome_version: "0.63.2"
 # renovate: datasource=docker depName=ghcr.io/jeffvli/feishin
-hms_feishin_version: "1.15.1"
+feishin_version: "1.15.1"
 
 # ------------------------------------------------------------------------------
 # Book servers + bindery instances (matches enable-block order above)
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/vavallee/bindery
-hms_bindery_version: "v1.31.0"
+bindery_version: "v1.31.0"
 # renovate: datasource=docker depName=ghcr.io/crocodilestick/calibre-web-automated
-hms_calibre_web_automated_version: "v4.0.6"
+calibre_web_automated_version: "v4.0.6"
 # renovate: datasource=docker depName=ghcr.io/advplyr/audiobookshelf
-hms_audiobookshelf_version: "2.36.0"
+audiobookshelf_version: "2.36.0"
 # The regex versioning keeps Renovate on the CPU tag and off the -cuda/-rocm/
 # -sycl variants (the GPU suffix is appended separately in storyteller_tasks.yml).
 # renovate: datasource=docker depName=registry.gitlab.com/storyteller-platform/storyteller versioning=regex:^web-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-hms_storyteller_version: "web-v2.14.20"
-# Storyteller image registry host. Pulls from GitLab by default; set
-# docker_registry_gitlab_mirror (group_vars/host_vars, e.g. glcr.nju.edu.cn) to
-# route the pull through a mirror when registry.gitlab.com is slow/unreachable.
-hms_storyteller_registry: "{{ (docker_registry_gitlab_mirror | default('')) or 'registry.gitlab.com' }}"
+storyteller_version: "web-v2.14.20"
+# Canonical Storyteller registry (always registry.gitlab.com). The shared
+# `image_ref` macro routes the pull through registry_mirror_gitlab
+# (group_vars/host_vars, e.g. glcr.nju.edu.cn) when set.
+storyteller_registry: "registry.gitlab.com"
 # Storyteller CUDA tag variant. Leave empty to auto-select the highest stable
 # variant compatible with the host CUDA driver version (detected via nvidia-smi
 # when hwaccel_enabled and an NVIDIA GPU is present): cuda-13.1.0 for CUDA 13.1+,
 # cuda-12.9.0 for 12.x/13.0.x, cuda-11.8.0 for 11.x, else CPU fallback. Set
 # explicitly (e.g. "cuda-12.9.0") to override auto-detection, e.g. for an RTX
 # 10-series GPU or a driver whose CUDA version the auto-match would misjudge.
-hms_storyteller_cuda_variant: ""
+storyteller_cuda_variant: ""
 
 # ------------------------------------------------------------------------------
 # Photo stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-hms_immich_server_version: "v3.1.0"
+immich_server_version: "v3.1.0"
 # CPU-tag-only regex versioning; the -cuda/-rocm/-openvino suffix is appended
 # separately in immich_tasks.yml.
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-hms_immich_ml_version: "v3.1.0"
+immich_ml_version: "v3.1.0"
 # renovate: datasource=docker depName=ghcr.io/immich-app/postgres versioning=regex:^(?<major>\d+)-.+$
-hms_immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
+immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 # Immich requires a Redis it can reach; an in-stack valkey serves it.
 # renovate: datasource=docker depName=valkey/valkey
-hms_immich_valkey_version: "9"
+immich_valkey_version: "9"
 
 # ==============================================================================
 # qBittorrent optionally binds a real LAN address via macvlan_net (disabled by
 # default; enable only when you want the torrent client on the physical LAN).
 # ==============================================================================
-hms_qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
+qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
 
 # When macvlan is enabled, qBittorrent gets a real LAN IP — its WebUI would
 # otherwise be reachable in clear-text HTTP on the LAN, bypassing the Traefik
@@ -200,12 +200,12 @@ hms_qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('
 # static ingress_net address (below) via the rendered qBittorrent.conf
 # (WebUI\Address). Must be an unused address inside the ingress_net subnet
 # (172.20.0.0/16).
-hms_qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
+qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
 # Optional static LAN address for the macvlan attachment. Empty = Docker picks an
 # address from the macvlan subnet (can collide with statically-assigned LAN
 # devices such as the router). Set `containers.hms.qbittorrent.macvlan_ip` to an
 # address reserved outside the router's DHCP pool / static assignments.
-hms_qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
+qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
 
 # ==============================================================================
 # 4K companion instances (all disabled by default).
@@ -254,7 +254,9 @@ hms_4k_instances:
 # target. import.mode/drop_folder/cwa.ingest_path/drop_pair_gating are SQLite/
 # web-UI settings configured after first boot (see AGENTS.md).
 # ==============================================================================
-hms_bindery_instances:
+# Bindery per-tool instances (the throwaway Alpine volume-init image is the
+# global `alpine_version`).
+bindery_instances:
   cwa:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
     container_port: 8787

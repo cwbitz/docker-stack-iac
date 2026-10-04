@@ -1,6 +1,6 @@
 services:
   recyclarr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/recyclarr/recyclarr:{{ hms_recyclarr_version }}
+    image: {{ ('ghcr.io/recyclarr/recyclarr:' ~ recyclarr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: recyclarr
     restart: unless-stopped
     security_opt:

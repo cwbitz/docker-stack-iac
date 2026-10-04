@@ -1,6 +1,6 @@
 services:
   ntfy:
-    image: binwiederhier/ntfy:{{ productivity_ntfy_version }}
+    image: {{ ('binwiederhier/ntfy:' ~ ntfy_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: ntfy
     restart: unless-stopped
     init: true

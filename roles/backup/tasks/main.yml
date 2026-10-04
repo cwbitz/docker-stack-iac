@@ -15,10 +15,14 @@
 #   borgmatic -> tasks/borgmatic.yml   (borgmatic_enabled / \
 #   borgmatic_repo_configured)
 #   borgui    -> tasks/borgui.yml      (borgui_enabled; panel, own scheduler)
-
-- name: "[Backup] Resolve the configured backup schemes"
+#
+# Every registered scheme is dispatched (enabled or not) so a disabled scheme can
+# still tear its compose project down; each <scheme>.yml decides deploy / skip /
+# teardown from its own flags.
+- name: "[Backup] Resolve the registered backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
+    backup_schemes_registered: "{{ ['borgmatic', 'borgui'] }}"
     backup_schemes_enabled: >-
       {{ (['borgmatic'] if (borgmatic_enabled | bool) else [])
          + (['borgui'] if (borgui_enabled | bool) else []) }}
@@ -49,9 +53,9 @@
   tags: [backup, staging]
   when: not (backup_needs_staging | bool)
 
-- name: "[Backup] Dispatch each enabled backup scheme"
+- name: "[Backup] Dispatch each registered backup scheme"
   tags: [backup]
   ansible.builtin.include_tasks: "{{ backup_scheme_current }}.yml"
-  loop: "{{ backup_schemes_enabled }}"
+  loop: "{{ backup_schemes_registered }}"
   loop_control:
     loop_var: backup_scheme_current

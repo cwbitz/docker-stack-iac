@@ -1,6 +1,6 @@
 services:
   nextcloud:
-    image: nextcloud:{{ productivity_nextcloud_version }}
+    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nextcloud_app
     restart: unless-stopped
     entrypoint:
@@ -26,7 +26,7 @@ services:
 
 {% if productivity_nextcloud_cron_enabled %}
   nextcloud-cron:
-    image: nextcloud:{{ productivity_nextcloud_version }}
+    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nextcloud_cron
     restart: unless-stopped
     entrypoint:
@@ -43,7 +43,7 @@ services:
 
 {% if productivity_nextcloud_imaginary_enabled %}
   nextcloud-imaginary:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/aio-imaginary:{{ productivity_imaginary_version }}
+    image: {{ ('ghcr.io/nextcloud-releases/aio-imaginary:' ~ imaginary_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nextcloud_imaginary
     restart: unless-stopped
     security_opt:
@@ -55,7 +55,7 @@ services:
 
 {% if productivity_nextcloud_push_enabled %}
   nextcloud-push:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/notify_push:{{ productivity_notify_push_version }}
+    image: {{ ('ghcr.io/nextcloud-releases/notify_push:' ~ notify_push_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nextcloud_push
     restart: unless-stopped
     security_opt:
@@ -76,7 +76,7 @@ services:
 
 {% if productivity_nextcloud_whiteboard_enabled %}
   nextcloud-whiteboard:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/nextcloud-releases/whiteboard:{{ productivity_whiteboard_version }}
+    image: {{ ('ghcr.io/nextcloud-releases/whiteboard:' ~ whiteboard_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nextcloud_whiteboard
     restart: unless-stopped
     security_opt:

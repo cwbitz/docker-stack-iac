@@ -1,6 +1,6 @@
 services:
   borgui:
-    image: ainullcode/borg-ui:{{ backup_borgui_version }}
+    image: {{ ('ainullcode/borg-ui:' ~ backup_borgui_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: borgui
     restart: unless-stopped
     security_opt:
@@ -32,7 +32,7 @@ services:
   # the container read + lifecycle/exec surface its Docker hook scripts need.
   # Kept on the internal backend_net and never published.
   borgui_socket_proxy:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/tecnativa/docker-socket-proxy:{{ backup_borgui_socket_proxy_version }}
+    image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ backup_borgui_socket_proxy_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: borgui_socket_proxy
     restart: unless-stopped
     read_only: true

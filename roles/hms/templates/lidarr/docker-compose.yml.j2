@@ -1,6 +1,6 @@
 services:
   lidarr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/lidarr:{{ hms_lidarr_version }}
+    image: {{ ('ghcr.io/linuxserver/lidarr:' ~ lidarr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: lidarr
     restart: unless-stopped
     security_opt:

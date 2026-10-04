@@ -1,6 +1,6 @@
 services:
   sabnzbd:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}
+    image: {{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: sabnzbd
     restart: unless-stopped
     security_opt:

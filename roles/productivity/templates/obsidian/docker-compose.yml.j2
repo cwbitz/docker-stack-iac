@@ -1,6 +1,6 @@
 services:
   couchdb:
-    image: couchdb:{{ productivity_obsidian_version }}
+    image: {{ ('couchdb:' ~ obsidian_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: obsidian_couchdb
     restart: unless-stopped
     # CouchDB's entrypoint is built for its own uid (5984); running as that

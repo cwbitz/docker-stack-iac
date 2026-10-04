@@ -7,7 +7,7 @@
 # (NVIDIA/AMD/Intel/CPU) and the matching image tag variant + device mounts are
 # applied; if no device is found it falls back to the CPU image. For NVIDIA, the
 # CUDA variant is auto-selected from the host CUDA driver version (or overridden
-# by hms_storyteller_cuda_variant when non-empty).
+# by storyteller_cuda_variant when non-empty).
 
 - name: "[Storyteller] Detect host GPU for hardware-accelerated alignment"
   tags: [storyteller, gpu_detect]
@@ -17,8 +17,8 @@
   vars:
     gpu_detect_prefix: "hms_storyteller"
     gpu_detect_tag: "storyteller"
-    gpu_detect_backend: "{{ (hms_storyteller_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
-    gpu_detect_device: "{{ hms_storyteller_hwaccel_device | default('') }}"
+    gpu_detect_backend: "{{ (storyteller_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
+    gpu_detect_device: "{{ storyteller_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
 - name: "[Storyteller] Parse detected CUDA version"
@@ -38,8 +38,8 @@
   ansible.builtin.set_fact:
     hms_storyteller_resolved_cuda: >-
       {{
-        hms_storyteller_cuda_variant
-        if hms_storyteller_cuda_variant | length > 0
+        storyteller_cuda_variant
+        if storyteller_cuda_variant | length > 0
         else ('cuda-13.1.0'
               if (hms_storyteller_cuda_major > 13
                   or (hms_storyteller_cuda_major == 13 and hms_storyteller_cuda_minor >= 1))
@@ -70,7 +70,7 @@
 - name: "[Storyteller] Resolve image tag"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_image: "{{ hms_storyteller_registry }}/storyteller-platform/storyteller:{{ hms_storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
+    hms_storyteller_image: "{{ storyteller_registry }}/storyteller-platform/storyteller:{{ storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
 
 - name: "[Storyteller] Provision per-host secrets in the encrypted vault"
   tags: [storyteller]

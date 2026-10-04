@@ -16,7 +16,7 @@
 # when it actually answers on :9100, so an absent exporter never shows up as a
 # permanently down target. Extra node-exporters from other nodes are scraped via
 # file_sd (see prometheus/targets.d/extra.yml and
-# observability_prometheus_extra_node_exporters), so they need no template edit.
+# prometheus_extra_node_exporters_endpoint), so they need no template edit.
 # ------------------------------------------------------------------------------
 - name: "[Observability] Probe the host node-exporter on :9100"
   tags: [observability]
@@ -25,6 +25,7 @@
     status_code: 200
     timeout: 3
   register: observability_node_exporter_probe
+  check_mode: false
   failed_when: false
   changed_when: false
 

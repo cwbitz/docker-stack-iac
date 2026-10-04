@@ -1,6 +1,6 @@
 services:
   radarr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/radarr:{{ hms_radarr_version }}
+    image: {{ ('ghcr.io/linuxserver/radarr:' ~ radarr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: radarr
     restart: unless-stopped
     security_opt:

@@ -1,6 +1,6 @@
 services:
   whisparr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/hotio/whisparr:{{ hms_whisparr_version }}
+    image: {{ ('ghcr.io/hotio/whisparr:' ~ whisparr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: whisparr
     restart: unless-stopped
     security_opt:

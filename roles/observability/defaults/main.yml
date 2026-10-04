@@ -25,7 +25,7 @@ observability_nvidia_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('nvidia_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=utkuozdemir/nvidia_gpu_exporter
-observability_nvidia_gpu_exporter_version: "1.15.1"
+nvidia_gpu_exporter_version: "1.15.1"
 
 # AMD GPU metrics exporter (rocm/device-metrics-exporter), scraped by Prometheus
 # at amd_gpu_exporter:5000. Same gating as the NVIDIA exporter: only when enabled
@@ -35,7 +35,7 @@ observability_amd_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('amd_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=rocm/device-metrics-exporter
-observability_amd_gpu_exporter_version: "v1.5.1"
+amd_gpu_exporter_version: "v1.5.1"
 
 # Whole-stack gate: the role runs while any service is enabled, and the stack is
 # torn down when none is.
@@ -49,23 +49,23 @@ observability_enabled: >-
 # Proxmox hosts), so adding a node needs no template edit. List of
 # {target: "<ip>:9100", instance: "<name>"}. The local host's own exporter is
 # auto-detected on :9100 and added only when it answers.
-observability_prometheus_extra_node_exporters: []
+prometheus_extra_node_exporters_endpoint: []
 
 # Observability stack. Host OS metrics come from a node-exporter installed by the
 # host supply layer (systemd service, not a container), scraped by Prometheus at
 # DOCKER_HOST_IP:9100.
 # renovate: datasource=docker depName=grafana/grafana
-observability_grafana_version: "13.1.3"
+grafana_version: "13.1.3"
 # renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
-observability_prometheus_version: "v3.13.2"
+prometheus_version: "v3.13.2"
 # renovate: datasource=docker depName=grafana/loki
-observability_loki_version: "3.7.6"
+loki_version: "3.7.6"
 # renovate: datasource=docker depName=grafana/tempo
-observability_tempo_version: "3.0.3"
+tempo_version: "3.0.3"
 # renovate: datasource=docker depName=grafana/pyroscope
-observability_pyroscope_version: "2.2.1"
+pyroscope_version: "2.2.1"
 # renovate: datasource=docker depName=grafana/alloy
-observability_alloy_version: "v1.18.1"
+alloy_version: "v1.18.1"
 
 # Observability retention windows (sane defaults, adjustable per inventory).
 # Note: Tempo 3.x removed the compactor block; its retention uses the built-in

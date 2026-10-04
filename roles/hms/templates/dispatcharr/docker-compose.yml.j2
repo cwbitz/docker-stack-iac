@@ -1,6 +1,6 @@
 services:
   dispatcharr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/dispatcharr/dispatcharr:{{ hms_dispatcharr_version }}
+    image: {{ ('ghcr.io/dispatcharr/dispatcharr:' ~ dispatcharr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: dispatcharr
     restart: unless-stopped
     security_opt:

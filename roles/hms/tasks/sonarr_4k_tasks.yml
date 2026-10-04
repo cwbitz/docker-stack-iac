@@ -53,4 +53,4 @@
     servarr_container: "sonarr-4k"
     servarr_volume: "sonarr_4k_config"
     servarr_tag: ["sonarr", "sonarr_4k"]
-    servarr_image: "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}"
+    servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/sonarr:{{ sonarr_version }}"

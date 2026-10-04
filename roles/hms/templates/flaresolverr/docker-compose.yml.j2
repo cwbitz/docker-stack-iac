@@ -1,6 +1,6 @@
 services:
   flaresolverr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/flaresolverr/flaresolverr:{{ hms_flaresolverr_version }}
+    image: {{ ('ghcr.io/flaresolverr/flaresolverr:' ~ flaresolverr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: flaresolverr
     restart: unless-stopped
     security_opt:

@@ -55,7 +55,7 @@
   tags: [sabnzbd]
   ansible.builtin.set_fact:
     hms_sabnzbd_host_missing: "{{ ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_config.stdout | default('')) }}"
-    hms_sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (hms_sabnzbd_local_ranges | join(',')) ~ ',') not in (hms_sabnzbd_config.stdout | default('')) }}"
+    hms_sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (hms_sabnzbd_config.stdout | default('')) }}"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
   tags: [sabnzbd]
@@ -79,7 +79,7 @@
       - sh
       - -v
       - "sabnzbd_config:/config"
-      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
+      - "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/sabnzbd:{{ sabnzbd_version }}"
       - -c
       - |
         sed -i -E \
@@ -100,11 +100,11 @@
       - sh
       - -v
       - "sabnzbd_config:/config"
-      - "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sabnzbd:{{ hms_sabnzbd_version }}"
+      - "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/sabnzbd:{{ sabnzbd_version }}"
       - -c
       - |
         sed -i -E \
-          -e 's|^local_ranges = .*|local_ranges = {{ hms_sabnzbd_local_ranges | join(',') }},|' \
+          -e 's|^local_ranges = .*|local_ranges = {{ sabnzbd_local_ranges | join(',') }},|' \
           /config/sabnzbd.ini
   changed_when: true
   when: hms_sabnzbd_ranges_missing | bool

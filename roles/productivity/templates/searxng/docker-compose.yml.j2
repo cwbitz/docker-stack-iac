@@ -1,6 +1,6 @@
 services:
   searxng:
-    image: searxng/searxng:{{ productivity_searxng_version }}
+    image: {{ ('searxng/searxng:' ~ searxng_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: searxng
     restart: unless-stopped
     security_opt:

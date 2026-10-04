@@ -43,6 +43,9 @@
   retries: 12
   delay: 5
   until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
+  # Read-only probe: run it under --check too, otherwise the dependent tasks'
+  # guards reference a skipped result.
+  check_mode: false
 
 - name: "[Servarr] Stop the container to edit config.xml safely ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"

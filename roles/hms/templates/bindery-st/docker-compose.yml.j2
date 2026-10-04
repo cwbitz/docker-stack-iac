@@ -1,6 +1,6 @@
 services:
   bindery-st:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/vavallee/bindery:{{ hms_bindery_version }}
+    image: {{ ('ghcr.io/vavallee/bindery:' ~ bindery_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: bindery-st
     restart: unless-stopped
     user: "{{ data_puid }}:{{ data_pgid }}"
@@ -8,27 +8,27 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
-      BINDERY_PORT: "{{ hms_bindery_instances['st'].container_port }}"
+      BINDERY_PORT: "{{ bindery_instances['st'].container_port }}"
       BINDERY_DATA_DIR: /config
       BINDERY_DOWNLOAD_DIR: /downloads
-      BINDERY_LIBRARY_DIR: "{{ hms_bindery_instances['st'].library_dir }}"
+      BINDERY_LIBRARY_DIR: "{{ bindery_instances['st'].library_dir }}"
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bindery-st.rule=Host(`{{ hms_bindery_instances['st'].subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.bindery-st.rule=Host(`{{ bindery_instances['st'].subdomain }}.{{ domain_name }}`)"
       - "traefik.http.routers.bindery-st.entrypoints=websecure"
       - "traefik.http.routers.bindery-st.middlewares=chain-private@file"
-      - "traefik.http.services.bindery-st.loadbalancer.server.port={{ hms_bindery_instances['st'].container_port }}"
+      - "traefik.http.services.bindery-st.loadbalancer.server.port={{ bindery_instances['st'].container_port }}"
     volumes:
-      - "{{ hms_bindery_instances['st'].config_volume }}:/config"
-      - "{{ downloads_storage_root }}/{{ hms_bindery_instances['st'].downloads_subdir }}:/downloads"
-      - "{{ media_storage_root }}/{{ hms_bindery_instances['st'].library_subdir }}:{{ hms_bindery_instances['st'].library_dir }}"
+      - "{{ bindery_instances['st'].config_volume }}:/config"
+      - "{{ downloads_storage_root }}/{{ bindery_instances['st'].downloads_subdir }}:/downloads"
+      - "{{ media_storage_root }}/{{ bindery_instances['st'].library_subdir }}:{{ bindery_instances['st'].library_dir }}"
     networks:
       - hms_net
       - ingress_net
 
 volumes:
-  "{{ hms_bindery_instances['st'].config_volume }}":
-    name: "{{ hms_bindery_instances['st'].config_volume }}"
+  "{{ bindery_instances['st'].config_volume }}":
+    name: "{{ bindery_instances['st'].config_volume }}"
 
 networks:
   hms_net:

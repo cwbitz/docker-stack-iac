@@ -69,7 +69,7 @@
   ansible.builtin.set_fact:
     infra_remnawave_superadmin_username: >-
       {{ vault_remnawave_admin_username | default('', true)
-         or infra_remnawave_admin_username | default('admin') }}
+         or remnawave_admin_username | default('admin') }}
 
 - name: "[Remnawave] Persist the superadmin username in the encrypted vault"
   tags: [remnawave]
@@ -125,7 +125,7 @@
   tags: [remnawave]
   ansible.builtin.debug:
     msg: >-
-      Hysteria2 is disabled (infra_remnawave_hy2_server_name is empty): the HY2
+      Hysteria2 is disabled (remnawave_hy2_server_name is empty): the HY2
       inbound is omitted from the Config Profile and no TLS certificate is issued.
   when: not (infra_remnawave_hy2_enabled | bool)
 
@@ -174,17 +174,18 @@
 
     - name: "[Remnawave] Wait for the panel API to answer"
       ansible.builtin.uri:
-        url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
         validate_certs: true
         status_code: [200]
       register: infra_remnawave_status
+      check_mode: false
       until: infra_remnawave_status.status | default(0) == 200
       retries: 60
       delay: 5
 
     - name: "[Remnawave] Register the first superadmin"
       ansible.builtin.uri:
-        url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/auth/register"
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/register"
         method: POST
         body_format: json
         body:
@@ -198,7 +199,7 @@
 
     - name: "[Remnawave] Log in as an existing superadmin"
       ansible.builtin.uri:
-        url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/auth/login"
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/login"
         method: POST
         body_format: json
         body:
@@ -220,7 +221,7 @@
 
     - name: "[Remnawave] Create the subscription-page API token"
       ansible.builtin.uri:
-        url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/tokens"
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/tokens"
         method: POST
         headers:
           Authorization: "Bearer {{ infra_remnawave_access_token }}"
@@ -229,8 +230,8 @@
           X-Remnawave-Client-Type: "browser"
         body_format: json
         body: >-
-          {{ {'name': infra_remnawave_api_token_name,
-              'expiresInDays': infra_remnawave_api_token_expires_days | int} | to_json }}
+          {{ {'name': remnawave_api_token_name,
+              'expiresInDays': remnawave_api_token_expires_days | int} | to_json }}
         validate_certs: true
         status_code: [201]
       register: infra_remnawave_api_token_created
@@ -270,7 +271,7 @@
 
 # ------------------------------------------------------------------------------
 # HY2 TLS certificate: issued/renewed via the Cloudflare DNS-01 challenge
-# (reusing vault_cloudflare_api_token) into infra_remnawave_cert_root, which the
+# (reusing vault_cloudflare_api_token) into remnawave_cert_root, which the
 # panel mounts read-only and pushes to Nodes. A host systemd timer renews it.
 # Skipped entirely when infra_remnawave_hy2_enabled is false.
 # ------------------------------------------------------------------------------
@@ -283,9 +284,9 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop:
-    - "{{ infra_remnawave_cert_root }}"
-    - "{{ infra_remnawave_certbot_dir }}"
-    - "{{ infra_remnawave_certbot_dir }}/letsencrypt"
+    - "{{ remnawave_cert_root }}"
+    - "{{ remnawave_certbot_dir }}"
+    - "{{ remnawave_certbot_dir }}/letsencrypt"
 
 - name: "[Remnawave] Validate Cloudflare access to the HY2 zone"
   tags: [remnawave]
@@ -293,7 +294,7 @@
   vars:
     dns_zone_api_token: "{{ cloudflare_api_token }}"
     dns_zone_hostnames:
-      - "{{ infra_remnawave_hy2_server_name }}"
+      - "{{ remnawave_hy2_server_name }}"
     dns_zone_label: "Remnawave HY2"
     dns_zone_tag: "remnawave"
   ansible.builtin.include_role:
@@ -305,7 +306,7 @@
   when: infra_remnawave_hy2_enabled | bool
   ansible.builtin.template:
     src: "remnawave/cloudflare.ini.j2"
-    dest: "{{ infra_remnawave_certbot_dir }}/cloudflare.ini"
+    dest: "{{ remnawave_certbot_dir }}/cloudflare.ini"
     owner: root
     group: root
     mode: "0600"
@@ -391,13 +392,14 @@
 - name: "[Remnawave] List the existing Config Profiles"
   tags: [remnawave]
   ansible.builtin.uri:
-    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
     method: GET
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
     status_code: [200]
   register: infra_remnawave_profiles
+  check_mode: false
   no_log: true
 
 - name: "[Remnawave] Look up the managed Config Profile"
@@ -405,24 +407,24 @@
   ansible.builtin.set_fact:
     infra_remnawave_profile_uuid: >-
       {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
-          | selectattr('name', 'equalto', infra_remnawave_profile_name)
+          | selectattr('name', 'equalto', remnawave_profile_name)
           | map(attribute='uuid') | list | first) | default('', true) }}
     infra_remnawave_profile_current: >-
       {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
-          | selectattr('name', 'equalto', infra_remnawave_profile_name)
+          | selectattr('name', 'equalto', remnawave_profile_name)
           | map(attribute='config') | list | first) | default({}, true) }}
   no_log: true
 
 - name: "[Remnawave] Create the Config Profile"
   tags: [remnawave]
   ansible.builtin.uri:
-    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
     method: POST
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     body_format: json
     body: >-
-      {{ {'name': infra_remnawave_profile_name, 'config': infra_remnawave_profile_config} | to_json }}
+      {{ {'name': remnawave_profile_name, 'config': infra_remnawave_profile_config} | to_json }}
     validate_certs: true
     status_code: [201]
   no_log: true
@@ -431,7 +433,7 @@
 - name: "[Remnawave] Update the Config Profile"
   tags: [remnawave]
   ansible.builtin.uri:
-    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
     method: PATCH
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
@@ -451,21 +453,22 @@
 
 # ------------------------------------------------------------------------------
 # Stock "Default-Profile" cleanup: Remnawave ships a reserved default profile
-# (fixed UUID, see infra_remnawave_stock_profile_uuid) that this IaC does not use.
+# (fixed UUID, see remnawave_stock_profile_uuid) that this IaC does not use.
 # Remove it so the panel converges to the single managed profile. Refuses to
 # delete while a proxy Node still references it (point the Node at
-# infra_remnawave_profile_name first).
+# remnawave_profile_name first).
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] List the proxy Nodes"
   tags: [remnawave]
   ansible.builtin.uri:
-    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/nodes"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
     method: GET
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
     status_code: [200]
   register: infra_remnawave_nodes
+  check_mode: false
   no_log: true
 
 - name: "[Remnawave] Warn when the stock config profile is still referenced by a Node"
@@ -473,17 +476,17 @@
   ansible.builtin.debug:
     msg: >-
       The stock 'Default-Profile' is referenced by a proxy Node and was NOT
-      removed; point that Node at '{{ infra_remnawave_profile_name }}' first.
+      removed; point that Node at '{{ remnawave_profile_name }}' first.
   when:
     - (infra_remnawave_profiles.json.response.configProfiles | default([])
-       | selectattr('uuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+       | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
     - (infra_remnawave_nodes.json.response | default([])
-       | selectattr('configProfileUuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+       | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
 
 - name: "[Remnawave] Remove the stock config profile when present and unused"
   tags: [remnawave]
   ansible.builtin.uri:
-    url: "https://{{ infra_remnawave_subdomain }}.{{ domain_name }}/api/config-profiles/{{ infra_remnawave_stock_profile_uuid }}"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles/{{ remnawave_stock_profile_uuid }}"
     method: DELETE
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
@@ -493,6 +496,6 @@
   changed_when: true
   when:
     - (infra_remnawave_profiles.json.response.configProfiles | default([])
-       | selectattr('uuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) > 0
+       | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
     - (infra_remnawave_nodes.json.response | default([])
-       | selectattr('configProfileUuid', 'equalto', infra_remnawave_stock_profile_uuid) | list | length) == 0
+       | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0

@@ -25,19 +25,19 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop:
-    - "{{ infra_traefik_plugin_src_dir }}"
-    - "{{ infra_traefik_plugin_cache_dir }}"
+    - "{{ traefik_plugin_src_dir }}"
+    - "{{ traefik_plugin_cache_dir }}"
 
 - name: "[Traefik] Stat the installed bouncer plugin version marker"
   tags: [traefik]
   ansible.builtin.stat:
-    path: "{{ infra_traefik_plugin_src_dir }}/.installed-version"
+    path: "{{ traefik_plugin_src_dir }}/.installed-version"
   register: infra_traefik_plugin_marker
 
 - name: "[Traefik] Read the installed bouncer plugin version marker"
   tags: [traefik]
   ansible.builtin.slurp:
-    src: "{{ infra_traefik_plugin_src_dir }}/.installed-version"
+    src: "{{ traefik_plugin_src_dir }}/.installed-version"
   register: infra_traefik_plugin_marker_content
   when: infra_traefik_plugin_marker.stat.exists
 
@@ -46,13 +46,13 @@
   ansible.builtin.set_fact:
     infra_traefik_plugin_needs_install: >-
       {{ (infra_traefik_plugin_marker_content.content | default('') | b64decode | trim)
-         != (infra_traefik_crowdsec_plugin_module ~ '@' ~ infra_traefik_crowdsec_plugin_version) }}
+         != (traefik_crowdsec_plugin_module ~ '@' ~ traefik_crowdsec_plugin_version) }}
 
 - name: "[Traefik] Download the CrowdSec bouncer plugin archive"
   tags: [traefik]
   ansible.builtin.get_url:
-    url: "{{ infra_traefik_crowdsec_plugin_url }}"
-    dest: "{{ infra_traefik_plugin_cache_dir }}/{{ infra_traefik_crowdsec_plugin_version }}.zip"
+    url: "{{ traefik_crowdsec_plugin_url }}"
+    dest: "{{ traefik_plugin_cache_dir }}/{{ traefik_crowdsec_plugin_version }}.zip"
     timeout: 120
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
@@ -70,14 +70,14 @@
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
-      "{{ infra_traefik_plugin_cache_dir }}/{{ infra_traefik_crowdsec_plugin_version }}.zip" "$tmp"
+      "{{ traefik_plugin_cache_dir }}/{{ traefik_crowdsec_plugin_version }}.zip" "$tmp"
     inner="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1)"
-    rm -rf "{{ infra_traefik_plugin_src_dir }}"
-    mkdir -p "{{ infra_traefik_plugin_src_dir }}"
-    cp -a "$inner/." "{{ infra_traefik_plugin_src_dir }}/"
-    printf '%s' "{{ infra_traefik_crowdsec_plugin_module }}@{{ infra_traefik_crowdsec_plugin_version }}" \
-      > "{{ infra_traefik_plugin_src_dir }}/.installed-version"
-    chown -R "{{ data_user }}:{{ data_user }}" "{{ infra_traefik_plugin_src_dir }}"
+    rm -rf "{{ traefik_plugin_src_dir }}"
+    mkdir -p "{{ traefik_plugin_src_dir }}"
+    cp -a "$inner/." "{{ traefik_plugin_src_dir }}/"
+    printf '%s' "{{ traefik_crowdsec_plugin_module }}@{{ traefik_crowdsec_plugin_version }}" \
+      > "{{ traefik_plugin_src_dir }}/.installed-version"
+    chown -R "{{ data_user }}:{{ data_user }}" "{{ traefik_plugin_src_dir }}"
   args:
     executable: /bin/bash
   changed_when: true

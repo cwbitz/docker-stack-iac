@@ -23,13 +23,15 @@
 - name: "[Borgmatic] Deploy"
   ansible.builtin.include_tasks: borgmatic_tasks.yml
   tags: [borgmatic]
-  when: borgmatic_repo_configured | bool
+  when:
+    - borgmatic_enabled | bool
+    - borgmatic_repo_configured | bool
 
-- name: "[Borgmatic] Remove (disabled)"
+- name: "[Borgmatic] Remove (disabled or no repository)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "borgmatic"
   tags: [borgmatic]
-  when: not (borgmatic_repo_configured | bool)
+  when: not (borgmatic_enabled | bool and borgmatic_repo_configured | bool)

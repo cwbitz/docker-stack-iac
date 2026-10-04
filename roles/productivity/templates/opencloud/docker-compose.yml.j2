@@ -1,6 +1,6 @@
 services:
   opencloud:
-    image: opencloudeu/opencloud:{{ productivity_opencloud_version }}
+    image: {{ ('opencloudeu/opencloud:' ~ opencloud_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: opencloud
     restart: unless-stopped
     user: "{{ data_puid }}:{{ data_pgid }}"

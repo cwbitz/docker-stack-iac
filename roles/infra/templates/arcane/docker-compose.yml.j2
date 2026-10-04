@@ -1,6 +1,6 @@
 services:
   arcane:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/getarcaneapp/manager:{{ infra_arcane_version }}
+    image: {{ ('ghcr.io/getarcaneapp/manager:' ~ arcane_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: arcane
     restart: unless-stopped
     cgroup: host
@@ -29,7 +29,7 @@ services:
       # users get a role on login (non-admin by default; without a role the
       # Arcane panel is blank). Managed here, so not editable in the UI.
       - OIDC_GROUPS_CLAIM=groups
-      - 'OIDC_ROLE_MAPPINGS={{ infra_arcane_oidc_role_mappings | to_json }}'
+      - 'OIDC_ROLE_MAPPINGS={{ arcane_oidc_role_mappings | to_json }}'
 {% endif %}
     networks:
       - ingress_net

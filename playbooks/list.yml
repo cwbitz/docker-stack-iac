@@ -58,7 +58,7 @@
       remnawave:
         role: infra
         path: /
-        user: "{{ infra_remnawave_admin_username | default('admin') }}"
+        user: "{{ remnawave_admin_username | default('admin') }}"
         note: ""
       remnawave-subscription-page:
         role: infra

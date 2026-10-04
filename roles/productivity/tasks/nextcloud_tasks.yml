@@ -79,6 +79,7 @@
       - "config:system:get"
       - backgroundjobs_mode
   register: productivity_nextcloud_cfg_background_jobs
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_cron_enabled
@@ -118,6 +119,7 @@
       - "config:system:get"
       - trusted_proxies
   register: productivity_nextcloud_cfg_trusted_proxies
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -156,6 +158,7 @@
       - "config:system:get"
       - forwarded_for_headers
   register: productivity_nextcloud_cfg_forwarded_for
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -194,8 +197,9 @@
       - >-
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/notify_push/appinfo/info.xml 2>/dev/null | head -1)"
-        = "{{ productivity_notify_push_version | regex_replace('^v', '') }}"
+        = "{{ notify_push_version | regex_replace('^v', '') }}"
   register: productivity_nextcloud_notify_push_app_present
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_push_enabled
@@ -217,9 +221,9 @@
     url: >-
       {{ github_proxy
          ~ 'https://github.com/nextcloud-releases/notify_push/releases/download/'
-         ~ productivity_notify_push_version
-         ~ '/notify_push-' ~ productivity_notify_push_version ~ '.tar.gz' }}
-    dest: "{{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz"
+         ~ notify_push_version
+         ~ '/notify_push-' ~ notify_push_version ~ '.tar.gz' }}
+    dest: "{{ default_app_config_root }}/nextcloud/notify_push-{{ notify_push_version }}.tar.gz"
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
@@ -230,7 +234,7 @@
   ansible.builtin.command:
     cmd: >-
       docker cp
-      {{ default_app_config_root }}/nextcloud/notify_push-{{ productivity_notify_push_version }}.tar.gz
+      {{ default_app_config_root }}/nextcloud/notify_push-{{ notify_push_version }}.tar.gz
       nextcloud_app:/tmp/notify_push-app.tar.gz
   when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
   changed_when: true
@@ -287,6 +291,7 @@
       - notify_push
       - base_endpoint
   register: productivity_nextcloud_cfg_notify_push_endpoint
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_push_enabled
@@ -322,8 +327,9 @@
       - >-
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/whiteboard/appinfo/info.xml 2>/dev/null | head -1)"
-        = "{{ productivity_whiteboard_version | regex_replace('^v', '') }}"
+        = "{{ whiteboard_version | regex_replace('^v', '') }}"
   register: productivity_nextcloud_whiteboard_app_present
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_whiteboard_enabled
@@ -345,9 +351,9 @@
     url: >-
       {{ github_proxy
          ~ 'https://github.com/nextcloud-releases/whiteboard/releases/download/'
-         ~ productivity_whiteboard_version
-         ~ '/whiteboard-' ~ productivity_whiteboard_version ~ '.tar.gz' }}
-    dest: "{{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz"
+         ~ whiteboard_version
+         ~ '/whiteboard-' ~ whiteboard_version ~ '.tar.gz' }}
+    dest: "{{ default_app_config_root }}/nextcloud/whiteboard-{{ whiteboard_version }}.tar.gz"
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
@@ -358,7 +364,7 @@
   ansible.builtin.command:
     cmd: >-
       docker cp
-      {{ default_app_config_root }}/nextcloud/whiteboard-{{ productivity_whiteboard_version }}.tar.gz
+      {{ default_app_config_root }}/nextcloud/whiteboard-{{ whiteboard_version }}.tar.gz
       nextcloud_app:/tmp/whiteboard-app.tar.gz
   when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
   changed_when: true
@@ -413,6 +419,7 @@
       - whiteboard
       - collabBackendUrl
   register: productivity_nextcloud_cfg_whiteboard_backend
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_whiteboard_enabled
@@ -455,6 +462,7 @@
       - whiteboard
       - jwt_secret_key
   register: productivity_nextcloud_cfg_whiteboard_jwt
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_whiteboard_enabled
@@ -496,6 +504,7 @@
       - "config:system:get"
       - maintenance_window_start
   register: productivity_nextcloud_cfg_maintenance_window
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -530,6 +539,7 @@
       - "config:system:get"
       - allow_local_remote_servers
   register: productivity_nextcloud_cfg_allow_local
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -561,6 +571,7 @@
       - "config:system:get"
       - preview_imaginary_url
   register: productivity_nextcloud_cfg_preview_url
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_imaginary_enabled
@@ -596,6 +607,7 @@
       - "config:system:get"
       - enabledPreviewProviders
   register: productivity_nextcloud_cfg_preview_providers
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_imaginary_enabled
@@ -641,6 +653,7 @@
       - occ
       - "app:list"
   register: productivity_nextcloud_app_list
+  check_mode: false
   changed_when: false
   failed_when: false
   when: productivity_nextcloud_oidc_enabled | bool
@@ -674,7 +687,7 @@
       - "--discoveryuri=https://auth.{{ domain_name }}/application/o/nextcloud/.well-known/openid-configuration"
       - "--scope=openid email profile"
       - --unique-uid=1
-      - "--mapping-uid={{ sso_identity.anchor | default('preferred_username') }}"
+      - "--mapping-uid={{ (sso_identity | default({})).anchor | default('preferred_username') }}"
       - --mapping-email=email
       - --mapping-display-name=name
     env:

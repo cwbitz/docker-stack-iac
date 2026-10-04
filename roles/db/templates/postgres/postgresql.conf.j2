@@ -2,6 +2,6 @@
 # read-only at /etc/postgresql/postgresql.conf (selected via `-c config_file=...`).
 # Unset parameters keep the image's compiled-in defaults, so only deviations
 # from stock need to appear here. No secrets live in this file (0644).
-max_connections = {{ db_postgres_max_connections }}
-shared_buffers = {{ db_postgres_shared_buffers }}
+max_connections = {{ postgres_max_connections }}
+shared_buffers = {{ postgres_shared_buffers }}
 listen_addresses = '*'

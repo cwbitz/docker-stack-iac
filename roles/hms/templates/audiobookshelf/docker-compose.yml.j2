@@ -1,6 +1,6 @@
 services:
   audiobookshelf:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/advplyr/audiobookshelf:{{ hms_audiobookshelf_version }}
+    image: {{ ('ghcr.io/advplyr/audiobookshelf:' ~ audiobookshelf_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: audiobookshelf
     restart: unless-stopped
     security_opt:

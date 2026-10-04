@@ -25,13 +25,7 @@ jobs:
         run: python -m pip install -r ci/requirements.txt
       - name: Show the running ansible-core version
         run: ansible --version
-      - name: ansible-lint
-        run: ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml
-      - name: Playbook syntax check
-        run: |
-          ansible-playbook --syntax-check playbooks/site.yml
-          ansible-playbook --syntax-check playbooks/bootstrap.yml
-          ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
-          ansible-playbook --syntax-check playbooks/list.yml
+      - name: Lint (syntax check + ansible-lint)
+        run: make lint
       - name: Verify the pinned Keychain asset (SHA256)
-        run: make keychain-verify
+        run: make verify-keychain-pin

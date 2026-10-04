@@ -7,6 +7,6 @@ Accepted=true
 # bypass allowlist/CrowdSec/TLS). qBittorrent rewrites this file on shutdown and
 # keeps these settings; the auto-generated WebUI password appears here on first
 # boot (read it from the rendered file to log in via Traefik).
-WebUI\Address={{ hms_qbittorrent_ingress_ip }}
+WebUI\Address={{ qbittorrent_ingress_ip }}
 WebUI\Port=8080
 WebUI\LocalHostAuth=false

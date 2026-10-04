@@ -19,8 +19,8 @@ gitlab_rails['prometheus_monitoring_enable'] = false
 registry['enable'] = false
 
 # Footprint: cap Puma web workers and Sidekiq concurrency (see role defaults).
-puma['worker_processes'] = {{ dev_gitlab_puma_workers | int }}
-sidekiq['max_concurrency'] = {{ dev_gitlab_sidekiq_max_concurrency | int }}
+puma['worker_processes'] = {{ gitlab_puma_workers | int }}
+sidekiq['max_concurrency'] = {{ gitlab_sidekiq_max_concurrency | int }}
 
 # TLS is terminated by the edge Traefik (Cloudflare DNS-01); disable GitLab's
 # built-in Let's Encrypt client (it would try HTTP-01 against an external_url
@@ -54,7 +54,7 @@ gitlab_rails['omniauth_providers'] = [
       issuer: "https://auth.{{ domain_name }}/application/o/gitlab/",
       discovery: true,
       client_auth_method: "query",
-      uid_field: "{{ sso_identity.anchor | default('preferred_username') }}",
+      uid_field: "{{ (sso_identity | default({})).anchor | default('preferred_username') }}",
       client_options: {
         identifier: "{{ vault_gitlab_oidc_client_id }}",
         secret: "{{ vault_gitlab_oidc_client_secret }}",

@@ -34,4 +34,4 @@
     servarr_container: "whisparr"
     servarr_volume: "whisparr_config"
     servarr_tag: "whisparr"
-    servarr_image: "{{ docker_registry_ghcr_mirror }}ghcr.io/hotio/whisparr:{{ hms_whisparr_version }}"
+    servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/hotio/whisparr:{{ whisparr_version }}"

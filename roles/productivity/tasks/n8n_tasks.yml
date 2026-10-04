@@ -46,7 +46,7 @@
       - "n8n_sandbox_tls:/tls"
       - --entrypoint
       - sh
-      - "{{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}"
+      - "{{ registry_mirror_ghcr }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ n8n_sandbox_version }}"
       - -c
       - "test -f /tls/.bootstrapped"
   register: productivity_n8n_tls_check
@@ -67,7 +67,7 @@
       - "n8n_sandbox_tls:/tls"
       - --entrypoint
       - sh
-      - "{{ docker_registry_ghcr_mirror }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ productivity_n8n_sandbox_version }}"
+      - "{{ registry_mirror_ghcr }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ n8n_sandbox_version }}"
       - -c
       - >-
         bootstrap-mtls.sh --out-dir /tls --api-san sandbox-api

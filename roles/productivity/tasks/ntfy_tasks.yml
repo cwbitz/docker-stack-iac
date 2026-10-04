@@ -6,7 +6,7 @@
 # only; the web UI/API is exposed through Traefik (chain-private) and the
 # browser reaches it there. The admin user is provisioned declaratively in
 # server.yml with a bcrypt hash derived once from the persisted admin password
-# (throwaway Debian container) and cached at .admin.hash so the rendered config
+# (throwaway Authelia container) and cached at .admin.hash so the rendered config
 # stays stable across redeploys.
 
 # Data lives in the fixed-name ntfy_data volume (DB-class state prefers a named
@@ -23,7 +23,7 @@
   tags: [ntfy]
   community.docker.docker_container:
     name: ntfy_volume_init
-    image: alpine:{{ productivity_alpine_version }}
+    image: alpine:{{ alpine_version }}
     command: "chown -R {{ data_puid }}:{{ data_pgid }} /data"
     user: "0:0"
     detach: false
@@ -52,35 +52,28 @@
 
 # Derive the bcrypt hash ONCE and cache it: ntfy reads auth-users at startup, so
 # a stable hash avoids recreating a byte-identical config on every run. The
-# plaintext password is passed via stdin, never on the command line. Delete the
+# plaintext password is passed on stdin, never on the command line. Delete the
 # cached .admin.hash if the vault password is ever changed.
 - name: "[ntfy] Derive and cache the admin bcrypt hash"
   tags: [ntfy]
-  ansible.builtin.shell: |
-    set -euo pipefail
-    printf '%s' "$NTFY_ADMIN_PASS" | docker run --rm -i debian:{{ productivity_vaultwarden_bootstrap_version }} sh -c '
-      sed -i "s|deb.debian.org|{{ productivity_bootstrap_apt_mirror }}|g" /etc/apt/sources.list /etc/apt/sources.list.d/* >/dev/null 2>&1 || true &&
-      apt-get update -qq >/dev/null 2>&1 &&
-      apt-get install -y -qq python3-bcrypt >/dev/null 2>&1 &&
-      python3 -c "import sys, bcrypt; print(bcrypt.hashpw(sys.stdin.buffer.read().strip(), bcrypt.gensalt(rounds=10)).decode())"
-    ' | tr -d "\n" > "{{ default_app_config_root }}/ntfy/.admin.hash"
-    chmod 0600 "{{ default_app_config_root }}/ntfy/.admin.hash"
-  args:
-    executable: /bin/bash
-    creates: "{{ default_app_config_root }}/ntfy/.admin.hash"
-  environment:
-    NTFY_ADMIN_PASS: "{{ admin_secret }}"
-
-- name: "[ntfy] Read the cached admin bcrypt hash"
-  tags: [ntfy]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/ntfy/.admin.hash"
-  register: productivity_ntfy_admin_hash_raw
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: hash_password
+  vars:
+    hash_password_algorithm: "bcrypt"
+    hash_password_value: "{{ admin_secret }}"
+    hash_password_cache: "{{ default_app_config_root }}/ntfy/.admin.hash"
+    hash_password_owner: "{{ data_user }}"
+    hash_password_group: "{{ data_user }}"
+    hash_password_tag: "ntfy"
+  when: admin_secret | default('', true) | length > 0
 
 - name: "[ntfy] Set the admin bcrypt hash fact"
   tags: [ntfy]
   ansible.builtin.set_fact:
-    productivity_ntfy_admin_hash: "{{ productivity_ntfy_admin_hash_raw.content | b64decode | trim }}"
+    productivity_ntfy_admin_hash: "{{ hash_password_digest | default('') }}"
+  no_log: true
+  when: admin_secret | default('', true) | length > 0
 
 - name: "[ntfy] Deploy ntfy stack"
   tags: [ntfy]

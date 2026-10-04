@@ -1,0 +1,35 @@
+---
+# ==============================================================================
+# Group-wide overrides for managed host(s)
+# (inventory/group_vars/docker_hosts/main.yml.example)
+# ==============================================================================
+# Copy this to inventory/group_vars/docker_hosts/main.yml (gitignored, local
+# override) to change any shared default for the whole docker_hosts group. The
+# REQUIRED baseline lives in inventory/hosts.yml `all.vars`, and per-role
+# defaults live in each role's defaults/main.yml, so an empty copy is valid.
+# Prefer per-host overrides in inventory/host_vars/<hostname>/main.yml.
+
+# --- SSH connection resolution ------------------------------------------------
+# Password-then-key fallback for the steady-state `ansible` account. Set here
+# only to override the inventory baseline in inventory/hosts.yml.
+# ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
+
+# --- Timezone -----------------------------------------------------------------
+# Empty (baseline) resolves the host's IANA timezone once and reuses it for every
+# stack's TZ. Set to pin a group-wide timezone.
+# timezone: ""
+
+# --- Container registry mirrors & proxy ---------------------------------------
+# All default to empty (pull directly). Set group-wide here, or per host in
+# host_vars/<hostname>/main.yml. Docker Hub via the daemon registry-mirrors;
+# GHCR/GitLab via the per-registry prefixes used by the image_ref filter.
+# docker_registry_mirrors:
+#   - "https://docker.1ms.run"
+# github_proxy: "https://gh-proxy.com/"
+# registry_mirror_gitlab: "glcr.nju.edu.cn"
+
+# --- Global Docker bridge network subnets -------------------------------------
+# docker_network_ingress_subnet: "172.20.0.0/16"
+# docker_network_backend_subnet: "172.21.0.0/16"
+# docker_network_hms_subnet: "172.22.0.0/16"
+# docker_network_egress_subnet: "172.23.0.0/16"

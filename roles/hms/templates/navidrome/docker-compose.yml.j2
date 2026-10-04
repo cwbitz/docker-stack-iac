@@ -1,6 +1,6 @@
 services:
   navidrome:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/navidrome/navidrome:{{ hms_navidrome_version }}
+    image: {{ ('ghcr.io/navidrome/navidrome:' ~ navidrome_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: navidrome
     restart: unless-stopped
     security_opt:

@@ -38,6 +38,51 @@ all:
     downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
     default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
 
+    # --- Shared defaults (all hosts) ------------------------------------------
+    # These hold the required baseline so a fresh clone works with only the
+    # inventory + a copied group_vars scaffold. Override per host in
+    # host_vars/<hostname>/main.yml, or per group in group_vars/ (gitignored
+    # local overrides; committed scaffolds are *.example).
+
+    # SSH password-then-key fallback for the steady-state `ansible` account.
+    # An Ansible-defined connection variable; the per-host password is always
+    # present, the key optional.
+    ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
+
+    # Container timezone. Empty = resolve the host's IANA timezone once and
+    # reuse it for every stack's TZ. Docker containers do NOT inherit the host
+    # timezone, so the value is always rendered.
+    timezone: ""
+
+    # ---- Container registry mirrors & proxy (operator-facing) ----------------
+    # All default to EMPTY (pull/download directly); override per host.
+    # Every compose image is routed by its registry through the shared image_ref
+    # filter: ghcr.io via registry_mirror_ghcr, registry.gitlab.com via
+    # registry_mirror_gitlab, Docker Hub via these daemon registry-mirrors.
+    docker_registry_mirrors: []
+    github_proxy: ""
+    registry_mirror_ghcr: >-
+      {{ (github_proxy | regex_replace('^https?://', '') ~ 'docker/')
+         if (github_proxy | length > 0) else '' }}
+    registry_mirror_gitlab: ""
+    # Throwaway Alpine image for named-volume ownership init.
+    # renovate: datasource=docker depName=alpine
+    alpine_version: "3.24"
+
+    # ---- Global Docker bridge network subnets --------------------------------
+    docker_network_ingress_subnet: "172.20.0.0/16"
+    docker_network_backend_subnet: "172.21.0.0/16"
+    docker_network_hms_subnet: "172.22.0.0/16"
+    docker_network_egress_subnet: "172.23.0.0/16"
+
+    # ---- Derived app-level OIDC toggles (from the containers map) --------------
+    infra_arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
+    infra_dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
+    observability_grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
+    productivity_nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
+    productivity_opencloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('oidc_enabled', false) | bool }}"
+    dev_gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
+
   children:
     # --------------------------------------------------------------------------
     # Managed Nodes (control-node over SSH)

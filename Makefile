@@ -10,6 +10,10 @@ SHELL := /bin/bash
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
+# Fixed paths (not operator knobs): the playbooks and inventory are part of the
+# repo layout. Non-mainstream cases can call ansible directly.
+ANS_PLAY := ansible-playbook
+
 # Unified operator hint, printed only when a vault command cannot decrypt a
 # file (the vault password is missing or does not match).
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
@@ -27,6 +31,14 @@ FILE ?=
 # Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
 
+# Refresh SSH host keys before connecting (HOST_KEY=1). Useful after a managed
+# host is rebuilt: its new host key would otherwise fail the "host key changed"
+# check. hostkey-init scans every inventory host and (re)writes its key into
+# the control node's known_hosts. deploy/dry-run/host-bootstrap call it when set.
+HOST_KEY ?=
+# known_hosts file to write (control node). Defaults to OpenSSH's user file.
+KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
+
 # Public targets, listed by `make help`. Internal install/agent helpers
 # (ensure-*, keychain-*, agent-needed, agent-fallback, agent-load, agent-check)
 # are deliberately absent: they are only invoked by `install` and the agent
@@ -34,18 +46,23 @@ TAGS ?=
 # Public targets, listed by `make help` in this exact order. Internal helpers
 # (ensure-*, keychain-*, agent-*) are deliberately not listed.
 HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-view \
-                lint dry-run deploy list print bench restore
+                dry-run deploy list print bench restore \
+                help
 
 .PHONY: help install \
         vault-init host-init vault-edit vault-view \
-        lint dry-run deploy host-bootstrap \
+        dry-run deploy host-bootstrap \
         list print bench restore
 
-help: ## List targets (variables are overridable per target, e.g. make deploy TAGS=...)
+# Internal helpers (not listed in `make help`; not part of the public interface).
+.PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
+        agent-fallback agent-load agent-check lint hostkey-init
+
+help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
 	@awk -v order="$(HELP_TARGETS)" 'BEGIN { FS=":.*?## "; n=split(order, a, " "); for (i=1;i<=n;i++) rank[a[i]]=i } \
 		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 in rank) desc[$$1]=$$2 } \
-		END { for (i=1;i<=n;i++) { t=a[i]; if (t in desc) printf "  \033[36m%-23s\033[0m %s\n", t, desc[t] } }' \
+		END { for (i=1;i<=n;i++) { t=a[i]; if (t in desc) printf "  \033[36m%-25s\033[0m %s\n", t, desc[t] } }' \
 		$(MAKEFILE_LIST)
 	@printf '\n'
 
@@ -87,8 +104,10 @@ ensure-sshpass:
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
 KEYCHAIN_SHA256  := $(shell awk '!/^#/ && NF {print $$2; exit}' $(KEYCHAIN_PIN) | sed 's/^sha256://')
+KEYCHAIN_URL     ?= https://github.com/danielrobbins/keychain/releases/download/$(KEYCHAIN_VERSION)/keychain-$(KEYCHAIN_VERSION).pyz
 KEYCHAIN_BIN     ?= $(HOME)/.local/bin/keychain
-KEYCHAIN_ASSET   := $(HOME)/.cache/docker-stack-iac/keychain-$(KEYCHAIN_VERSION).pyz
+KEYCHAIN_CACHE   ?= $(HOME)/.cache/docker-stack-iac
+KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
 # Start (or reuse) the Keychain agent in the CURRENT shell; --eval prints the
 # SSH_AUTH_SOCK / SSH_AGENT_PID exports on stdout (banner goes to stderr).
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
@@ -101,10 +120,9 @@ keychain-fetch:
 	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c - >/dev/null 2>&1; then \
 		exit 0; \
 	fi; \
-	mkdir -p "$(dir $(KEYCHAIN_ASSET))"; \
+	mkdir -p "$(KEYCHAIN_CACHE)"; \
 	echo "downloading keychain $(KEYCHAIN_VERSION)..."; \
-	if ! curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" \
-	     "https://github.com/danielrobbins/keychain/releases/download/$(KEYCHAIN_VERSION)/keychain-$(KEYCHAIN_VERSION).pyz"; then \
+	if ! curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_URL)"; then \
 		rm -f "$(KEYCHAIN_ASSET).tmp"; \
 		echo "ERROR: failed to download Keychain v$(KEYCHAIN_VERSION)."; \
 		echo "Download it manually to $(KEYCHAIN_ASSET) and re-run."; \
@@ -113,12 +131,12 @@ keychain-fetch:
 	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
 
 # (internal) verify the pinned Keychain asset SHA256 (no install)
-keychain-verify: keychain-fetch
+verify-keychain-pin: keychain-fetch
 	@printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -
 	@echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
 
 # (internal) ensure Keychain 3 is installed at the pinned version
-ensure-keychain: keychain-fetch
+ensure-keychain: verify-keychain-pin
 	@set -e; \
 	if [ -f "$(KEYCHAIN_BIN)" ] \
 	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_BIN)" | sha256sum -c - >/dev/null 2>&1; then \
@@ -131,7 +149,7 @@ ensure-keychain: keychain-fetch
 
 # Install the pinned control-node toolchain (mise/asdf), the Ansible collections
 # declared in requirements.yml, and the control-node CLI dependencies.
-install: ensure-sshpass ensure-keychain ## Install toolchain + collections + control-node dependencies
+install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collections, and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -168,12 +186,12 @@ agent-fallback:
 	$(MAKE) --no-print-directory ensure-keychain; \
 	eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"; \
 	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(AGENT_ENV)"; \
-	ansible-playbook playbooks/ssh_agent_load.yml
+	$(ANS_PLAY) playbooks/ssh_agent_load.yml
 
 # (internal) Load the connection keys into the Keychain ssh-agent
 agent-load: vault-init ensure-keychain
 	@$(KEYCHAIN_AGENT); \
-	ansible-playbook playbooks/ssh_agent_load.yml
+	$(ANS_PLAY) playbooks/ssh_agent_load.yml
 
 # (internal) Ensure the Keychain agent has identities loaded
 agent-check: ensure-keychain
@@ -190,7 +208,7 @@ agent-check: ensure-keychain
 # Vault
 # ------------------------------------------------------------------------------
 
-vault-init: ## One-time: generate vault password (idempotent, auto-generates if missing)
+vault-init: ## One-time: generate the vault password (idempotent)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
 	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
 		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
@@ -207,17 +225,23 @@ vault-init: ## One-time: generate vault password (idempotent, auto-generates if 
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Create an encrypted per-host vault from the example (HOST=<hostname>)
+host-init: vault-init ## Scaffold host_vars/<HOST> from the example (main.yml + encrypted vault)
 	@$(HOST_GUARD); \
-	mkdir -p inventory/host_vars/$(EFFECTIVE_HOST); \
-	if [ ! -s inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml ]; then \
-		ansible-vault encrypt --output=inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml $(VAULT_EXAMPLE); \
-		echo "encrypted vault created: inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml (fill via 'make vault-edit HOST=$(EFFECTIVE_HOST)')"; \
+	d="inventory/host_vars/$(EFFECTIVE_HOST)"; mkdir -p "$$d"; \
+	if [ ! -s "$$d/main.yml" ]; then \
+		cp inventory/host_vars/example/main.yml "$$d/main.yml"; \
+		echo "host config created: $$d/main.yml"; \
 	else \
-		echo "vault file exists: inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml"; \
+		echo "host config exists: $$d/main.yml"; \
+	fi; \
+	if [ ! -s "$$d/vault.yml" ]; then \
+		ansible-vault encrypt --output="$$d/vault.yml" $(VAULT_EXAMPLE); \
+		echo "encrypted vault created: $$d/vault.yml (fill via 'make vault-edit HOST=$(EFFECTIVE_HOST)')"; \
+	else \
+		echo "vault file exists: $$d/vault.yml"; \
 	fi
 
-vault-edit: vault-init ## Edit a per-host vault file, plaintext auto-encrypted first (HOST=, FILE=)
+vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; HOST=, FILE=)
 	@$(HOST_GUARD); \
 	f="inventory/host_vars/$(EFFECTIVE_HOST)/$(if $(FILE),$(FILE),vault.yml)"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
@@ -227,7 +251,7 @@ vault-edit: vault-init ## Edit a per-host vault file, plaintext auto-encrypted f
 	fi; \
 	ansible-vault edit "$$f"
 
-vault-view: vault-init ## View decrypted per-host vault file(s) (HOST=, FILE=; default both)
+vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; default both)
 	@$(HOST_GUARD); \
 	for f in $(if $(FILE),$(FILE),vault.yml vault_managed.yml); do \
 		p="inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
@@ -243,29 +267,53 @@ vault-view: vault-init ## View decrypted per-host vault file(s) (HOST=, FILE=; d
 # Server
 # ------------------------------------------------------------------------------
 
-lint: vault-init ## Syntax-check + ansible-lint all playbooks
-	ansible-playbook --syntax-check playbooks/site.yml
-	ansible-playbook --syntax-check playbooks/bootstrap.yml
-	ansible-playbook --syntax-check playbooks/ssh_agent_load.yml
-	ansible-playbook --syntax-check playbooks/gpu_bench.yml
-	ansible-playbook --syntax-check playbooks/list.yml
-	ansible-playbook --syntax-check playbooks/restore.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml
+# (internal) Syntax check + ansible-lint (invoked by CI).
+lint: vault-init
+	$(ANS_PLAY) --syntax-check playbooks/site.yml
+	$(ANS_PLAY) --syntax-check playbooks/bootstrap.yml
+	$(ANS_PLAY) --syntax-check playbooks/ssh_agent_load.yml
+	$(ANS_PLAY) --syntax-check playbooks/gpu_bench.yml
+	$(ANS_PLAY) --syntax-check playbooks/list.yml
+	$(ANS_PLAY) --syntax-check playbooks/restore.yml
+	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
 
-dry-run: vault-init agent-fallback ## Dry-run (--check --diff); optional TAGS=... (e.g. TAGS=docker)
-	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
+# (internal) Scan every inventory host and (re)write its SSH host key into the
+# control node's known_hosts (removing any stale entry first). Invoked by
+# deploy/dry-run/host-bootstrap when HOST_KEY=1, and usable standalone.
+hostkey-init: vault-init
+	@set -e; \
+	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
+	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$tmp" >/dev/null; \
+	mapfile -t lines < <(python3 -c "import json; [print(f\"{t['name']}\t{t['host']}\t{t['port']}\") for t in json.load(open('$$tmp'))]"); \
+	rm -f "$$tmp"; \
+	if [ "$${#lines[@]}" -eq 0 ]; then echo "ERROR: no hosts resolved from the inventory."; exit 1; fi; \
+	for line in "$${lines[@]}"; do \
+		name=$$(printf '%s' "$$line" | cut -f1); host=$$(printf '%s' "$$line" | cut -f2); port=$$(printf '%s' "$$line" | cut -f3); \
+		echo "host key: $$name ($$host:$$port)"; \
+		ssh-keygen -R "$$host" -f "$$nh" >/dev/null 2>&1 || true; \
+		if [ "$$port" != "22" ]; then ssh-keygen -R "[$$host]:$$port" -f "$$nh" >/dev/null 2>&1 || true; fi; \
+		ssh-keyscan -T 5 -p "$$port" -t rsa,ecdsa,ed25519 "$$host" >> "$$nh" 2>/dev/null || { echo "ERROR: ssh-keyscan failed for $$host:$$port"; exit 1; }; \
+	done; \
+	echo "host keys refreshed in $$nh"
 
-deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache
+dry-run: vault-init agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/bootstrap.yml; \
-	ansible-playbook playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
+	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	$(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
+
+deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; HOST_KEY=1 refreshes host keys first
+	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
+	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	$(ANS_PLAY) playbooks/bootstrap.yml; \
+	$(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
 # Bootstrap only (idempotent): create the ansible service account and any
 # configured admin account, without running the site deploy.
-host-bootstrap: vault-init agent-fallback ## Create the ansible service account on each host (bootstrap.yml)
+host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); HOST_KEY=1 refreshes host keys first
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/bootstrap.yml
+	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	$(ANS_PLAY) playbooks/bootstrap.yml
 
 # ------------------------------------------------------------------------------
 # Operations
@@ -273,22 +321,22 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \
-	if ansible-playbook playbooks/list.yml >"$$log" 2>&1; then \
+	if $(ANS_PLAY) playbooks/list.yml >"$$log" 2>&1; then \
 		cat .ansible_cache/endpoints.txt; \
 	else \
 		cat "$$log"; rm -f "$$log"; exit 1; \
 	fi; \
 	rm -f "$$log"
 
-print: vault-init ## Print resolved per-host vars (HOST=; auto-detected)
+print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	@$(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
 bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
-	ansible-playbook playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
+	$(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
 
 restore: vault-init agent-fallback ## Restore from a backup archive (BACKUP_BACKEND=borgmatic|borgui ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@set -e; if [ -f "$(AGENT_ENV)" ]; then . "$(AGENT_ENV)"; fi; \
 	BACKUP_BACKEND="$(BACKUP_BACKEND)" ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
-	ansible-playbook playbooks/restore.yml
+	$(ANS_PLAY) playbooks/restore.yml

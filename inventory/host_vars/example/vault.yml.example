@@ -133,7 +133,7 @@ vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
 #    Traefik dynamic routers for non-Docker infra (rendered into
 #    roles/infra/templates/traefik/dynamic/routers.yml). Kept in the vault so
 #    real internal hostnames/URLs never reach git. Schema: see
-#    roles/infra/defaults/main.yml (infra_traefik_dynamic_routers). Empty list =
+#    roles/infra/defaults/main.yml (traefik_dynamic_routers). Empty list =
 #    no extra routers. Put the literal backend IP/host directly in each url.
 # ------------------------------------------------------------------------------
 vault_traefik_dynamic_routers:

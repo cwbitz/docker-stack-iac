@@ -50,7 +50,7 @@
       - /bin/sh
       - --volume
       - "opencloud_config:/etc/opencloud"
-      - "opencloudeu/opencloud:{{ productivity_opencloud_version }}"
+      - "opencloudeu/opencloud:{{ opencloud_version }}"
       - -c
       - "chown -R {{ data_puid }}:{{ data_pgid }} /etc/opencloud"
   changed_when: false

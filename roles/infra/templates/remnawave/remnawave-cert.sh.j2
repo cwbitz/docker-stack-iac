@@ -6,10 +6,10 @@
 # ==============================================================================
 set -eu
 
-CERTBOT_DIR="{{ infra_remnawave_certbot_dir }}"
-CERT_ROOT="{{ infra_remnawave_cert_root }}"
-DOMAIN="{{ infra_remnawave_hy2_server_name }}"
-IMAGE="certbot/dns-cloudflare:{{ infra_remnawave_certbot_version }}"
+CERTBOT_DIR="{{ remnawave_certbot_dir }}"
+CERT_ROOT="{{ remnawave_cert_root }}"
+DOMAIN="{{ remnawave_hy2_server_name }}"
+IMAGE="certbot/dns-cloudflare:{{ remnawave_certbot_version }}"
 
 mkdir -p "$CERTBOT_DIR/letsencrypt" "$CERT_ROOT"
 
@@ -20,7 +20,7 @@ docker run --rm \
   "$IMAGE" \
   certonly --non-interactive --agree-tos --keep-until-expiring \
   --dns-cloudflare --dns-cloudflare-credentials /cloudflare.ini \
-  -m "{{ infra_remnawave_acme_email }}" \
+  -m "{{ remnawave_acme_email }}" \
   -d "$DOMAIN"
 
 # Publish real files (dereference the live/ symlinks) for the panel mount.

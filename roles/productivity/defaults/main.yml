@@ -29,56 +29,38 @@ productivity_searxng_enabled: "{{ (containers | default({})).get('productivity',
 # Renovate tracks each tag via the # renovate: annotation above the var (see
 # renovate.json and the Image version baseline table in AGENTS.md).
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
-productivity_vaultwarden_version: "1.37.1"
+vaultwarden_version: "1.37.1"
 # n8n Assistant sandbox service (sandbox-certs/api/runner-dind images share one
 # release; image tags have no "v" prefix).
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
-productivity_n8n_sandbox_version: "1.4.0"
+n8n_sandbox_version: "1.4.0"
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
-productivity_n8n_version: "2.35.3"
+n8n_version: "2.35.3"
 # renovate: datasource=docker depName=xream/sub-store
-productivity_substore_version: "2.36.38"
+substore_version: "2.36.38"
 # renovate: datasource=docker depName=nextcloud
-productivity_nextcloud_version: "34.0.3-apache"
+nextcloud_version: "34.0.3-apache"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
-productivity_imaginary_version: "20260817_082005"
+imaginary_version: "20260817_082005"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
-productivity_notify_push_version: "v1.4.0"
+notify_push_version: "v1.4.0"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
-productivity_whiteboard_version: "v2.0.0"
+whiteboard_version: "v2.0.0"
 
 # OpenCloud file sync/share/collaboration (single container with an embedded
 # IDM; no shared DB). Production image, not the rolling one.
 # renovate: datasource=docker depName=opencloudeu/opencloud
-productivity_opencloud_version: "7.2.4"
+opencloud_version: "7.2.4"
 
 # CouchDB backing Self-hosted LiveSync (the self-hostable Obsidian sync target).
 # renovate: datasource=docker depName=couchdb
-productivity_obsidian_version: "3.5.2"
+obsidian_version: "3.5.2"
 
 # ntfy push-notification server.
 # renovate: datasource=docker depName=binwiederhier/ntfy
-productivity_ntfy_version: "v2.28.0"
+ntfy_version: "v2.28.0"
 
 # SearXNG metasearch (self-hosted private search; also the n8n Assistant web
 # search backend). Pinned by build tag (YYYY.M.D-<sha>).
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
-productivity_searxng_version: "2026.9.20-2e624bed4"
-
-# Throwaway Debian container used on the host to derive password hashes:
-# Vaultwarden's Argon2id ADMIN_TOKEN (tasks/vaultwarden_tasks.yml) and ntfy's
-# bcrypt admin hash (tasks/ntfy_tasks.yml). Numeric tag so Renovate can track
-# it; the container only needs a shell to install the hashing tool.
-# renovate: datasource=docker depName=debian
-productivity_vaultwarden_bootstrap_version: "12-slim"
-
-# Throwaway Alpine container used to initialize ownership of a fresh named volume
-# whose runtime user is non-root (e.g. ntfy's /var/lib/ntfy, owned by data_puid).
-# renovate: datasource=docker depName=alpine
-productivity_alpine_version: "3.24"
-
-# Debian APT mirror host used inside the throwaway hash-derivation container.
-# The image's default (deb.debian.org) is slow or unreachable on some networks;
-# set per host (host_vars/<hostname>/main.yml) to a reachable Debian mirror that
-# serves the image's suite. Rewritten in the deb822 sources before apt runs.
-productivity_bootstrap_apt_mirror: "deb.debian.org"
+searxng_version: "2026.9.20-2e624bed4"

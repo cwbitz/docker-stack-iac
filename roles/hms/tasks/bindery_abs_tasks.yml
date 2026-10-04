@@ -10,6 +10,25 @@
 # here. import.mode=external and import.drop_folder are SQLite/web-UI settings
 # configured after first boot (see AGENTS.md); this stack only provides mounts/env.
 
+- name: "[BinderyAbs] Ensure the config volume exists"
+  tags: [bindery_abs]
+  community.docker.docker_volume:
+    name: "{{ bindery_instances['abs'].config_volume }}"
+    state: present
+
+- name: "[BinderyAbs] Own the config volume by the data identity"
+  tags: [bindery_abs]
+  community.docker.docker_container:
+    name: bindery_abs_volume_init
+    image: alpine:{{ alpine_version }}
+    command: "chown -R {{ data_puid }}:{{ data_pgid }} /config"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - "{{ bindery_instances['abs'].config_volume }}:/config"
+  changed_when: false
+
 - name: "[BinderyAbs] Ensure bindery downloads and library subfolders exist"
   tags: [bindery_abs]
   ansible.builtin.file:
@@ -19,8 +38,8 @@
     group: "{{ data_pgid }}"
     mode: "0770"
   loop:
-    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['abs'].downloads_subdir }}"
-    - "{{ media_storage_root }}/{{ hms_bindery_instances['abs'].library_subdir }}"
+    - "{{ downloads_storage_root }}/{{ bindery_instances['abs'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ bindery_instances['abs'].library_subdir }}"
 
 - name: "[BinderyAbs] Deploy Bindery (ABS) stack"
   tags: [bindery_abs]

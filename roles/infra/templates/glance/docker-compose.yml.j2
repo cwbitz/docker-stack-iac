@@ -1,6 +1,6 @@
 services:
   glance:
-    image: glanceapp/glance:{{ infra_glance_version }}
+    image: {{ ('glanceapp/glance:' ~ glance_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: glance
     restart: unless-stopped
     security_opt:

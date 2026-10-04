@@ -1,6 +1,6 @@
 services:
   sonarr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/sonarr:{{ hms_sonarr_version }}
+    image: {{ ('ghcr.io/linuxserver/sonarr:' ~ sonarr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: sonarr
     restart: unless-stopped
     security_opt:

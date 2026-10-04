@@ -38,7 +38,7 @@
 # ------------------------------------------------------------------------------
 - name: "[DB-Postgres] Wait for Postgres to accept connections"
   tags: [postgres]
-  ansible.builtin.command: "docker exec {{ db_postgres_container }} pg_isready -U postgres -d postgres"
+  ansible.builtin.command: "docker exec {{ postgres_container }} pg_isready -U postgres -d postgres"
   register: db_postgres_pg_isready
   retries: 30
   delay: 2
@@ -48,7 +48,7 @@
 - name: "[DB-Postgres] Ensure app roles and databases exist (idempotent)"
   tags: [postgres]
   ansible.builtin.shell: >-
-    docker exec -i {{ db_postgres_container }} psql -U postgres -d postgres
+    docker exec -i {{ postgres_container }} psql -U postgres -d postgres
     -v ON_ERROR_STOP=1 < "{{ default_app_config_root }}/postgres/initdb/00-create-apps.sql"
   args:
     executable: /bin/bash

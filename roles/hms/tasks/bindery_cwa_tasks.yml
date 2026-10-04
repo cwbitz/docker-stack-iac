@@ -10,6 +10,25 @@
 # SQLite/web-UI setting configured after first boot (see AGENTS.md); this stack
 # only provides the mounts and env.
 
+- name: "[BinderyCwa] Ensure the config volume exists"
+  tags: [bindery_cwa]
+  community.docker.docker_volume:
+    name: "{{ bindery_instances['cwa'].config_volume }}"
+    state: present
+
+- name: "[BinderyCwa] Own the config volume by the data identity"
+  tags: [bindery_cwa]
+  community.docker.docker_container:
+    name: bindery_cwa_volume_init
+    image: alpine:{{ alpine_version }}
+    command: "chown -R {{ data_puid }}:{{ data_pgid }} /config"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - "{{ bindery_instances['cwa'].config_volume }}:/config"
+  changed_when: false
+
 - name: "[BinderyCwa] Ensure bindery downloads and library subfolders exist"
   tags: [bindery_cwa]
   ansible.builtin.file:
@@ -19,8 +38,8 @@
     group: "{{ data_pgid }}"
     mode: "0770"
   loop:
-    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['cwa'].downloads_subdir }}"
-    - "{{ media_storage_root }}/{{ hms_bindery_instances['cwa'].library_subdir }}"
+    - "{{ downloads_storage_root }}/{{ bindery_instances['cwa'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ bindery_instances['cwa'].library_subdir }}"
 
 - name: "[BinderyCwa] Deploy Bindery (CWA) stack"
   tags: [bindery_cwa]

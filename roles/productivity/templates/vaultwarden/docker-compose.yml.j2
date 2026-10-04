@@ -1,6 +1,6 @@
 services:
   vaultwarden:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/dani-garcia/vaultwarden:{{ productivity_vaultwarden_version }}
+    image: {{ ('ghcr.io/dani-garcia/vaultwarden:' ~ vaultwarden_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: vaultwarden
     restart: unless-stopped
     security_opt:

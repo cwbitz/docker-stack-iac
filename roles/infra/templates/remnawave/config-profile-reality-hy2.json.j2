@@ -6,7 +6,7 @@
     {
       "tag": "vless-reality",
       "listen": "0.0.0.0",
-      "port": {{ infra_remnawave_reality_port | int }},
+      "port": {{ remnawave_reality_port | int }},
       "protocol": "vless",
       "settings": {
         "clients": [],
@@ -17,11 +17,11 @@
         "security": "reality",
         "realitySettings": {
           "show": false,
-          "target": "{{ infra_remnawave_reality_target }}",
+          "target": "{{ remnawave_reality_target }}",
           "xver": 0,
-          "serverNames": ["{{ infra_remnawave_reality_server_name }}"],
+          "serverNames": ["{{ remnawave_reality_server_name }}"],
           "privateKey": "{{ infra_remnawave_reality_privkey }}",
-          "shortIds": {{ infra_remnawave_reality_short_ids | to_json }}
+          "shortIds": {{ remnawave_reality_short_ids | to_json }}
         }
       },
       "sniffing": {
@@ -32,7 +32,7 @@
     {
       "tag": "hysteria2",
       "listen": "0.0.0.0",
-      "port": {% if infra_remnawave_hy2_port | string | regex_search('^[0-9]+$') %}{{ infra_remnawave_hy2_port | int }}{% else %}"{{ infra_remnawave_hy2_port }}"{% endif %},
+      "port": {% if remnawave_hy2_port | string | regex_search('^[0-9]+$') %}{{ remnawave_hy2_port | int }}{% else %}"{{ remnawave_hy2_port }}"{% endif %},
       "protocol": "hysteria",
       "settings": {
         "version": 2,
@@ -49,8 +49,8 @@
           "alpn": ["h3"],
           "certificates": [
             {
-              "certificateFile": "{{ infra_remnawave_cert_container_dir }}/fullchain.pem",
-              "keyFile": "{{ infra_remnawave_cert_container_dir }}/privkey.pem"
+              "certificateFile": "{{ remnawave_cert_container_dir }}/fullchain.pem",
+              "keyFile": "{{ remnawave_cert_container_dir }}/privkey.pem"
             }
           ]
         },
@@ -61,7 +61,7 @@
               "type": "salamander",
               "settings": {
                 "password": "{{ infra_remnawave_hy2_obfs_password }}",
-                "packetSize": "{{ infra_remnawave_hy2_obfs_packet_size }}"
+                "packetSize": "{{ remnawave_hy2_obfs_packet_size }}"
               }
             }
           ],

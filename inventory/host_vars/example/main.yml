@@ -11,6 +11,10 @@
 # a host returns to the control node are written to the encrypted
 # vault_managed.yml next to it; shared SSH connection options live in
 # group_vars/docker_hosts/main.yml (not user-maintained).
+#
+# Sections are ordered by function: identity/access, host basics, environment,
+# cloud/runtime, then per-subsystem knobs (registry, containers, mesh, proxy,
+# observability, gitlab, backup).
 
 # --- Data identity ------------------------------------------------------------
 # The shared data identity (user + uid/gid) that owns app data and that the
@@ -59,19 +63,25 @@ ansible_user: "{{ host_ssh_identity.user }}"
 ansible_password: "{{ host_ssh_identity.password }}"
 ansible_ssh_private_key_file: "{{ host_ssh_identity.privkey_file }}"
 
-# --- Timezone -----------------------------------------------------------------
+# --- Host basics: timezone + storage roots ------------------------------------
 # [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once
 # and reuse it (Docker containers do NOT inherit the host timezone). Set to
 # override. When `timezone` is set AND differs from the host, bootstrap writes
 # it to the host as an escape hatch; the supply layer normally owns host tz.
 timezone: ""
 
-# --- Storage roots (user sets data_path + directory names; full paths are
-# derived in hosts.yml all.vars) -------------------------------------------------
+# Storage roots (user sets data_path + directory names; full paths are derived in
+# hosts.yml all.vars).
 data_path: "/mnt/data"
 media_dir: "media"
 downloads_dir: "downloads"
 app_config_dir: "stacks"
+
+# --- Runtime & cloud credentials (aliases over vault) -------------------------
+domain_name: "{{ vault_domain_name }}"
+admin_email: "{{ vault_admin_email }}"
+cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+acme_email: "{{ admin_email }}"
 
 # --- Hardware acceleration (global switch) ------------------------------------
 # true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
@@ -84,76 +94,21 @@ hwaccel_enabled: false
 # --- Container engine source & mirrors ----------------------------------------
 # All mirrors/proxies default to EMPTY (pull/download directly); set them here
 # (or in host_vars/<hostname>/main.yml) to route through a mirror on a given host.
+# Every compose image is routed by its registry through the shared image_ref
+# filter (ghcr.io via registry_mirror_ghcr, registry.gitlab.com via
+# registry_mirror_gitlab, Docker Hub via the daemon registry-mirrors).
 # [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"), tried
 # in order. Empty uses Docker's built-in defaults (direct).
 # docker_registry_mirrors:
 #   - "https://docker.1ms.run"
 # [OPTIONAL] GitHub / GHCR proxy: prepended to GitHub release/raw download URLs,
-# and the GHCR image prefix (docker_registry_ghcr_mirror) is derived from it.
+# and the GHCR image prefix (registry_mirror_ghcr) is derived from it.
 # Empty downloads directly.
 # github_proxy: "https://gh-proxy.com/"
 # [OPTIONAL] GitLab Container Registry mirror host: replaces registry.gitlab.com
 # in image references (the storyteller image). Empty (or "registry.gitlab.com")
 # pulls directly; e.g. "glcr.nju.edu.cn" (NJU GLCR) accelerates it.
-# docker_registry_gitlab_mirror: "glcr.nju.edu.cn"
-# [OPTIONAL] Debian APT mirror host for the throwaway hash-derivation container
-# (Vaultwarden/ntfy). Set when deb.debian.org is slow/unreachable from the host.
-# productivity_bootstrap_apt_mirror: "mirrors.tuna.tsinghua.edu.cn"
-
-# --- NetBird mesh agent (router peer) -----------------------------------------
-# The NetBird container's /proc/sys is read-only, so it cannot enable IP
-# forwarding itself; the role provisions it on the host (a routing peer needs
-# forwarding to reach machines behind it). IPv4 forwarding is always ensured
-# while netbird is enabled; IPv6 forwarding is opt-in per host.
-# [OPTIONAL] Set true to also persist net.ipv6.conf.all.forwarding=1 (e.g. when
-# using IPv6 overlay addressing). Default false.
-# infra_netbird_ipv6_forwarding: true
-# [OPTIONAL] Set false to leave host sysctl entirely to the supply layer.
-# infra_netbird_manage_sysctl: false
-
-# --- Runtime & cloud credentials (aliases over vault) -------------------------
-domain_name: "{{ vault_domain_name }}"
-admin_email: "{{ vault_admin_email }}"
-cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
-acme_email: "{{ admin_email }}"
-
-# --- Remnawave proxy control plane (per-host override) ------------------------
-# Panel/subscription hostnames are labels under domain_name; override a label
-# when it collides with another service. The HY2 hostname is NOT behind Traefik:
-# it is defined in the vault (vault_remnawave_hy2_server_name, empty = fallback
-# to hy2.<domain>); override the resolved value here to pin a different name or
-# zone, or set it to "" to disable the HY2 inbound entirely. The REALITY
-# camouflage target/serverNames should fit the proxy Nodes' region and the ports
-# must be free on the Node. Defaults (see roles/infra/defaults/main.yml):
-#   infra_remnawave_subdomain: "remnawave"
-#   infra_remnawave_subscription_subdomain: "remnawave-sub"
-#   infra_remnawave_hy2_server_name: "hy2.{{ domain_name }}"
-#   infra_remnawave_hy2_port: "20000-20100"
-#   infra_remnawave_reality_port: 443
-#   infra_remnawave_reality_server_name: "www.cloudflare.com"   # vault-backed: vault_remnawave_reality_server_name
-#   infra_remnawave_reality_target: "<server_name>:443"
-#   infra_remnawave_reality_short_ids: ["a7c420e2dcc525fe", "d20f11435cf9c6a9", "8046a56e5f9deacf"]
-#   infra_remnawave_acme_email: "{{ admin_email }}"
-#   infra_remnawave_hy2_obfs_enabled: true
-#   infra_remnawave_hy2_obfs_packet_size: "512-1200"
-
-# --- GitLab footprint (per-host override) -------------------------------------
-# Puma web workers and Sidekiq background-job concurrency: the two biggest
-# GitLab memory knobs. Defaults are 2 / 10 (personal/small-team). Raise them for
-# many concurrent web users or heavy parallel CI. A change triggers a GitLab
-# reconfigure (container restart) on the next deploy.
-#   dev_gitlab_puma_workers: 2
-#   dev_gitlab_sidekiq_max_concurrency: 10
-
-# --- App OIDC toggle (per-host override) ---------------------------------------
-# Only for apps with BOTH a built-in login and app-level OIDC support. The group
-# default is false (see inventory/group_vars/docker_hosts/containers.yml); set
-# `oidc_enabled: true` to ALSO allow Authentik OIDC login alongside the app's
-# built-in login. Apps with no built-in login always use Authentik forward-auth;
-# apps without OIDC support always use their built-in login.
-#   observability_grafana_oidc_enabled: true
-#   infra_arcane_oidc_enabled: true     # create the Authentik OAuth2 provider with vault_arcane_oidc_client_*
-#   infra_dockhand_oidc_enabled: true   # OIDC is configured in the Dockhand UI (no env var)
+# registry_mirror_gitlab: "glcr.nju.edu.cn"
 
 # --- Container configuration (per-host override) ------------------------------
 # Containers are ON by default in inventory/group_vars/docker_hosts/containers.yml,
@@ -163,6 +118,11 @@ acme_email: "{{ admin_email }}"
 # Partial overrides are fine (missing roles/containers/attributes keep defaults).
 # Containers marked required (socket_proxy, crowdsec, traefik, authentik,
 # postgres, valkey) have no switch.
+#
+# App-level OIDC: only for apps with BOTH a built-in login and OIDC support. The
+# group default is false; set `oidc_enabled: true` to ALSO allow Authentik OIDC
+# login alongside the app's built-in login. Apps with no built-in login always
+# use Authentik forward-auth; apps without OIDC support always use their own.
 #
 # Example — disable the media stack and backups, and use Authentik OIDC for GitLab:
 # containers:
@@ -175,14 +135,77 @@ acme_email: "{{ admin_email }}"
 #   backup:
 #     borgmatic: {enabled: false}
 #     borgui: {enabled: true, oidc_enabled: false}
-#
-# borg-ui API automation (optional; only when containers.backup.borgui.enabled):
-# create the repository + backup plan idempotently instead of via the UI. The
-# defaults archive the staged dump directory (/local) into a repo under /borgui.
-# borgui_api_configure: true
-# borgui_api_run_after_configure: true
-# borgui_api_repo_name: "my-host"
-# borgui_api_repo_path: "/borgui/my-host"
-# borgui_api_source_dirs: ["/local"]
-# borgui_api_schedule_enabled: true
-# borgui_api_cron: "0 3 * * *"
+
+# --- Authentik SSO identity (per-host override) -------------------------------
+# Non-admin normal user used to log into the OIDC apps (`akadmin` is for
+# Authentik administration only). The baseline (vault-backed username/email/
+# password + constant groups/anchor) lives in roles/infra/defaults/main.yml;
+# override here only when a host needs a different identity shape. An empty
+# username disables the managed SSO user for this host.
+# sso_identity:
+#   username: "{{ vault_sso_username | default('authentik', true) }}"
+#   email: "{{ vault_sso_email | default('', true) }}"
+#   groups:
+#     - "app-users"
+#   anchor: "preferred_username"
+#   password: "{{ vault_sso_password | default('', true) }}"
+
+# --- NetBird mesh agent (router peer) -----------------------------------------
+# The NetBird container's /proc/sys is read-only, so it cannot enable IP
+# forwarding itself; the role provisions it on the host (a routing peer needs
+# forwarding to reach machines behind it). IPv4 forwarding is always ensured
+# while netbird is enabled; IPv6 forwarding is opt-in per host.
+# [OPTIONAL] Set true to also persist net.ipv6.conf.all.forwarding=1 (e.g. when
+# using IPv6 overlay addressing). Default false.
+# netbird_ipv6_forwarding: true
+# [OPTIONAL] Set false to leave host sysctl entirely to the supply layer.
+# netbird_manage_sysctl: false
+
+# --- Remnawave proxy control plane (per-host override) ------------------------
+# Panel/subscription hostnames are labels under domain_name; override a label
+# when it collides with another service. The HY2 hostname is NOT behind Traefik:
+# it is defined in the vault (vault_remnawave_hy2_server_name, empty = fallback
+# to hy2.<domain>); override the resolved value here to pin a different name or
+# zone, or set it to "" to disable the HY2 inbound entirely. The REALITY
+# camouflage target/serverNames should fit the proxy Nodes' region and the ports
+# must be free on the Node. Defaults (see roles/infra/defaults/main.yml):
+#   remnawave_subdomain: "remnawave"
+#   remnawave_subscription_subdomain: "remnawave-sub"
+#   remnawave_hy2_server_name: "hy2.{{ domain_name }}"
+#   remnawave_hy2_port: "20000-20100"
+#   remnawave_reality_port: 443
+#   remnawave_reality_server_name: "www.cloudflare.com"   # vault-backed: vault_remnawave_reality_server_name
+#   remnawave_reality_target: "<server_name>:443"
+#   remnawave_reality_short_ids: ["a7c420e2dcc525fe", "d20f11435cf9c6a9", "8046a56e5f9deacf"]
+#   remnawave_acme_email: "{{ admin_email }}"
+#   remnawave_hy2_obfs_enabled: true
+#   remnawave_hy2_obfs_packet_size: "512-1200"
+
+# --- Observability: extra node-exporter targets (Prometheus file_sd) -----------
+# Other nodes whose node-exporter is scraped by this host's Prometheus. Rendered
+# into prometheus/targets.d/extra.yml; add/remove here (or drop a file in that
+# dir on the host) without touching templates. The local host's own exporter is
+# auto-detected on :9100.
+# prometheus_extra_node_exporters_endpoint:
+#   - target: "192.0.2.10:9100"
+#     instance: "pve-1"
+
+# --- GitLab footprint ---------------------------------------------------------
+# Puma web workers and Sidekiq background-job concurrency: the two biggest
+# GitLab memory knobs. Defaults are 2 / 10 (personal/small-team). Raise them for
+# many concurrent web users or heavy parallel CI. A change triggers a GitLab
+# reconfigure (container restart) on the next deploy.
+#   gitlab_puma_workers: 2
+#   gitlab_sidekiq_max_concurrency: 10
+
+# --- Backup: borg-ui API automation -------------------------------------------
+# Optional (only when containers.backup.borgui.enabled): create the repository +
+# backup plan idempotently instead of via the UI. The defaults archive the staged
+# dump directory (/local) into a repo under /borgui.
+#   borgui_api_configure: true
+#   borgui_api_run_after_configure: true
+#   borgui_api_repo_name: "my-host"
+#   borgui_api_repo_path: "/borgui/my-host"
+#   borgui_api_source_dirs: ["/local"]
+#   borgui_api_schedule_enabled: true
+#   borgui_api_cron: "0 3 * * *"

@@ -1,6 +1,6 @@
 services:
   db_valkey:
-    image: valkey/valkey:{{ db_valkey_version }}
+    image: {{ ('valkey/valkey:' ~ valkey_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: db_valkey
     restart: unless-stopped
     security_opt:

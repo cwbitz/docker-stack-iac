@@ -1,6 +1,6 @@
 services:
   crowdsec:
-    image: crowdsecurity/crowdsec:{{ infra_crowdsec_version }}
+    image: {{ ('crowdsecurity/crowdsec:' ~ crowdsec_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: crowdsec
     restart: unless-stopped
     security_opt:

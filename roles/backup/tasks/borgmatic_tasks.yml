@@ -101,6 +101,9 @@
   until: backup_borgmatic_repo_probe.rc is defined
   retries: 30
   delay: 10
+  # Read-only probe: run it under --check too, otherwise the init guard below
+  # references a skipped result.
+  check_mode: false
 
 - name: "[Borgmatic] Initialise Borg repository on first run"
   tags: [borgmatic]

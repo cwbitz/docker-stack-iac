@@ -13,18 +13,18 @@ dev_infisical_enabled: "{{ (containers | default({})).get('dev', {}).get('infisi
 # Renovate tracks each tag via the # renovate: annotation above the var (see
 # renovate.json and the Image version baseline table in AGENTS.md).
 # renovate: datasource=docker depName=ghcr.io/netbox-community/netbox versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\.\d+\.\d+$
-dev_netbox_version: "v4.6.8-5.0.2"
+netbox_version: "v4.6.8-5.0.2"
 # renovate: datasource=docker depName=gitlab/gitlab-ce
-dev_gitlab_version: "19.2.2-ce.0"
+gitlab_version: "19.2.2-ce.0"
 # renovate: datasource=docker depName=infisical/infisical
-dev_infisical_version: "v0.162.20"
+infisical_version: "v0.162.20"
 # renovate: datasource=docker depName=redis
-dev_infisical_redis_version: "7-alpine"
+infisical_redis_version: "7-alpine"
 
 # GitLab omnibus footprint. Puma web workers and Sidekiq background-job
 # concurrency are the two biggest memory knobs; each Puma worker and Sidekiq
 # thread has a per-process cost. 2/10 suits personal and small-team hosts; raise
 # them per host (host_vars/<host>/main.yml) for many concurrent web users or
 # heavy parallel CI.
-dev_gitlab_puma_workers: 2
-dev_gitlab_sidekiq_max_concurrency: 10
+gitlab_puma_workers: 2
+gitlab_sidekiq_max_concurrency: 10

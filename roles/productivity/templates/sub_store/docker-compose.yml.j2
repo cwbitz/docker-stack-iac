@@ -1,6 +1,6 @@
 services:
   sub_store:
-    image: xream/sub-store:{{ productivity_substore_version }}
+    image: {{ ('xream/sub-store:' ~ substore_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: sub_store
     restart: unless-stopped
     security_opt:

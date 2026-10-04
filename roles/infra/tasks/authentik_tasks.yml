@@ -111,10 +111,10 @@
   tags: [authentik]
   ansible.builtin.set_fact:
     infra_authentik_sso_active: >-
-      {{ (infra_authentik_sso_apps
+      {{ (authentik_sso_apps
           | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
           | selectattr('container', 'undefined') | list)
-         + (infra_authentik_sso_apps
+         + (authentik_sso_apps
             | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
             | selectattr('container', 'defined')
             | rejectattr('container', 'in', infra_authentik_sso_disabled_names) | list) }}
@@ -132,7 +132,7 @@
   tags: [authentik]
   ansible.builtin.set_fact:
     infra_authentik_sso_stale_slugs: >-
-      {{ infra_authentik_sso_apps | map(attribute='slug') | list
+      {{ authentik_sso_apps | map(attribute='slug') | list
          | reject('in', infra_authentik_sso_active | map(attribute='slug') | list) | list }}
 
 - name: "[Authentik] Wait for the API to accept the bootstrap token"
@@ -144,6 +144,7 @@
     validate_certs: true
     status_code: 200
   register: infra_authentik_api
+  check_mode: false
   until: infra_authentik_api is succeeded
   retries: 90
   delay: 5
@@ -160,6 +161,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_proxy_prune
+  check_mode: false
   when: infra_authentik_sso_stale_slugs | default([]) | length > 0
 
 - name: "[Authentik] Delete stale forward-auth applications"
@@ -203,6 +205,7 @@
     - "default-provider-authorization-implicit-consent"
     - "default-provider-invalidation-flow"
   register: infra_authentik_flow_lookup
+  check_mode: false
   when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Record the default provider flow ids"
@@ -226,6 +229,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_providers
+  check_mode: false
   when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Create missing forward-auth providers"
@@ -259,6 +263,7 @@
   loop_control:
     label: "{{ item.slug }}"
   register: infra_authentik_application_lookup
+  check_mode: false
   when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] List forward-auth providers with final ids"
@@ -269,6 +274,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_providers_final
+  check_mode: false
   when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Create missing applications"
@@ -300,6 +306,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_outposts
+  check_mode: false
   when: infra_authentik_sso_active | length > 0
 
 - name: "[Authentik] Record the embedded outpost id and desired config"
@@ -356,16 +363,16 @@
     infra_authentik_oidc_active: >-
       {{ infra_authentik_oidc_active | default([])
          + ([item.key] if (lookup('vars', item.value.oidc_enabled_var) | default(false)) | bool else []) }}
-  loop: "{{ infra_authentik_oidc_catalog | dict2items }}"
+  loop: "{{ authentik_oidc_catalog | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
-  when: infra_authentik_oidc_catalog | length > 0
+  when: authentik_oidc_catalog | length > 0
 
 - name: "[Authentik] Compute the app-level OIDC apps to prune"
   tags: [authentik]
   ansible.builtin.set_fact:
     infra_authentik_oidc_stale: >-
-      {{ (infra_authentik_oidc_catalog.keys() | list)
+      {{ (authentik_oidc_catalog.keys() | list)
          | reject('in', infra_authentik_oidc_active | default([])) | list }}
 
 - name: "[Authentik] Look up the default OIDC scope mappings"
@@ -376,6 +383,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_scope_mappings
+  check_mode: false
   when: infra_authentik_oidc_active | default([]) | length > 0
 
 - name: "[Authentik] Look up the default signing certificate"
@@ -386,6 +394,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_certs
+  check_mode: false
   when: infra_authentik_oidc_active | default([]) | length > 0
 
 - name: "[Authentik] List existing OAuth2 providers"
@@ -396,6 +405,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_oauth2_providers
+  check_mode: false
   when: infra_authentik_oidc_active | default([]) | length > 0
 
 - name: "[Authentik] Create missing app-level OAuth2 providers"
@@ -407,28 +417,28 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     body_format: json
     body:
-      name: "{{ infra_authentik_oidc_catalog[item].provider_name }}"
+      name: "{{ authentik_oidc_catalog[item].provider_name }}"
       authorization_flow: "{{ infra_authentik_authorization_flow }}"
       invalidation_flow: "{{ infra_authentik_invalidation_flow }}"
-      client_type: "{{ infra_authentik_oidc_catalog[item].client_type | default('confidential') }}"
-      issuer_mode: "{{ infra_authentik_oidc_catalog[item].issuer_mode | default('per_provider') }}"
+      client_type: "{{ authentik_oidc_catalog[item].client_type | default('confidential') }}"
+      issuer_mode: "{{ authentik_oidc_catalog[item].issuer_mode | default('per_provider') }}"
       # The model default is an empty list; without authorization_code Authentik
       # rejects the /authorize request ("Invalid grant_type for provider").
       grant_types:
         - "authorization_code"
         - "refresh_token"
       client_id: >-
-        {{ infra_authentik_oidc_catalog[item].client_id
-           if infra_authentik_oidc_catalog[item].client_id is defined
-           else lookup('vars', infra_authentik_oidc_catalog[item].client_id_var) }}
+        {{ authentik_oidc_catalog[item].client_id
+           if authentik_oidc_catalog[item].client_id is defined
+           else lookup('vars', authentik_oidc_catalog[item].client_id_var) }}
       client_secret: >-
         {{ omit
-           if (infra_authentik_oidc_catalog[item].client_type | default('confidential')) == 'public'
-           else lookup('vars', infra_authentik_oidc_catalog[item].client_secret_var) }}
+           if (authentik_oidc_catalog[item].client_type | default('confidential')) == 'public'
+           else lookup('vars', authentik_oidc_catalog[item].client_secret_var) }}
       redirect_uris: >-
-        {{ infra_authentik_oidc_catalog[item].redirect_uris
+        {{ authentik_oidc_catalog[item].redirect_uris
            | default([{'matching_mode': 'strict',
-                       'url': infra_authentik_oidc_catalog[item].redirect_uri,
+                       'url': authentik_oidc_catalog[item].redirect_uri,
                        'redirect_uri_type': 'authorization'}]) }}
       property_mappings: >-
         {{ infra_authentik_scope_mappings.json.results
@@ -437,7 +447,7 @@
                 "authentik default OAuth Mapping: OpenID 'email'",
                 "authentik default OAuth Mapping: OpenID 'profile'"]
                + (["authentik default OAuth Mapping: OpenID 'offline_access'"]
-                  if 'offline_access' in (infra_authentik_oidc_catalog[item].scopes | default(['openid', 'email', 'profile']))
+                  if 'offline_access' in (authentik_oidc_catalog[item].scopes | default(['openid', 'email', 'profile']))
                   else []))
            | map(attribute='pk') | list }}
       signing_key: >-
@@ -450,7 +460,7 @@
     label: "{{ item }}"
   register: infra_authentik_oauth2_created
   when: >-
-    infra_authentik_oidc_catalog[item].provider_name
+    authentik_oidc_catalog[item].provider_name
     not in (infra_authentik_oauth2_providers.json.results | map(attribute='name') | list)
 
 - name: "[Authentik] List OAuth2 providers with final ids"
@@ -461,6 +471,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_oauth2_final
+  check_mode: false
   when: infra_authentik_oidc_active | default([]) | length > 0
 
 # Converge providers created before grant_types was set (the model default is an
@@ -470,7 +481,7 @@
   vars:
     infra_authentik_oidc_provider_pk: >-
       {{ (infra_authentik_oauth2_final.json.results
-          | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item].provider_name)
+          | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
           | first).pk }}
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ infra_authentik_oidc_provider_pk }}/"
@@ -491,7 +502,7 @@
     (infra_authentik_oidc_active | default([]) | length > 0)
     and ('authorization_code' not in
          ((infra_authentik_oauth2_final.json.results
-           | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item].provider_name)
+           | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
            | first).grant_types | default([])))
   changed_when: true
 
@@ -507,6 +518,7 @@
   loop_control:
     label: "{{ item }}"
   register: infra_authentik_oidc_app_lookup
+  check_mode: false
   when: infra_authentik_oidc_active | default([]) | length > 0
 
 - name: "[Authentik] Create missing OIDC applications"
@@ -518,11 +530,11 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     body_format: json
     body:
-      name: "{{ infra_authentik_oidc_catalog[item.item].name }}"
+      name: "{{ authentik_oidc_catalog[item.item].name }}"
       slug: "{{ item.item }}"
       provider: >-
         {{ (infra_authentik_oauth2_final.json.results
-            | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+            | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
             | first).pk }}
     status_code: [200, 201]
   loop: "{{ infra_authentik_oidc_app_lookup.results | default([]) }}"
@@ -541,7 +553,7 @@
     body:
       provider: >-
         {{ (infra_authentik_oauth2_final.json.results
-            | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+            | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
             | first).pk }}
     status_code: [200]
   loop: "{{ infra_authentik_oidc_app_lookup.results | default([]) }}"
@@ -549,13 +561,13 @@
     label: "{{ item.item }}"
   changed_when: >-
     ((infra_authentik_oauth2_final.json.results
-      | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+      | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
       | first).pk | string)
     != (item.json.provider | default('') | string)
   when: >-
     item.status == 200
     and ((infra_authentik_oauth2_final.json.results
-          | selectattr('name', 'equalto', infra_authentik_oidc_catalog[item.item].provider_name)
+          | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
           | first).pk | string)
         != (item.json.provider | default('') | string)
 
@@ -570,6 +582,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_oauth2_prune
+  check_mode: false
   when: infra_authentik_oidc_stale | default([]) | length > 0
 
 - name: "[Authentik] Delete stale app-level OIDC applications"
@@ -599,7 +612,7 @@
     {{ infra_authentik_oauth2_prune.json.results | default([])
        | selectattr('name', 'in',
            infra_authentik_oidc_stale | default([])
-           | map('extract', infra_authentik_oidc_catalog)
+           | map('extract', authentik_oidc_catalog)
            | map(attribute='provider_name') | list) | list }}
   loop_control:
     label: "{{ item.name }}"
@@ -639,6 +652,7 @@
   loop_control:
     label: "{{ item }}"
   register: infra_authentik_sso_group_lookups
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Create missing SSO normal user groups"
@@ -669,6 +683,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_sso_groups_final
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Look up the SSO normal user"
@@ -679,6 +694,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_sso_user_lookup
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Create the SSO normal user"
@@ -781,6 +797,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_apps_all
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Read policy bindings for the applications"
@@ -794,6 +811,7 @@
   loop_control:
     label: "{{ item }}"
   register: infra_authentik_app_bindings
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Restrict every application to the SSO group"
@@ -836,6 +854,7 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
   register: infra_authentik_users_all
+  check_mode: false
   when: infra_authentik_sso_username | length > 0
 
 - name: "[Authentik] Delete orphaned SSO accounts"

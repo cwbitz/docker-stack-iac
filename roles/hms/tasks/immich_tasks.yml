@@ -26,8 +26,8 @@
   vars:
     gpu_detect_prefix: "hms_immich"
     gpu_detect_tag: "immich"
-    gpu_detect_backend: "{{ (hms_immich_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
-    gpu_detect_device: "{{ hms_immich_hwaccel_device | default('') }}"
+    gpu_detect_backend: "{{ (immich_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
+    gpu_detect_device: "{{ immich_hwaccel_device | default('') }}"
   when: hwaccel_enabled and hms_immich_ml_enabled | bool
 
 - name: "[Immich] Resolve machine-learning GPU image tag suffix"
@@ -48,7 +48,7 @@
 - name: "[Immich] Resolve machine-learning image tag"
   tags: [immich]
   ansible.builtin.set_fact:
-    hms_immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ hms_immich_ml_version }}{{ hms_immich_ml_gpu_suffix }}"
+    hms_immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_ml_version }}{{ hms_immich_ml_gpu_suffix }}"
 
 - name: "[Immich] Deploy Immich stack"
   tags: [immich]

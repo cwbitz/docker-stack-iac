@@ -15,33 +15,39 @@
     admin_secret_var: "vault_vaultwarden_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
 
-# Derive the ADMIN_TOKEN Argon2id PHC hash from the plaintext admin passwordword
-# (admin_secret) in a throwaway debian container on this host. The salt is
-# derived from the password (sha256) so the hash is deterministic and the rendered
-# .env does not churn between deploys.
-- name: "[Vaultwarden] Derive admin token hash from the admin password"
+- name: "[Vaultwarden] Ensure stack directory exists"
   tags: [vaultwarden]
-  ansible.builtin.shell: |
-    set -euo pipefail
-    printf '%s' "$VW_ADMIN_PASS" | docker run --rm -i debian:{{ productivity_vaultwarden_bootstrap_version }} sh -c '
-      sed -i "s|deb.debian.org|{{ productivity_bootstrap_apt_mirror }}|g" /etc/apt/sources.list /etc/apt/sources.list.d/* >/dev/null 2>&1 || true &&
-      apt-get update -qq >/dev/null 2>&1 &&
-      apt-get install -y -qq argon2 >/dev/null 2>&1 &&
-      PASS=$(cat) &&
-      SALT=$(printf "%s" "$PASS" | sha256sum | cut -c1-32) &&
-      printf "%s" "$PASS" | argon2 "$SALT" -id -t 3 -m 16 -p 4 -e | tr -d "\n"'
-  environment:
-    VW_ADMIN_PASS: "{{ admin_secret }}"
-  args:
-    executable: /bin/bash
-  register: productivity_vaultwarden_admin_hash_cmd
-  changed_when: false
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/vaultwarden"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+# Derive Vaultwarden's ADMIN_TOKEN as an Argon2id PHC hash from the plaintext
+# admin password (admin_secret) in a throwaway Authelia container (see the
+# hash_password helper). Derived ONCE and cached at .admin.hash so the rendered
+# .env does not churn between deploys. Delete the cached file if the vault
+# password is ever changed.
+- name: "[Vaultwarden] Derive and cache the admin token hash from the admin password"
+  tags: [vaultwarden]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: hash_password
+  vars:
+    hash_password_algorithm: "argon2"
+    hash_password_value: "{{ admin_secret }}"
+    hash_password_cache: "{{ default_app_config_root }}/vaultwarden/.admin.hash"
+    hash_password_owner: "{{ data_user }}"
+    hash_password_group: "{{ data_user }}"
+    hash_password_tag: "vaultwarden"
   when: admin_secret | default('', true) | length > 0
 
-- name: "[Vaultwarden] Set admin token hash fact"
+- name: "[Vaultwarden] Set the admin token hash fact"
   tags: [vaultwarden]
   ansible.builtin.set_fact:
-    productivity_vaultwarden_admin_token_hash: "{{ productivity_vaultwarden_admin_hash_cmd.stdout | trim }}"
+    productivity_vaultwarden_admin_token_hash: "{{ hash_password_digest | default('') }}"
+  no_log: true
   when: admin_secret | default('', true) | length > 0
 
 - name: "[Vaultwarden] Deploy Vaultwarden stack"

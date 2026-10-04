@@ -58,6 +58,9 @@
   changed_when: false
   failed_when: false
   no_log: true
+  # uri does not support check mode, so it would be skipped under `--check`
+  # (dry-run) and the preflight would fail spuriously. It is a read-only GET.
+  check_mode: false
 
 - name: "[ZoneAccess] Determine which required hostnames are manageable"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"

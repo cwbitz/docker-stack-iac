@@ -154,11 +154,7 @@
 - name: Install Docker Engine and setup global bridge networks
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: docker
       tags: [docker]
@@ -169,11 +165,7 @@
 - name: Deploy shared database layer
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: db
       tags: [db]
@@ -182,11 +174,7 @@
 - name: Deploy container infrastructure stacks
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: infra
       tags: [infra]
@@ -197,11 +185,7 @@
 - name: Deploy productivity stacks
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: productivity
       tags: [productivity]
@@ -210,11 +194,7 @@
 - name: Deploy developer tooling stacks
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: dev
       tags: [dev]
@@ -223,11 +203,7 @@
 - name: Deploy HMS media stacks
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: hms
       tags: [hms]
@@ -236,11 +212,7 @@
 - name: Deploy host-level backups
   hosts: all
   become: true
-  gather_facts: false
-  pre_tasks:
-    - name: "Gather facts on hosts"
-      ansible.builtin.setup:
-      tags: [always]
+  gather_facts: true
   roles:
     - role: backup
       tags: [backup]

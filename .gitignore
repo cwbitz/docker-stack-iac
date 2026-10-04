@@ -34,6 +34,12 @@ inventory/host_vars/**/vault_*.yml
 inventory/host_vars/*
 !inventory/host_vars/example/
 
+# Group-wide overrides are local-only. The committed scaffold is the matching
+# *.example; the real files (copied from the scaffold, holding local values) are
+# never committed.
+inventory/group_vars/docker_hosts/*
+!inventory/group_vars/docker_hosts/*.example
+
 # The real inventory (real hostnames) is local-only; the committed template is
 # inventory/hosts.yml.example.
 inventory/hosts.yml
@@ -51,3 +57,7 @@ galaxy-install-*.tmp
 
 # mise per-machine local overrides (project pin lives in the committed mise.toml)
 mise.local.toml
+
+# Python bytecode caches (e.g. filter_plugins/)
+__pycache__/
+*.py[cod]

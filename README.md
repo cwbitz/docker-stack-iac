@@ -164,19 +164,22 @@ The preflight play validates the running ansible-core engine against the support
 
 ### Makefile targets
 
-`make` wraps the common workflows so the vault password is always in place first (every deploy/lint target depends on `vault-init`). Run `make help` for the full list:
+`make` wraps the common workflows so the vault password is always in place first (every deploy target depends on `vault-init`). Run `make help` for the full list:
 
 | Target | Purpose |
 |---|---|
 | `install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | Generate the vault password, create/edit/view per-host vaults |
-| `lint` | `--syntax-check` + `ansible-lint` all playbooks |
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
 | `host-bootstrap` | Bootstrap only: create the `ansible`/`admin` accounts (`playbooks/bootstrap.yml`) |
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
 | `bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
+
+`lint` (`--syntax-check` + `ansible-lint` all playbooks) is an **internal** target
+invoked by CI; it is intentionally hidden from `make help`, but developers can
+still run it.
 
 For the removed convenience targets, use the underlying Ansible commands directly: connectivity is `ansible docker_hosts -m ping`, component tags are `ansible-playbook playbooks/site.yml --list-tags`, and the local cache/retry files are removed by hand (`rm -rf .ansible_cache *.retry`).
 

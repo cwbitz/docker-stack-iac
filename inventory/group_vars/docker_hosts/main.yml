@@ -30,8 +30,14 @@ ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
 timezone: ""
 
 # --- Container registry mirrors & proxy (operator-facing) ---------------------
-# Override per host in host_vars/<hostname>/main.yml. All three default to EMPTY
-# = pull/download directly; set a mirror per host to accelerate a given network.
+# Override per host in host_vars/<hostname>/main.yml. All default to EMPTY =
+# pull/download directly; set a mirror per host to accelerate a given network.
+#
+# Every compose image flows through the shared `image_ref` macro
+# (roles/helpers/templates/_image_ref.j2), which prepends the prefix matching the
+# image's upstream registry: registry_mirror_ghcr for ghcr.io/*,
+# registry_mirror_gitlab for registry.gitlab.com/*. Docker Hub images are handled
+# by the daemon registry-mirrors below (image refs cannot carry a URL scheme).
 
 # Docker Hub registry mirrors written to /etc/docker/daemon.json. Listed in
 # order (first reachable wins); empty uses Docker's built-in defaults.
@@ -40,11 +46,11 @@ docker_registry_mirrors: []
 # GitHub / GHCR proxy: the single operator knob (override per host). The same
 # gh-proxy.com service proxies both GitHub release/raw URLs (https://<proxy>/ +
 # https://github.com/...) and GHCR image pulls (via its docker path). Empty
-# downloads/clones directly. docker_registry_ghcr_mirror is DERIVED from it (not
+# downloads/clones directly. registry_mirror_ghcr is DERIVED from it (not
 # operator-set): Docker image references cannot carry a URL scheme, so the ghcr
 # prefix is the scheme-stripped proxy host + "docker/".
 github_proxy: ""
-docker_registry_ghcr_mirror: >-
+registry_mirror_ghcr: >-
   {{ (github_proxy | regex_replace('^https?://', '') ~ 'docker/')
      if (github_proxy | length > 0) else '' }}
 
@@ -52,7 +58,12 @@ docker_registry_ghcr_mirror: >-
 # references (used by the storyteller image). Empty (or "registry.gitlab.com")
 # pulls from GitLab directly. The version pin still tracks the canonical
 # `registry.gitlab.com` via Renovate. Example mirror: glcr.nju.edu.cn (NJU GLCR).
-docker_registry_gitlab_mirror: ""
+registry_mirror_gitlab: ""
+
+# Throwaway Alpine image used to initialize ownership of fresh named volumes
+# whose runtime user is non-root (ntfy, bindery) so they can write their data.
+# renovate: datasource=docker depName=alpine
+alpine_version: "3.24"
 
 # --- Global Docker bridge network subnets -------------------------------------
 # Single source of truth for the four networks created by the docker role

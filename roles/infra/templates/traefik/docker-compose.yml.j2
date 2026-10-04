@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:{{ infra_traefik_version }}
+    image: {{ ('traefik:' ~ traefik_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: traefik
     restart: unless-stopped
     read_only: true

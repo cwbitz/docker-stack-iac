@@ -1,6 +1,6 @@
 services:
   seerr:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/seerr-team/seerr:{{ hms_seerr_version }}
+    image: {{ ('ghcr.io/seerr-team/seerr:' ~ seerr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: seerr
     restart: unless-stopped
     security_opt:

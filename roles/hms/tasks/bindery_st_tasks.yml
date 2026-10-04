@@ -12,6 +12,25 @@
 # settings configured after first boot (see AGENTS.md); this stack only provides
 # mounts and env.
 
+- name: "[BinderySt] Ensure the config volume exists"
+  tags: [bindery_st]
+  community.docker.docker_volume:
+    name: "{{ bindery_instances['st'].config_volume }}"
+    state: present
+
+- name: "[BinderySt] Own the config volume by the data identity"
+  tags: [bindery_st]
+  community.docker.docker_container:
+    name: bindery_st_volume_init
+    image: alpine:{{ alpine_version }}
+    command: "chown -R {{ data_puid }}:{{ data_pgid }} /config"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - "{{ bindery_instances['st'].config_volume }}:/config"
+  changed_when: false
+
 - name: "[BinderySt] Ensure bindery downloads and library subfolders exist"
   tags: [bindery_st]
   ansible.builtin.file:
@@ -21,8 +40,8 @@
     group: "{{ data_pgid }}"
     mode: "0770"
   loop:
-    - "{{ downloads_storage_root }}/{{ hms_bindery_instances['st'].downloads_subdir }}"
-    - "{{ media_storage_root }}/{{ hms_bindery_instances['st'].library_subdir }}"
+    - "{{ downloads_storage_root }}/{{ bindery_instances['st'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ bindery_instances['st'].library_subdir }}"
 
 - name: "[BinderySt] Deploy Bindery (Storyteller) stack"
   tags: [bindery_st]

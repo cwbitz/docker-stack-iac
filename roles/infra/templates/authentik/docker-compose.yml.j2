@@ -1,6 +1,6 @@
 services:
   authentik_server:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/goauthentik/server:{{ infra_authentik_version }}
+    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: authentik_server
     restart: unless-stopped
     command: server
@@ -33,7 +33,7 @@ services:
 {% endif %}
 
   authentik_worker:
-    image: {{ docker_registry_ghcr_mirror }}ghcr.io/goauthentik/server:{{ infra_authentik_version }}
+    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: authentik_worker
     restart: unless-stopped
     command: worker

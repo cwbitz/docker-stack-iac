@@ -14,10 +14,10 @@ infra_remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('re
 # forwarding itself. The role provisions it on the host instead (a routing peer
 # needs forwarding to reach machines behind it). IPv6 forwarding is opt-in per
 # host; IPv4 forwarding is always ensured while netbird is enabled.
-infra_netbird_manage_sysctl: true
-infra_netbird_ipv6_forwarding: false
+netbird_manage_sysctl: true
+netbird_ipv6_forwarding: false
 
-infra_traefik_log_level: "INFO"
+traefik_log_level: "INFO"
 
 # Arcane app-level OIDC role mappings (claimValue -> Arcane roleId), rendered into
 # OIDC_ROLE_MAPPINGS when infra_arcane_oidc_enabled. The claim value
@@ -27,26 +27,26 @@ infra_traefik_log_level: "INFO"
 # (without a role the panel is blank). Non-admin by design; override per host
 # (Arcane role ids from /api/v1/roles: role_viewer/role_editor/role_deployer/
 # role_monitor/role_admin).
-infra_arcane_oidc_role_mappings:
+arcane_oidc_role_mappings:
   - claimValue: "{{ (sso_identity | default({})).groups | default(['app-users']) | first }}"
     roleId: "role_viewer"
 
 # Docker socket proxy (read-only gateway to the Docker API).
 # renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
-infra_socket_proxy_version: "v0.5.0"
+socket_proxy_version: "v0.5.0"
 
-infra_traefik_acme_ca_servers:
+traefik_acme_ca_servers:
   production: "https://acme-v02.api.letsencrypt.org/directory"
   staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
 
-infra_traefik_acme_env: "production"
+traefik_acme_env: "production"
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
 # The authoritative tag set is the project-wide Image version baseline table in
 # AGENTS.md; defaults here match that baseline (validated stable set).
 # renovate: datasource=docker depName=traefik
-infra_traefik_version: "v3.7.10"
+traefik_version: "v3.7.10"
 # CrowdSec bouncer runs as a Traefik plugin (maxlerebourg/crowdsec-bouncer-
 # traefik-plugin). Traefik's remote-plugin loader downloads from the Traefik
 # plugin registry with a hardcoded 10s HTTP timeout and disables ALL plugins on
@@ -55,19 +55,19 @@ infra_traefik_version: "v3.7.10"
 # stack's plugins-local/ directory, so Traefik loads it from disk without any
 # startup network fetch.
 # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
-infra_traefik_crowdsec_plugin_version: "v1.7.1"
-infra_traefik_crowdsec_plugin_module: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
-infra_traefik_crowdsec_plugin_registry: "https://plugins.traefik.io/public"
-infra_traefik_crowdsec_plugin_url: >-
-  {{ infra_traefik_crowdsec_plugin_registry
+traefik_crowdsec_plugin_version: "v1.7.1"
+traefik_crowdsec_plugin_module: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
+traefik_crowdsec_plugin_registry: "https://plugins.traefik.io/public"
+traefik_crowdsec_plugin_url: >-
+  {{ traefik_crowdsec_plugin_registry
      ~ '/download/'
-     ~ infra_traefik_crowdsec_plugin_module
+     ~ traefik_crowdsec_plugin_module
      ~ '/'
-     ~ infra_traefik_crowdsec_plugin_version }}
+     ~ traefik_crowdsec_plugin_version }}
 # Installed source path: Traefik's local-plugin GoPath root is ./plugins-local
 # (= /plugins-local in the container), with sources under src/<module>.
-infra_traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ infra_traefik_crowdsec_plugin_module }}"
-infra_traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
+traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ traefik_crowdsec_plugin_module }}"
+traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
 # Dynamic routers/services for non-Docker core infra (rendered into
 # dynamic/routers.yml). The data is operator-owned and kept in the encrypted
 # vault (`vault_traefik_dynamic_routers`, a list) because the router hostnames
@@ -78,21 +78,36 @@ infra_traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-c
 #     middlewares: [..]     optional; defaults to [chain-private@file]
 #     entrypoints: [..]     optional; defaults to [websecure]
 #     servers_transport: .. optional; defaults to selfsigned
-infra_traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
+traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
 
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
-infra_crowdsec_version: "v1.7.8"
+crowdsec_version: "v1.7.8"
 # CrowdSec Prometheus /metrics listener. The container only exposes its attached
 # Docker networks (6060 is not published to the host), so binding 0.0.0.0 inside
 # the container does not widen host exposure.
-infra_crowdsec_metrics_listen_addr: "0.0.0.0"
+crowdsec_metrics_listen_addr: "0.0.0.0"
 
 # Authentik IdP. Runs without a Redis container — cache, tasks, outposts and
 # WebSocket all use its Postgres, which lives in the shared database layer
 # (roles/db/); no bundled database container here.
 # renovate: datasource=docker depName=ghcr.io/goauthentik/server
-infra_authentik_version: "2026.5.6"
+authentik_version: "2026.5.6"
+
+# Non-admin normal user used to log into the OIDC apps (`akadmin` is for
+# Authentik administration only). username/email/password come from the
+# encrypted vault (`vault_sso_*`); `groups` and `anchor` are CONSTANTS (identity
+# shape, not host-specific). Created/kept in Authentik only while username is
+# non-empty; each OIDC app auto-creates the user locally on first SSO login,
+# anchoring to `anchor`. Override per host in host_vars/<hostname>/main.yml.
+sso_identity:
+  username: "{{ vault_sso_username | default('authentik', true) }}"
+  email: "{{ vault_sso_email | default('', true) }}"
+  groups:
+    - "app-users"
+  anchor: "preferred_username"
+  # Empty = a random password is generated and persisted in vault.yml under vault_sso_password.
+  password: "{{ vault_sso_password | default('', true) }}"
 
 # Applications exposed through the Authentik SSO forward-auth chain
 # (chain-sso@file in middlewares.yml.j2). Only apps WITHOUT a built-in login are
@@ -107,7 +122,7 @@ infra_authentik_version: "2026.5.6"
 # false`). An inactive entry (oidc_enabled false, or its container disabled) makes
 # authentik_tasks.yml DELETE the application + provider, so disabling an app
 # leaves no stale entry.
-infra_authentik_sso_apps:
+authentik_sso_apps:
   - slug: "glance"
     name: "Glance"
     container: "glance"
@@ -134,7 +149,7 @@ infra_authentik_sso_apps:
 # ensures an Authentik OAuth2 provider + application exist, reusing the client
 # credentials stored in the vault (client_id_var / client_secret_var) and the
 # app's redirect URI.
-infra_authentik_oidc_catalog:
+authentik_oidc_catalog:
   arcane:
     name: "Arcane"
     provider_name: "arcane"
@@ -224,15 +239,15 @@ infra_authentik_oidc_catalog:
 
 # Management panels
 # renovate: datasource=docker depName=glanceapp/glance
-infra_glance_version: "v0.8.5"
+glance_version: "v0.8.5"
 # renovate: datasource=docker depName=fnsys/dockhand
-infra_dockhand_version: "v1.0.42"
+dockhand_version: "v1.0.42"
 # renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
-infra_arcane_version: "v2.8.0"
+arcane_version: "v2.8.0"
 
 # Mesh VPN client agent
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
-infra_netbird_version: "0.77.0"
+netbird_version: "0.77.0"
 
 # Remnawave proxy-management panel (control plane only; proxy NODES are separate
 # servers). Self-contained stack: a dedicated Postgres + Valkey (unix socket) in
@@ -247,30 +262,30 @@ infra_netbird_version: "0.77.0"
 # Public hostname labels under domain_name (operator-overridable per host in
 # host_vars/<hostname>/main.yml when a label collides with another service).
 # The panel is admin-only; the subscription page is publicly reachable.
-infra_remnawave_subdomain: "remnawave"
-infra_remnawave_subscription_subdomain: "remnawave-sub"
-infra_remnawave_admin_username: "admin"
-infra_remnawave_api_token_name: "subscription-page"
-infra_remnawave_api_token_expires_days: 3650
+remnawave_subdomain: "remnawave"
+remnawave_subscription_subdomain: "remnawave-sub"
+remnawave_admin_username: "admin"
+remnawave_api_token_name: "subscription-page"
+remnawave_api_token_expires_days: 3650
 # renovate: datasource=docker depName=remnawave/backend
-infra_remnawave_version: "3.4.4"
+remnawave_version: "3.4.4"
 # renovate: datasource=docker depName=remnawave/subscription-page
-infra_remnawave_subscription_page_version: "8.0.0"
+remnawave_subscription_page_version: "8.0.0"
 # renovate: datasource=docker depName=postgres
-infra_remnawave_db_version: "18.6"
+remnawave_db_version: "18.6"
 # renovate: datasource=docker depName=valkey/valkey
-infra_remnawave_valkey_version: "9.1.2-alpine"
+remnawave_valkey_version: "9.1.2-alpine"
 
 # Config Profile pushed to proxy Nodes (VLESS+REALITY and Hysteria2) and the HY2
 # TLS certificate. The profile holds the structural Xray config; the only
 # credentials in it are the REALITY private key and the HY2 obfuscation password,
 # generated/persisted in vault.yml (see remnawave_tasks.yml).
-infra_remnawave_profile_name: "reality-hy2"
+remnawave_profile_name: "reality-hy2"
 # Reserved UUID of Remnawave's stock "Default-Profile", created at first boot.
-# This IaC manages the only intended profile (infra_remnawave_profile_name), so
+# This IaC manages the only intended profile (remnawave_profile_name), so
 # the stock one is removed once no proxy Node references it (converges the panel
 # to a single managed profile).
-infra_remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
+remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
 # REALITY inbound (VLESS + TCP/raw + REALITY + XTLS-Vision). The port must be
 # free on the Node; 443 is strongly preferred (Xray warns on other ports).
 # REALITY "steals" the TLS handshake from the camouflage target, so pick a site
@@ -280,49 +295,49 @@ infra_remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
 # those raise the chance of the Node IP being blocked by the GFW. The real site
 # is set per host via vault_remnawave_reality_server_name (empty = the built-in
 # fallback); the target and the accepted serverNames both use it. Advanced setups
-# can override infra_remnawave_reality_target per host in
+# can override remnawave_reality_target per host in
 # host_vars/<hostname>/main.yml (keep it consistent with the serverName).
-infra_remnawave_reality_port: 443
-infra_remnawave_reality_server_name: >-
+remnawave_reality_port: 443
+remnawave_reality_server_name: >-
   {{ (vault_remnawave_reality_server_name | default('', true) | string | trim)
      or 'www.cloudflare.com' }}
-infra_remnawave_reality_target: "{{ infra_remnawave_reality_server_name }}:443"
+remnawave_reality_target: "{{ remnawave_reality_server_name }}:443"
 # shortIds are NOT secret (0-16 hex chars; "" is valid). Three values give one
 # active id plus room to rotate/isolate clients without changing the profile.
 # The defaults below are shared by every deployment; override per host (or with
 # freshly generated random ids) so ids are not reused across Nodes.
-infra_remnawave_reality_short_ids:
+remnawave_reality_short_ids:
   - "a7c420e2dcc525fe"
   - "d20f11435cf9c6a9"
   - "8046a56e5f9deacf"
-# Hysteria2 inbound. infra_remnawave_hy2_port is a single UDP port or a listening
+# Hysteria2 inbound. remnawave_hy2_port is a single UDP port or a listening
 # range clients hop within; a single value disables hopping. Keep the range small
 # (tens of ports): Xray binds every port in the range, and a large range (e.g.
 # "20000-50000") can fail to bind and abort core startup.
-# Hysteria2 is NOT served by Traefik: infra_remnawave_hy2_server_name is the
+# Hysteria2 is NOT served by Traefik: remnawave_hy2_server_name is the
 # public hostname clients dial and the subject of the HY2 TLS certificate
 # (issued via Cloudflare DNS-01), so it need not belong to the Traefik domain.
 # Real hostname lives in the vault as vault_remnawave_hy2_server_name; empty
-# falls back to hy2.<domain>. Override infra_remnawave_hy2_server_name per host
+# falls back to hy2.<domain>. Override remnawave_hy2_server_name per host
 # (host_vars/<hostname>/main.yml) to use a different name/zone, or set it to ""
 # to disable the HY2 inbound and its certificate entirely (a warning is emitted).
-infra_remnawave_hy2_port: "20000-20100"
-infra_remnawave_hy2_server_name: >-
+remnawave_hy2_port: "20000-20100"
+remnawave_hy2_server_name: >-
   {{ (vault_remnawave_hy2_server_name | default('', true) | string | trim)
      or ('hy2.' ~ domain_name) }}
-infra_remnawave_hy2_enabled: "{{ (infra_remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
+infra_remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
 # Salamander UDP obfuscation (Gecko); disable to fall back to plain BBR.
 infra_remnawave_hy2_obfs_enabled: true
-infra_remnawave_hy2_obfs_packet_size: "512-1200"
-# ACME TLS certificate for infra_remnawave_hy2_server_name, issued via the
+remnawave_hy2_obfs_packet_size: "512-1200"
+# ACME TLS certificate for remnawave_hy2_server_name, issued via the
 # Cloudflare DNS-01 challenge (reuses vault_cloudflare_api_token, so the token
-# must cover the HY2 hostname's zone) into infra_remnawave_cert_root and mounted
+# must cover the HY2 hostname's zone) into remnawave_cert_root and mounted
 # read-only into the panel, which pushes it to Nodes.
-# infra_remnawave_cert_container_dir is the path inside a Node.
-infra_remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
-infra_remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
-infra_remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
+# remnawave_cert_container_dir is the path inside a Node.
+remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
+remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
+remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
 # Certificate contact address; default reuses the admin email.
-infra_remnawave_acme_email: "{{ admin_email }}"
+remnawave_acme_email: "{{ admin_email }}"
 # renovate: datasource=docker depName=certbot/dns-cloudflare
-infra_remnawave_certbot_version: "v5.8.0"
+remnawave_certbot_version: "v5.8.0"

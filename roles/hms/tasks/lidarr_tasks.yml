@@ -34,4 +34,4 @@
     servarr_container: "lidarr"
     servarr_volume: "lidarr_config"
     servarr_tag: "lidarr"
-    servarr_image: "{{ docker_registry_ghcr_mirror }}ghcr.io/linuxserver/lidarr:{{ hms_lidarr_version }}"
+    servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/lidarr:{{ lidarr_version }}"

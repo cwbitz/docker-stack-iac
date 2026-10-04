@@ -1,6 +1,6 @@
 services:
   storyteller:
-    image: {{ hms_storyteller_image }}
+    image: {{ (hms_storyteller_image) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: storyteller
     restart: unless-stopped
     security_opt:

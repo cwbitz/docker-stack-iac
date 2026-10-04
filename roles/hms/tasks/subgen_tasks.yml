@@ -30,8 +30,8 @@
   vars:
     gpu_detect_prefix: "hms_subgen"
     gpu_detect_tag: "subgen"
-    gpu_detect_backend: "{{ (hms_subgen_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
-    gpu_detect_device: "{{ hms_subgen_hwaccel_device | default('') }}"
+    gpu_detect_backend: "{{ (subgen_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
+    gpu_detect_device: "{{ subgen_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
 - name: "[Subgen] Deploy SubGen stack"

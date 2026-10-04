@@ -1,6 +1,6 @@
 services:
   remnawave:
-    image: remnawave/backend:{{ infra_remnawave_version }}
+    image: {{ ('remnawave/backend:' ~ remnawave_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: remnawave
     hostname: remnawave
     restart: unless-stopped
@@ -12,14 +12,14 @@ services:
       - remnawave_valkey_socket:/var/run/valkey
       # HY2 TLS certificate (issued by remnawave_tasks.yml); the panel pushes it
       # to Nodes when a Config Profile references it.
-      - "{{ infra_remnawave_cert_root }}:{{ infra_remnawave_cert_container_dir }}:ro"
+      - "{{ remnawave_cert_root }}:{{ remnawave_cert_container_dir }}:ro"
     networks:
       - ingress_net
       - egress_net
       - backend_net
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.remnawave.rule=Host(`{{ infra_remnawave_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.remnawave.rule=Host(`{{ remnawave_subdomain }}.{{ domain_name }}`)"
       - "traefik.http.routers.remnawave.entrypoints=websecure"
       - "traefik.http.routers.remnawave.middlewares=chain-private@file"
       - "traefik.http.services.remnawave.loadbalancer.server.port=3000"
@@ -36,7 +36,7 @@ services:
         condition: service_healthy
 
   remnawave-db:
-    image: postgres:{{ infra_remnawave_db_version }}
+    image: {{ ('postgres:' ~ remnawave_db_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: remnawave-db
     hostname: remnawave-db
     restart: unless-stopped
@@ -59,7 +59,7 @@ services:
       retries: 3
 
   remnawave-redis:
-    image: valkey/valkey:{{ infra_remnawave_valkey_version }}
+    image: {{ ('valkey/valkey:' ~ remnawave_valkey_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: remnawave-redis
     hostname: remnawave-redis
     restart: unless-stopped
@@ -93,7 +93,7 @@ services:
 
 {% if vault_remnawave_api_token | default('', true) | length > 0 %}
   remnawave-subscription-page:
-    image: remnawave/subscription-page:{{ infra_remnawave_subscription_page_version }}
+    image: {{ ('remnawave/subscription-page:' ~ remnawave_subscription_page_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: remnawave-subscription-page
     hostname: remnawave-subscription-page
     restart: unless-stopped
@@ -106,7 +106,7 @@ services:
       - backend_net
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.remnawave-sub.rule=Host(`{{ infra_remnawave_subscription_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.remnawave-sub.rule=Host(`{{ remnawave_subscription_subdomain }}.{{ domain_name }}`)"
       - "traefik.http.routers.remnawave-sub.entrypoints=websecure"
       - "traefik.http.routers.remnawave-sub.middlewares=chain-public@file"
       - "traefik.http.services.remnawave-sub.loadbalancer.server.port=3010"

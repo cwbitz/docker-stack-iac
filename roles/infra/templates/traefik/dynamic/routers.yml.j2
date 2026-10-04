@@ -10,9 +10,9 @@
 # ==============================================================================
 
 http:
-{% if infra_traefik_dynamic_routers | length > 0 %}
+{% if traefik_dynamic_routers | length > 0 %}
   routers:
-{% for r in infra_traefik_dynamic_routers %}
+{% for r in traefik_dynamic_routers %}
     {{ r.name }}:
       entryPoints:
 {% for ep in r.entrypoints | default(['websecure']) %}
@@ -28,7 +28,7 @@ http:
       service: "{{ r.name }}-backend"
 {% endfor %}
   services:
-{% for r in infra_traefik_dynamic_routers %}
+{% for r in traefik_dynamic_routers %}
     {{ r.name }}-backend:
       loadBalancer:
         serversTransport: "{{ r.servers_transport | default('selfsigned') }}"
