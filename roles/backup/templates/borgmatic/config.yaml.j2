@@ -13,18 +13,18 @@ repositories:
   - path: {{ vault_borgmatic_local_repo }}
     label: local
 {% endif %}
-{% if vault_borgmatic_ssh_repo | default('', true) and vault_borgmatic_ssh_private_key_file | default('', true) %}
+{% if vault_borgmatic_ssh_repo | default('', true) and vault_borgmatic_ssh_privkey_file | default('', true) %}
   - path: {{ vault_borgmatic_ssh_repo }}
     label: remote-ssh
 {% endif %}
 
-{% if vault_borgmatic_ssh_private_key_file | default('', true) %}
+{% if vault_borgmatic_ssh_privkey_file | default('', true) %}
 ssh_command: ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 
 {% endif %}
 archive_name_format: '{{ inventory_hostname }}-{now:%Y-%m-%d-%H%M%S}'
 
-encryption_passphrase: "{{ vault_borgmatic_passphrase }}"
+encryption_passphrase: "{{ vault_borgmatic_repo_passphrase }}"
 
 # The repository's container-side mount path is a project decision and may change
 # (Borg identifies a repo by its ID, not its path, and warns on a path change).

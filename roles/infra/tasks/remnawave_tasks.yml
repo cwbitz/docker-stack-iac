@@ -9,7 +9,7 @@
 # bundled subscription page. Control-generated secrets are provisioned into
 # vault.yml; the first superadmin is registered via the panel API, and the
 # subscription-page API token is created once via the panel API and persisted in
-# vault_managed.yml (host-returned).
+# vault.yml (host-returned).
 
 # ------------------------------------------------------------------------------
 # Per-host secrets (idempotent): app secret, dedicated DB password, metrics
@@ -151,7 +151,7 @@
 # ------------------------------------------------------------------------------
 # API token bootstrap: only while it is not yet persisted. The token is created
 # by the panel itself (JWT), so it is obtained over the API and stored in
-# vault_managed.yml; later runs reuse the persisted value.
+# vault.yml; later runs reuse the persisted value.
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
@@ -243,7 +243,7 @@
         tasks_from: vault_secret_store
       vars:
         vault_secret_store_component: "remnawave"
-        vault_secret_store_file: "vault_managed.yml"
+        vault_secret_store_file: "vault.yml"
         vault_secret_store_var: "vault_remnawave_api_token"
         vault_secret_store_value: "{{ infra_remnawave_api_token_created.json.response.token }}"
       no_log: true

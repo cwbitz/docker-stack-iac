@@ -25,19 +25,19 @@ One control node, many hosts, zero repeated setup
 
 ## 1. Variables Checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. The vault is split by data flow: `vault.yml` holds control-authoritative values (what you set plus what the control node generates and passes to the host), while the auto-managed `vault_managed.yml` holds host-authoritative values a managed host returns (API tokens); a key never lives in both.
+Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
 | Variable | Purpose |
 |---|---|
 | `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | Shared data identity (app-data owner) and container PUID/PGID |
-| `vault_become_password` | Sudo password used by bootstrap to elevate as admin/root |
 | `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account; key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_domain_name` | Base domain routed through Traefik |
-| `vault_admin_email` | Let's Encrypt / ACME contact and admin email (required) |
+| `vault_acme_email` | ACME/Let's Encrypt contact email (cert expiry notices; not verified) |
+| `vault_app_admin_email` | Email for the first admin of apps that provision one (e.g. `admin@<domain>`) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 | `vault_hosts` | This host's real hostname + management IP (`vault_hosts.hostname` / `vault_hosts.ip`) |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
@@ -63,7 +63,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` (+ optional `vault_netbird_management_url`) | NetBird mesh join credentials (required to join) |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_private_key_file` | Backup repository targets; all empty = backup phase skipped |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | Backup repository targets; all empty = backup phase skipped |
 
 ### Per-host (`inventory/host_vars/<hostname>/main.yml`)
 
@@ -74,7 +74,7 @@ The single per-host file the user maintains. Shared defaults for all managed hos
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
 - Connection identities — `host_ssh_identities.{ansible,admin,root}` (each `user`/`password`/`privkey`/`pubkey`, aliases over the vault `vault_*`). `make host-bootstrap` probes `[ansible, admin, root]`; it creates/repairs `ansible` (unless already connected as it) and creates/authorizes `admin` when `host_admin_enabled` is set. `root` always exists.
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
-- `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` — runtime aliases over the vault.
+- `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
 - `<role>_<component>_enabled` — optional component switches (default off).
 
 ### Control-node prerequisites

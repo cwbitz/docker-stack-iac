@@ -59,7 +59,7 @@ passphrase**. There is deliberately **no separate `borg key export` task**.
 Operators MUST keep an offline copy of:
 
 - `~/.config/projects/docker-stack-iac/ansible_vault_password` (the vault root of trust)
-- each `inventory/host_vars/<host>/vault.yml` (holds `vault_borgmatic_passphrase`,
+- each `inventory/host_vars/<host>/vault.yml` (holds `vault_borgmatic_repo_passphrase`,
   the Borg repository passphrase; the whole `inventory/` directory)
 
 Neither is inside the Borg backup. Without them the repository cannot be
@@ -69,7 +69,7 @@ decrypted and the host cannot be reprovisioned.
 
 1. Provision the host (`make deploy TAGS=docker,timezone` at minimum) so the
    Docker networks and stack directories exist.
-2. Make the repository and passphrase available (`vault_borgmatic_passphrase`).
+2. Make the repository and passphrase available (`vault_borgmatic_repo_passphrase`).
 3. Verify the repository **before** restoring:
    ```bash
    docker exec borgmatic borg check --repository-only /mnt/borg

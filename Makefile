@@ -26,7 +26,7 @@ HOST ?=
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
 HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
-# Vault filename for vault-view / vault-edit (empty => view both files, edit vault.yml)
+# Vault filename for vault-view / vault-edit (empty => vault.yml)
 FILE ?=
 
 # Focused-deploy tag(s) for deploy / dry-run (comma-separated)
@@ -283,9 +283,9 @@ vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first;
 	fi; \
 	ansible-vault edit "$$f"
 
-vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; default both)
+vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; default vault.yml)
 	@$(HOST_GUARD); \
-	for f in $(if $(FILE),$(FILE),vault.yml vault_managed.yml); do \
+	for f in $(if $(FILE),$(FILE),vault.yml); do \
 		p="inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
 		printf '\n\033[1m== %s ==\033[0m\n' "$$p"; \
 		if [ ! -f "$$p" ]; then echo "(missing)"; continue; fi; \

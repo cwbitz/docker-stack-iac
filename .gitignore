@@ -16,11 +16,10 @@
 .vault_pass*
 *.vault_pass
 
-# Ignore per-host Ansible Vault credential/secret files.
-# This covers:
-#   - inventory/host_vars/<hostname>/vault.yml           (control-authoritative: user input + control-generated secrets)
-#   - inventory/host_vars/<hostname>/vault_managed.yml   (host-authoritative: values a managed host returns)
-# The committed schema reference is
+# Ignore per-host Ansible Vault secret files.
+# This covers inventory/host_vars/<hostname>/vault.yml (the single per-host
+# encrypted vault: user input, control-generated secrets, and host-returned
+# values). The committed schema reference is
 # inventory/host_vars/example/vault.yml.example.
 # NEVER commit a real vault file (even encrypted) to eliminate brute-force risk.
 # Scoped to inventory/host_vars/ so role task files named vault_*.yml (e.g.

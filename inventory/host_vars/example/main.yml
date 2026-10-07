@@ -7,9 +7,8 @@
 # under host_vars/; every real <hostname>/ directory is gitignored.
 #
 # THE single per-host variable file the user maintains. Real secrets stay in the
-# encrypted vault.yml next to this file (control-authoritative input), and values
-# a host returns to the control node are written to the encrypted
-# vault_managed.yml next to it; shared SSH connection options live in
+# encrypted vault.yml next to this file (user input, control-generated values,
+# and values a host returns); shared SSH connection options live in
 # group_vars/docker_hosts/main.yml (not user-maintained).
 #
 # Sections are ordered by function: identity/access, host basics, environment,
@@ -80,9 +79,9 @@ app_config_dir: "stacks"
 
 # --- Runtime & cloud credentials (aliases over vault) -------------------------
 domain_name: "{{ vault_domain_name }}"
-admin_email: "{{ vault_admin_email }}"
+app_admin_email: "{{ vault_app_admin_email }}"
+acme_email: "{{ vault_acme_email }}"
 cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
-acme_email: "{{ admin_email }}"
 
 # --- Hardware acceleration (global switch) ------------------------------------
 # true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
@@ -178,7 +177,7 @@ hwaccel_enabled: false
 #   remnawave_reality_server_name: "www.cloudflare.com"   # vault-backed: vault_remnawave_reality_server_name
 #   remnawave_reality_target: "<server_name>:443"
 #   remnawave_reality_short_ids: ["a7c420e2dcc525fe", "d20f11435cf9c6a9", "8046a56e5f9deacf"]
-#   remnawave_acme_email: "{{ admin_email }}"
+#   remnawave_acme_email: "{{ acme_email }}"
 #   remnawave_hy2_obfs_enabled: true
 #   remnawave_hy2_obfs_packet_size: "512-1200"
 

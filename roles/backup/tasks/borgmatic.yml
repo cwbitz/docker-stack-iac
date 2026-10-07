@@ -16,7 +16,7 @@
     msg: >-
       No borgmatic repository is configured. Set vault_borgmatic_local_repo
       (local repo, e.g. /mnt/borg) and/or vault_borgmatic_ssh_repo +
-      vault_borgmatic_ssh_private_key_file (SSH remote). Stack, staging and
+      vault_borgmatic_ssh_privkey_file (SSH remote). Stack, staging and
       timer are skipped until then.
   when: not (borgmatic_repo_configured | bool)
 

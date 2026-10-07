@@ -24,19 +24,12 @@
 # referenced via {{ vault_* }}. Any new real value must be added to vault.yml
 # first and registered here as a placeholder (keep the framework in sync).
 #
-# The per-host vault is split into two files by DATA FLOW (a key lives in
-# exactly one of them, so inventory load order never shadows a value):
-#   vault.yml          control-authoritative input. The values YOU set (below)
-#                      plus values the control node generates and passes to the
-#                      host (crypto keys, generated admin passwords, the
-#                      ansible service password). Generated values appear here
-#                      automatically; you may override any of them.
-#   vault_managed.yml  host-authoritative output: values a managed host creates
-#                      and returns to the control node (e.g. the Remnawave panel
-#                      API token). Never edit it by hand.
-# Both files are encrypted. A key written here is pruned from the sibling file
-# automatically (roles/helpers/tasks/vault_secrets_prune.yml), so a key lives in
-# exactly one file and inventory load order cannot shadow a value.
+# The per-host vault is a SINGLE encrypted file holding everything: the values
+# YOU set (below), values the control node generates and passes to the host
+# (crypto keys, generated admin passwords, the ansible service password), and
+# values a managed host creates and returns (e.g. the Remnawave panel API token).
+# Generated and host-returned values appear here automatically; you may override
+# any of them.
 #
 # Inventory names are REAL hostnames (e.g. docker-1). Each real
 # inventory/host_vars/<hostname>/ directory is gitignored; only this example/
@@ -62,11 +55,6 @@ vault_data_user: "CHANGE_ME_DATA_USER"
 # Recommended: 5000 / 5000 (shared data identity).
 vault_data_puid: "CHANGE_ME_PUID"
 vault_data_pgid: "CHANGE_ME_PGID"
-
-# Sudo/Become password for privilege escalation on target hosts (used by the
-# bootstrap phase, which connects as admin/root; the ansible account has
-# NOPASSWD sudo, so steady-state deploys do not need it)
-vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 
 # --- Connection identities ----------------------------------------------------
 # Three SSH identities, mapped by host_ssh_identities in host_vars/<host>/main.yml.
@@ -104,8 +92,13 @@ vault_host_root_ssh_privkey_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
 # Base domain name for public/internal service routing
 vault_domain_name: "example.com"
 
-# Primary administrator email address (used for Let's Encrypt / SSL cert notifications)
-vault_admin_email: "admin@example.com"
+# ACME/Let's Encrypt contact email (certificate expiry notices; the CA does not
+# verify it). Consumed by Traefik's certresolver and the Remnawave HY2 certbot.
+vault_acme_email: "acme@example.com"
+
+# Email for the first admin account of apps that provision one (Authentik
+# bootstrap, NetBox superuser). Convention: admin@<domain_name>.
+vault_app_admin_email: "admin@example.com"
 
 # ------------------------------------------------------------------------------
 # 3. Third-Party Integrations & API Credentials
@@ -171,7 +164,7 @@ vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
 # Host path to the SSH private key used to reach the remote repo; mounted
 # read-only into the borgmatic container at /root/.ssh/id_ed25519
-vault_borgmatic_ssh_private_key_file: "CHANGE_ME_BORGMATIC_SSH_PRIVATE_KEY_FILE"
+vault_borgmatic_ssh_privkey_file: "CHANGE_ME_BORGMATIC_SSH_PRIVKEY_FILE"
 # SSH remote repo: only enabled when BOTH it and the private key above are
 # non-empty. Repo URL, e.g. ssh://user@host:22/./repo
 vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
@@ -235,7 +228,7 @@ vault_qbittorrent_admin_password: "CHANGE_ME_QBITTORRENT_ADMIN_PASSWORD"
 # (>=24 chars with upper+lower+digit). Once
 # the account exists a change here is IGNORED — change it in the UI. The
 # subscription page's API token is NOT set here: the role creates it via the panel
-# API and stores it in vault_managed.yml automatically.
+# API and stores it in vault.yml automatically.
 vault_remnawave_admin_password: "CHANGE_ME_REMNAWAVE_ADMIN_PASSWORD"
 
 # Remnawave panel superadmin username. Empty = seeded to "admin" and written

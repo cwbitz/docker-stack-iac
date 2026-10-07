@@ -2,4 +2,4 @@
 # /etc/valkey/valkey.conf (selected as the first command argument; the official
 # entrypoint prepends `valkey-server` for a *.conf argument). The requirepass
 # secret lives only here (0600) — never on the command line.
-requirepass {{ vault_db_valkey_password }}
+requirepass {{ vault_valkey_password }}

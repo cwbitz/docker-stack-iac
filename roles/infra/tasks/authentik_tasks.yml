@@ -36,10 +36,10 @@
       - var: "vault_arcane_oidc_client_secret"
         type: "base64"
         length: 32
-      - var: "vault_observability_grafana_oauth_client_id"
+      - var: "vault_grafana_oauth_client_id"
         type: "base64"
         length: 12
-      - var: "vault_observability_grafana_oauth_client_secret"
+      - var: "vault_grafana_oauth_client_secret"
         type: "base64"
         length: 32
       - var: "vault_nextcloud_oidc_client_id"

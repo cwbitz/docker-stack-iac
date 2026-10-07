@@ -25,19 +25,19 @@
 
 ## 1. 运行所需变量清单（Checklist）
 
-所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 连接选项内部逻辑位于 `group_vars/docker_hosts/main.yml`（无需用户维护）。密钥文件按数据流拆分：`vault.yml` 存放控制端权威值（用户填写 + 控制端生成并下发给主机的值），自动管理的 `vault_managed.yml` 存放主机权威值（被控机回传的 API token）；同一个 key 只存在于一个文件。
+所有变量位于 `inventory/host_vars/<hostname>/vault.yml`（加密；结构与说明见 `inventory/host_vars/example/vault.yml.example`）。真实主机名/IP 一律通过 `{{ vault_* }}` 引用。用户可配置的变量全部在 `host_vars/<hostname>/main.yml`（唯一 per-host 文件）；不再有 `group_vars/all`——SSH 连接选项内部逻辑位于 `group_vars/docker_hosts/main.yml`（无需用户维护）。单一 vault 存放：用户填写、控制端生成并下发给主机的值，以及被控机回传的值（API token）。
 
 ### 核心（必填）
 
 | 变量 | 用途 |
 |---|---|
 | `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | 共享数据身份（应用数据属主）与容器 PUID/PGID |
-| `vault_become_password` | bootstrap 以 admin/root 身份提权用的 sudo 密码 |
 | `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | 稳态 `ansible` 账号；密钥优先，未配置密钥时才生成密码写入 `vault.yml`（私钥路径需显式指定） |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | 排在 `ansible` 之后、`root` 之前探测的 bootstrap 身份；仅当 `host_admin_enabled` 开启时创建（始终设置密码） |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | 兜底 bootstrap 身份（用户名恒为 root） |
 | `vault_domain_name` | 经 Traefik 路由的基域名 |
-| `vault_admin_email` | Let's Encrypt / ACME 联系邮箱及管理员邮箱（必填） |
+| `vault_acme_email` | ACME/Let's Encrypt 联系邮箱（证书到期通知；不验证） |
+| `vault_app_admin_email` | 由应用自动创建的首个管理员邮箱（如 `admin@<域名>`） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
 | `vault_hosts` | 本机真实主机名 + 管理 IP（`vault_hosts.hostname` / `vault_hosts.ip`） |
 | `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
@@ -63,7 +63,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 | 变量 | 用途 / 留空行为 |
 |---|---|
 | `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_private_key_file` | 备份仓库目标；全部为空则跳过备份阶段 |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | 备份仓库目标；全部为空则跳过备份阶段 |
 
 ### 每主机（`inventory/host_vars/<hostname>/main.yml`）
 
@@ -74,7 +74,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` —— 存储根：设置基路径与目录名；完整路径（`media_storage_root` 等）在 `hosts.yml` 的 `all.vars` 派生。
 - 连接身份 —— `host_ssh_identities.{ansible,admin,root}`（各含 `user`/`password`/`privkey`/`pubkey`，为 vault `vault_*` 的别名）。`make host-bootstrap` 按 `[ansible, admin, root]` 顺序探测；会创建/修复 `ansible`（除非已以其身份连接），并在配置后创建/授权 `admin`。`root` 始终存在。
 - `hwaccel_enabled` / `hwaccel_backend` —— GPU 加速开关与主机后端（`auto|nvidia|amd|intel`）；多卡主机支持按组件覆盖。
-- `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` —— 运行时 vault 别名。
+- `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` —— 运行时 vault 别名。
 - `<role>_<component>_enabled` —— 可选组件开关（默认关闭）。
 
 ### 控制节点前置条件

@@ -30,7 +30,7 @@
       - var: "vault_postgres_superuser"
         type: "base64"
         length: 48
-      - var: "vault_db_valkey_password"
+      - var: "vault_valkey_password"
         type: "base64"
         length: 32
       - var: "vault_postgres_authentik_password"

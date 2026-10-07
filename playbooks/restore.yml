@@ -42,7 +42,7 @@
     # are empty the play prompts for it interactively (see the pause task).
     restore_passphrase_env: "{{ lookup('ansible.builtin.env', 'RESTORE_PASSPHRASE') | default('', true) }}"
     restore_passphrase_vault: >-
-      {{ (vault_borgmatic_passphrase if restore_backend == 'borgmatic'
+      {{ (vault_borgmatic_repo_passphrase if restore_backend == 'borgmatic'
           else vault_borgui_repo_passphrase) | default('', true) }}
     restore_passphrase: "{{ restore_passphrase_env if restore_passphrase_env | length > 0 else restore_passphrase_vault }}"
     restore_alpine_version: "3.24"

@@ -2,21 +2,11 @@
 # ==============================================================================
 # Shared helpers role defaults (roles/helpers/defaults/main.yml)
 # ==============================================================================
-# Canonical per-host vault filenames. The split between them is by DATA FLOW,
-# never by "user-facing vs generated":
-#   vault.yml          control-authoritative input: user-provided values plus
-#                      values the control node itself generates and passes to
-#                      the host (crypto keys, owner/admin passwords, the
-#                      ansible service password).
-#   vault_managed.yml  host-authoritative output: values a managed host creates
-#                      and returns to the control node (API tokens).
-# A key belongs to exactly one file, so inventory load order (vault.yml loads
-# before vault_managed.yml) can never shadow an edited value. Host-authoritative
-# keys (values a managed host returns) go to vault_managed.yml; today that is
-# the Remnawave subscription-page API token `vault_remnawave_api_token`.
-# Every other key is control-authoritative and belongs in vault.yml.
-vault_control_file: "vault.yml"
-vault_managed_file: "vault_managed.yml"
+# Canonical per-host vault filename. All per-host secrets live in ONE encrypted
+# file per host: user-provided values, values the control node generates and
+# passes to the host (crypto keys, owner/admin passwords, the ansible service
+# password), and values a managed host creates and returns (API tokens).
+vault_file: "vault.yml"
 
 # Password file passed explicitly to ansible-vault. The helper runs ansible-vault
 # as a subprocess whose working directory does not discover ansible.cfg, so the

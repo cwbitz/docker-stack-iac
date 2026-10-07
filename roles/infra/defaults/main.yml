@@ -161,8 +161,8 @@ authentik_oidc_catalog:
     name: "Grafana"
     provider_name: "grafana"
     oidc_enabled_var: "observability_grafana_oidc_enabled"
-    client_id_var: "vault_observability_grafana_oauth_client_id"
-    client_secret_var: "vault_observability_grafana_oauth_client_secret"
+    client_id_var: "vault_grafana_oauth_client_id"
+    client_secret_var: "vault_grafana_oauth_client_secret"
     redirect_uri: "https://grafana.{{ domain_name }}/login/generic_oauth"
   nextcloud:
     name: "Nextcloud"
@@ -255,7 +255,7 @@ netbird_version: "0.77.0"
 # admin-only (chain-private); the subscription page is publicly reachable
 # (chain-public) because end-user proxy clients fetch subscription links from
 # anywhere. The subscription page authenticates to the panel with an API token
-# that the role creates once via the panel API and persists in vault_managed.yml.
+# that the role creates once via the panel API and persists in vault.yml.
 # A generated superadmin password (empty vault_remnawave_admin_password) is
 # applied when the role registers the first user (the first registered user is
 # the superadmin).
@@ -337,7 +337,7 @@ remnawave_hy2_obfs_packet_size: "512-1200"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
-# Certificate contact address; default reuses the admin email.
-remnawave_acme_email: "{{ admin_email }}"
+# Certificate contact address; reuses the ACME contact email.
+remnawave_acme_email: "{{ acme_email }}"
 # renovate: datasource=docker depName=certbot/dns-cloudflare
 remnawave_certbot_version: "v5.8.0"
