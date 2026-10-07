@@ -36,18 +36,16 @@ dump_modes:
   # a postgresql_databases entry. Only distinct database servers (postgres,
   # immich, remnawave) define conn.
   authentik: {db: hook}
-  netbox: {db: hook}
   dockhand: {db: api, container: dockhand, volume: dockhand_data}
-  arcane: {db: api, container: arcane, volume: arcane-data}
+  arcane: {db: api, container: arcane, volume: arcane_data}
   netbird: {db: none, container: netbird, volume: netbird_config}
   remnawave:
     db: hook
     conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
-  remnawave-redis: {cache: none}
-  borgui: {db: none, container: borgui, volume: borgui_data}
+  remnawave_redis: {cache: none}
 
   # --- observability ---------------------------------------------------------
-  grafana: {db: api, container: grafana, volume: grafana-data}
+  grafana: {db: api, container: grafana, volume: grafana_data}
 
   # --- db --------------------------------------------------------------------
   # Shared Postgres: per-DB custom dumps (one entry per app database) so a single
@@ -67,12 +65,7 @@ dump_modes:
   # --- productivity ----------------------------------------------------------
   vaultwarden: {db: hook}
   n8n: {db: hook, cache: none}
-  nextcloud: {db: hook, cache: none}
-  infisical:
-    db: hook
-    cache: quiesce
-    container: infisical_redis
-    volume: infisical_redis_data
+  nextcloud: {db: hook, cache: none, volume: nextcloud_app}
   ntfy: {db: api, container: ntfy, volume: ntfy_data}
   opencloud: {db: quiesce, container: opencloud, volume: opencloud_config}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
@@ -80,9 +73,12 @@ dump_modes:
 
   # --- dev -------------------------------------------------------------------
   gitlab: {db: native, container: gitlab}
-  immich:
+  netbox: {db: hook}
+  infisical:
     db: hook
-    conn: {hostname: immich_postgres, username: immich, password_var: vault_immich_db_password, database: immich, format: custom}
+    cache: quiesce
+    container: infisical_redis
+    volume: infisical_redis_data
 
   # --- hms -------------------------------------------------------------------
   seerr: {db: hook}
@@ -101,11 +97,17 @@ dump_modes:
   bindery_cwa: {db: api, container: bindery-cwa, volume: bindery_cwa_data}
   bindery_abs: {db: api, container: bindery-abs, volume: bindery_abs_data}
   bindery_st: {db: api, container: bindery-st, volume: bindery_st_data}
-  calibre_web_automated: {db: api, container: calibre_web_automated, volume: cwa_config}
-  audiobookshelf: {db: api, container: audiobookshelf, volume: abs_config}
+  calibre_web_automated: {db: api, container: calibre_web_automated, volume: calibre_web_automated_config}
+  audiobookshelf: {db: api, container: audiobookshelf, volume: audiobookshelf_config}
   dispatcharr: {db: quiesce, cache: quiesce, container: dispatcharr, volume: dispatcharr_data}
   qbittorrent: {db: quiesce, container: qbittorrent, volume: qbittorrent_config}
   sabnzbd: {db: quiesce, container: sabnzbd, volume: sabnzbd_config}
+  immich:
+    db: hook
+    conn: {hostname: immich_postgres, username: immich, password_var: vault_immich_db_password, database: immich, format: custom}
+
+  # --- backup ----------------------------------------------------------------
+  borgui: {db: none, container: borgui, volume: borgui_data}
 
 # Named docker volumes that carry application state and are staged (tarred or,
 # for `api` mode, copied through the SQLite Online Backup API) into the shared
@@ -115,16 +117,17 @@ dump_modes:
 # bind-mounted user data. Kept here (not in a role default) so any backend or the
 # restore playbook can read the same canonical list.
 backup_named_volumes:
-  # observability
-  - grafana-data
   # infra
-  - arcane-data
+  - arcane_data
   - dockhand_data
+  - netbird_config
+  # observability
+  - grafana_data
   # productivity
   - vaultwarden_data
-  - netbird_config
   - substore_data
   - n8n_data
+  - nextcloud_app
   - opencloud_config
   - ntfy_data
   - obsidian_data
@@ -156,8 +159,10 @@ backup_named_volumes:
   - bindery_cwa_data
   - bindery_abs_data
   - bindery_st_data
-  - cwa_config
-  - cwa_library
-  - abs_config
-  - abs_metadata
+  - calibre_web_automated_config
+  - calibre_web_automated_library
+  - audiobookshelf_config
+  - audiobookshelf_metadata
   - storyteller_data
+  # backup
+  - borgui_data

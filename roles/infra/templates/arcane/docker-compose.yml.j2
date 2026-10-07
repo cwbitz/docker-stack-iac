@@ -8,7 +8,7 @@ services:
       - no-new-privileges:true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - arcane-data:/app/data
+      - arcane_data:/app/data
     environment:
       - APP_URL=https://arcane.{{ domain_name }}
       - PUID={{ data_puid }}
@@ -47,7 +47,8 @@ services:
       start_period: 15s
 
 volumes:
-  arcane-data:
+  arcane_data:
+    name: arcane_data
 
 networks:
   ingress_net:

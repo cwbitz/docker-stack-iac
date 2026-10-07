@@ -23,8 +23,8 @@ services:
       # Config override merged over the image default: enables the Prometheus
       # /metrics endpoint on backend_net for the observability stack (see template).
       - ./config.yaml.local:/etc/crowdsec/config.yaml.local:ro
-      - crowdsec-config:/etc/crowdsec
-      - crowdsec-data:/var/lib/crowdsec/data
+      - crowdsec_config:/etc/crowdsec
+      - crowdsec_data:/var/lib/crowdsec/data
       - /var/log:/var/log:ro
     # egress_net: internet egress for collection installs + CAPI sync.
     # backend_net: reaches socket_proxy (log acquisition) + Traefik (LAPI :8080).
@@ -33,8 +33,10 @@ services:
       - backend_net
 
 volumes:
-  crowdsec-config:
-  crowdsec-data:
+  crowdsec_config:
+    name: crowdsec_config
+  crowdsec_data:
+    name: crowdsec_data
 
 networks:
   egress_net:

@@ -105,7 +105,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 | OpenCloud | 内置 IDM（无共享 DB） | — | 自包含 |
 | Obsidian（CouchDB） | 自带 CouchDB 数据存储 | — | 自包含 |
 | ntfy | 自带 SQLite | — | 自包含 |
-| Grafana | 内置 SQLite（`grafana-data` 卷） | — | 自包含 |
+| Grafana | 内置 SQLite（`grafana_data` 卷） | — | 自包含 |
 | Immich | 独立 vectorchord Postgres | — | 自包含（自带 Postgres） |
 | Dispatcharr | 内置 Postgres | 内置 Redis（AIO 镜像） | 自包含 |
 | qBittorrent、Sonarr、Radarr、Jellyfin 等 | — | — | 无数据库 |

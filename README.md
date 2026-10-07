@@ -105,7 +105,7 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 | OpenCloud | Embedded IDM (no shared DB) | — | self-contained |
 | Obsidian (CouchDB) | Own CouchDB datastore | — | self-contained |
 | ntfy | Own SQLite | — | self-contained |
-| Grafana | Embedded SQLite (`grafana-data` volume) | — | self-contained |
+| Grafana | Embedded SQLite (`grafana_data` volume) | — | self-contained |
 | Immich | Dedicated vectorchord Postgres | — | self-contained (own Postgres) |
 | Dispatcharr | Bundled Postgres | Bundled Redis (AIO image) | self-contained |
 | qBittorrent, Sonarr, Radarr, Jellyfin, etc. | — | — | no database |

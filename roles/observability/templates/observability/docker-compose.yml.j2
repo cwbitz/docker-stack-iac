@@ -8,7 +8,7 @@ services:
       - no-new-privileges:true
     env_file: .env
     volumes:
-      - grafana-data:/var/lib/grafana
+      - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
       - ingress_net
@@ -34,7 +34,7 @@ services:
       - "--storage.tsdb.retention.time={{ observability_retention_prometheus }}"
       - "--web.enable-lifecycle"
     volumes:
-      - prometheus-data:/prometheus
+      - prometheus_data:/prometheus
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/targets.d:/etc/prometheus/targets.d:ro
     networks:
@@ -58,7 +58,7 @@ services:
     command:
       - "-config.file=/etc/loki/loki.yml"
     volumes:
-      - loki-data:/loki
+      - loki_data:/loki
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
     networks:
       - backend_net
@@ -74,7 +74,7 @@ services:
     command:
       - "-config.file=/etc/tempo/tempo.yml"
     volumes:
-      - tempo-data:/var/tempo
+      - tempo_data:/var/tempo
       - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
     # Tempo has no web UI; it is consumed by Grafana internally (datasource),
     # so it gets no Traefik router and no Authentik gate.
@@ -94,7 +94,7 @@ services:
       - "server"
       - "-config.file=/etc/pyroscope/config.yml"
     volumes:
-      - pyroscope-data:/var/lib/pyroscope
+      - pyroscope_data:/var/lib/pyroscope
       - ./pyroscope/config.yml:/etc/pyroscope/config.yml:ro
     networks:
       - ingress_net
@@ -124,7 +124,7 @@ services:
       # socket_proxy; no raw docker socket is mounted.
       - DOCKER_HOST=tcp://socket_proxy:2375
     volumes:
-      - alloy-data:/var/lib/alloy/data
+      - alloy_data:/var/lib/alloy/data
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/log:/var/log:ro
     networks:
@@ -177,12 +177,18 @@ services:
 {% endif %}
 
 volumes:
-  grafana-data:
-  prometheus-data:
-  loki-data:
-  tempo-data:
-  pyroscope-data:
-  alloy-data:
+  grafana_data:
+    name: grafana_data
+  prometheus_data:
+    name: prometheus_data
+  loki_data:
+    name: loki_data
+  tempo_data:
+    name: tempo_data
+  pyroscope_data:
+    name: pyroscope_data
+  alloy_data:
+    name: alloy_data
 
 networks:
   ingress_net:

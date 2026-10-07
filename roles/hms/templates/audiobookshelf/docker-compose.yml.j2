@@ -14,8 +14,8 @@ services:
       - "traefik.http.routers.audiobookshelf.middlewares=chain-private@file"
       - "traefik.http.services.audiobookshelf.loadbalancer.server.port=80"
     volumes:
-      - abs_config:/config
-      - abs_metadata:/metadata
+      - audiobookshelf_config:/config
+      - audiobookshelf_metadata:/metadata
       - "{{ media_storage_root }}/audiobooks:/audiobooks"
       - "{{ media_storage_root }}/podcasts:/podcasts"
     networks:
@@ -23,10 +23,10 @@ services:
       - ingress_net
 
 volumes:
-  abs_config:
-    name: abs_config
-  abs_metadata:
-    name: abs_metadata
+  audiobookshelf_config:
+    name: audiobookshelf_config
+  audiobookshelf_metadata:
+    name: audiobookshelf_metadata
 
 networks:
   hms_net:

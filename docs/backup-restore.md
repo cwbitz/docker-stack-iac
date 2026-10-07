@@ -42,7 +42,7 @@ Values:
 | SQLite apps + `ntfy` | api | `<volume>.tar.gz` with `.backup`-consistent DBs |
 | `dispatcharr`, `opencloud`, `obsidian`, `qbittorrent`, `sabnzbd` | quiesce | `<volume>.tar.gz` |
 | `infisical_redis` | cache quiesce | `infisical_redis_data.tar.gz` |
-| `db_valkey`, `immich_redis`, `remnawave-redis` | none | not backed up (cache / no persistence) |
+| `db_valkey`, `immich_redis`, `remnawave_redis` | none | not backed up (cache / no persistence) |
 
 The host staging scripts are rendered from this map: `stage-backup-volumes.sh`
 (quiesce + orchestration) and `backup-sqlite-volume.sh` (per-volume SQLite
