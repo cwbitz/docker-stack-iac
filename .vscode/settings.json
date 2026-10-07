@@ -1,5 +1,6 @@
 {
     "files.associations": {
         "*.j2": "jinja"
-    }
+    },
+    "yaml.schemaStore.enable": false
 }
