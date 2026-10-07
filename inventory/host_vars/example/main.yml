@@ -30,30 +30,31 @@ data_pgid: "{{ vault_data_pgid }}"
 # private key path is explicit per identity (never derived from the public key
 # path).
 #
-# `pubkey_file` is an optional control-node path to the matching public key. When
+# `pubkey` is an optional control-node path to the matching public key. When
 # set, `make host-bootstrap` authorizes it for that account on the target; empty
 # is ignored (keys are never generated). Only paths, never raw key strings.
 #
-#   ansible  steady-state account created by bootstrap; its password is always
-#            persisted into vault.yml (key optional).
-#   admin    preferred bootstrap identity; created/authorized when configured.
+#   ansible  steady-state account created by bootstrap; key-first (a password is
+#            generated into vault.yml only when no pubkey is configured).
+#   admin    preferred bootstrap identity; created only when host_admin_enabled
+#            is set, and always given a password (key optional, additional).
 #   root     fallback bootstrap identity (user is always root).
 host_ssh_identities:
   ansible:
-    user: "{{ vault_ansible_user | default('ansible', true) }}"
-    password: "{{ vault_ansible_password | default('', true) }}"
-    privkey_file: "{{ vault_ansible_ssh_private_key_file | default('', true) }}"
-    pubkey_file: "{{ vault_ansible_ssh_pubkey_file | default('', true) }}"
+    user: "{{ vault_host_ansible_user | default('ansible', true) }}"
+    password: "{{ vault_host_ansible_password | default('', true) }}"
+    privkey: "{{ vault_host_ansible_ssh_privkey_file | default('', true) }}"
+    pubkey: "{{ vault_host_ansible_ssh_pubkey_file | default('', true) }}"
   admin:
-    user: "{{ vault_admin_user | default('admin', true) }}"
-    password: "{{ vault_admin_password | default('', true) }}"
-    privkey_file: "{{ vault_admin_ssh_private_key_file | default('', true) }}"
-    pubkey_file: "{{ vault_admin_ssh_pubkey_file | default('', true) }}"
+    user: "{{ vault_host_admin_user | default('admin', true) }}"
+    password: "{{ vault_host_admin_password | default('', true) }}"
+    privkey: "{{ vault_host_admin_ssh_privkey_file | default('', true) }}"
+    pubkey: "{{ vault_host_admin_ssh_pubkey_file | default('', true) }}"
   root:
     user: "root"
-    password: "{{ vault_root_password | default('', true) }}"
-    privkey_file: "{{ vault_root_ssh_private_key_file | default('', true) }}"
-    pubkey_file: "{{ vault_root_ssh_pubkey_file | default('', true) }}"
+    password: "{{ vault_host_root_password | default('', true) }}"
+    privkey: "{{ vault_host_root_ssh_privkey_file | default('', true) }}"
+    pubkey: "{{ vault_host_root_ssh_pubkey_file | default('', true) }}"
 
 # Steady-state Ansible connection interface (fixed names; sourced from the
 # `ansible` identity above). Shared connection options live in
@@ -61,7 +62,7 @@ host_ssh_identities:
 host_ssh_identity: "{{ host_ssh_identities['ansible'] }}"
 ansible_user: "{{ host_ssh_identity.user }}"
 ansible_password: "{{ host_ssh_identity.password }}"
-ansible_ssh_private_key_file: "{{ host_ssh_identity.privkey_file }}"
+ansible_ssh_private_key_file: "{{ host_ssh_identity.privkey }}"
 
 # --- Host basics: timezone + storage roots ------------------------------------
 # [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once

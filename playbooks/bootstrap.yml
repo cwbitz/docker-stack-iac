@@ -63,7 +63,7 @@
           installed on the control node. Run `make install` (installs the
           pinned toolchain, collections and control-node dependencies incl.
           sshpass), install it manually, or configure key-only bootstrap
-          credentials (host_ssh_identities.<id>.privkey_file).
+          credentials (host_ssh_identities.<id>.privkey).
       when: bootstrap_password_configured | bool
 
     - name: "[Bootstrap] Probe every managed host (ansible then admin then root; password then key)"  # noqa: run-once[task]
@@ -101,13 +101,13 @@
       environment:
         PROBE_ANSIBLE_USER: "{{ hostvars[item].host_ssh_identities.ansible.user }}"
         PROBE_ANSIBLE_PW: "{{ hostvars[item].host_ssh_identities.ansible.password }}"
-        PROBE_ANSIBLE_KEY: "{{ hostvars[item].host_ssh_identities.ansible.privkey_file }}"
+        PROBE_ANSIBLE_KEY: "{{ hostvars[item].host_ssh_identities.ansible.privkey }}"
         PROBE_ADMIN_USER: "{{ hostvars[item].host_ssh_identities.admin.user }}"
         PROBE_ADMIN_PW: "{{ hostvars[item].host_ssh_identities.admin.password }}"
-        PROBE_ADMIN_KEY: "{{ hostvars[item].host_ssh_identities.admin.privkey_file }}"
+        PROBE_ADMIN_KEY: "{{ hostvars[item].host_ssh_identities.admin.privkey }}"
         PROBE_ROOT_USER: "{{ hostvars[item].host_ssh_identities.root.user }}"
         PROBE_ROOT_PW: "{{ hostvars[item].host_ssh_identities.root.password }}"
-        PROBE_ROOT_KEY: "{{ hostvars[item].host_ssh_identities.root.privkey_file }}"
+        PROBE_ROOT_KEY: "{{ hostvars[item].host_ssh_identities.root.privkey }}"
       changed_when: false
       failed_when: false
       no_log: true
@@ -121,7 +121,7 @@
         fail_msg: >-
           Host '{{ item.item }}': no working bootstrap credential. Tried
           ansible, then admin, then root (password then key). Set
-          host_ssh_identities.<id>.password / .privkey_file in the per-host
+          host_ssh_identities.<id>.password / .privkey in the per-host
           vault, or load the private key into the ssh-agent. See
           inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ item.item }}: bootstrap identity = {{ item.stdout | trim | lower }}"
@@ -139,7 +139,7 @@
           password: >-
             {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].password }}
           key: >-
-            {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].privkey_file }}
+            {{ (hostvars[item.item].host_ssh_identities | default({}))[(item.stdout | trim | lower)].privkey }}
           common_args: "-o PreferredAuthentications=password,publickey"
           become_password: "{{ hostvars[item.item].vault_become_password | default('', true) }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"

@@ -15,7 +15,14 @@
 # via add_host, which shadows the `ansible_user` host var; the target account
 # names are therefore read from the vault (via host_ssh_identities).
 
-- name: "[Bootstrap] Provision the persisted ansible password"
+- name: "[Bootstrap] Resolve the probed identity and service account"
+  ansible.builtin.set_fact:
+    bootstrap_service_user: "{{ vault_host_ansible_user | default('ansible') }}"
+    bootstrap_service_connected: >-
+      {{ (probe_identity | default('')) | lower == 'ansible' }}
+    bootstrap_use_key: "{{ host_ssh_identities.ansible.pubkey | default('', true) | length > 0 }}"
+
+- name: "[Bootstrap] Provision the persisted ansible password (no key supplied)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: vault_secrets_dispatch
@@ -23,15 +30,10 @@
     vault_secrets_component: "bootstrap"
     vault_secrets_vault_file: "vault.yml"
     vault_secrets_list:
-      - var: vault_ansible_password
+      - var: vault_host_ansible_password
         type: hex
         length: 24
-
-- name: "[Bootstrap] Resolve the probed identity and service account"
-  ansible.builtin.set_fact:
-    bootstrap_service_user: "{{ vault_ansible_user | default('ansible') }}"
-    bootstrap_service_connected: >-
-      {{ (probe_identity | default('')) | lower == 'ansible' }}
+  when: not (bootstrap_use_key | bool)
 
 # --------------------------------------------------------------------------
 # Service account: create/repair only when we did NOT connect as it, so a
@@ -65,8 +67,9 @@
     shell: /bin/bash
     create_home: true
     password: >-
-      {{ vault_ansible_password
-         | password_hash('sha512', 65534 | random(seed=inventory_hostname + vault_ansible_password) | string) }}
+      {{ (vault_host_ansible_password | password_hash('sha512'))
+         if not (bootstrap_use_key | bool) else omit }}
+    update_password: on_create
   no_log: true
   when: not (bootstrap_service_connected | bool)
 
@@ -80,16 +83,28 @@
   when: not (bootstrap_service_connected | bool)
 
 # --------------------------------------------------------------------------
-# Admin identity (optional): when the user defines admin credentials and/or a
-# public key, create/repair the account and set its password here. Root always
-# exists and is never created; the service account is handled above.
+# Admin identity (optional, opt-in via host_admin_enabled). This is a HUMAN
+# operator account, so it always gets a password (generated when empty) for
+# console login and sudo; a configured public key is installed additionally.
+# Root always exists and is never created; the service account is above.
 # --------------------------------------------------------------------------
 - name: "[Bootstrap] Resolve the admin identity settings"
   ansible.builtin.set_fact:
     bootstrap_admin: "{{ host_ssh_identities.admin }}"
-    bootstrap_admin_defined: >-
-      {{ (host_ssh_identities.admin.password | default('') | length > 0)
-         or (host_ssh_identities.admin.pubkey_file | default('') | length > 0) }}
+    bootstrap_admin_defined: "{{ host_admin_enabled | default(false) | bool }}"
+
+- name: "[Bootstrap] Provision the admin password (enabled, none supplied)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: vault_secrets_dispatch
+  vars:
+    vault_secrets_component: "bootstrap_admin"
+    vault_secrets_vault_file: "vault.yml"
+    vault_secrets_list:
+      - var: vault_host_admin_password
+        type: hex
+        length: 24
+  when: bootstrap_admin_defined | bool
 
 - name: "[Bootstrap] Create/repair the admin account"
   ansible.builtin.user:
@@ -99,27 +114,17 @@
     shell: /bin/bash
     create_home: true
     state: present
+    password: "{{ vault_host_admin_password | password_hash('sha512') }}"
+    update_password: on_create
+  no_log: true
   when:
     - bootstrap_admin_defined | bool
     - bootstrap_admin.user != 'root'
     - bootstrap_admin.user != bootstrap_service_user
 
-- name: "[Bootstrap] Set the admin account password"
-  ansible.builtin.user:
-    name: "{{ bootstrap_admin.user }}"
-    password: >-
-      {{ bootstrap_admin.password
-         | password_hash('sha512', 65534 | random(seed=inventory_hostname + bootstrap_admin.password) | string) }}
-    update_password: always
-  no_log: true
-  when:
-    - bootstrap_admin_defined | bool
-    - bootstrap_admin.user != 'root'
-    - bootstrap_admin.password | default('') | length > 0
-
 # --------------------------------------------------------------------------
 # SSH public keys (per identity, opt-in): authorize every explicitly supplied
-# host_ssh_identities.<id>.pubkey_file for its account. Empty/unset -> ignored
+# host_ssh_identities.<id>.pubkey for its account. Empty/unset -> ignored
 # (never generated). Paths only, never raw key strings.
 # --------------------------------------------------------------------------
 - name: "[Bootstrap] Resolve the explicitly supplied public keys"
@@ -127,8 +132,9 @@
     bootstrap_pubkey_specs: >-
       {%- set ns = namespace(specs=[]) -%}
       {%- for id, ident in host_ssh_identities.items() -%}
-      {%-   if (ident.pubkey_file | default('') | string | trim) | length > 0 -%}
-      {%-     set ns.specs = ns.specs + [{'id': id, 'user': ident.user, 'path': ident.pubkey_file}] -%}
+      {%-   if (id != 'admin' or (bootstrap_admin_defined | default(false) | bool))
+             and (ident.pubkey | default('') | string | trim) | length > 0 -%}
+      {%-     set ns.specs = ns.specs + [{'id': id, 'user': ident.user, 'path': ident.pubkey}] -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ ns.specs }}
@@ -158,10 +164,10 @@
     that:
       - item.item.user in (item.ansible_facts.getent_passwd | default({}))
     fail_msg: >-
-      host_ssh_identities.{{ item.item.id }}.pubkey_file is set for account
+      host_ssh_identities.{{ item.item.id }}.pubkey is set for account
       '{{ item.item.user }}', which is not managed by this bootstrap and does
       not exist on {{ inventory_hostname }}. Only the ansible, admin and root
-      accounts are provisioned; clear the pubkey_file path or create the
+      accounts are provisioned; clear the pubkey path or create the
       account first.
     quiet: true
   loop: "{{ bootstrap_pubkey_users.results | default([]) }}"
@@ -193,20 +199,20 @@
     label: "{{ item.item.id }}"
 
 # --------------------------------------------------------------------------
-# Passwordless sudo for the service account and (when configured) the admin.
+# Sudo: NOPASSWD for the automation account; password sudo for the (optional)
+# human admin.
 # --------------------------------------------------------------------------
-- name: "[Bootstrap] Resolve the passwordless-sudo accounts"
+- name: "[Bootstrap] Resolve the sudo accounts"
   ansible.builtin.set_fact:
-    bootstrap_sudo_users: >-
-      {{ ([bootstrap_service_user]
-          + ([bootstrap_admin.user]
-             if (bootstrap_admin_defined | bool
-                 and bootstrap_admin.user | default('') != 'root'
-                 and bootstrap_admin.user | default('') != bootstrap_service_user)
-             else []))
-         | unique }}
+    bootstrap_sudo_nopasswd_users: "{{ [bootstrap_service_user] }}"
+    bootstrap_sudo_password_users: >-
+      {{ [bootstrap_admin.user]
+         if (bootstrap_admin_defined | bool
+             and bootstrap_admin.user | default('') != 'root'
+             and bootstrap_admin.user | default('') != bootstrap_service_user)
+         else [] }}
 
-- name: "[Bootstrap] Grant passwordless sudo"
+- name: "[Bootstrap] Grant the automation account passwordless sudo"
   ansible.builtin.copy:
     dest: "/etc/sudoers.d/{{ item }}"
     content: "{{ item }} ALL=(ALL) NOPASSWD: ALL\n"
@@ -214,7 +220,17 @@
     group: root
     mode: "0440"
     validate: /usr/sbin/visudo -cf %s
-  loop: "{{ bootstrap_sudo_users }}"
+  loop: "{{ bootstrap_sudo_nopasswd_users }}"
+
+- name: "[Bootstrap] Grant the admin account password sudo"
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ item }}"
+    content: "{{ item }} ALL=(ALL) ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  loop: "{{ bootstrap_sudo_password_users }}"
 
 - name: "[Bootstrap] Register the ansible identity for a connection test"
   ansible.builtin.include_tasks: verify_tasks.yml

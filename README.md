@@ -33,9 +33,9 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 |---|---|
 | `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | Shared data identity (app-data owner) and container PUID/PGID |
 | `vault_become_password` | Sudo password used by bootstrap to elevate as admin/root |
-| `vault_ansible_user` / `vault_ansible_password` / `vault_ansible_ssh_pubkey_file` / `vault_ansible_ssh_private_key_file` | Steady-state `ansible` account; password auto-generated into `vault.yml` when empty, key optional (private key path explicit) |
-| `vault_admin_user` / `vault_admin_password` / `vault_admin_ssh_pubkey_file` / `vault_admin_ssh_private_key_file` | Bootstrap identity probed after `ansible`, before `root`; created/authorized when configured |
-| `vault_root_password` / `vault_root_ssh_pubkey_file` / `vault_root_ssh_private_key_file` | Fallback bootstrap identity (user is always root) |
+| `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account; key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
+| `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_domain_name` | Base domain routed through Traefik |
 | `vault_admin_email` | Let's Encrypt / ACME contact and admin email (required) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
@@ -72,7 +72,7 @@ The single per-host file the user maintains. Shared defaults for all managed hos
 - `timezone` — optional; empty (group default) resolves the host's IANA timezone once. Set to override the container `TZ` (and, when it differs, apply it to the host as an escape hatch).
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
-- Connection identities — `host_ssh_identities.{ansible,admin,root}` (each `user`/`password`/`privkey_file`/`pubkey_file`, aliases over the vault `vault_*`). `make host-bootstrap` probes `[ansible, admin, root]`; it creates/repairs `ansible` (unless already connected as it) and creates/authorizes `admin` when configured. `root` always exists.
+- Connection identities — `host_ssh_identities.{ansible,admin,root}` (each `user`/`password`/`privkey`/`pubkey`, aliases over the vault `vault_*`). `make host-bootstrap` probes `[ansible, admin, root]`; it creates/repairs `ansible` (unless already connected as it) and creates/authorizes `admin` when `host_admin_enabled` is set. `root` always exists.
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `admin_email` / `cloudflare_api_token` / `acme_email` — runtime aliases over the vault.
 - `<role>_<component>_enabled` — optional component switches (default off).
@@ -123,7 +123,7 @@ make install
 make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
 ```
 
-Record the connection identities in the per-host vault: the `ansible` account (password auto-generated if empty, key optional) and a bootstrap identity (`vault_admin_*` preferred, `vault_root_*` fallback).
+Record the connection identities in the per-host vault: the `ansible` account (key-first; password generated only when no key is set) and a bootstrap identity (`vault_host_admin_*` preferred, `vault_host_root_*` fallback).
 
 Create the inventory and the per-host directory from the committed templates (both the real `hosts.yml` and every real `host_vars/<hostname>/` directory are gitignored):
 

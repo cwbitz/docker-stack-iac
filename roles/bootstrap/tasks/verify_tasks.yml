@@ -13,8 +13,8 @@
     name: "{{ inventory_hostname }}__verify"
     groups: bootstrap_verify
     ansible_host: "{{ ansible_host }}"
-    ansible_user: "{{ vault_ansible_user | default('ansible') }}"
-    ansible_password: "{{ vault_ansible_password }}"
-    ansible_ssh_private_key_file: "{{ vault_ansible_ssh_private_key_file | default('', true) }}"
-    ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
-    ansible_become_password: "{{ vault_ansible_password }}"
+    ansible_user: "{{ vault_host_ansible_user | default('ansible') }}"
+    ansible_password: "{{ vault_host_ansible_password | default('', true) }}"
+    ansible_ssh_private_key_file: "{{ vault_host_ansible_ssh_privkey_file | default('', true) }}"
+    ansible_ssh_common_args: "-o PreferredAuthentications=publickey,password"
+    ansible_become_password: "{{ vault_host_ansible_password | default('', true) }}"

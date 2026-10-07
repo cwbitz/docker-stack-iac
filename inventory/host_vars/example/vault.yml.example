@@ -76,26 +76,27 @@ vault_become_password: "CHANGE_ME_SUDO_PASSWORD"
 # root always exists. Each identity may set a password AND/OR a private key; SSH
 # tries the password, then the key. Leave a *_user empty to skip that identity.
 # Each identity's private key path is explicit; it is never derived from the
-# public key path. A configured pubkey_file is authorized for its account on the
+# public key path. A configured pubkey is authorized for its account on the
 # target (empty/unset is ignored; keys are never generated).
 
-# Steady-state automation account.
-vault_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
-vault_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => auto-generated into vault.yml
-vault_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
-vault_ansible_ssh_private_key_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
+# Steady-state automation account (key-first).
+vault_host_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
+vault_host_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no pubkey is set
+vault_host_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
+vault_host_ansible_ssh_privkey_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
 
-# Preferred bootstrap identity (least privilege). Created/authorized by bootstrap
-# when a password and/or pubkey_file is set (never when user is root).
-vault_admin_user: "CHANGE_ME_ADMIN_USER"
-vault_admin_password: "CHANGE_ME_ADMIN_PASSWORD"
-vault_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
-vault_admin_ssh_private_key_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
+# Preferred bootstrap identity (least privilege). Created only when
+# host_admin_enabled: true (never when user is root); ALWAYS gets a password
+# (generated when empty) for console login and sudo, plus any configured key.
+vault_host_admin_user: "CHANGE_ME_ADMIN_USER"
+vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml when host_admin_enabled
+vault_host_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
+vault_host_admin_ssh_privkey_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
 
 # Fallback bootstrap identity (user is always root).
-vault_root_password: "CHANGE_ME_ROOT_PASSWORD"
-vault_root_ssh_pubkey_file: "CHANGE_ME_ROOT_SSH_PUBKEY_FILE"
-vault_root_ssh_private_key_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
+vault_host_root_password: "CHANGE_ME_ROOT_PASSWORD"
+vault_host_root_ssh_pubkey_file: "CHANGE_ME_ROOT_SSH_PUBKEY_FILE"
+vault_host_root_ssh_privkey_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
 
 # ------------------------------------------------------------------------------
 # 2. Infrastructure Identity & Global Domain Configuration
