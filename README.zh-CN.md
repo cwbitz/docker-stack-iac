@@ -211,7 +211,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 ## 版本与依赖更新
 
 - 容器镜像 tag 固定在角色默认的 `*_version` 变量中，由 Renovate（Mend GitHub App，`renovate.json`）保持更新；每个变量上方有 `# renovate:` 注解。无状态/patch 更新自动合并，有状态/涉及迁移的组件需人工审核。
-- `ansible-core`/`python`（`.tool-versions`）与 `ansible-lint`（`ci/requirements.txt`）同样纳入跟踪，Galaxy collections（`requirements.yml`）亦然；工具链/CI 更新标记为 `review-required`。
+- `ansible-core`/`python`/`ansible-lint`（`.tool-versions`；`ansible-lint` 经 mise 的 pipx 后端）同样纳入跟踪，Galaxy collections（`requirements.yml`）亦然；工具链/CI 更新标记为 `review-required`。
 - 版本由 release-please 依据 `main` 上的 Conventional Commits 自动发布，tag 形如 `vX.Y.Z`。
 
 ---
