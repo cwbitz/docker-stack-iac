@@ -363,7 +363,7 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \
 	if $(ANS_PLAY) playbooks/list.yml >"$$log" 2>&1; then \
-		cat .ansible_cache/endpoints.txt; \
+		cat .cache/endpoints.txt; \
 	else \
 		cat "$$log"; rm -f "$$log"; exit 1; \
 	fi; \

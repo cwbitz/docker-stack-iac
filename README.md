@@ -181,7 +181,7 @@ The preflight play validates the running ansible-core engine against the support
 invoked by CI; it is intentionally hidden from `make help`, but developers can
 still run it.
 
-For the removed convenience targets, use the underlying Ansible commands directly: connectivity is `ansible docker_hosts -m ping`, component tags are `ansible-playbook playbooks/site.yml --list-tags`, and the local cache/retry files are removed by hand (`rm -rf .ansible_cache *.retry`).
+For the removed convenience targets, use the underlying Ansible commands directly: connectivity is `ansible docker_hosts -m ping`, component tags are `ansible-playbook playbooks/site.yml --list-tags`, and the local cache/retry files are removed by hand (`rm -rf .cache *.retry`).
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
@@ -205,7 +205,7 @@ After the run, a user-overridable credential left empty is generated once and wr
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
 | **n8n** | Create the first owner account via the web UI signup. |
 
-After topology or variable changes, refresh facts with `ansible-playbook ... --flush-cache` (24h fact cache in `.ansible_cache/`).
+After topology or variable changes, refresh facts with `ansible-playbook ... --flush-cache` (24h fact cache in `.cache/facts/`).
 
 ---
 

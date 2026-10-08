@@ -180,7 +180,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 `lint`（对全部 playbook 执行 `--syntax-check` + `ansible-lint`）是**内部**目标，由 CI
 调用；它有意不在 `make help` 中展示，但开发者仍可直接执行。
 
-已移除的便捷目标改用底层 Ansible 命令：连通性检查用 `ansible docker_hosts -m ping`，组件 tag 列表用 `ansible-playbook playbooks/site.yml --list-tags`，本地缓存/重试文件手动删除（`rm -rf .ansible_cache *.retry`）。
+已移除的便捷目标改用底层 Ansible 命令：连通性检查用 `ansible docker_hosts -m ping`，组件 tag 列表用 `ansible-playbook playbooks/site.yml --list-tags`，本地缓存/重试文件手动删除（`rm -rf .cache *.retry`）。
 
 ### 第四步：执行结束后的配置（输出/待办）
 
@@ -204,7 +204,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 | **Infisical** | 在 web UI 注册首个管理员；未配置 SMTP 时，邮箱验证码出现在 `docker logs infisical`。 |
 | **n8n** | 经 web UI 注册创建首个 owner 账号。 |
 
-拓扑或变量变更后，用 `ansible-playbook ... --flush-cache` 刷新事实缓存（24 小时 jsonfile 缓存于 `.ansible_cache/`）。
+拓扑或变量变更后，用 `ansible-playbook ... --flush-cache` 刷新事实缓存（24 小时 jsonfile 缓存于 `.cache/facts/`）。
 
 ---
 
