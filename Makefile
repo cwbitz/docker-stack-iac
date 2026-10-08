@@ -57,6 +57,7 @@ HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-vie
 
 # Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
+        ensure-ansible-collections \
         agent-needed agent-fallback agent-ensure agent-load agent-check lint hostkey-init
 
 help: ## Show this help
@@ -203,7 +204,15 @@ install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collect
 		echo "then re-run 'make install'."; \
 		exit 1; \
 	fi
-	ansible-galaxy install -r requirements.yml
+	@$(MAKE) --no-print-directory ensure-ansible-collections
+
+# Internal. Install/refresh the pinned Ansible collections into the
+# project-local `collections/` dir (selected by ansible.cfg's `collections_path`,
+# which REPLACES the global ~/.ansible/collections). ansible-galaxy is
+# idempotent and version-aware: it no-ops when the pinned versions are present,
+# and installs/upgrades to the exact requirements.yml pins otherwise.
+ensure-ansible-collections:
+	@ansible-galaxy collection install -r requirements.yml
 
 # (internal) Diagnostic probe: exit 0 when a configured private key would be
 # refused by OpenSSH. Shared across the 5 projects.

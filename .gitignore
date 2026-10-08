@@ -4,6 +4,9 @@
 
 # Local persistent fact cache directory (contains sensitive infrastructure details)
 .ansible_cache/
+# Project-local Ansible home/runtime (home = ./.cache/ansible in ansible.cfg):
+# temp files, ssh control sockets, galaxy cache/token. Never commit.
+.cache/
 
 # Execution retry files generated upon task failures
 *.retry
@@ -43,8 +46,9 @@ inventory/group_vars/docker_hosts/*
 # inventory/hosts.yml.example.
 inventory/hosts.yml
 
-# Project-local Ansible runtime environment (collections/modules/roles installed
-# via ansible-galaxy into .ansible/). Never commit installed collections.
+# Project-local Ansible collections (installed by `make install` into
+# collections/). Never commit installed collections or a runtime .ansible/ dir.
+collections/
 .ansible/
 
 # Rendered .env files would contain rendered secrets (SECRET=, DB_PASSWORD=).
