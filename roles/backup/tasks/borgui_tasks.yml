@@ -46,30 +46,6 @@
     group: "{{ data_user }}"
     mode: "0750"
 
-# One-time migration of a borg-ui repository that predates the per-scheme layout
-# ({{ data_path }}/borgui/<host> -> {{ backup_root }}/borgui/<host>). Idempotent
-# and fail-fast: on any error the legacy repository is left in place and the
-# deploy aborts. The container-side path (/borgui/<host>) is unchanged, so
-# borg-ui's own database references keep working.
-- name: "[BorgUI] Migrate legacy repository to the per-scheme layout"
-  tags: [borgui]
-  ansible.builtin.shell: |
-    set -euo pipefail
-    OLD="{{ data_path }}/borgui/{{ inventory_hostname }}"
-    NEW="{{ backup_root }}/borgui/{{ inventory_hostname }}"
-    if [ ! -e "$OLD" ] || [ -e "$NEW" ]; then
-      exit 0
-    fi
-    docker stop borgui >/dev/null 2>&1 || true
-    mkdir -p "$(dirname "$NEW")"
-    mv "$OLD" "$NEW"
-    echo "migrated $OLD -> $NEW"
-  args:
-    executable: /bin/bash
-    creates: "{{ backup_root }}/borgui/{{ inventory_hostname }}"
-  register: backup_borgui_migration
-  changed_when: "'migrated' in backup_borgui_migration.stdout"
-
 - name: "[BorgUI] Ensure the host Postgres dump directory exists"
   tags: [borgui]
   ansible.builtin.file:

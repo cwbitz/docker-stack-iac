@@ -79,16 +79,6 @@
     group: root
     mode: "0644"
 
-# Remove the pre-decoupling units (superseded by backup-staging.*).
-- name: "[Staging] Remove legacy backup systemd units"
-  tags: [staging]
-  ansible.builtin.file:
-    path: "/etc/systemd/system/{{ item }}"
-    state: absent
-  loop:
-    - borgmatic-backup.service
-    - borgmatic-backup.timer
-
 - name: "[Staging] Reload systemd"
   tags: [staging]
   ansible.builtin.systemd:

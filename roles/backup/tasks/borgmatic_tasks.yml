@@ -40,34 +40,6 @@
     mode: "0750"
   when: (vault_borgmatic_local_repo | default('', true)) | length > 0
 
-# One-time migration of a repository that predates the per-scheme layout
-# (<root> -> <root>/borgmatic/<host>). Idempotent and fail-fast: on any error the
-# legacy repository is left in place and the deploy aborts.
-- name: "[Borgmatic] Migrate legacy repository to the per-scheme layout"
-  tags: [borgmatic]
-  ansible.builtin.shell: |
-    set -euo pipefail
-    OLD="{{ backup_root }}"
-    NEW="{{ backup_root }}/borgmatic/{{ inventory_hostname }}"
-    if [ ! -f "$OLD/config" ] || [ -e "$NEW/config" ]; then
-      exit 0
-    fi
-    docker stop borgmatic >/dev/null 2>&1 || true
-    mkdir -p "$NEW"
-    for e in README config data nonce; do
-      [ -e "$OLD/$e" ] && mv "$OLD/$e" "$NEW/"
-    done
-    for f in "$OLD"/index.* "$OLD"/hints.* "$OLD"/integrity.*; do
-      [ -e "$f" ] && mv "$f" "$NEW/"
-    done
-    echo "migrated $OLD -> $NEW"
-  args:
-    executable: /bin/bash
-    creates: "{{ backup_root }}/borgmatic/{{ inventory_hostname }}/config"
-  register: backup_borgmatic_migration
-  changed_when: "'migrated' in backup_borgmatic_migration.stdout"
-  when: (vault_borgmatic_local_repo | default('', true)) | length > 0
-
 - name: "[Borgmatic] Load the canonical dump-mode map"
   tags: [borgmatic]
   ansible.builtin.include_role:
