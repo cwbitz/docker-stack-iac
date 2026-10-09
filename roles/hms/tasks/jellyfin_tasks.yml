@@ -13,7 +13,7 @@
     name: helpers
     tasks_from: gpu_detect
   vars:
-    gpu_detect_prefix: "hms_jellyfin"
+    gpu_detect_prefix: "jellyfin"
     gpu_detect_tag: "jellyfin"
     gpu_detect_backend: "{{ (jellyfin_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ jellyfin_hwaccel_device | default('') }}"

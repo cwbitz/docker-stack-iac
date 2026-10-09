@@ -76,12 +76,12 @@ all:
     docker_network_egress_subnet: "172.23.0.0/16"
 
     # ---- Derived app-level OIDC toggles (from the containers map) --------------
-    infra_arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
-    infra_dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
-    observability_grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
-    productivity_nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
-    productivity_opencloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('oidc_enabled', false) | bool }}"
-    dev_gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
+    arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
+    dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
+    grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
+    nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
+    opencloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('oidc_enabled', false) | bool }}"
+    gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
 
   children:
     # --------------------------------------------------------------------------

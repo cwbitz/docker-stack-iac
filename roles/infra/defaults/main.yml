@@ -5,11 +5,11 @@
 # The panels below are optional and default OFF; enable them per host in
 # host_vars/<alias>/main.yml. Optional components are never hard-dependencies
 # of other images.
-infra_glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glance', {}).get('enabled', true) | bool }}"
-infra_dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
-infra_arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
-infra_netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
-infra_remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
+glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glance', {}).get('enabled', true) | bool }}"
+dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
+arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
+netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
+remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
 # The NetBird container has /proc/sys mounted read-only, so it cannot enable IP
 # forwarding itself. The role provisions it on the host instead (a routing peer
 # needs forwarding to reach machines behind it). IPv6 forwarding is opt-in per
@@ -20,7 +20,7 @@ netbird_ipv6_forwarding: false
 traefik_log_level: "INFO"
 
 # Arcane app-level OIDC role mappings (claimValue -> Arcane roleId), rendered into
-# OIDC_ROLE_MAPPINGS when infra_arcane_oidc_enabled. The claim value
+# OIDC_ROLE_MAPPINGS when arcane_oidc_enabled. The claim value
 # defaults to the SSO group from `sso_identity.groups` (derived, so renaming the
 # user or changing the group keeps Arcane roles working). Maps the non-admin SSO
 # group to Arcane's Viewer role so SSO users get a working read-only dashboard
@@ -153,28 +153,28 @@ authentik_oidc_catalog:
   arcane:
     name: "Arcane"
     provider_name: "arcane"
-    oidc_enabled_var: "infra_arcane_oidc_enabled"
+    oidc_enabled_var: "arcane_oidc_enabled"
     client_id_var: "vault_arcane_oidc_client_id"
     client_secret_var: "vault_arcane_oidc_client_secret"
     redirect_uri: "https://arcane.{{ domain_name }}/auth/oidc/callback"
   grafana:
     name: "Grafana"
     provider_name: "grafana"
-    oidc_enabled_var: "observability_grafana_oidc_enabled"
+    oidc_enabled_var: "grafana_oidc_enabled"
     client_id_var: "vault_grafana_oauth_client_id"
     client_secret_var: "vault_grafana_oauth_client_secret"
     redirect_uri: "https://grafana.{{ domain_name }}/login/generic_oauth"
   nextcloud:
     name: "Nextcloud"
     provider_name: "nextcloud"
-    oidc_enabled_var: "productivity_nextcloud_oidc_enabled"
+    oidc_enabled_var: "nextcloud_oidc_enabled"
     client_id_var: "vault_nextcloud_oidc_client_id"
     client_secret_var: "vault_nextcloud_oidc_client_secret"
     redirect_uri: "https://nextcloud.{{ domain_name }}/apps/user_oidc/code"
   gitlab:
     name: "GitLab"
     provider_name: "gitlab"
-    oidc_enabled_var: "dev_gitlab_oidc_enabled"
+    oidc_enabled_var: "gitlab_oidc_enabled"
     client_id_var: "vault_gitlab_oidc_client_id"
     client_secret_var: "vault_gitlab_oidc_client_secret"
     redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
@@ -196,7 +196,7 @@ authentik_oidc_catalog:
   opencloud:
     name: "OpenCloud"
     provider_name: "opencloud"
-    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    oidc_enabled_var: "opencloud_oidc_enabled"
     client_type: "public"
     client_id: "web"
     issuer_mode: "global"
@@ -208,7 +208,7 @@ authentik_oidc_catalog:
   opencloud-desktop:
     name: "OpenCloud Desktop"
     provider_name: "opencloud-desktop"
-    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    oidc_enabled_var: "opencloud_oidc_enabled"
     client_type: "public"
     client_id: "OpenCloudDesktop"
     issuer_mode: "global"
@@ -219,7 +219,7 @@ authentik_oidc_catalog:
   opencloud-android:
     name: "OpenCloud Android"
     provider_name: "opencloud-android"
-    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    oidc_enabled_var: "opencloud_oidc_enabled"
     client_type: "public"
     client_id: "OpenCloudAndroid"
     issuer_mode: "global"
@@ -229,7 +229,7 @@ authentik_oidc_catalog:
   opencloud-ios:
     name: "OpenCloud iOS"
     provider_name: "opencloud-ios"
-    oidc_enabled_var: "productivity_opencloud_oidc_enabled"
+    oidc_enabled_var: "opencloud_oidc_enabled"
     client_type: "public"
     client_id: "OpenCloudIOS"
     issuer_mode: "global"
@@ -325,9 +325,9 @@ remnawave_hy2_port: "20000-20100"
 remnawave_hy2_server_name: >-
   {{ (vault_remnawave_hy2_server_name | default('', true) | string | trim)
      or ('hy2.' ~ domain_name) }}
-infra_remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
+remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
 # Salamander UDP obfuscation (Gecko); disable to fall back to plain BBR.
-infra_remnawave_hy2_obfs_enabled: true
+remnawave_hy2_obfs_enabled: true
 remnawave_hy2_obfs_packet_size: "512-1200"
 # ACME TLS certificate for remnawave_hy2_server_name, issued via the
 # Cloudflare DNS-01 challenge (reuses vault_cloudflare_api_token, so the token

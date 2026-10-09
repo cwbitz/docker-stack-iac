@@ -46,7 +46,7 @@
 - name: "[Vaultwarden] Set the admin token hash fact"
   tags: [vaultwarden]
   ansible.builtin.set_fact:
-    productivity_vaultwarden_admin_token_hash: "{{ hash_password_digest | default('') }}"
+    vaultwarden_admin_token_hash: "{{ hash_password_digest | default('') }}"
   no_log: true
   when: admin_secret | default('', true) | length > 0
 

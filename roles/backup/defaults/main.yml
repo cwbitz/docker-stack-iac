@@ -5,18 +5,13 @@
 # Renovate tracks each tag via the # renovate: annotation above the var (see
 # renovate.json and the Image version baseline table in AGENTS.md).
 # renovate: datasource=docker depName=ghcr.io/borgmatic-collective/borgmatic
-backup_borgmatic_version: "2.1.7"
-
-# Throwaway alpine container used by the host staging script to tar named docker
-# volumes. Pinned so Renovate tracks it.
-# renovate: datasource=docker depName=alpine
-backup_alpine_version: "3.24"
+borgmatic_version: "2.1.7"
 
 # Throwaway container used by backup-sqlite-volume.sh to copy SQLite databases
 # through the Online Backup API. It ships sqlite3, so there is no per-volume
 # package install (one container handles every SQLite volume per backup run).
 # renovate: datasource=docker depName=keinos/sqlite3
-backup_sqlite_image: "keinos/sqlite3:3.46.0"
+sqlite_version: "keinos/sqlite3:3.46.0"
 
 # Borgmatic backup component enable switch (off by default; set true per host in
 # host_vars). Deploying still requires at least one vault_borgmatic_*_repo to be
@@ -44,12 +39,9 @@ borgui_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {
 borgui_oidc_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
 borgui_subdomain: "borgui"
 # renovate: datasource=docker depName=ainullcode/borg-ui
-backup_borgui_version: "2.3.9"
-# Dedicated privileged socket proxy for borg-ui's Docker hook scripts. Same
-# image as the read-only infra socket_proxy, pinned here (backup role) so the
-# scheme is self-contained.
-# renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
-backup_borgui_socket_proxy_version: "v0.5.0"
+borgui_version: "2.3.9"
+# borg-ui's dedicated privileged socket proxy reuses the infra socket_proxy
+# image pin (socket_proxy_version) in roles/infra/defaults/main.yml.
 
 # borg-ui API automation (tasks/borgui_api.yml). When borgui_api_configure is
 # true the role logs into the running panel with the generated admin credential

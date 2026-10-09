@@ -49,13 +49,13 @@ dump_modes:
 
   # --- db --------------------------------------------------------------------
   # Shared Postgres: per-DB custom dumps (one entry per app database) so a single
-  # database can be restored by name. Enumerated from the db role's db_pg_apps;
-  # cluster globals (roles/passwords) are reproduced by Ansible's db_pg_apps SQL,
+  # database can be restored by name. Enumerated from the db role's postgres_apps;
+  # cluster globals (roles/passwords) are reproduced by Ansible's postgres_apps SQL,
   # and the host dump script also writes a globals-only file for pure DR.
   postgres:
     db: hook
     conn:
-      hostname: db_postgres
+      hostname: postgres
       username: postgres
       password_var: vault_postgres_superuser
       format: custom

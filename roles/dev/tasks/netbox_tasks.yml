@@ -32,7 +32,7 @@
 - name: "[NetBox] Set superuser password fact"
   tags: [netbox]
   ansible.builtin.set_fact:
-    dev_netbox_superuser_password: "{{ admin_secret | default('', true) }}"
+    netbox_superuser_password: "{{ admin_secret | default('', true) }}"
 
 - name: "[NetBox] Deploy NetBox stack"
   tags: [netbox]

@@ -19,49 +19,49 @@
 # ------------------------------------------------------------------------------
 # Shared download clients & indexer
 # ------------------------------------------------------------------------------
-hms_qbittorrent_enabled: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
-hms_sabnzbd_enabled: "{{ (containers | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
-hms_prowlarr_enabled: "{{ (containers | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
-hms_flaresolverr_enabled: "{{ (containers | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
+qbittorrent_enabled: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
+sabnzbd_enabled: "{{ (containers | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
+prowlarr_enabled: "{{ (containers | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
+flaresolverr_enabled: "{{ (containers | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Video/TV&movies stack
 # ------------------------------------------------------------------------------
-hms_jellyfin_enabled: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
-hms_bazarr_enabled: "{{ (containers | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
-hms_recyclarr_enabled: "{{ (containers | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
-hms_cleanuparr_enabled: "{{ (containers | default({})).get('hms', {}).get('cleanuparr', {}).get('enabled', true) | bool }}"
-hms_seerr_enabled: "{{ (containers | default({})).get('hms', {}).get('seerr', {}).get('enabled', true) | bool }}"
-hms_radarr_enabled: "{{ (containers | default({})).get('hms', {}).get('radarr', {}).get('enabled', true) | bool }}"
-hms_sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).get('enabled', true) | bool }}"
-hms_whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
-hms_subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
-hms_dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
+jellyfin_enabled: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
+bazarr_enabled: "{{ (containers | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
+recyclarr_enabled: "{{ (containers | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
+cleanuparr_enabled: "{{ (containers | default({})).get('hms', {}).get('cleanuparr', {}).get('enabled', true) | bool }}"
+seerr_enabled: "{{ (containers | default({})).get('hms', {}).get('seerr', {}).get('enabled', true) | bool }}"
+radarr_enabled: "{{ (containers | default({})).get('hms', {}).get('radarr', {}).get('enabled', true) | bool }}"
+sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).get('enabled', true) | bool }}"
+whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
+subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
+dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Music streaming stack
 # ------------------------------------------------------------------------------
-hms_lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
-hms_navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
-hms_feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
+lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
+navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
+feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Book servers + their per-tool bindery instances
 # ------------------------------------------------------------------------------
-hms_bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
-hms_calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
-hms_bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
-hms_audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
-hms_bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
-hms_storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
+bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
+calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
+bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
+audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
+bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
+storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
 # Photo stack (matches enable-block order above)
 # ------------------------------------------------------------------------------
-hms_immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
+immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
 # Machine-learning container toggle (immich-server + redis + postgres always come
-# with hms_immich_enabled; ML is the only optional part).
-hms_immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
+# with immich_enabled; ML is the only optional part).
+immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
 
 # ==============================================================================
 # Hardware acceleration overrides (per component). The host-level switch
@@ -231,7 +231,7 @@ qbittorrent_migration_version: 8
 # Enabling an entry here deploys a separate compose project `<key>-4k` with
 # volume name `<key>_4k_config` and renders the matching recyclarr section.
 # ==============================================================================
-hms_4k_instances:
+arr_4k_instances:
   sonarr:
     enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 8989

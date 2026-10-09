@@ -13,7 +13,7 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   - job_name: node-exporter
-{% if observability_node_exporter_present | default(false) %}
+{% if node_exporter_present | default(false) %}
     static_configs:
       - targets: ["{{ ansible_host }}:9100"]
         labels:
@@ -38,19 +38,19 @@ scrape_configs:
     file_sd_configs:
       - files: ["/etc/prometheus/targets.d/crowdsec.yml"]
 
-{% if observability_alloy_enabled | bool %}
+{% if alloy_enabled | bool %}
   - job_name: alloy
     static_configs:
       - targets: ["alloy:12345"]
 {% endif %}
 
-{% if observability_nvidia_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'nvidia' %}
+{% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}
   - job_name: nvidia-gpu-exporter
     static_configs:
       - targets: ["nvidia_gpu_exporter:9835"]
 {% endif %}
 
-{% if observability_amd_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'amd' %}
+{% if amd_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'amd' %}
   - job_name: amd-gpu-exporter
     static_configs:
       - targets: ["amd_gpu_exporter:5000"]

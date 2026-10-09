@@ -19,7 +19,7 @@ services:
       - "traefik.http.routers.authentik.entrypoints=websecure"
       - "traefik.http.routers.authentik.middlewares=chain-private@file"
       - "traefik.http.services.authentik.loadbalancer.server.port=9000"
-{% if productivity_opencloud_oidc_enabled | bool %}
+{% if opencloud_oidc_enabled | bool %}
       # OpenCloud validates all its clients against ONE shared (GLOBAL) issuer,
       # so it fetches discovery at the issuer ROOT. Authentik only serves
       # discovery under /application/o/<slug>/, so rewrite the root discovery

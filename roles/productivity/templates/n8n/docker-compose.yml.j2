@@ -25,7 +25,7 @@ services:
       - backend_net
       - egress_net
 
-{% if productivity_n8n_sandbox_enabled %}
+{% if n8n_sandbox_enabled %}
   # ----------------------------------------------------------------------------
   # n8n Assistant sandbox (Preview). n8n never runs Assistant code on its own
   # host: it asks sandbox-api, which hands the work to sandbox-runner-1, a

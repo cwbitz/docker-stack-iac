@@ -20,7 +20,7 @@
           "target": "{{ remnawave_reality_target }}",
           "xver": 0,
           "serverNames": ["{{ remnawave_reality_server_name }}"],
-          "privateKey": "{{ infra_remnawave_reality_privkey }}",
+          "privateKey": "{{ remnawave_reality_privkey }}",
           "shortIds": {{ remnawave_reality_short_ids | to_json }}
         }
       },
@@ -28,7 +28,7 @@
         "enabled": true,
         "destOverride": ["http", "tls", "quic"]
       }
-    }{% if infra_remnawave_hy2_enabled | bool %},
+    }{% if remnawave_hy2_enabled | bool %},
     {
       "tag": "hysteria2",
       "listen": "0.0.0.0",
@@ -54,13 +54,13 @@
             }
           ]
         },
-{% if infra_remnawave_hy2_obfs_enabled | bool %}
+{% if remnawave_hy2_obfs_enabled | bool %}
         "finalmask": {
           "udp": [
             {
               "type": "salamander",
               "settings": {
-                "password": "{{ infra_remnawave_hy2_obfs_password }}",
+                "password": "{{ remnawave_hy2_obfs_password }}",
                 "packetSize": "{{ remnawave_hy2_obfs_packet_size }}"
               }
             }

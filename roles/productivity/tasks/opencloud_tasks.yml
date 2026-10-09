@@ -32,7 +32,7 @@
 - name: "[OpenCloud] Set admin password fact"
   tags: [opencloud]
   ansible.builtin.set_fact:
-    productivity_opencloud_admin_password: "{{ admin_secret | default('', true) }}"
+    opencloud_admin_password: "{{ admin_secret | default('', true) }}"
 
 # Docker creates the named config volume root-owned while the container runs as
 # data_puid/data_pgid, so `opencloud init` cannot write /etc/opencloud. Chown it

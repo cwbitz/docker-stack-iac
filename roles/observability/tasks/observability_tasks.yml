@@ -7,7 +7,7 @@
 # No role-generated secrets here: the Grafana admin password is a user-managed
 # vault secret, and the Authentik OAuth client credentials live in the authentik
 # component (they are Authentik provider credentials), rendered only when
-# observability_grafana_oidc_enabled.
+# grafana_oidc_enabled.
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
@@ -24,7 +24,7 @@
     url: "http://127.0.0.1:9100/metrics"
     status_code: 200
     timeout: 3
-  register: observability_node_exporter_probe
+  register: node_exporter_probe
   check_mode: false
   failed_when: false
   changed_when: false
@@ -32,7 +32,7 @@
 - name: "[Observability] Record node-exporter availability"
   tags: [observability]
   ansible.builtin.set_fact:
-    observability_node_exporter_present: "{{ observability_node_exporter_probe.status | default(0) == 200 }}"
+    node_exporter_present: "{{ node_exporter_probe.status | default(0) == 200 }}"
 
 # ------------------------------------------------------------------------------
 # GPU detection for the NVIDIA GPU metrics exporter. Runs only when the exporter
@@ -46,12 +46,12 @@
     name: helpers
     tasks_from: gpu_detect
   vars:
-    gpu_detect_prefix: "observability_gpu"
+    gpu_detect_prefix: "gpu"
     gpu_detect_tag: "observability"
-    gpu_detect_backend: "{{ (observability_nvidia_gpu_exporter_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
-    gpu_detect_device: "{{ observability_nvidia_gpu_exporter_hwaccel_device | default('') }}"
+    gpu_detect_backend: "{{ (nvidia_gpu_exporter_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
+    gpu_detect_device: "{{ nvidia_gpu_exporter_hwaccel_device | default('') }}"
   when: >-
-    (observability_nvidia_gpu_exporter_enabled | bool or observability_amd_gpu_exporter_enabled | bool)
+    (nvidia_gpu_exporter_enabled | bool or amd_gpu_exporter_enabled | bool)
     and hwaccel_enabled | default(false) | bool
 
 # ------------------------------------------------------------------------------
@@ -119,6 +119,6 @@
       - --post-data=
       - -qO-
       - "http://localhost:9090/-/reload"
-  register: observability_prometheus_reload
+  register: prometheus_reload
   changed_when: false
   failed_when: false

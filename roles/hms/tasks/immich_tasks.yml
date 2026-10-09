@@ -24,31 +24,31 @@
     name: helpers
     tasks_from: gpu_detect
   vars:
-    gpu_detect_prefix: "hms_immich"
+    gpu_detect_prefix: "immich"
     gpu_detect_tag: "immich"
     gpu_detect_backend: "{{ (immich_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ immich_hwaccel_device | default('') }}"
-  when: hwaccel_enabled and hms_immich_ml_enabled | bool
+  when: hwaccel_enabled and immich_ml_enabled | bool
 
 - name: "[Immich] Resolve machine-learning GPU image tag suffix"
   tags: [immich]
   ansible.builtin.set_fact:
-    hms_immich_ml_gpu_suffix: >-
+    immich_ml_gpu_suffix: >-
       {{
         ('-cuda')
-        if (hwaccel_enabled and hms_immich_hwaccel is defined
-            and hms_immich_hwaccel == 'nvidia')
-        else ('-rocm' if (hwaccel_enabled and hms_immich_hwaccel
-            is defined and hms_immich_hwaccel == 'amd')
-        else ('-openvino' if (hwaccel_enabled and hms_immich_hwaccel
-            is defined and hms_immich_hwaccel == 'intel')
+        if (hwaccel_enabled and immich_hwaccel is defined
+            and immich_hwaccel == 'nvidia')
+        else ('-rocm' if (hwaccel_enabled and immich_hwaccel
+            is defined and immich_hwaccel == 'amd')
+        else ('-openvino' if (hwaccel_enabled and immich_hwaccel
+            is defined and immich_hwaccel == 'intel')
         else ''))
       }}
 
 - name: "[Immich] Resolve machine-learning image tag"
   tags: [immich]
   ansible.builtin.set_fact:
-    hms_immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_ml_version }}{{ hms_immich_ml_gpu_suffix }}"
+    immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_ml_version }}{{ immich_ml_gpu_suffix }}"
 
 - name: "[Immich] Deploy Immich stack"
   tags: [immich]

@@ -16,7 +16,7 @@ services:
       - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
       - JWT_SECRET={{ vault_arcane_jwt_secret }}
       - TZ={{ timezone }}
-{% if infra_arcane_oidc_enabled | bool %}
+{% if arcane_oidc_enabled | bool %}
       # App-level SSO alongside the built-in login (route is chain-private@file).
       # The client id/secret must match the Authentik OAuth2 Provider for Arcane.
       - OIDC_ENABLED=true

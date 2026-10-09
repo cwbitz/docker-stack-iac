@@ -11,7 +11,7 @@
 set -euo pipefail
 
 STAGING="{{ backup_staging_dir }}"
-IMAGE="{{ backup_sqlite_image }}"
+IMAGE="{{ sqlite_version }}"
 mkdir -p "$STAGING"
 
 mounts=()

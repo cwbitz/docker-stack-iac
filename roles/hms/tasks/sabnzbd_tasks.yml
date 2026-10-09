@@ -29,12 +29,12 @@
       - test
       - -f
       - /config/sabnzbd.ini
-  register: hms_sabnzbd_ini_wait
+  register: sabnzbd_ini_wait
   changed_when: false
   failed_when: false
   retries: 60
   delay: 5
-  until: hms_sabnzbd_ini_wait.rc == 0
+  until: sabnzbd_ini_wait.rc == 0
 
 - name: "[SABnzbd] Read the persisted host whitelist and local ranges"
   tags: [sabnzbd]
@@ -47,15 +47,15 @@
       - -E
       - "^(host_whitelist|local_ranges) ="
       - /config/sabnzbd.ini
-  register: hms_sabnzbd_config
+  register: sabnzbd_ini
   changed_when: false
   failed_when: false
 
 - name: "[SABnzbd] Evaluate which persisted config entries are missing"
   tags: [sabnzbd]
   ansible.builtin.set_fact:
-    hms_sabnzbd_host_missing: "{{ ('sabnzbd.' ~ domain_name) not in (hms_sabnzbd_config.stdout | default('')) }}"
-    hms_sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (hms_sabnzbd_config.stdout | default('')) }}"
+    sabnzbd_host_missing: "{{ ('sabnzbd.' ~ domain_name) not in (sabnzbd_ini.stdout | default('')) }}"
+    sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (sabnzbd_ini.stdout | default('')) }}"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
   tags: [sabnzbd]
@@ -64,9 +64,9 @@
       - docker
       - stop
       - sabnzbd
-  register: hms_sabnzbd_stop
-  changed_when: hms_sabnzbd_stop.rc == 0
-  when: hms_sabnzbd_host_missing | bool or hms_sabnzbd_ranges_missing | bool
+  register: sabnzbd_stop
+  changed_when: sabnzbd_stop.rc == 0
+  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool
 
 - name: "[SABnzbd] Whitelist the public hostname"
   tags: [sabnzbd]
@@ -87,7 +87,7 @@
           -e 's|^host_whitelist = *[,[:space:]]*$|host_whitelist = sabnzbd.{{ domain_name }},|' \
           /config/sabnzbd.ini
   changed_when: true
-  when: hms_sabnzbd_host_missing | bool
+  when: sabnzbd_host_missing | bool
 
 - name: "[SABnzbd] Add the CGNAT range to the local ranges"
   tags: [sabnzbd]
@@ -107,7 +107,7 @@
           -e 's|^local_ranges = .*|local_ranges = {{ sabnzbd_local_ranges | join(',') }},|' \
           /config/sabnzbd.ini
   changed_when: true
-  when: hms_sabnzbd_ranges_missing | bool
+  when: sabnzbd_ranges_missing | bool
 
 - name: "[SABnzbd] Start the container with the updated config"
   tags: [sabnzbd]
@@ -116,6 +116,6 @@
       - docker
       - start
       - sabnzbd
-  register: hms_sabnzbd_start
-  changed_when: hms_sabnzbd_start.rc == 0
-  when: hms_sabnzbd_host_missing | bool or hms_sabnzbd_ranges_missing | bool
+  register: sabnzbd_start
+  changed_when: sabnzbd_start.rc == 0
+  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool

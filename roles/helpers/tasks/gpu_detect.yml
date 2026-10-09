@@ -11,7 +11,7 @@
 #     name: helpers
 #     tasks_from: gpu_detect
 #   vars:
-#     gpu_detect_prefix: "hms_immich"   # fact name prefix
+#     gpu_detect_prefix: "immich"   # fact name prefix
 #     gpu_detect_backend: "{{ (immich_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
 #     gpu_detect_device: "{{ immich_hwaccel_device | default('') }}"
 #

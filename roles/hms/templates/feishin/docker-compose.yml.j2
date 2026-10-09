@@ -8,7 +8,7 @@ services:
     environment:
       SERVER_NAME: navidrome
       SERVER_TYPE: navidrome
-      SERVER_URL: "{% if hms_navidrome_enabled %}https://navidrome.{{ domain_name }}{% endif %}"
+      SERVER_URL: "{% if navidrome_enabled %}https://navidrome.{{ domain_name }}{% endif %}"
       ANALYTICS_DISABLED: "true"
     labels:
       - "traefik.enable=true"

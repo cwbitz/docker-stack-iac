@@ -1,6 +1,6 @@
 services:
   borgmatic:
-    image: {{ ('ghcr.io/borgmatic-collective/borgmatic:' ~ backup_borgmatic_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/borgmatic-collective/borgmatic:' ~ borgmatic_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: borgmatic
     restart: unless-stopped
     stop_grace_period: 10m

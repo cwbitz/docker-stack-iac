@@ -6,28 +6,28 @@
 # authenticates with the same keys with no manual paste into the UI.
 # Sections render only for enabled apps, so disabling an optional arr app
 # never leaves a dangling recyclarr config behind.
-{% if hms_sonarr_enabled %}
+{% if sonarr_enabled %}
 sonarr:
   base_url: http://sonarr:8989
   api_key: {{ vault_sonarr_api_key }}
   quality_definition:
     type: series
 {% endif %}
-{% if hms_radarr_enabled %}
+{% if radarr_enabled %}
 radarr:
   base_url: http://radarr:7878
   api_key: {{ vault_radarr_api_key }}
   quality_definition:
     type: movie
 {% endif %}
-{% if 'sonarr' in hms_4k_enabled %}
+{% if 'sonarr' in arr_4k_enabled %}
 sonarr-4k:
   base_url: http://sonarr-4k:8989
   api_key: {{ vault_sonarr_4k_api_key }}
   quality_definition:
     type: series
 {% endif %}
-{% if 'radarr' in hms_4k_enabled %}
+{% if 'radarr' in arr_4k_enabled %}
 radarr-4k:
   base_url: http://radarr-4k:7878
   api_key: {{ vault_radarr_4k_api_key }}

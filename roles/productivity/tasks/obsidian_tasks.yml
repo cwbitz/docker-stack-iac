@@ -30,7 +30,7 @@
 - name: "[Obsidian] Set CouchDB admin password fact"
   tags: [obsidian]
   ansible.builtin.set_fact:
-    productivity_obsidian_couchdb_password: "{{ admin_secret | default('', true) }}"
+    obsidian_couchdb_password: "{{ admin_secret | default('', true) }}"
 
 - name: "[Obsidian] Deploy CouchDB stack"
   tags: [obsidian]

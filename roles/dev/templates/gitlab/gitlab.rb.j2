@@ -36,7 +36,7 @@ nginx['listen_port'] = 80
 nginx['listen_https'] = false
 nginx['redirect_http_to_https'] = false
 
-{% if dev_gitlab_oidc_enabled | bool %}
+{% if gitlab_oidc_enabled | bool %}
 # App-level SSO via Authentik OpenID Connect (route: chain-private@file). The
 # local root/password login stays available alongside it.
 gitlab_rails['omniauth_enabled'] = true

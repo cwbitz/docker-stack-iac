@@ -8,12 +8,12 @@
 # is torn down (compose project removed, volumes kept) when none is. It consumes
 # mandatory infra containers (socket_proxy + traefik + crowdsec) but nothing
 # depends on it back.
-observability_grafana_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool }}"
-observability_prometheus_enabled: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('enabled', true) | bool }}"
-observability_loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
-observability_tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
-observability_pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
-observability_alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
+grafana_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool }}"
+prometheus_enabled: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('enabled', true) | bool }}"
+loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
+tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
+pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
+alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
 
 # NVIDIA GPU metrics exporter (utkuozdemir/nvidia_gpu_exporter), scraped by
 # Prometheus at nvidia_gpu_exporter:9835. Deployed only when enabled AND the
@@ -21,7 +21,7 @@ observability_alloy_enabled: "{{ (containers | default({})).get('observability',
 # host without a usable NVIDIA GPU omits the service. Per-component
 # hwaccel_backend/device overrides are supported. Derived from
 # containers.observability.nvidia_gpu_exporter.
-observability_nvidia_gpu_exporter_enabled: >-
+nvidia_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('nvidia_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=utkuozdemir/nvidia_gpu_exporter
@@ -31,7 +31,7 @@ nvidia_gpu_exporter_version: "1.15.1"
 # at amd_gpu_exporter:5000. Same gating as the NVIDIA exporter: only when enabled
 # AND hwaccel_enabled AND gpu_detect resolves an AMD backend. Derived from
 # containers.observability.amd_gpu_exporter.
-observability_amd_gpu_exporter_enabled: >-
+amd_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('amd_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=rocm/device-metrics-exporter
@@ -40,10 +40,10 @@ amd_gpu_exporter_version: "v1.5.1"
 # Whole-stack gate: the role runs while any service is enabled, and the stack is
 # torn down when none is.
 observability_enabled: >-
-  {{ (observability_grafana_enabled | bool) or (observability_prometheus_enabled | bool)
-     or (observability_loki_enabled | bool) or (observability_tempo_enabled | bool)
-     or (observability_pyroscope_enabled | bool) or (observability_alloy_enabled | bool)
-     or (observability_nvidia_gpu_exporter_enabled | bool) or (observability_amd_gpu_exporter_enabled | bool) }}
+  {{ (grafana_enabled | bool) or (prometheus_enabled | bool)
+     or (loki_enabled | bool) or (tempo_enabled | bool)
+     or (pyroscope_enabled | bool) or (alloy_enabled | bool)
+     or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool) }}
 
 # Extra node-exporter targets scraped via Prometheus file_sd (other nodes, e.g.
 # Proxmox hosts), so adding a node needs no template edit. List of
@@ -58,7 +58,7 @@ prometheus_extra_crowdsec_targets: []
 # Publish Loki beyond the internal backend network so remote Alloy instances can
 # push over the NetBird overlay, e.g. "<host-overlay-ip>:3100" (the docker host's own
 # overlay address). Empty = internal only (the default, safest).
-observability_loki_publish: ""
+loki_publish: ""
 
 # Observability stack. Host OS metrics come from a node-exporter installed by the
 # host supply layer (systemd service, not a container), scraped by Prometheus at
@@ -79,6 +79,6 @@ alloy_version: "v1.18.1"
 # Observability retention windows (sane defaults, adjustable per inventory).
 # Note: Tempo 3.x removed the compactor block; its retention uses the built-in
 # default (block_retention 336h).
-observability_retention_prometheus: "30d"
-observability_retention_loki: "720h"
-observability_retention_pyroscope: "720h"
+prometheus_retention: "30d"
+loki_retention: "720h"
+pyroscope_retention: "720h"

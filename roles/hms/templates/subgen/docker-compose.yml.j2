@@ -1,6 +1,6 @@
 services:
   subgen:
-    image: {{ ('mccloud/subgen:' ~ ('amd' if (hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'amd') else subgen_version)) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('mccloud/subgen:' ~ ('amd' if (hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel == 'amd') else subgen_version)) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: subgen
     restart: unless-stopped
     security_opt:
@@ -9,7 +9,7 @@ services:
       TZ: "{{ timezone }}"
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
-      TRANSCRIBE_DEVICE: {{ 'cuda' if (hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel in ['nvidia', 'amd']) else 'cpu' }}
+      TRANSCRIBE_DEVICE: {{ 'cuda' if (hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel in ['nvidia', 'amd']) else 'cpu' }}
       WHISPER_MODEL: medium
       CONCURRENT_TRANSCRIPTIONS: "1"
       TRANSCRIBE_FOLDERS: /media/nsfw
@@ -18,19 +18,19 @@ services:
     volumes:
       - subgen_data:/subgen/models
       - "{{ media_storage_root }}/nsfw:/media/nsfw"
-{% if hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'nvidia' %}
+{% if hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel == 'nvidia' %}
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              {{ ('device_ids: ' ~ (hms_subgen_device_ids | to_json)) if (hms_subgen_device_ids | default([]) | length > 0) else 'count: all' }}
+              {{ ('device_ids: ' ~ (subgen_device_ids | to_json)) if (subgen_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
-{% elif hwaccel_enabled and hms_subgen_hwaccel is defined and hms_subgen_hwaccel == 'amd' %}
+{% elif hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel == 'amd' %}
     group_add:
-      - "{{ hms_subgen_video_gid }}"
+      - "{{ subgen_video_gid }}"
     devices:
-{% for dev in hms_subgen_dri_mounts | default([]) %}
+{% for dev in subgen_dri_mounts | default([]) %}
       - "{{ dev }}:{{ dev }}"
 {% endfor %}
 {% endif %}

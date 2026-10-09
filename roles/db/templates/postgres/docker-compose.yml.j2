@@ -1,7 +1,7 @@
 services:
-  db_postgres:
+  postgres:
     image: {{ ('postgres:' ~ postgres_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
-    container_name: db_postgres
+    container_name: postgres
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

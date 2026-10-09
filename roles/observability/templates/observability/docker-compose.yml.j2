@@ -1,5 +1,5 @@
 services:
-{% if observability_grafana_enabled %}
+{% if grafana_enabled %}
   grafana:
     image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: grafana
@@ -21,7 +21,7 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 {% endif %}
 
-{% if observability_prometheus_enabled %}
+{% if prometheus_enabled %}
   prometheus:
     image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: prometheus
@@ -31,7 +31,7 @@ services:
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time={{ observability_retention_prometheus }}"
+      - "--storage.tsdb.retention.time={{ prometheus_retention }}"
       - "--web.enable-lifecycle"
     volumes:
       - prometheus_data:/prometheus
@@ -48,7 +48,7 @@ services:
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
 {% endif %}
 
-{% if observability_loki_enabled %}
+{% if loki_enabled %}
   loki:
     image: {{ ('grafana/loki:' ~ loki_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: loki
@@ -60,15 +60,15 @@ services:
     volumes:
       - loki_data:/loki
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
-{% if observability_loki_publish | length > 0 %}
+{% if loki_publish | length > 0 %}
     ports:
-      - "{{ observability_loki_publish }}:3100"
+      - "{{ loki_publish }}:3100"
 {% endif %}
     networks:
       - backend_net
 {% endif %}
 
-{% if observability_tempo_enabled %}
+{% if tempo_enabled %}
   tempo:
     image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: tempo
@@ -87,7 +87,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if observability_pyroscope_enabled %}
+{% if pyroscope_enabled %}
   pyroscope:
     image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: pyroscope
@@ -111,7 +111,7 @@ services:
       - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
 {% endif %}
 
-{% if observability_alloy_enabled %}
+{% if alloy_enabled %}
   alloy:
     image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: alloy
@@ -135,7 +135,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if observability_nvidia_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'nvidia' %}
+{% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}
   # NVIDIA GPU metrics for Prometheus. Included only when enabled AND an NVIDIA
   # backend is detected; uses the NVIDIA container runtime (driver capabilities
   # utility) and listens on :9835 (scraped by the nvidia-gpu-exporter job).
@@ -161,7 +161,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if observability_amd_gpu_exporter_enabled | bool and observability_gpu_hwaccel | default('none') == 'amd' %}
+{% if amd_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'amd' %}
   # AMD GPU metrics for Prometheus (rocm/device-metrics-exporter). Included only
   # when enabled AND an AMD backend is detected; needs the amdgpu driver's
   # /dev/kfd + /dev/dri and /sys, listens on :5000 (scraped by amd-gpu-exporter).

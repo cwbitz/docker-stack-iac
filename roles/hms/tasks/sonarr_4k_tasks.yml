@@ -2,7 +2,7 @@
 # ==============================================================================
 # Task: Deploy Sonarr 4K companion (roles/hms/tasks/sonarr_4k_tasks.yml)
 # ==============================================================================
-# Optional second Sonarr instance for 4K content (hms_4k_instances.sonarr).
+# Optional second Sonarr instance for 4K content (arr_4k_instances.sonarr).
 # Mounts ONLY the 4K subfolders (<media>/4k and <downloads>/4k) so isolation is
 # enforced at the mount level — it cannot see the 1080p library. The subfolders
 # are created here (owner/group = data_puid/data_pgid) before the stack deploys.
@@ -19,8 +19,8 @@
     group: "{{ data_pgid }}"
     mode: "0770"
   loop:
-    - "{{ media_storage_root }}/{{ hms_4k_instances['sonarr'].media_subdir }}"
-    - "{{ downloads_storage_root }}/{{ hms_4k_instances['sonarr'].downloads_subdir }}"
+    - "{{ media_storage_root }}/{{ arr_4k_instances['sonarr'].media_subdir }}"
+    - "{{ downloads_storage_root }}/{{ arr_4k_instances['sonarr'].downloads_subdir }}"
 
 - name: "[Sonarr4k] Provision per-host 4K API key in the encrypted vault"
   tags: [sonarr, sonarr_4k]

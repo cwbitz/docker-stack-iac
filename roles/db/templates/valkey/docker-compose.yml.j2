@@ -1,7 +1,7 @@
 services:
-  db_valkey:
+  valkey:
     image: {{ ('valkey/valkey:' ~ valkey_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
-    container_name: db_valkey
+    container_name: valkey
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

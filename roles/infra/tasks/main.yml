@@ -28,7 +28,7 @@
 - name: "[Infra] Deploy Glance Dashboard"
   ansible.builtin.include_tasks: glance_tasks.yml
   tags: [glance]
-  when: infra_glance_enabled
+  when: glance_enabled
 
 - name: "[Infra] Remove Glance Dashboard (disabled)"
   ansible.builtin.include_role:
@@ -37,12 +37,12 @@
   vars:
     infra_stack_name: "glance"
   tags: [glance]
-  when: not infra_glance_enabled
+  when: not glance_enabled
 
 - name: "[Infra] Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml
   tags: [dockhand]
-  when: infra_dockhand_enabled
+  when: dockhand_enabled
 
 - name: "[Infra] Remove Dockhand Management Panel (disabled)"
   ansible.builtin.include_role:
@@ -51,12 +51,12 @@
   vars:
     infra_stack_name: "dockhand"
   tags: [dockhand]
-  when: not infra_dockhand_enabled
+  when: not dockhand_enabled
 
 - name: "[Infra] Deploy Arcane Management Panel"
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
-  when: infra_arcane_enabled
+  when: arcane_enabled
 
 - name: "[Infra] Remove Arcane Management Panel (disabled)"
   ansible.builtin.include_role:
@@ -65,13 +65,13 @@
   vars:
     infra_stack_name: "arcane"
   tags: [arcane]
-  when: not infra_arcane_enabled
+  when: not arcane_enabled
 
 # 6. Mesh VPN Agent (host joins the NetBird mesh) (optional)
 - name: "[Infra] Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
-  when: infra_netbird_enabled
+  when: netbird_enabled
 
 - name: "[Infra] Remove NetBird Agent (disabled)"
   ansible.builtin.include_role:
@@ -80,13 +80,13 @@
   vars:
     infra_stack_name: "netbird"
   tags: [netbird]
-  when: not infra_netbird_enabled
+  when: not netbird_enabled
 
 # 7. Proxy Management Panel (control plane) (optional)
 - name: "[Infra] Deploy Remnawave Panel"
   ansible.builtin.include_tasks: remnawave_tasks.yml
   tags: [remnawave]
-  when: infra_remnawave_enabled
+  when: remnawave_enabled
 
 - name: "[Infra] Remove Remnawave Panel (disabled)"
   ansible.builtin.include_role:
@@ -95,4 +95,4 @@
   vars:
     infra_stack_name: "remnawave"
   tags: [remnawave]
-  when: not infra_remnawave_enabled
+  when: not remnawave_enabled

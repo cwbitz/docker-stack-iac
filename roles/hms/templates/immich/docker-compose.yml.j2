@@ -25,29 +25,29 @@ services:
       - hms_net
       - ingress_net
 
-{% if hms_immich_ml_enabled %}
+{% if immich_ml_enabled %}
   immich-machine-learning:
-    image: {{ (hms_immich_ml_image) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ (immich_ml_image) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: immich_ml
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     env_file: .env
-{% if hwaccel_enabled and hms_immich_hwaccel is defined and hms_immich_hwaccel == 'nvidia' %}
+{% if hwaccel_enabled and immich_hwaccel is defined and immich_hwaccel == 'nvidia' %}
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              {{ ('device_ids: ' ~ (hms_immich_device_ids | to_json)) if (hms_immich_device_ids | default([]) | length > 0) else 'count: all' }}
+              {{ ('device_ids: ' ~ (immich_device_ids | to_json)) if (immich_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
-{% elif hwaccel_enabled and hms_immich_hwaccel is defined and hms_immich_hwaccel in ['amd', 'intel'] %}
-{% if hms_immich_hwaccel == 'amd' %}
+{% elif hwaccel_enabled and immich_hwaccel is defined and immich_hwaccel in ['amd', 'intel'] %}
+{% if immich_hwaccel == 'amd' %}
     group_add:
-      - "{{ hms_immich_video_gid }}"
+      - "{{ immich_video_gid }}"
 {% endif %}
     devices:
-{% for dev in hms_immich_dri_mounts | default([]) %}
+{% for dev in immich_dri_mounts | default([]) %}
       - "{{ dev }}:{{ dev }}"
 {% endfor %}
 {% endif %}

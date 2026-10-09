@@ -15,7 +15,7 @@
     name: helpers
     tasks_from: gpu_detect
   vars:
-    gpu_detect_prefix: "hms_storyteller"
+    gpu_detect_prefix: "storyteller"
     gpu_detect_tag: "storyteller"
     gpu_detect_backend: "{{ (storyteller_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ storyteller_hwaccel_device | default('') }}"
@@ -24,53 +24,53 @@
 - name: "[Storyteller] Parse detected CUDA version"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_cuda_major: >-
-      {{ (hms_storyteller_cuda_version | default('0')).split('.')[0] | int }}
-    hms_storyteller_cuda_minor: >-
-      {{ (hms_storyteller_cuda_version | default('0.0')).split('.')[1] | int
-         if ((hms_storyteller_cuda_version | default('0.0')).split('.') | length > 1)
+    storyteller_cuda_major: >-
+      {{ (storyteller_cuda_version | default('0')).split('.')[0] | int }}
+    storyteller_cuda_minor: >-
+      {{ (storyteller_cuda_version | default('0.0')).split('.')[1] | int
+         if ((storyteller_cuda_version | default('0.0')).split('.') | length > 1)
          else 0 }}
-  when: hwaccel_enabled and hms_storyteller_hwaccel is defined
-        and hms_storyteller_hwaccel == 'nvidia'
+  when: hwaccel_enabled and storyteller_hwaccel is defined
+        and storyteller_hwaccel == 'nvidia'
 
 - name: "[Storyteller] Resolve CUDA tag variant"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_resolved_cuda: >-
+    storyteller_resolved_cuda: >-
       {{
         storyteller_cuda_variant
         if storyteller_cuda_variant | length > 0
         else ('cuda-13.1.0'
-              if (hms_storyteller_cuda_major > 13
-                  or (hms_storyteller_cuda_major == 13 and hms_storyteller_cuda_minor >= 1))
+              if (storyteller_cuda_major > 13
+                  or (storyteller_cuda_major == 13 and storyteller_cuda_minor >= 1))
               else ('cuda-12.9.0'
-                    if hms_storyteller_cuda_major >= 12
+                    if storyteller_cuda_major >= 12
                     else ('cuda-11.8.0'
-                          if (hms_storyteller_cuda_major == 11 and hms_storyteller_cuda_minor >= 8)
+                          if (storyteller_cuda_major == 11 and storyteller_cuda_minor >= 8)
                           else '')))
       }}
-  when: hwaccel_enabled and hms_storyteller_hwaccel is defined
-        and hms_storyteller_hwaccel == 'nvidia'
+  when: hwaccel_enabled and storyteller_hwaccel is defined
+        and storyteller_hwaccel == 'nvidia'
 
 - name: "[Storyteller] Resolve GPU image tag suffix"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_gpu_suffix: >-
+    storyteller_gpu_suffix: >-
       {{
-        ('-' ~ hms_storyteller_resolved_cuda)
-        if (hwaccel_enabled and hms_storyteller_hwaccel is defined
-            and hms_storyteller_hwaccel == 'nvidia' and hms_storyteller_resolved_cuda | length > 0)
-        else ('-rocm' if (hwaccel_enabled and hms_storyteller_hwaccel
-            is defined and hms_storyteller_hwaccel == 'amd')
-        else ('-sycl' if (hwaccel_enabled and hms_storyteller_hwaccel
-            is defined and hms_storyteller_hwaccel == 'intel')
+        ('-' ~ storyteller_resolved_cuda)
+        if (hwaccel_enabled and storyteller_hwaccel is defined
+            and storyteller_hwaccel == 'nvidia' and storyteller_resolved_cuda | length > 0)
+        else ('-rocm' if (hwaccel_enabled and storyteller_hwaccel
+            is defined and storyteller_hwaccel == 'amd')
+        else ('-sycl' if (hwaccel_enabled and storyteller_hwaccel
+            is defined and storyteller_hwaccel == 'intel')
         else ''))
       }}
 
 - name: "[Storyteller] Resolve image tag"
   tags: [storyteller]
   ansible.builtin.set_fact:
-    hms_storyteller_image: "{{ storyteller_registry }}/storyteller-platform/storyteller:{{ storyteller_version }}{{ hms_storyteller_gpu_suffix }}"
+    storyteller_image: "{{ storyteller_registry }}/storyteller-platform/storyteller:{{ storyteller_version }}{{ storyteller_gpu_suffix }}"
 
 - name: "[Storyteller] Provision per-host secrets in the encrypted vault"
   tags: [storyteller]

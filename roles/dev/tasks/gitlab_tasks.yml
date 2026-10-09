@@ -37,13 +37,13 @@
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
     checksum_algorithm: sha256
-  register: dev_gitlab_config
+  register: gitlab_config
 
 - name: "[GitLab] Read the last applied configuration checksum"
   tags: [gitlab]
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
-  register: dev_gitlab_config_applied
+  register: gitlab_config_applied
   failed_when: false
 
 - name: "[GitLab] Restart GitLab to apply configuration changes"
@@ -55,18 +55,18 @@
       - gitlab
   changed_when: true
   when: >-
-    (dev_gitlab_config_applied.content is defined)
-    and ((dev_gitlab_config.stat.checksum | default(''))
-         != (dev_gitlab_config_applied.content | b64decode | trim))
+    (gitlab_config_applied.content is defined)
+    and ((gitlab_config.stat.checksum | default(''))
+         != (gitlab_config_applied.content | b64decode | trim))
 
 - name: "[GitLab] Record the applied configuration checksum"
   tags: [gitlab]
   ansible.builtin.copy:
-    content: "{{ dev_gitlab_config.stat.checksum }}"
+    content: "{{ gitlab_config.stat.checksum }}"
     dest: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
   when: >-
-    (dev_gitlab_config.stat.checksum | default(''))
-    != (dev_gitlab_config_applied.content | default('') | b64decode | trim)
+    (gitlab_config.stat.checksum | default(''))
+    != (gitlab_config_applied.content | default('') | b64decode | trim)

@@ -62,12 +62,12 @@
 - name: "[Remnawave] Set the superadmin password fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_admin_password: "{{ admin_secret | default('', true) }}"
+    remnawave_admin_password: "{{ admin_secret | default('', true) }}"
 
 - name: "[Remnawave] Resolve the superadmin username"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_superadmin_username: >-
+    remnawave_superadmin_username: >-
       {{ vault_remnawave_admin_username | default('', true)
          or remnawave_admin_username | default('admin') }}
 
@@ -80,7 +80,7 @@
     vault_secret_store_component: "remnawave"
     vault_secret_store_file: "vault.yml"
     vault_secret_store_var: "vault_remnawave_admin_username"
-    vault_secret_store_value: "{{ infra_remnawave_superadmin_username }}"
+    vault_secret_store_value: "{{ remnawave_superadmin_username }}"
 
 # ------------------------------------------------------------------------------
 # REALITY X25519 private key and HY2 obfuscation password, resolved as a
@@ -103,11 +103,11 @@
 - name: "[Remnawave] Set the REALITY private key fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_reality_privkey: "{{ admin_secret | default('', true) }}"
+    remnawave_reality_privkey: "{{ admin_secret | default('', true) }}"
 
 - name: "[Remnawave] Provide the Hysteria2 obfuscation password"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.include_role:
     name: helpers
     tasks_from: ensure_admin_secret
@@ -118,8 +118,8 @@
 - name: "[Remnawave] Set the Hysteria2 obfuscation password fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_hy2_obfs_password: >-
-      {{ admin_secret | default('', true) if infra_remnawave_hy2_enabled | bool else '' }}
+    remnawave_hy2_obfs_password: >-
+      {{ admin_secret | default('', true) if remnawave_hy2_enabled | bool else '' }}
 
 - name: "[Remnawave] Warn when the Hysteria2 inbound is disabled"
   tags: [remnawave]
@@ -127,7 +127,7 @@
     msg: >-
       Hysteria2 is disabled (remnawave_hy2_server_name is empty): the HY2
       inbound is omitted from the Config Profile and no TLS certificate is issued.
-  when: not (infra_remnawave_hy2_enabled | bool)
+  when: not (remnawave_hy2_enabled | bool)
 
 # ------------------------------------------------------------------------------
 # Deploy the panel (the subscription page is added by the re-deploy below only
@@ -156,16 +156,16 @@
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_needs_bootstrap: "{{ (vault_remnawave_api_token | default('', true) | length) == 0 }}"
+    remnawave_needs_bootstrap: "{{ (vault_remnawave_api_token | default('', true) | length) == 0 }}"
 
 - name: "[Remnawave] Bootstrap the superadmin account and API token"
   tags: [remnawave]
-  when: infra_remnawave_needs_bootstrap | bool
+  when: remnawave_needs_bootstrap | bool
   block:
     - name: "[Remnawave] Validate the superadmin password policy"
       ansible.builtin.assert:
         that:
-          - infra_remnawave_admin_password is regex('^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{24,}$')
+          - remnawave_admin_password is regex('^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{24,}$')
         fail_msg: >-
           The Remnawave superadmin password must be at least 24 characters and
           contain an uppercase letter, a lowercase letter and a digit. Set
@@ -177,9 +177,9 @@
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
         validate_certs: true
         status_code: [200]
-      register: infra_remnawave_status
+      register: remnawave_status
       check_mode: false
-      until: infra_remnawave_status.status | default(0) == 200
+      until: remnawave_status.status | default(0) == 200
       retries: 60
       delay: 5
 
@@ -189,13 +189,13 @@
         method: POST
         body_format: json
         body:
-          username: "{{ infra_remnawave_superadmin_username }}"
-          password: "{{ infra_remnawave_admin_password }}"
+          username: "{{ remnawave_superadmin_username }}"
+          password: "{{ remnawave_admin_password }}"
         validate_certs: true
         status_code: [201]
-      register: infra_remnawave_register
+      register: remnawave_register
       no_log: true
-      when: infra_remnawave_status.json.response.isRegisterAllowed | bool
+      when: remnawave_status.json.response.isRegisterAllowed | bool
 
     - name: "[Remnawave] Log in as an existing superadmin"
       ansible.builtin.uri:
@@ -203,20 +203,20 @@
         method: POST
         body_format: json
         body:
-          username: "{{ infra_remnawave_superadmin_username }}"
-          password: "{{ infra_remnawave_admin_password }}"
+          username: "{{ remnawave_superadmin_username }}"
+          password: "{{ remnawave_admin_password }}"
         validate_certs: true
         status_code: [200]
-      register: infra_remnawave_login
+      register: remnawave_login
       no_log: true
-      when: not (infra_remnawave_status.json.response.isRegisterAllowed | bool)
+      when: not (remnawave_status.json.response.isRegisterAllowed | bool)
 
     - name: "[Remnawave] Record the superadmin access token"
       ansible.builtin.set_fact:
-        infra_remnawave_access_token: >-
-          {{ infra_remnawave_register.json.response.accessToken
-             if (infra_remnawave_status.json.response.isRegisterAllowed | bool)
-             else infra_remnawave_login.json.response.accessToken }}
+        remnawave_access_token: >-
+          {{ remnawave_register.json.response.accessToken
+             if (remnawave_status.json.response.isRegisterAllowed | bool)
+             else remnawave_login.json.response.accessToken }}
       no_log: true
 
     - name: "[Remnawave] Create the subscription-page API token"
@@ -224,7 +224,7 @@
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/tokens"
         method: POST
         headers:
-          Authorization: "Bearer {{ infra_remnawave_access_token }}"
+          Authorization: "Bearer {{ remnawave_access_token }}"
           # Admin-JWT requests are rejected (403) unless they identify as a
           # browser client; the API-tokens endpoint is admin-JWT-only.
           X-Remnawave-Client-Type: "browser"
@@ -234,7 +234,7 @@
               'expiresInDays': remnawave_api_token_expires_days | int} | to_json }}
         validate_certs: true
         status_code: [201]
-      register: infra_remnawave_api_token_created
+      register: remnawave_api_token_created
       no_log: true
 
     - name: "[Remnawave] Persist the subscription-page API token in the encrypted vault"
@@ -245,12 +245,12 @@
         vault_secret_store_component: "remnawave"
         vault_secret_store_file: "vault.yml"
         vault_secret_store_var: "vault_remnawave_api_token"
-        vault_secret_store_value: "{{ infra_remnawave_api_token_created.json.response.token }}"
+        vault_secret_store_value: "{{ remnawave_api_token_created.json.response.token }}"
       no_log: true
 
     - name: "[Remnawave] Expose the created API token to this run"
       ansible.builtin.set_fact:
-        vault_remnawave_api_token: "{{ infra_remnawave_api_token_created.json.response.token }}"
+        vault_remnawave_api_token: "{{ remnawave_api_token_created.json.response.token }}"
       no_log: true
 
 - name: "[Remnawave] Deploy the subscription page with the API token"
@@ -267,13 +267,13 @@
       - src: "remnawave/sub-page.env.j2"
         dest: "sub-page.env"
         mode: "0600"
-  when: infra_remnawave_needs_bootstrap | bool
+  when: remnawave_needs_bootstrap | bool
 
 # ------------------------------------------------------------------------------
 # HY2 TLS certificate: issued/renewed via the Cloudflare DNS-01 challenge
 # (reusing vault_cloudflare_api_token) into remnawave_cert_root, which the
 # panel mounts read-only and pushes to Nodes. A host systemd timer renews it.
-# Skipped entirely when infra_remnawave_hy2_enabled is false.
+# Skipped entirely when remnawave_hy2_enabled is false.
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Ensure the certificate directories exist"
   tags: [remnawave]
@@ -290,7 +290,7 @@
 
 - name: "[Remnawave] Validate Cloudflare access to the HY2 zone"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   vars:
     dns_zone_api_token: "{{ cloudflare_api_token }}"
     dns_zone_hostnames:
@@ -303,7 +303,7 @@
 
 - name: "[Remnawave] Render the Cloudflare ACME credentials"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
     src: "remnawave/cloudflare.ini.j2"
     dest: "{{ remnawave_certbot_dir }}/cloudflare.ini"
@@ -314,7 +314,7 @@
 
 - name: "[Remnawave] Install the certificate renewal script"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert.sh.j2"
     dest: /usr/local/bin/remnawave-cert.sh
@@ -324,15 +324,15 @@
 
 - name: "[Remnawave] Issue/renew the HY2 TLS certificate"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.command:
     argv: ["/usr/local/bin/remnawave-cert.sh"]
-  register: infra_remnawave_cert_run
+  register: remnawave_cert_run
   changed_when: false
 
 - name: "[Remnawave] Install the certificate renewal systemd service"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert-renew.service.j2"
     dest: /etc/systemd/system/remnawave-cert-renew.service
@@ -342,7 +342,7 @@
 
 - name: "[Remnawave] Install the certificate renewal systemd timer"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert-renew.timer.j2"
     dest: /etc/systemd/system/remnawave-cert-renew.timer
@@ -352,7 +352,7 @@
 
 - name: "[Remnawave] Enable the certificate renewal timer"
   tags: [remnawave]
-  when: infra_remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enabled | bool
   ansible.builtin.systemd:
     name: remnawave-cert-renew.timer
     enabled: true
@@ -361,12 +361,12 @@
 
 - name: "[Remnawave] Disable the certificate renewal timer when HY2 is disabled"
   tags: [remnawave]
-  when: not (infra_remnawave_hy2_enabled | bool)
+  when: not (remnawave_hy2_enabled | bool)
   block:
     - name: "[Remnawave] Check for the certificate renewal timer unit"
       ansible.builtin.stat:
         path: /etc/systemd/system/remnawave-cert-renew.timer
-      register: infra_remnawave_cert_timer_unit
+      register: remnawave_cert_timer_unit
 
     - name: "[Remnawave] Stop and disable the certificate renewal timer"
       ansible.builtin.systemd:
@@ -374,7 +374,7 @@
         enabled: false
         state: stopped
         daemon_reload: true
-      when: infra_remnawave_cert_timer_unit.stat.exists
+      when: remnawave_cert_timer_unit.stat.exists
 
 # ------------------------------------------------------------------------------
 # Config Profile upsert (idempotent) via the panel API using the persisted API
@@ -384,7 +384,7 @@
 - name: "[Remnawave] Render the managed Config Profile config"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_profile_config: >-
+    remnawave_profile_config: >-
       {{ lookup('ansible.builtin.template',
                 role_path ~ '/templates/remnawave/config-profile-reality-hy2.json.j2') | from_json }}
   no_log: true
@@ -398,19 +398,19 @@
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
     status_code: [200]
-  register: infra_remnawave_profiles
+  register: remnawave_profiles
   check_mode: false
   no_log: true
 
 - name: "[Remnawave] Look up the managed Config Profile"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    infra_remnawave_profile_uuid: >-
-      {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
+    remnawave_profile_uuid: >-
+      {{ (remnawave_profiles.json.response.configProfiles | default([])
           | selectattr('name', 'equalto', remnawave_profile_name)
           | map(attribute='uuid') | list | first) | default('', true) }}
-    infra_remnawave_profile_current: >-
-      {{ (infra_remnawave_profiles.json.response.configProfiles | default([])
+    remnawave_profile_current: >-
+      {{ (remnawave_profiles.json.response.configProfiles | default([])
           | selectattr('name', 'equalto', remnawave_profile_name)
           | map(attribute='config') | list | first) | default({}, true) }}
   no_log: true
@@ -424,11 +424,11 @@
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     body_format: json
     body: >-
-      {{ {'name': remnawave_profile_name, 'config': infra_remnawave_profile_config} | to_json }}
+      {{ {'name': remnawave_profile_name, 'config': remnawave_profile_config} | to_json }}
     validate_certs: true
     status_code: [201]
   no_log: true
-  when: infra_remnawave_profile_uuid | length == 0
+  when: remnawave_profile_uuid | length == 0
 
 - name: "[Remnawave] Update the Config Profile"
   tags: [remnawave]
@@ -439,17 +439,17 @@
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     body_format: json
     body: >-
-      {{ {'uuid': infra_remnawave_profile_uuid, 'config': infra_remnawave_profile_config} | to_json }}
+      {{ {'uuid': remnawave_profile_uuid, 'config': remnawave_profile_config} | to_json }}
     validate_certs: true
     status_code: [200]
   no_log: true
   changed_when: >-
-    (infra_remnawave_profile_current | to_nice_json)
-    != (infra_remnawave_profile_config | to_nice_json)
+    (remnawave_profile_current | to_nice_json)
+    != (remnawave_profile_config | to_nice_json)
   when:
-    - infra_remnawave_profile_uuid | length > 0
-    - (infra_remnawave_profile_current | to_nice_json)
-      != (infra_remnawave_profile_config | to_nice_json)
+    - remnawave_profile_uuid | length > 0
+    - (remnawave_profile_current | to_nice_json)
+      != (remnawave_profile_config | to_nice_json)
 
 # ------------------------------------------------------------------------------
 # Stock "Default-Profile" cleanup: Remnawave ships a reserved default profile
@@ -467,7 +467,7 @@
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
     status_code: [200]
-  register: infra_remnawave_nodes
+  register: remnawave_nodes
   check_mode: false
   no_log: true
 
@@ -478,9 +478,9 @@
       The stock 'Default-Profile' is referenced by a proxy Node and was NOT
       removed; point that Node at '{{ remnawave_profile_name }}' first.
   when:
-    - (infra_remnawave_profiles.json.response.configProfiles | default([])
+    - (remnawave_profiles.json.response.configProfiles | default([])
        | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
-    - (infra_remnawave_nodes.json.response | default([])
+    - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
 
 - name: "[Remnawave] Remove the stock config profile when present and unused"
@@ -495,7 +495,7 @@
   no_log: true
   changed_when: true
   when:
-    - (infra_remnawave_profiles.json.response.configProfiles | default([])
+    - (remnawave_profiles.json.response.configProfiles | default([])
        | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
-    - (infra_remnawave_nodes.json.response | default([])
+    - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0

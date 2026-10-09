@@ -17,14 +17,14 @@ postgres_max_connections: 200
 postgres_shared_buffers: "512MB"
 
 # Container names act as stable service names on backend_net (DNS resolution).
-postgres_container: "db_postgres"
+postgres_container: "postgres"
 
 # Postgres consuming applications: one dedicated role + database per app, all
 # sharing the single instance. The role/database SQL is rendered from this list
 # (initdb/00-create-apps.sql) so the bootstrap and the idempotent ensure task
 # never drift apart. `createdb: true` grants CREATEDB (netbox needs it to
 # install its own extensions). Credentials are vault_postgres_<name>_password.
-db_pg_apps:
+postgres_apps:
   - name: "authentik"
   - name: "netbox"
     createdb: true

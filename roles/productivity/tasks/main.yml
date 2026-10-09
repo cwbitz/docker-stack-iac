@@ -16,7 +16,7 @@
 - name: "[Productivity] Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
-  when: productivity_vaultwarden_enabled
+  when: vaultwarden_enabled
 
 - name: "[Productivity] Remove Vaultwarden (disabled)"
   ansible.builtin.include_role:
@@ -25,13 +25,13 @@
   vars:
     infra_stack_name: "vaultwarden"
   tags: [vaultwarden]
-  when: not productivity_vaultwarden_enabled
+  when: not vaultwarden_enabled
 
 # n8n (workflow automation, shared Postgres + Valkey) (optional)
 - name: "[Productivity] Deploy n8n"
   ansible.builtin.include_tasks: n8n_tasks.yml
   tags: [n8n]
-  when: productivity_n8n_enabled
+  when: n8n_enabled
 
 - name: "[Productivity] Remove n8n (disabled)"
   ansible.builtin.include_role:
@@ -40,13 +40,13 @@
   vars:
     infra_stack_name: "n8n"
   tags: [n8n]
-  when: not productivity_n8n_enabled
+  when: not n8n_enabled
 
 # SearXNG (self-hosted metasearch; n8n Assistant web-search backend) (optional)
 - name: "[Productivity] Deploy SearXNG Metasearch"
   ansible.builtin.include_tasks: searxng_tasks.yml
   tags: [searxng]
-  when: productivity_searxng_enabled
+  when: searxng_enabled
 
 - name: "[Productivity] Remove SearXNG Metasearch (disabled)"
   ansible.builtin.include_role:
@@ -55,7 +55,7 @@
   vars:
     infra_stack_name: "searxng"
   tags: [searxng]
-  when: not productivity_searxng_enabled
+  when: not searxng_enabled
 
 # NetBird (mesh VPN agent) lives in roles/infra/ — see infra main.yml.
 
@@ -63,7 +63,7 @@
 - name: "[Productivity] Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml
   tags: [sub_store]
-  when: productivity_substore_enabled
+  when: substore_enabled
 
 - name: "[Productivity] Remove Sub-Store (disabled)"
   ansible.builtin.include_role:
@@ -72,13 +72,13 @@
   vars:
     infra_stack_name: "sub_store"
   tags: [sub_store]
-  when: not productivity_substore_enabled
+  when: not substore_enabled
 
 # Nextcloud (self-hosted file sync, shared Postgres + Valkey, cron + imaginary sidecars) (optional)
 - name: "[Productivity] Deploy Nextcloud"
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
-  when: productivity_nextcloud_enabled
+  when: nextcloud_enabled
 
 - name: "[Productivity] Remove Nextcloud (disabled)"
   ansible.builtin.include_role:
@@ -87,13 +87,13 @@
   vars:
     infra_stack_name: "nextcloud"
   tags: [nextcloud]
-  when: not productivity_nextcloud_enabled
+  when: not nextcloud_enabled
 
 # OpenCloud (self-hosted file sync/share, embedded IDM, no shared DB) (optional)
 - name: "[Productivity] Deploy OpenCloud"
   ansible.builtin.include_tasks: opencloud_tasks.yml
   tags: [opencloud]
-  when: productivity_opencloud_enabled
+  when: opencloud_enabled
 
 - name: "[Productivity] Remove OpenCloud (disabled)"
   ansible.builtin.include_role:
@@ -102,13 +102,13 @@
   vars:
     infra_stack_name: "opencloud"
   tags: [opencloud]
-  when: not productivity_opencloud_enabled
+  when: not opencloud_enabled
 
 # Obsidian self-hosted LiveSync backend = CouchDB (optional)
 - name: "[Productivity] Deploy Obsidian LiveSync (CouchDB)"
   ansible.builtin.include_tasks: obsidian_tasks.yml
   tags: [obsidian]
-  when: productivity_obsidian_enabled
+  when: obsidian_enabled
 
 - name: "[Productivity] Remove Obsidian LiveSync (disabled)"
   ansible.builtin.include_role:
@@ -117,13 +117,13 @@
   vars:
     infra_stack_name: "obsidian"
   tags: [obsidian]
-  when: not productivity_obsidian_enabled
+  when: not obsidian_enabled
 
 # ntfy (self-hosted push notifications, SQLite) (optional)
 - name: "[Productivity] Deploy ntfy"
   ansible.builtin.include_tasks: ntfy_tasks.yml
   tags: [ntfy]
-  when: productivity_ntfy_enabled
+  when: ntfy_enabled
 
 - name: "[Productivity] Remove ntfy (disabled)"
   ansible.builtin.include_role:
@@ -132,4 +132,4 @@
   vars:
     infra_stack_name: "ntfy"
   tags: [ntfy]
-  when: not productivity_ntfy_enabled
+  when: not ntfy_enabled

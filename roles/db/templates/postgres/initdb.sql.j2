@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Shared Postgres initialisation (idempotent, data-driven from db_pg_apps).
+-- Shared Postgres initialisation (idempotent, data-driven from postgres_apps).
 -- Runs BOTH:
 --   1) On first container init via /docker-entrypoint-initdb.d (fresh volume)
 --   2) On every deploy as the convergent ensure task (docker exec psql, stdin)
@@ -12,7 +12,7 @@
 -- transaction/function, which is why \gexec is used instead of a DO block.
 -- netbox is granted CREATEDB inline (it installs its own extensions).
 -- ==============================================================================
-{% for app in db_pg_apps %}
+{% for app in postgres_apps %}
 
 SELECT 'CREATE ROLE {{ app.name }} LOGIN{% if app.createdb | default(false) %} CREATEDB{% endif %} PASSWORD ' || quote_literal('{{ vars['vault_postgres_' ~ app.name ~ '_password'] }}')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ app.name }}')

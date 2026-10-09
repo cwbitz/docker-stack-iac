@@ -47,7 +47,7 @@
 - name: "[Nextcloud] Set admin password fact"
   tags: [nextcloud]
   ansible.builtin.set_fact:
-    productivity_nextcloud_admin_password: "{{ admin_secret | default('', true) }}"
+    nextcloud_admin_password: "{{ admin_secret | default('', true) }}"
 
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
@@ -78,11 +78,11 @@
       - occ
       - "config:system:get"
       - backgroundjobs_mode
-  register: productivity_nextcloud_cfg_background_jobs
+  register: nextcloud_cfg_background_jobs
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_cron_enabled
+  when: nextcloud_cron_enabled
 
 - name: "[Nextcloud] Switch background jobs to the cron sidecar"
   tags: [nextcloud]
@@ -95,12 +95,12 @@
       - "config:system:set"
       - backgroundjobs_mode
       - --value=cron
-  register: productivity_nextcloud_occ_background_jobs
-  when: productivity_nextcloud_cron_enabled and (productivity_nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
+  register: nextcloud_occ_background_jobs
+  when: nextcloud_cron_enabled and (nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
-    (productivity_nextcloud_occ_background_jobs is defined)
-    and (productivity_nextcloud_occ_background_jobs.rc is defined)
-    and productivity_nextcloud_occ_background_jobs.rc == 0
+    (nextcloud_occ_background_jobs is defined)
+    and (nextcloud_occ_background_jobs.rc is defined)
+    and nextcloud_occ_background_jobs.rc == 0
   retries: 30
   delay: 10
 
@@ -118,7 +118,7 @@
       - occ
       - "config:system:get"
       - trusted_proxies
-  register: productivity_nextcloud_cfg_trusted_proxies
+  register: nextcloud_cfg_trusted_proxies
   check_mode: false
   changed_when: false
   failed_when: false
@@ -135,15 +135,15 @@
       - trusted_proxies
       - --type=json
       - "--value={{ [docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | to_json }}"
-  register: productivity_nextcloud_occ_trusted_proxies
+  register: nextcloud_occ_trusted_proxies
   when: >-
-    ((productivity_nextcloud_cfg_trusted_proxies.stdout | default('')).split('\n')
+    ((nextcloud_cfg_trusted_proxies.stdout | default('')).split('\n')
      | map('trim') | reject('eq', '') | sort)
     != ([docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | sort)
   until: >-
-    (productivity_nextcloud_occ_trusted_proxies is defined)
-    and (productivity_nextcloud_occ_trusted_proxies.rc is defined)
-    and productivity_nextcloud_occ_trusted_proxies.rc == 0
+    (nextcloud_occ_trusted_proxies is defined)
+    and (nextcloud_occ_trusted_proxies.rc is defined)
+    and nextcloud_occ_trusted_proxies.rc == 0
   retries: 30
   delay: 10
 
@@ -157,7 +157,7 @@
       - occ
       - "config:system:get"
       - forwarded_for_headers
-  register: productivity_nextcloud_cfg_forwarded_for
+  register: nextcloud_cfg_forwarded_for
   check_mode: false
   changed_when: false
   failed_when: false
@@ -174,12 +174,12 @@
       - forwarded_for_headers
       - --type=json
       - '--value=["HTTP_X_FORWARDED_FOR"]'
-  register: productivity_nextcloud_occ_forwarded_for
-  when: (productivity_nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
+  register: nextcloud_occ_forwarded_for
+  when: (nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
   until: >-
-    (productivity_nextcloud_occ_forwarded_for is defined)
-    and (productivity_nextcloud_occ_forwarded_for.rc is defined)
-    and productivity_nextcloud_occ_forwarded_for.rc == 0
+    (nextcloud_occ_forwarded_for is defined)
+    and (nextcloud_occ_forwarded_for.rc is defined)
+    and nextcloud_occ_forwarded_for.rc == 0
   retries: 30
   delay: 10
 
@@ -198,11 +198,11 @@
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/notify_push/appinfo/info.xml 2>/dev/null | head -1)"
         = "{{ notify_push_version | regex_replace('^v', '') }}"
-  register: productivity_nextcloud_notify_push_app_present
+  register: nextcloud_notify_push_app_present
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_push_enabled
+  when: nextcloud_push_enabled
 
 - name: "[Nextcloud] Remove an outdated notify_push app directory"
   tags: [nextcloud]
@@ -213,7 +213,7 @@
       - rm
       - -rf
       - /var/www/html/apps/notify_push
-  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the notify_push app release"
   tags: [nextcloud]
@@ -227,7 +227,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Copy the notify_push app archive into the container"
   tags: [nextcloud]
@@ -236,7 +236,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/notify_push-{{ notify_push_version }}.tar.gz
       nextcloud_app:/tmp/notify_push-app.tar.gz
-  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "[Nextcloud] Extract the notify_push app into the apps directory"
@@ -251,7 +251,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the notify_push app archive from the container"
   tags: [nextcloud]
@@ -261,7 +261,7 @@
       - rm
       - -f
       - /tmp/notify_push-app.tar.gz
-  when: productivity_nextcloud_push_enabled and productivity_nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the notify_push app"
   tags: [nextcloud]
@@ -273,9 +273,9 @@
       - occ
       - "app:enable"
       - notify_push
-  register: productivity_nextcloud_occ_app_enable_push
-  changed_when: "'already' not in productivity_nextcloud_occ_app_enable_push.stdout"
-  when: productivity_nextcloud_push_enabled
+  register: nextcloud_occ_app_enable_push
+  changed_when: "'already' not in nextcloud_occ_app_enable_push.stdout"
+  when: nextcloud_push_enabled
 
 # Setup writes the shared JWT secret into the Nextcloud DB; the push server
 # reads it back via DATABASE_URL, so no per-host secret is needed here.
@@ -290,11 +290,11 @@
       - "config:app:get"
       - notify_push
       - base_endpoint
-  register: productivity_nextcloud_cfg_notify_push_endpoint
+  register: nextcloud_cfg_notify_push_endpoint
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_push_enabled
+  when: nextcloud_push_enabled
 
 - name: "[Nextcloud] Configure notify_push endpoint"
   tags: [nextcloud]
@@ -306,14 +306,14 @@
       - occ
       - "notify_push:setup"
       - "https://nextcloud.{{ domain_name }}/push"
-  register: productivity_nextcloud_occ_notify_push_setup
+  register: nextcloud_occ_notify_push_setup
   when: >-
-    productivity_nextcloud_push_enabled
-    and (productivity_nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
+    nextcloud_push_enabled
+    and (nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
   until: >-
-    (productivity_nextcloud_occ_notify_push_setup is defined)
-    and (productivity_nextcloud_occ_notify_push_setup.rc is defined)
-    and productivity_nextcloud_occ_notify_push_setup.rc == 0
+    (nextcloud_occ_notify_push_setup is defined)
+    and (nextcloud_occ_notify_push_setup.rc is defined)
+    and nextcloud_occ_notify_push_setup.rc == 0
   retries: 30
   delay: 10
 
@@ -328,11 +328,11 @@
         test "$(sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p'
         /var/www/html/apps/whiteboard/appinfo/info.xml 2>/dev/null | head -1)"
         = "{{ whiteboard_version | regex_replace('^v', '') }}"
-  register: productivity_nextcloud_whiteboard_app_present
+  register: nextcloud_whiteboard_app_present
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Remove an outdated whiteboard app directory"
   tags: [nextcloud]
@@ -343,7 +343,7 @@
       - rm
       - -rf
       - /var/www/html/apps/whiteboard
-  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Download the whiteboard app release"
   tags: [nextcloud]
@@ -357,7 +357,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Copy the whiteboard app archive into the container"
   tags: [nextcloud]
@@ -366,7 +366,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/whiteboard-{{ whiteboard_version }}.tar.gz
       nextcloud_app:/tmp/whiteboard-app.tar.gz
-  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "[Nextcloud] Extract the whiteboard app into the apps directory"
@@ -381,7 +381,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Remove the whiteboard app archive from the container"
   tags: [nextcloud]
@@ -391,7 +391,7 @@
       - rm
       - -f
       - /tmp/whiteboard-app.tar.gz
-  when: productivity_nextcloud_whiteboard_enabled and productivity_nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "[Nextcloud] Enable the whiteboard app"
   tags: [nextcloud]
@@ -403,9 +403,9 @@
       - occ
       - "app:enable"
       - whiteboard
-  register: productivity_nextcloud_occ_app_enable_whiteboard
-  changed_when: "'already' not in productivity_nextcloud_occ_app_enable_whiteboard.stdout"
-  when: productivity_nextcloud_whiteboard_enabled
+  register: nextcloud_occ_app_enable_whiteboard
+  changed_when: "'already' not in nextcloud_occ_app_enable_whiteboard.stdout"
+  when: nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Read the whiteboard collaboration backend URL"
   tags: [nextcloud]
@@ -418,11 +418,11 @@
       - "config:app:get"
       - whiteboard
       - collabBackendUrl
-  register: productivity_nextcloud_cfg_whiteboard_backend
+  register: nextcloud_cfg_whiteboard_backend
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]
@@ -436,14 +436,14 @@
       - whiteboard
       - collabBackendUrl
       - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
-  register: productivity_nextcloud_occ_whiteboard_backend
+  register: nextcloud_occ_whiteboard_backend
   when: >-
-    productivity_nextcloud_whiteboard_enabled
-    and (productivity_nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
+    nextcloud_whiteboard_enabled
+    and (nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
   until: >-
-    (productivity_nextcloud_occ_whiteboard_backend is defined)
-    and (productivity_nextcloud_occ_whiteboard_backend.rc is defined)
-    and productivity_nextcloud_occ_whiteboard_backend.rc == 0
+    (nextcloud_occ_whiteboard_backend is defined)
+    and (nextcloud_occ_whiteboard_backend.rc is defined)
+    and nextcloud_occ_whiteboard_backend.rc == 0
   retries: 30
   delay: 10
 
@@ -461,11 +461,11 @@
       - "config:app:get"
       - whiteboard
       - jwt_secret_key
-  register: productivity_nextcloud_cfg_whiteboard_jwt
+  register: nextcloud_cfg_whiteboard_jwt
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enabled
 
 - name: "[Nextcloud] Set whiteboard JWT secret"
   tags: [nextcloud]
@@ -481,15 +481,15 @@
       - --type=string
       - "--value={{ vault_nextcloud_whiteboard_jwt_secret }}"
       - --no-interaction
-  register: productivity_nextcloud_occ_whiteboard_jwt
-  changed_when: "'is now set' in (productivity_nextcloud_occ_whiteboard_jwt.stdout | default(''))"
+  register: nextcloud_occ_whiteboard_jwt
+  changed_when: "'is now set' in (nextcloud_occ_whiteboard_jwt.stdout | default(''))"
   until: >-
-    (productivity_nextcloud_occ_whiteboard_jwt is defined)
-    and (productivity_nextcloud_occ_whiteboard_jwt.rc is defined)
-    and productivity_nextcloud_occ_whiteboard_jwt.rc == 0
+    (nextcloud_occ_whiteboard_jwt is defined)
+    and (nextcloud_occ_whiteboard_jwt.rc is defined)
+    and nextcloud_occ_whiteboard_jwt.rc == 0
   retries: 30
   delay: 10
-  when: productivity_nextcloud_whiteboard_enabled and (productivity_nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
+  when: nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
 # Heavy daily background jobs (maintenance) run inside this window instead of
 # during peak usage. 1 = 01:00 UTC.
@@ -503,7 +503,7 @@
       - occ
       - "config:system:get"
       - maintenance_window_start
-  register: productivity_nextcloud_cfg_maintenance_window
+  register: nextcloud_cfg_maintenance_window
   check_mode: false
   changed_when: false
   failed_when: false
@@ -521,9 +521,9 @@
       - --type=integer
       - --value=1
       - --no-interaction
-  register: productivity_nextcloud_occ_maintenance_window
-  changed_when: productivity_nextcloud_occ_maintenance_window.rc == 0
-  when: (productivity_nextcloud_cfg_maintenance_window.stdout | trim) != '1'
+  register: nextcloud_occ_maintenance_window
+  changed_when: nextcloud_occ_maintenance_window.rc == 0
+  when: (nextcloud_cfg_maintenance_window.stdout | trim) != '1'
 
 # The OIDC discovery/token endpoints are reached through the Docker network alias
 # (Traefik's private address), which Nextcloud's HTTP client rejects by default
@@ -538,7 +538,7 @@
       - occ
       - "config:system:get"
       - allow_local_remote_servers
-  register: productivity_nextcloud_cfg_allow_local
+  register: nextcloud_cfg_allow_local
   check_mode: false
   changed_when: false
   failed_when: false
@@ -556,9 +556,9 @@
       - --type=boolean
       - --value=true
       - --no-interaction
-  register: productivity_nextcloud_occ_allow_local
-  changed_when: productivity_nextcloud_occ_allow_local.rc == 0
-  when: (productivity_nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
+  register: nextcloud_occ_allow_local
+  changed_when: nextcloud_occ_allow_local.rc == 0
+  when: (nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
 
 - name: "[Nextcloud] Read the Imaginary preview URL"
   tags: [nextcloud]
@@ -570,11 +570,11 @@
       - occ
       - "config:system:get"
       - preview_imaginary_url
-  register: productivity_nextcloud_cfg_preview_url
+  register: nextcloud_cfg_preview_url
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_imaginary_enabled
+  when: nextcloud_imaginary_enabled
 
 - name: "[Nextcloud] Point preview generation at Imaginary"
   tags: [nextcloud]
@@ -587,12 +587,12 @@
       - "config:system:set"
       - preview_imaginary_url
       - "--value=http://nextcloud-imaginary:9000"
-  register: productivity_nextcloud_occ_preview_url
-  when: productivity_nextcloud_imaginary_enabled and (productivity_nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
+  register: nextcloud_occ_preview_url
+  when: nextcloud_imaginary_enabled and (nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
   until: >-
-    (productivity_nextcloud_occ_preview_url is defined)
-    and (productivity_nextcloud_occ_preview_url.rc is defined)
-    and productivity_nextcloud_occ_preview_url.rc == 0
+    (nextcloud_occ_preview_url is defined)
+    and (nextcloud_occ_preview_url.rc is defined)
+    and nextcloud_occ_preview_url.rc == 0
   retries: 30
   delay: 10
 
@@ -606,11 +606,11 @@
       - occ
       - "config:system:get"
       - enabledPreviewProviders
-  register: productivity_nextcloud_cfg_preview_providers
+  register: nextcloud_cfg_preview_providers
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_imaginary_enabled
+  when: nextcloud_imaginary_enabled
 
 - name: "[Nextcloud] Enable Imaginary preview provider"
   tags: [nextcloud]
@@ -624,22 +624,22 @@
       - enabledPreviewProviders
       - 0
       - "--value=OC\\Preview\\Imaginary"
-  register: productivity_nextcloud_occ_preview_provider
+  register: nextcloud_occ_preview_provider
   when: >-
-    productivity_nextcloud_imaginary_enabled | bool
-    and ((productivity_nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
+    nextcloud_imaginary_enabled | bool
+    and ((nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
      | map('trim') | reject('eq', '') | list | first | default(''))
     != 'OC\Preview\Imaginary'
   until: >-
-    (productivity_nextcloud_occ_preview_provider is defined)
-    and (productivity_nextcloud_occ_preview_provider.rc is defined)
-    and productivity_nextcloud_occ_preview_provider.rc == 0
+    (nextcloud_occ_preview_provider is defined)
+    and (nextcloud_occ_preview_provider.rc is defined)
+    and nextcloud_occ_preview_provider.rc == 0
   retries: 30
   delay: 10
 
 # ------------------------------------------------------------------------------
 # App-level OIDC via the user_oidc app (route: chain-private@file). Enabled only
-# when productivity_nextcloud_oidc_enabled; the local login stays available
+# when nextcloud_oidc_enabled; the local login stays available
 # alongside it. The Authentik OAuth2 provider + application are provisioned by
 # authentik_tasks.yml.
 # ------------------------------------------------------------------------------
@@ -652,11 +652,11 @@
       - php
       - occ
       - "app:list"
-  register: productivity_nextcloud_app_list
+  register: nextcloud_app_list
   check_mode: false
   changed_when: false
   failed_when: false
-  when: productivity_nextcloud_oidc_enabled | bool
+  when: nextcloud_oidc_enabled | bool
 
 - name: "[Nextcloud] Install the user_oidc app"
   tags: [nextcloud]
@@ -669,8 +669,8 @@
       - "app:install"
       - user_oidc
   when: >-
-    productivity_nextcloud_oidc_enabled | bool
-    and 'user_oidc' not in (productivity_nextcloud_app_list.stdout | default(''))
+    nextcloud_oidc_enabled | bool
+    and 'user_oidc' not in (nextcloud_app_list.stdout | default(''))
 
 - name: "[Nextcloud] Configure the Authentik OIDC provider"
   tags: [nextcloud]
@@ -692,10 +692,10 @@
       - --mapping-display-name=name
     env:
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
-  register: productivity_nextcloud_occ_oidc
+  register: nextcloud_occ_oidc
   changed_when: false
   no_log: true
-  when: productivity_nextcloud_oidc_enabled | bool
+  when: nextcloud_oidc_enabled | bool
 
 - name: "[Nextcloud] Remove the Authentik OIDC provider when OIDC is disabled"
   tags: [nextcloud]
@@ -709,7 +709,7 @@
       - authentik
       - --force
       - --no-interaction
-  register: productivity_nextcloud_occ_oidc_delete
-  changed_when: productivity_nextcloud_occ_oidc_delete.rc == 0
+  register: nextcloud_occ_oidc_delete
+  changed_when: nextcloud_occ_oidc_delete.rc == 0
   failed_when: false
-  when: not (productivity_nextcloud_oidc_enabled | bool)
+  when: not (nextcloud_oidc_enabled | bool)

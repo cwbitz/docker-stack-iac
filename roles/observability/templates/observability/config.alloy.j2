@@ -4,7 +4,7 @@
 // ==============================================================================
 // Only the pipelines whose backend is enabled are emitted (Loki for logs, Tempo
 // for OTLP traces). Alloy always exposes /metrics on :12345 for Prometheus.
-{% if observability_loki_enabled | bool %}
+{% if loki_enabled | bool %}
 // Docker container log collection through socket_proxy (GET-only).
 discovery.docker "containers" {
   host = env("DOCKER_HOST")
@@ -46,7 +46,7 @@ loki.write "endpoint" {
   }
 }
 {% endif %}
-{% if observability_tempo_enabled | bool %}
+{% if tempo_enabled | bool %}
 // OpenTelemetry trace ingestion -> forwarded to Tempo.
 otelcol.receiver.otlp "traces" {
   grpc {
@@ -68,7 +68,7 @@ otelcol.exporter.otlp "tempo" {
   }
 }
 {% endif %}
-{% if not (observability_loki_enabled | bool) and not (observability_tempo_enabled | bool) %}
+{% if not (loki_enabled | bool) and not (tempo_enabled | bool) %}
 // Neither Loki nor Tempo is enabled; keep a minimal component so Alloy starts.
 prometheus.exporter.self "self" {}
 {% endif %}

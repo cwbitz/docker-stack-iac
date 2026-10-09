@@ -49,10 +49,10 @@
       - "{{ registry_mirror_ghcr }}ghcr.io/n8n-io/n8n-sandbox-service-api:{{ n8n_sandbox_version }}"
       - -c
       - "test -f /tls/.bootstrapped"
-  register: productivity_n8n_tls_check
+  register: n8n_tls_check
   changed_when: false
   failed_when: false
-  when: productivity_n8n_sandbox_enabled
+  when: n8n_sandbox_enabled
 
 - name: "[n8n] Generate the sandbox mTLS material"
   tags: [n8n]
@@ -75,7 +75,7 @@
         chown -R sandbox-api:sandbox-api /tls/api && chmod -R a+rX /tls &&
         touch /tls/.bootstrapped
   changed_when: true
-  when: productivity_n8n_sandbox_enabled and productivity_n8n_tls_check.rc != 0
+  when: n8n_sandbox_enabled and n8n_tls_check.rc != 0
 
 - name: "[n8n] Deploy n8n stack"
   tags: [n8n]

@@ -15,11 +15,11 @@ services:
       - "traefik.http.routers.sonarr-4k.rule=Host(`sonarr-4k.{{ domain_name }}`)"
       - "traefik.http.routers.sonarr-4k.entrypoints=websecure"
       - "traefik.http.routers.sonarr-4k.middlewares=chain-private@file"
-      - "traefik.http.services.sonarr-4k.loadbalancer.server.port={{ hms_4k_instances['sonarr'].container_port }}"
+      - "traefik.http.services.sonarr-4k.loadbalancer.server.port={{ arr_4k_instances['sonarr'].container_port }}"
     volumes:
       - sonarr_4k_config:/config
-      - "{{ media_storage_root }}/{{ hms_4k_instances['sonarr'].media_subdir }}:/media"
-      - "{{ downloads_storage_root }}/{{ hms_4k_instances['sonarr'].downloads_subdir }}:/downloads"
+      - "{{ media_storage_root }}/{{ arr_4k_instances['sonarr'].media_subdir }}:/media"
+      - "{{ downloads_storage_root }}/{{ arr_4k_instances['sonarr'].downloads_subdir }}:/downloads"
     networks:
       - hms_net
       - ingress_net

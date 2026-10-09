@@ -4,25 +4,25 @@
 # enable them per host in host_vars/<alias>/main.yml. DB consumers use the
 # mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store are
 # self-contained. No optional image is ever a dependency of another.
-productivity_vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
-productivity_n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
+vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
+n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
 # Assistant sandbox toggle (sandbox-api + sandbox-runner-1 + their mTLS material
 # are one unit; n8n itself runs without them).
-productivity_n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
-productivity_substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
-productivity_nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
-# Nextcloud sidecar toggles (the app always comes with productivity_nextcloud_enabled;
+n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
+substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
+nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+# Nextcloud sidecar toggles (the app always comes with nextcloud_enabled;
 # each sidecar degrades a feature when disabled).
-productivity_nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
-productivity_nextcloud_imaginary_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
-productivity_nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
-productivity_nextcloud_whiteboard_enabled: >-
+nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
+nextcloud_imaginary_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
+nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
+nextcloud_whiteboard_enabled: >-
   {{ (containers | default({})).get('productivity', {}).get('nextcloud', {})
      .get('whiteboard_enabled', true) | bool }}
-productivity_opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('enabled', true) | bool }}"
-productivity_obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
-productivity_ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
-productivity_searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
+opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('enabled', true) | bool }}"
+obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
+searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.

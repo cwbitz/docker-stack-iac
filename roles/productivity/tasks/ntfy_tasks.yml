@@ -71,7 +71,7 @@
 - name: "[ntfy] Set the admin bcrypt hash fact"
   tags: [ntfy]
   ansible.builtin.set_fact:
-    productivity_ntfy_admin_hash: "{{ hash_password_digest | default('') }}"
+    ntfy_admin_hash: "{{ hash_password_digest | default('') }}"
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
