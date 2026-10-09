@@ -261,7 +261,8 @@
     status_code: [200, 404]
   loop: "{{ authentik_sso_active }}"
   loop_control:
-    label: "{{ item.slug }}"
+    loop_var: sso_app
+    label: "{{ sso_app.slug }}"
   register: authentik_application_lookup
   check_mode: false
   when: authentik_sso_active | length > 0
@@ -286,16 +287,17 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     body_format: json
     body:
-      name: "{{ item.item.name }}"
-      slug: "{{ item.item.slug }}"
+      name: "{{ app_lookup.sso_app.name }}"
+      slug: "{{ app_lookup.sso_app.slug }}"
       provider: >-
         {{ (authentik_providers_final.json.results
-            | selectattr('name', 'equalto', item.item.slug) | first).pk }}
+            | selectattr('name', 'equalto', app_lookup.sso_app.slug) | first).pk }}
     status_code: [200, 201]
   loop: "{{ authentik_application_lookup.results | default([]) }}"
   loop_control:
-    label: "{{ item.item.slug }}"
-  when: item.status == 404
+    loop_var: app_lookup
+    label: "{{ app_lookup.sso_app.slug }}"
+  when: app_lookup.status == 404
   register: authentik_application_created
 
 - name: "[Authentik] Find the embedded outpost"
@@ -516,7 +518,8 @@
     status_code: [200, 404]
   loop: "{{ authentik_oidc_active | default([]) }}"
   loop_control:
-    label: "{{ item }}"
+    loop_var: oidc_slug
+    label: "{{ oidc_slug }}"
   register: authentik_oidc_app_lookup
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
@@ -530,22 +533,23 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     body_format: json
     body:
-      name: "{{ authentik_oidc_catalog[item.item].name }}"
-      slug: "{{ item.item }}"
+      name: "{{ authentik_oidc_catalog[oidc_app.oidc_slug].name }}"
+      slug: "{{ oidc_app.oidc_slug }}"
       provider: >-
         {{ (authentik_oauth2_final.json.results
-            | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
+            | selectattr('name', 'equalto', authentik_oidc_catalog[oidc_app.oidc_slug].provider_name)
             | first).pk }}
     status_code: [200, 201]
   loop: "{{ authentik_oidc_app_lookup.results | default([]) }}"
   loop_control:
-    label: "{{ item.item }}"
-  when: item.status == 404
+    loop_var: oidc_app
+    label: "{{ oidc_app.oidc_slug }}"
+  when: oidc_app.status == 404
 
 - name: "[Authentik] Point existing OIDC applications at their OAuth2 provider"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item.item }}/"
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ oidc_app.oidc_slug }}/"
     method: PATCH
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
@@ -553,23 +557,24 @@
     body:
       provider: >-
         {{ (authentik_oauth2_final.json.results
-            | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
+            | selectattr('name', 'equalto', authentik_oidc_catalog[oidc_app.oidc_slug].provider_name)
             | first).pk }}
     status_code: [200]
   loop: "{{ authentik_oidc_app_lookup.results | default([]) }}"
   loop_control:
-    label: "{{ item.item }}"
+    loop_var: oidc_app
+    label: "{{ oidc_app.oidc_slug }}"
   changed_when: >-
     ((authentik_oauth2_final.json.results
-      | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
+      | selectattr('name', 'equalto', authentik_oidc_catalog[oidc_app.oidc_slug].provider_name)
       | first).pk | string)
-    != (item.json.provider | default('') | string)
+    != (oidc_app.json.provider | default('') | string)
   when: >-
-    item.status == 200
+    oidc_app.status == 200
     and ((authentik_oauth2_final.json.results
-          | selectattr('name', 'equalto', authentik_oidc_catalog[item.item].provider_name)
+          | selectattr('name', 'equalto', authentik_oidc_catalog[oidc_app.oidc_slug].provider_name)
           | first).pk | string)
-        != (item.json.provider | default('') | string)
+        != (oidc_app.json.provider | default('') | string)
 
 # Remove leftover app-level OIDC applications/providers for apps whose
 # oidc_enabled is false, so disabling OIDC converges instead of leaving a stale
@@ -650,7 +655,8 @@
     validate_certs: true
   loop: "{{ authentik_sso_groups }}"
   loop_control:
-    label: "{{ item }}"
+    loop_var: group_name
+    label: "{{ group_name }}"
   register: authentik_sso_group_lookups
   check_mode: false
   when: authentik_sso_username | length > 0
@@ -665,15 +671,16 @@
     validate_certs: true
     body_format: json
     body:
-      name: "{{ item.item }}"
+      name: "{{ group_lookup.group_name }}"
       is_superuser: false
     status_code: [200, 201]
   loop: "{{ authentik_sso_group_lookups.results | default([]) }}"
   loop_control:
-    label: "{{ item.item }}"
+    loop_var: group_lookup
+    label: "{{ group_lookup.group_name }}"
   when:
     - authentik_sso_username | length > 0
-    - (item.json.results | default([]) | length) == 0
+    - (group_lookup.json.results | default([]) | length) == 0
 
 - name: "[Authentik] List SSO normal user groups with final ids"
   tags: [authentik]
@@ -809,7 +816,8 @@
     validate_certs: true
   loop: "{{ authentik_apps_all.json.results | default([]) | map(attribute='pk') | list }}"
   loop_control:
-    label: "{{ item }}"
+    loop_var: app_pk
+    label: "{{ app_pk }}"
   register: authentik_app_bindings
   check_mode: false
   when: authentik_sso_username | length > 0
@@ -824,7 +832,7 @@
     validate_certs: true
     body_format: json
     body:
-      target: "{{ item.item }}"
+      target: "{{ app_binding.app_pk }}"
       group: "{{ authentik_sso_group_pks | first }}"
       order: 0
       enabled: true
@@ -832,11 +840,12 @@
     status_code: [200, 201]
   loop: "{{ authentik_app_bindings.results | default([]) }}"
   loop_control:
-    label: "{{ item.item }}"
+    loop_var: app_binding
+    label: "{{ app_binding.app_pk }}"
   when:
     - authentik_sso_username | length > 0
     - authentik_sso_group_pks | length > 0
-    - (item.json.results | default([]) | length) == 0
+    - (app_binding.json.results | default([]) | length) == 0
 
 # ------------------------------------------------------------------------------
 # Remove orphaned SSO accounts: Authentik users created by this project for the
