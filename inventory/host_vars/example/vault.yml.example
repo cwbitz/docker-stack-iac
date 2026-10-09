@@ -1,4 +1,3 @@
----
 # ==============================================================================
 # Ansible Vault Variables Template
 # (inventory/host_vars/example/vault.yml.example)
@@ -31,7 +30,7 @@
 # Generated and host-returned values appear here automatically; you may override
 # any of them.
 #
-# Inventory names are REAL hostnames (e.g. docker-1). Each real
+# Inventory names are REAL hostnames (e.g. <hostname>). Each real
 # inventory/host_vars/<hostname>/ directory is gitignored; only this example/
 # directory is committed, so no real hostname or internal address lands in git.
 # ==============================================================================

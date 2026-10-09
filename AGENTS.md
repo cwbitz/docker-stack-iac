@@ -4,7 +4,7 @@ Ansible control node for deploying Docker Compose application stacks onto manage
 
 **Supported platform**: Debian-family Linux (the tested target) with Docker Engine + the Compose v2 plugin preinstalled. The tooling stays deliberately portable where it is cheap — e.g. timezone detection uses only coreutils/busybox and falls back across systemd/`/etc/timezone`/`/etc/localtime` — but non-Debian support is best-effort, not promised. Widen support only by explicitly declaring and testing a new platform, not by silently assuming it.
 
-Inventory names are **real hostnames** (e.g. `docker-1`); each real `inventory/host_vars/<hostname>/` directory is gitignored, and only `inventory/host_vars/example/` (the redacted template folder) is committed. IPs, SSH key paths and secrets live in the encrypted per-host `vault.yml` and are referenced via `{{ vault_* }}`. The single vault holds user input, values the control node generates and passes to the host, and values a managed host creates and returns (API tokens). Never put a real IP or secret into a committed file.
+Inventory names are **real hostnames** (e.g. `<hostname>`); each real `inventory/host_vars/<hostname>/` directory is gitignored, and only `inventory/host_vars/example/` (the redacted template folder) is committed. IPs, SSH key paths and secrets live in the encrypted per-host `vault.yml` and are referenced via `{{ vault_* }}`. The single vault holds user input, values the control node generates and passes to the host, and values a managed host creates and returns (API tokens). Never put a real IP or secret into a committed file.
 
 ## Secrets and local-only files
 

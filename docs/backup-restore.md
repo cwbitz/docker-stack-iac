@@ -225,7 +225,7 @@ make restore BACKUP_BACKEND=borgui ARCHIVE=latest          # explicit when both 
 make restore BACKUP_BACKEND=borgmatic ONLY=netbox PASSPHRASE='…'   # override passphrase
 ```
 
-## 8. Verified results (docker-1) and gotchas
+## 8. Verified results (<host>) and gotchas
 
 Non-destructive restore (extract + scratch restore, no live data touched):
 
