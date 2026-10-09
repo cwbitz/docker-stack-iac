@@ -94,7 +94,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 
 | 组件 | 数据库 | 缓存/队列 | 类型 |
 |---|---|---|---|
-| Authentik | 共享 Postgres（`db_postgres`） | —（无 Redis） | 外部（共享） |
+| Authentik | 共享 Postgres（`postgres`） | —（无 Redis） | 外部（共享） |
 | NetBox | 共享 Postgres | 共享 Valkey（缓存 + RQ 队列） | 外部（共享） |
 | n8n | 共享 Postgres | 共享 Valkey | 外部（共享） |
 | Nextcloud | 共享 Postgres | 共享 Valkey（内存缓存 + 文件锁） | 外部（共享） |
@@ -222,6 +222,7 @@ preflight play 校验运行中的 ansible-core 版本是否在支持范围内；
 - Docker 网络由 `docker` 角色（tag `network`）创建：`ingress_net`、`backend_net`（内部）、`egress_net`、`hms_net`、`macvlan_net`。
 - SSH 加固默认值（关闭 host key 校验、pipelining、ControlPersist）是有意为之，请勿"修复"。
 - 手动密钥的每主机覆盖写入 `host_vars/<hostname>/vault_*.yml`（创建后自动加载）。
+- 共享数据库容器名为 `postgres` 与 `valkey`（位于 `backend_net`）。从使用旧名 `db_postgres`/`db_valkey` 的版本升级时，首次部署后一次性清理遗留容器（`docker rm -f db_postgres db_valkey`）；由于卷以 `name:` 固定为 `postgres_data`/`valkey_data` 并被复用，数据不会丢失。
 
 ---
 

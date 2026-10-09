@@ -34,7 +34,7 @@ Values:
 
 | Component | Mode | Artifact |
 |---|---|---|
-| shared Postgres (`db_postgres`) | hook | `postgresql_databases` `all`, `format: custom` |
+| shared Postgres (`postgres`) | hook | `postgresql_databases` `all`, `format: custom` |
 | Immich Postgres (`immich_postgres`) | hook | `pg_dump` of the `immich` DB |
 | Remnawave Postgres (`remnawave-db`) | hook | `pg_dump` of the `postgres` DB |
 | Apps on shared Postgres (authentik, netbox, vaultwarden, n8n, nextcloud, infisical, seerr) | hook (covered by `all`) | – |
@@ -42,7 +42,7 @@ Values:
 | SQLite apps + `ntfy` | api | `<volume>.tar.gz` with `.backup`-consistent DBs |
 | `dispatcharr`, `opencloud`, `obsidian`, `qbittorrent`, `sabnzbd` | quiesce | `<volume>.tar.gz` |
 | `infisical_redis` | cache quiesce | `infisical_redis_data.tar.gz` |
-| `db_valkey`, `immich_redis`, `remnawave_redis` | none | not backed up (cache / no persistence) |
+| `valkey`, `immich_redis`, `remnawave_redis` | none | not backed up (cache / no persistence) |
 
 The host staging scripts are rendered from this map: `stage-backup-volumes.sh`
 (quiesce + orchestration) and `backup-sqlite-volume.sh` (per-volume SQLite
@@ -188,7 +188,7 @@ domain-level (`backup_staging_dir`, `backup_dumps_dir`, `backup_sqlite_helper`,
 
 Postgres is dumped **per-DB** for BOTH backends (borgmatic `postgresql_databases`
 lists each shared DB; the host dump script writes each `<server>-<db>.dump` plus a
-`db_postgres-globals.sql`). Per-DB dumps give single-DB granularity: restore one
+`postgres-globals.sql`). Per-DB dumps give single-DB granularity: restore one
 with `make restore ... ONLY=<db>` (or `pg_restore` the dump directly). NOTE:
 borgmatic's own `restore --database <name>` needs `--original-port <port>`
 (borgmatic otherwise builds the request with `port=None` against an archive dump
@@ -204,7 +204,7 @@ root/privileged would break the `no-new-privileges` non-root model.
 **borg-ui cache**: in-process (no external dependency). It was measured against
 the shared Valkey on the same repo (N=3): valkey 0.34 s / 165 MiB vs memory
 0.35 s / 160 MiB — equivalent, so the in-process cache is used and borg-ui has no
-`db_valkey` dependency.
+`valkey` dependency.
 
 **Modular restore helper** (`playbooks/restore.yml`, `make restore`): extracts
 with each backend's own container, then restores named volumes + Postgres DBs +

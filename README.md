@@ -94,7 +94,7 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 
 | Component | Database | Cache / queue | Kind |
 |---|---|---|---|
-| Authentik | Shared Postgres (`db_postgres`) | — (runs without Redis) | external (shared) |
+| Authentik | Shared Postgres (`postgres`) | — (runs without Redis) | external (shared) |
 | NetBox | Shared Postgres | Shared Valkey (cache + RQ workers) | external (shared) |
 | n8n | Shared Postgres | Shared Valkey | external (shared) |
 | Nextcloud | Shared Postgres | Shared Valkey (memcache + file locking) | external (shared) |
@@ -223,6 +223,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 - Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, `macvlan_net`.
 - SSH hardening defaults (host key checking off, pipelining, ControlPersist) are intentional — do not "fix" them.
 - Per-host overrides for manual secrets go into `host_vars/<hostname>/vault_*.yml` (auto-loaded once created).
+- The shared database containers are `postgres` and `valkey` on `backend_net`. When upgrading from a release that named them `db_postgres`/`db_valkey`, remove the orphaned old containers once after the first deploy (`docker rm -f db_postgres db_valkey`); the pinned `postgres_data`/`valkey_data` volumes are reused, so no data is lost.
 
 ---
 
