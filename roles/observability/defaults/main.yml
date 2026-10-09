@@ -51,6 +51,15 @@ observability_enabled: >-
 # auto-detected on :9100 and added only when it answers.
 prometheus_extra_node_exporters_endpoint: []
 
+# Remote CrowdSec LAPI Prometheus metrics (host CrowdSec instances on other
+# nodes) scraped via file_sd. List of {target: "<ip>:6060", instance: "<name>"}.
+prometheus_extra_crowdsec_targets: []
+
+# Publish Loki beyond the internal backend network so remote Alloy instances can
+# push over the NetBird overlay, e.g. "<host-overlay-ip>:3100" (the docker host's own
+# overlay address). Empty = internal only (the default, safest).
+observability_loki_publish: ""
+
 # Observability stack. Host OS metrics come from a node-exporter installed by the
 # host supply layer (systemd service, not a container), scraped by Prometheus at
 # DOCKER_HOST_IP:9100.

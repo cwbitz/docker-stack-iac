@@ -60,6 +60,10 @@ services:
     volumes:
       - loki_data:/loki
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
+{% if observability_loki_publish | length > 0 %}
+    ports:
+      - "{{ observability_loki_publish }}:3100"
+{% endif %}
     networks:
       - backend_net
 {% endif %}

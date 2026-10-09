@@ -1,0 +1,17 @@
+# ==============================================================================
+# Grafana dashboard provisioning (observability stack)
+# Managed by Ansible - Do NOT edit directly on target host
+# ==============================================================================
+
+apiVersion: 1
+
+providers:
+  - name: default
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

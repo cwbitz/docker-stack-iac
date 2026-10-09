@@ -32,6 +32,12 @@ scrape_configs:
     static_configs:
       - targets: ["crowdsec:6060"]
 
+  # Remote CrowdSec LAPI metrics from other nodes (file_sd-driven via
+  # prometheus_extra_crowdsec_targets -> targets.d/crowdsec.yml).
+  - job_name: crowdsec-remote
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets.d/crowdsec.yml"]
+
 {% if observability_alloy_enabled | bool %}
   - job_name: alloy
     static_configs:
