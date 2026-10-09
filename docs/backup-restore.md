@@ -12,7 +12,7 @@ component's state is made consistent, and how to verify and restore.
 | Backend | Role | Scheduler | DB handling | UI |
 |---|---|---|---|---|
 | borgmatic | `roles/backup` | host systemd timer | borgmatic postgresql hook + host staging (SQLite `.backup`, quiesce) | none |
-| borg-ui | `roles/infra/tasks/borgui_tasks.yml` | borg-ui internal scheduler | borg-ui Database sources / Docker hook scripts | web panel |
+| borg-ui | `roles/backup/tasks/borgui_tasks.yml` | borg-ui internal scheduler | borg-ui Database sources / Docker hook scripts | web panel |
 
 Data layer contract (documented in `AGENTS.md`): **DB-class state prefers a named
 volume, not a bind**, so the backup scheme can address it uniformly. `ntfy_data`
