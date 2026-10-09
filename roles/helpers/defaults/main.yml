@@ -2,12 +2,6 @@
 # ==============================================================================
 # Shared helpers role defaults (roles/helpers/defaults/main.yml)
 # ==============================================================================
-# Canonical per-host vault filename. All per-host secrets live in ONE encrypted
-# file per host: user-provided values, values the control node generates and
-# passes to the host (crypto keys, owner/admin passwords, the ansible service
-# password), and values a managed host creates and returns (API tokens).
-vault_file: "vault.yml"
-
 # Password file passed explicitly to ansible-vault. The helper runs ansible-vault
 # as a subprocess whose working directory does not discover ansible.cfg, so the
 # vault_password_file setting there is not picked up automatically. Prefers the
