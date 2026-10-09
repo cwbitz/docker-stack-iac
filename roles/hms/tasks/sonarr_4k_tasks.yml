@@ -26,11 +26,11 @@
   tags: [sonarr, sonarr_4k]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "sonarr"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "sonarr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_sonarr_4k_api_key"
         type: "base64"
         length: 32

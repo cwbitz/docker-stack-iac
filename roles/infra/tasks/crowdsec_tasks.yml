@@ -16,11 +16,11 @@
   tags: [crowdsec]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "crowdsec"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "crowdsec"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_crowdsec_bouncer_key"
         type: "hex"
         length: 32

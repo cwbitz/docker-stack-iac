@@ -9,11 +9,11 @@
   tags: [immich]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "immich"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "immich"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_immich_db_password"
         type: "base64"
         length: 36

@@ -19,11 +19,11 @@
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "remnawave"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "remnawave"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_remnawave_app_secret"
         type: "hex"
         length: 32
@@ -75,12 +75,12 @@
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secret_store
+    tasks_from: store_secret
   vars:
-    vault_secret_store_component: "remnawave"
-    vault_secret_store_file: "vault.yml"
-    vault_secret_store_var: "vault_remnawave_admin_username"
-    vault_secret_store_value: "{{ remnawave_superadmin_username }}"
+    secret_store_component: "remnawave"
+    secret_store_file: "vault.yml"
+    secret_store_var: "vault_remnawave_admin_username"
+    secret_store_value: "{{ remnawave_superadmin_username }}"
 
 # ------------------------------------------------------------------------------
 # REALITY X25519 private key and HY2 obfuscation password, resolved as a
@@ -240,12 +240,12 @@
     - name: "[Remnawave] Persist the subscription-page API token in the encrypted vault"
       ansible.builtin.include_role:
         name: helpers
-        tasks_from: vault_secret_store
+        tasks_from: store_secret
       vars:
-        vault_secret_store_component: "remnawave"
-        vault_secret_store_file: "vault.yml"
-        vault_secret_store_var: "vault_remnawave_api_token"
-        vault_secret_store_value: "{{ remnawave_api_token_created.json.response.token }}"
+        secret_store_component: "remnawave"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_remnawave_api_token"
+        secret_store_value: "{{ remnawave_api_token_created.json.response.token }}"
       no_log: true
 
     - name: "[Remnawave] Expose the created API token to this run"

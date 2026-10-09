@@ -12,11 +12,11 @@
   tags: [n8n]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "n8n"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "n8n"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_n8n_encryption_key"
         type: "base64"
         length: 48

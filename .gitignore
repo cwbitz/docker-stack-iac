@@ -24,8 +24,7 @@
 # values). The committed schema reference is
 # inventory/host_vars/example/vault.yml.example.
 # NEVER commit a real vault file (even encrypted) to eliminate brute-force risk.
-# Scoped to inventory/host_vars/ so role task files named vault_*.yml (e.g.
-# roles/helpers/tasks/vault_read.yml) stay trackable.
+# Scoped to inventory/host_vars/ so role task files stay trackable.
 inventory/host_vars/**/vault.yml
 inventory/host_vars/**/vault_*.yml
 

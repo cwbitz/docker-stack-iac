@@ -17,11 +17,11 @@
   tags: [nextcloud]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "nextcloud"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "nextcloud"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_nextcloud_whiteboard_jwt_secret"
         type: "hex"
         length: 32

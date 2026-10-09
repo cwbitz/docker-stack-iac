@@ -13,11 +13,11 @@
   tags: [arcane]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "arcane"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "arcane"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_arcane_encryption_key"
         type: "base64"
         length: 32

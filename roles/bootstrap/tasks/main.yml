@@ -25,11 +25,11 @@
 - name: "[Bootstrap] Provision the persisted ansible password (no key supplied)"
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "bootstrap"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "bootstrap"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: vault_host_ansible_password
         type: hex
         length: 24
@@ -96,11 +96,11 @@
 - name: "[Bootstrap] Provision the admin password (enabled, none supplied)"
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "bootstrap_admin"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "bootstrap_admin"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: vault_host_admin_password
         type: hex
         length: 24

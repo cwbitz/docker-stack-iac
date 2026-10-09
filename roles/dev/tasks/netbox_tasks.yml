@@ -11,11 +11,11 @@
   tags: [netbox]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "netbox"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "netbox"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_netbox_secret_key"
         type: "base64"
         length: 48

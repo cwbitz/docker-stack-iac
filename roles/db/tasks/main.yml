@@ -12,7 +12,7 @@
 # The stacks only attach backend_net (internal, no egress).
 #
 # Per-component layout (mirrors roles/infra/): main.yml is the entry point that
-# provisions the shared vault.yml secrets in a single vault_secrets
+# provisions the shared vault.yml secrets in a single secrets
 # call (all db vars at once), then includes one subtask file per container
 # stack:
 #   tasks/postgres_tasks.yml (tag: postgres)
@@ -22,11 +22,11 @@
   tags: [db]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: vault_secrets_dispatch
+    tasks_from: dispatch_secrets
   vars:
-    vault_secrets_component: "db"
-    vault_secrets_vault_file: "vault.yml"
-    vault_secrets_list:
+    secrets_component: "db"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
       - var: "vault_postgres_superuser"
         type: "base64"
         length: 48
