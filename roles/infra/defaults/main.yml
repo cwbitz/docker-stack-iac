@@ -19,6 +19,16 @@ netbird_ipv6_forwarding: false
 
 traefik_log_level: "INFO"
 
+# OpenTelemetry tracing: Traefik exports OTLP spans to the observability stack's
+# Alloy (-> Tempo). Both are optional components, so tracing is rendered only
+# while they are enabled, from the same `containers` map entry the observability
+# role uses — an optional dependency is never assumed to be deployed.
+traefik_tracing_enabled: >-
+  {{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool
+     and (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}
+traefik_tracing_endpoint: "alloy:4317"
+traefik_tracing_sample_rate: 1.0
+
 # Arcane app-level OIDC role mappings (claimValue -> Arcane roleId), rendered into
 # OIDC_ROLE_MAPPINGS when arcane_oidc_enabled. The claim value
 # defaults to the SSO group from `sso_identity.groups` (derived, so renaming the

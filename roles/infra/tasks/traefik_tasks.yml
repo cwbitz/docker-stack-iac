@@ -123,3 +123,46 @@
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
+
+# The static configuration (traefik.yml) is bind-mounted and Traefik reads it
+# only at startup, while deploy_compose_stack recreates the container only when
+# the compose file changes — so a traefik.yml edit (e.g. enabling tracing) would
+# silently not converge. Restart the container whenever the rendered checksum
+# differs from the recorded one (a missing marker counts as different).
+- name: "[Traefik] Read the rendered static configuration checksum"
+  tags: [traefik]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/traefik/traefik.yml"
+    checksum_algorithm: sha256
+  register: traefik_config
+
+- name: "[Traefik] Read the last applied static configuration checksum"
+  tags: [traefik]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/traefik/.traefik-yml.sha256"
+  register: traefik_config_applied
+  failed_when: false
+
+- name: "[Traefik] Restart Traefik to apply static configuration changes"
+  tags: [traefik]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - traefik
+  changed_when: true
+  when: >-
+    (traefik_config.stat.checksum | default(''))
+    != (traefik_config_applied.content | default('') | b64decode | trim)
+
+- name: "[Traefik] Record the applied static configuration checksum"
+  tags: [traefik]
+  ansible.builtin.copy:
+    content: "{{ traefik_config.stat.checksum }}"
+    dest: "{{ default_app_config_root }}/traefik/.traefik-yml.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (traefik_config.stat.checksum | default(''))
+    != (traefik_config_applied.content | default('') | b64decode | trim)

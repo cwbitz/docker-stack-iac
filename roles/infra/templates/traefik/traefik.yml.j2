@@ -63,6 +63,22 @@ metrics:
     addServicesLabels: true
 
 # ------------------------------------------------------------------------------
+# Tracing (OpenTelemetry / OTLP)
+# ------------------------------------------------------------------------------
+# Spans are exported to the observability stack's Alloy OTLP receiver
+# (otelcol.receiver.otlp -> Tempo). Rendered only while that optional backend is
+# enabled (traefik_tracing_enabled); sampleRate 1.0 traces every root span.
+{% if traefik_tracing_enabled | bool %}
+tracing:
+  serviceName: "traefik"
+  sampleRate: {{ traefik_tracing_sample_rate }}
+  otlp:
+    grpc:
+      endpoint: "{{ traefik_tracing_endpoint }}"
+      insecure: true
+{% endif %}
+
+# ------------------------------------------------------------------------------
 # Observability & High-Performance Logging
 # ------------------------------------------------------------------------------
 log:
