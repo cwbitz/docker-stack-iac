@@ -316,6 +316,8 @@ lint: vault-init
 	$(ANS_PLAY) --syntax-check playbooks/gpu_bench.yml
 	$(ANS_PLAY) --syntax-check playbooks/list.yml
 	$(ANS_PLAY) --syntax-check playbooks/restore.yml
+	$(ANS_PLAY) --syntax-check playbooks/prune_series.yml
+	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
 
@@ -379,3 +381,12 @@ bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel container
 restore: vault-init agent-fallback ## Restore from a backup archive (BACKUP_BACKEND=borgmatic|borgui ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@BACKUP_BACKEND="$(BACKUP_BACKEND)" ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/restore.yml
+
+.PHONY: prune-series
+prune-series: vault-init agent-fallback ## Drop every Prometheus series of INSTANCE=<name> (needs prometheus_admin_api_enabled)
+	@if [ -z "$(INSTANCE)" ]; then echo "Usage: make prune-series INSTANCE=<instance>" >&2; exit 1; fi
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/prune_series.yml -e prune_instance=$(INSTANCE)
+
+.PHONY: grafana
+grafana: vault-init agent-fallback ## Ensure the Grafana automation SA+token, kiosk playlist, and correlations (API-driven)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/grafana.yml

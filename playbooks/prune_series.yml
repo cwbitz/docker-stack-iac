@@ -1,0 +1,62 @@
+---
+# ==============================================================================
+# Prune all Prometheus series belonging to one instance.
+#
+#   make prune-series INSTANCE=<instance>
+#
+# Deletes every series with `instance="<name>"` through the Prometheus admin API
+# and then cleans tombstones, so a deleted monitored object stops appearing in
+# Grafana queries AND template-variable dropdowns immediately (otherwise it
+# lingers until the retention window ages it out).
+#
+# Requires `prometheus_admin_api_enabled: true` (off by default) in host_vars,
+# applied by an observability deploy. The Prometheus outward route is
+# chain-sso@file; this play reaches the container's localhost:9090 instead.
+# ==============================================================================
+
+- name: Prune one instance's Prometheus series
+  hosts: docker_hosts
+  gather_facts: false
+  vars:
+    prune_instance: ""
+  tasks:
+    - name: "[Prune] Require INSTANCE"
+      ansible.builtin.assert:
+        that:
+          - prune_instance | length > 0
+        fail_msg: "Usage: make prune-series INSTANCE=<instance>"
+
+    - name: "[Prune] Require the Prometheus admin API"
+      ansible.builtin.assert:
+        that:
+          - prometheus_admin_api_enabled | default(false) | bool
+        fail_msg: >-
+          The Prometheus admin API is disabled. Set
+          prometheus_admin_api_enabled: true in inventory/host_vars/<host>/main.yml
+          and redeploy the observability stack first.
+
+    - name: "[Prune] Delete every series of the instance"
+      community.docker.docker_container_exec:
+        container: prometheus
+        argv:
+          - wget
+          - --post-data=
+          - -qO-
+          - "http://localhost:9090/api/v1/admin/tsdb/delete_series?match[]=%7Binstance%3D%22{{ prune_instance }}%22%7D"
+      changed_when: true
+
+    - name: "[Prune] Clean tombstones to reclaim the space"
+      community.docker.docker_container_exec:
+        container: prometheus
+        argv:
+          - wget
+          - --post-data=
+          - -qO-
+          - "http://localhost:9090/api/v1/admin/tsdb/clean_tombstones"
+      changed_when: true
+
+    - name: "[Prune] Report"
+      ansible.builtin.debug:
+        msg: >-
+          Deleted all Prometheus series with instance="{{ prune_instance }}" on
+          {{ inventory_hostname }} (tombstones cleaned).
