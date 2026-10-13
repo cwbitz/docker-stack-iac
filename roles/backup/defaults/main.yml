@@ -19,6 +19,12 @@ sqlite_version: "keinos/sqlite3:3.46.0"
 # domain, so the backup role can host additional schemes alongside it.
 borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
 
+# Borgmatic's monitoring hook pushes backup status + logs to Loki, an optional
+# observability component. The hook is rendered only while that component is
+# enabled, from the same `containers` map entry the observability role uses — an
+# optional dependency is never assumed to be deployed.
+borgmatic_loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
+
 # True when at least one Borgmatic repository target is configured: a local
 # repo, or an SSH remote together with its private key (both required). With no
 # target the borgmatic stack/timer are skipped and any previous deployment torn

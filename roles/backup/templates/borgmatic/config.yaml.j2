@@ -46,12 +46,14 @@ checks:
 
 statistics: true
 
+{% if borgmatic_loki_enabled | bool %}
 loki:
   url: http://loki:3100/loki/api/v1/push
   labels:
     app: borgmatic
     hostname: __hostname
   send_logs: true
+{% endif %}
 
 # One postgresql_databases entry per distinct Postgres server, derived from the
 # canonical dump_modes map (only hook entries that carry a conn). Apps on the
