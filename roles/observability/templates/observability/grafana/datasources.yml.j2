@@ -2,12 +2,17 @@
 # Grafana datasource provisioning (observability stack)
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
+# Explicit `uid`s so ALERT-RULE provisioning can reference the datasources by a
+# stable uid (alert rules need a real uid; a NAME does not resolve). Grafana 13
+# will NOT adopt a new uid for an already-existing datasource, so a pre-existing
+# install needs a one-time data_source uid migration (see AGENTS.md).
 
 apiVersion: 1
 
 datasources:
 {% if prometheus_enabled | bool %}
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
@@ -15,18 +20,21 @@ datasources:
 {% endif %}
 {% if loki_enabled | bool %}
   - name: Loki
+    uid: loki
     type: loki
     access: proxy
     url: http://loki:3100
 {% endif %}
 {% if tempo_enabled | bool %}
   - name: Tempo
+    uid: tempo
     type: tempo
     access: proxy
     url: http://tempo:3200
 {% endif %}
 {% if pyroscope_enabled | bool %}
   - name: Pyroscope
+    uid: pyroscope
     type: grafana-pyroscope-datasource
     access: proxy
     url: http://pyroscope:4040

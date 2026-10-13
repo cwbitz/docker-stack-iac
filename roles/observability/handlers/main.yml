@@ -1,0 +1,9 @@
+---
+# ==============================================================================
+# Observability role handlers (roles/observability/handlers/main.yml)
+# ==============================================================================
+# Grafana reads its provisioning config (the dashboards provider) at startup, so
+# a change to a provisioned dashboard/provider needs a restart to take effect.
+- name: "[Observability] Restart Grafana"
+  ansible.builtin.command: docker restart grafana
+  changed_when: true

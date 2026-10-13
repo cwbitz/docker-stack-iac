@@ -17,12 +17,15 @@ scrape_configs:
     static_configs:
       - targets: ["{{ ansible_host }}:9100"]
         labels:
-          instance: "docker-host"
+          # The host's own name (matches the NetBird peer name and the log
+          # `host` label), so metrics, logs and traces correlate on one identity.
+          instance: "{{ inventory_hostname }}"
 {% endif %}
-    # Extra node-exporters from other nodes, added without editing this file
-    # (see prometheus_extra_node_exporters_endpoint / targets.d/extra.yml).
+    # Extra node-exporters from other nodes, added without editing this file:
+    # the static list (prometheus_extra_node_exporters_endpoint -> extra.yml) and
+    # the discovered NetBird peers (-> netbird-peers.yml).
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/*.yml"]
+      - files: ["/etc/prometheus/targets.d/extra.yml", "/etc/prometheus/targets.d/netbird-peers.yml"]
 
   - job_name: traefik
     static_configs:
@@ -32,11 +35,10 @@ scrape_configs:
     static_configs:
       - targets: ["crowdsec:6060"]
 
-  # Remote CrowdSec LAPI metrics from other nodes (file_sd-driven via
-  # prometheus_extra_crowdsec_targets -> targets.d/crowdsec.yml).
+  # Remote CrowdSec LAPI metrics from other nodes.
   - job_name: crowdsec-remote
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/crowdsec.yml"]
+      - files: ["/etc/prometheus/targets.d/crowdsec.yml", "/etc/prometheus/targets.d/crowdsec-*.yml"]
 
 {% if alloy_enabled | bool %}
   - job_name: alloy
@@ -54,4 +56,28 @@ scrape_configs:
   - job_name: amd-gpu-exporter
     static_configs:
       - targets: ["amd_gpu_exporter:5000"]
+{% endif %}
+
+{% if loki_enabled | bool %}
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+{% endif %}
+
+{% if tempo_enabled | bool %}
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]
+{% endif %}
+
+{% if pyroscope_enabled | bool %}
+  - job_name: pyroscope
+    static_configs:
+      - targets: ["pyroscope:4040"]
+{% endif %}
+
+{% if grafana_enabled | bool %}
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
 {% endif %}

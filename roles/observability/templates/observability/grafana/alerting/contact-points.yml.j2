@@ -1,0 +1,30 @@
+# ==============================================================================
+# Grafana alert contact points (file-provisioned)
+# Managed by Ansible - do NOT edit on the target host.
+# ==============================================================================
+# ntfy (a productivity component, deployed only while ntfy_enabled) behind basic
+# auth (auth-default-access: deny-all). The topic is carried in the URL: ntfy
+# only parses a JSON body on its root endpoint, so a body-only publish is
+# rejected as "topic invalid", and the auth settings are `username`/`password`
+# (the UI's `basicAuthUser`/`basicAuthPassword` names are not read).
+# The title/priority are query parameters so the push is readable even though
+# Grafana sends its default alert JSON as the body: Grafana 13.1.3 does not apply
+# a webhook `payloadTemplate`, so the custom payload below is provided for
+# Grafana builds that honor it.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ntfy
+    receivers:
+      - uid: ntfy
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: "http://ntfy:80/grafana_alerts?title=Grafana%20alert&priority=4&tags=grafana"
+          httpMethod: POST
+          username: "admin"
+          password: "{{ vault_ntfy_admin_password | default('', true) }}"
+{% raw %}
+          payloadTemplate: '{"topic":"grafana_alerts","title":"Grafana: {{ .CommonLabels.alertname }}","message":"{{ range .Alerts }}{{ .Annotations.summary }}; {{ end }}","priority":4}'
+{% endraw %}

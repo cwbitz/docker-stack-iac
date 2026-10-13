@@ -1,0 +1,64 @@
+{% raw %}
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "tags": ["targets"],
+  "title": "All Targets",
+  "uid": "all-targets",
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Targets up / total",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum(up == 1)", "refId": "A" },
+        { "expr": "count(up)", "refId": "B" }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Targets down",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [ { "expr": "sum(up == 0)", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Jobs",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [ { "expr": "count(count by(job) (up))", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Targets by job / instance",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 5 },
+      "targets": [ { "expr": "up", "format": "table", "instant": true, "refId": "A" } ],
+      "fieldConfig": { "defaults": { "custom": { "cellOptions": { "type": "color-text" } } }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Up by job",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 19 },
+      "targets": [ { "expr": "sum by(job) (up)", "legendFormat": "{{job}}", "refId": "A" } ]
+    }
+  ]
+}
+{% endraw %}

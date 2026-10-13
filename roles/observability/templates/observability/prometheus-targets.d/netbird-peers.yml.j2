@@ -1,0 +1,10 @@
+# Managed by Ansible - do NOT edit directly on the target host.
+# NetBird peers discovered from the management API ({{ netbird_management_url }}).
+# Regenerated on every observability deploy (deploy-time snapshot). Consumed by
+# the Prometheus `node-exporter` job's file_sd (targets.d/*.yml).
+{% for n in netbird_nodes | default([]) %}
+- targets: ["{{ n.addr }}:9100"]
+  labels:
+    instance: "{{ n.name }}"
+    source: "netbird"
+{% endfor %}

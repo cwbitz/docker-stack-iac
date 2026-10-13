@@ -33,10 +33,18 @@ services:
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time={{ prometheus_retention }}"
       - "--web.enable-lifecycle"
+{% if prometheus_admin_api_enabled | bool %}
+      - "--web.enable-admin-api"
+{% endif %}
     volumes:
       - prometheus_data:/prometheus
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./prometheus/targets.d:/etc/prometheus/targets.d:ro
+      - ./prometheus:/etc/prometheus:ro
+{% if netbird_discovery_enabled | bool and netbird_local_overlay_ip | default('') | length > 0 %}
+    # Resolve the peers' NetBird FQDN (dns_label) via the embedded DNS, which
+    # listens on this host's own overlay IP.
+    dns:
+      - "{{ netbird_local_overlay_ip }}"
+{% endif %}
     networks:
       - ingress_net
       - backend_net
@@ -59,7 +67,7 @@ services:
       - "-config.file=/etc/loki/loki.yml"
     volumes:
       - loki_data:/loki
-      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - ./loki:/etc/loki:ro
 {% if loki_publish | length > 0 %}
     ports:
       - "{{ loki_publish }}:3100"
@@ -79,7 +87,7 @@ services:
       - "-config.file=/etc/tempo/tempo.yml"
     volumes:
       - tempo_data:/var/tempo
-      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - ./tempo:/etc/tempo:ro
     # Tempo has no web UI; it is consumed by Grafana internally (datasource),
     # so it gets no Traefik router and no Authentik gate.
     networks:
@@ -99,7 +107,7 @@ services:
       - "-config.file=/etc/pyroscope/config.yml"
     volumes:
       - pyroscope_data:/var/lib/pyroscope
-      - ./pyroscope/config.yml:/etc/pyroscope/config.yml:ro
+      - ./pyroscope:/etc/pyroscope:ro
     networks:
       - ingress_net
       - backend_net
@@ -129,8 +137,15 @@ services:
       - DOCKER_HOST=tcp://socket_proxy:2375
     volumes:
       - alloy_data:/var/lib/alloy/data
-      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/log:/var/log:ro
+      - ./alloy:/etc/alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+{% if alloy_otlp_publish | length > 0 %}
+    ports:
+      - "{{ alloy_otlp_publish }}:4317"
+      - "{{ alloy_otlp_publish }}:4318"
+{% endif %}
     networks:
       - backend_net
 {% endif %}

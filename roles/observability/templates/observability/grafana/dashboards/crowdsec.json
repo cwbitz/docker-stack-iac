@@ -1,0 +1,73 @@
+{% raw %}
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "tags": ["crowdsec", "security"],
+  "title": "CrowdSec",
+  "uid": "crowdsec",
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "label": "instance",
+        "type": "query",
+        "datasource": "Prometheus",
+        "query": { "query": "label_values(up{job=~\"crowdsec.*\"}, instance)", "refId": "var" },
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "LAPI reachable",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "targets": [ { "expr": "up{job=~\"crowdsec.*\",instance=~\"$instance\"}", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active decisions",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "targets": [ { "expr": "sum(cs_active_decisions{instance=~\"$instance\"})", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Node hits /s",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "targets": [ { "expr": "sum by(instance) (rate(cs_node_hits_total{instance=~\"$instance\"}[5m]))", "legendFormat": "{{instance}}", "refId": "A" } ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Active decisions by instance",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [ { "expr": "sum by(instance) (cs_active_decisions{instance=~\"$instance\"})", "legendFormat": "{{instance}}", "refId": "A" } ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Parser hits /s",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [ { "expr": "sum by(instance) (rate(cs_parser_hits_total{instance=~\"$instance\"}[5m]))", "legendFormat": "{{instance}}", "refId": "A" } ]
+    }
+  ]
+}
+{% endraw %}

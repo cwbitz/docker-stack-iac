@@ -31,13 +31,33 @@ loki.source.docker "docker_logs" {
   forward_to = [loki.write.endpoint.receiver]
 }
 
-// Host system logs (SSH/auth + syslog), read-only bind from /var/log.
-loki.source.file "host_logs" {
-  targets = [
-    {__path__ = "/var/log/auth.log", job = "host"},
-    {__path__ = "/var/log/syslog",   job = "host"},
-  ]
-  forward_to = [loki.write.endpoint.receiver]
+// Host SSH/auth events from the systemd journal. Debian 13 has no
+// /var/log/auth.log or /var/log/syslog by default (journald only), so the
+// journal is the source of truth. The `job="host"` label matches the dashboard.
+loki.relabel "host_journal" {
+  forward_to = []
+
+  rule {
+    target_label = "job"
+    replacement  = "host"
+  }
+
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "host"
+  }
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+}
+
+loki.source.journal "host_logs" {
+  path          = "/var/log/journal"
+  matches       = "_SYSTEMD_UNIT=ssh.service"
+  relabel_rules = loki.relabel.host_journal.rules
+  forward_to    = [loki.write.endpoint.receiver]
 }
 
 loki.write "endpoint" {
@@ -65,6 +85,11 @@ otelcol.receiver.otlp "traces" {
 otelcol.exporter.otlp "tempo" {
   client {
     endpoint = "tempo:4317"
+    // Tempo's OTLP gRPC receiver is plaintext; without this the exporter tries
+    // TLS and every batch fails ("first record does not look like a TLS handshake").
+    tls {
+      insecure = true
+    }
   }
 }
 {% endif %}

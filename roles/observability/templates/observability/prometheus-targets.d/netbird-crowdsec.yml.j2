@@ -1,0 +1,9 @@
+# Managed by Ansible - do NOT edit directly on the target host.
+# NetBird peers' CrowdSec LAPI ({{ netbird_management_url }}) discovered from the
+# management API. Consumed by the Prometheus `crowdsec-remote` job's file_sd.
+{% for n in netbird_nodes | default([]) %}
+- targets: ["{{ n.addr }}:6060"]
+  labels:
+    instance: "{{ n.name }}"
+    source: "netbird"
+{% endfor %}

@@ -55,6 +55,27 @@
     and hwaccel_enabled | default(false) | bool
 
 # ------------------------------------------------------------------------------
+# Discover the local NetBird overlay IP (the address the NetBird embedded DNS
+# listens on) when the scrape target is the peer FQDN (dns_label), so Prometheus
+# can resolve names via a `dns:` override. Runs BEFORE the compose is rendered.
+# ------------------------------------------------------------------------------
+- name: "[Observability] Resolve the local NetBird overlay IP"
+  tags: [observability]
+  when: netbird_discovery_enabled | bool
+  ansible.builtin.command: "ip -4 -o addr show wt0"
+  register: netbird_wt0
+  changed_when: false
+  failed_when: false
+
+- name: "[Observability] Record the local NetBird overlay IP"
+  tags: [observability]
+  when: netbird_discovery_enabled | bool
+  ansible.builtin.set_fact:
+    netbird_local_overlay_ip: >-
+      {{ (netbird_wt0.stdout | default('') | regex_findall('inet ([0-9.]+)/') | first)
+         | default('', true) }}
+
+# ------------------------------------------------------------------------------
 # Observability deployment
 # ------------------------------------------------------------------------------
 - name: "[Observability] Deploy the observability compose stack"
@@ -72,8 +93,15 @@
       - "pyroscope"
       - "grafana/provisioning/datasources"
       - "grafana/provisioning/dashboards"
+      - "grafana/provisioning/alerting"
       - "alloy"
-    infra_stack_files:
+    infra_stack_files: >-
+      {{ observability_stack_files
+         + (observability_alerting_files if ntfy_enabled | bool else []) }}
+    # Alert rules are always rendered (they surface in Grafana without a
+    # receiver); the ntfy-backed contact point + notification policy are gated on
+    # ntfy being deployed, so an absent ntfy is never a hard dependency.
+    observability_stack_files:
       - src: "observability/.env.j2"
         dest: ".env"
         mode: "0600"
@@ -101,12 +129,168 @@
       - src: "observability/grafana/dashboards.yml.j2"
         dest: "grafana/provisioning/dashboards/dashboards.yml"
         mode: "0644"
-      - src: "observability/grafana/dashboards/host-overview.json"
-        dest: "grafana/provisioning/dashboards/host-overview.json"
+      - src: "observability/grafana/alerting/rules.yml.j2"
+        dest: "grafana/provisioning/alerting/rules.yml"
         mode: "0644"
       - src: "observability/config.alloy.j2"
         dest: "alloy/config.alloy"
         mode: "0644"
+    observability_alerting_files:
+      - src: "observability/grafana/alerting/contact-points.yml.j2"
+        dest: "grafana/provisioning/alerting/contact-points.yml"
+        mode: "0644"
+      - src: "observability/grafana/alerting/notification-policies.yml.j2"
+        dest: "grafana/provisioning/alerting/notification-policies.yml"
+        mode: "0644"
+
+# When ntfy is disabled the alerting receiver files are not rendered; remove any
+# previously-rendered ones so a disable converges and Grafana falls back to its
+# built-in default policy instead of pointing at an absent ntfy.
+- name: "[Observability] Remove the alerting receiver files when ntfy is disabled"
+  tags: [observability]
+  when: not (ntfy_enabled | bool)
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/{{ item }}"
+    state: absent
+  loop:
+    - contact-points.yml
+    - notification-policies.yml
+  notify: "[Observability] Restart Grafana"
+
+# The rendered Alloy configuration is bind-mounted; a change to it (e.g. the
+# OTLP exporter) does not recreate the container, so restart Alloy whenever the
+# rendered checksum differs from the recorded one (a missing marker counts as
+# different).
+- name: "[Observability] Read the rendered Alloy configuration checksum"
+  tags: [observability]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
+    checksum_algorithm: sha256
+  register: alloy_config
+
+- name: "[Observability] Read the last applied Alloy configuration checksum"
+  tags: [observability]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/observability/.alloy-config.sha256"
+  register: alloy_config_applied
+  failed_when: false
+
+- name: "[Observability] Restart Alloy to apply configuration changes"
+  tags: [observability]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - alloy
+  changed_when: true
+  when: >-
+    (alloy_config.stat.checksum | default(''))
+    != (alloy_config_applied.content | default('') | b64decode | trim)
+
+- name: "[Observability] Record the applied Alloy configuration checksum"
+  tags: [observability]
+  ansible.builtin.copy:
+    content: "{{ alloy_config.stat.checksum }}"
+    dest: "{{ default_app_config_root }}/observability/.alloy-config.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (alloy_config.stat.checksum | default(''))
+    != (alloy_config_applied.content | default('') | b64decode | trim)
+
+# ------------------------------------------------------------------------------
+# NetBird peers auto-discovery (variant: deploy-time snapshot). Emits a
+# Prometheus file_sd file for the mesh peers so their overlay IPs are never
+# hardcoded; consumed by the node-exporter job (targets.d/*.yml).
+# ------------------------------------------------------------------------------
+- name: "[Observability] Discover the NetBird peers to scrape"
+  tags: [observability]
+  when:
+    - netbird_discovery_enabled | bool
+    - (netbird_api_token | default('', true) | length) > 0
+  block:
+    - name: "[Observability] Query the NetBird management API for peers"
+      ansible.builtin.uri:
+        url: "{{ netbird_management_url }}/api/peers"
+        headers:
+          Accept: application/json
+          Authorization: "Token {{ netbird_api_token }}"
+        validate_certs: true
+        return_content: true
+        status_code: 200
+      register: netbird_peers_api
+      no_log: true
+      changed_when: false
+
+    - name: "[Observability] Resolve the NetBird peers to scrape"
+      ansible.builtin.set_fact:
+        netbird_nodes: >-
+          {%- set ns = namespace(nodes=[]) -%}
+          {%- for p in netbird_peers_api.json | default([]) -%}
+          {%-   set pgroups = p.groups | default([]) | map(attribute='name') | list -%}
+          {%-   set addr = p.dns_label | default('', true) -%}
+          {%-   if ((pgroups | intersect(netbird_discovery_groups)) | length > 0)
+                 and (addr | length > 0)
+                 and (p.name | default('') != inventory_hostname) -%}
+          {%-     set _ = ns.nodes.append({'name': p.name, 'addr': addr}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.nodes }}
+      no_log: true
+
+    - name: "[Observability] Render the discovered NetBird scrape targets"
+      ansible.builtin.template:
+        src: "observability/prometheus-targets.d/netbird-peers.yml.j2"
+        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/netbird-peers.yml"
+        owner: "{{ data_user }}"
+        group: "{{ data_user }}"
+        mode: "0644"
+
+    - name: "[Observability] Render the discovered NetBird CrowdSec targets"
+      ansible.builtin.template:
+        src: "observability/prometheus-targets.d/netbird-crowdsec.yml.j2"
+        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/crowdsec-netbird.yml"
+        owner: "{{ data_user }}"
+        group: "{{ data_user }}"
+        mode: "0644"
+
+# ------------------------------------------------------------------------------
+# Grafana dashboards: provision one JSON per monitored object (per-dashboard
+# switch via `grafana_dashboards`). A restart is needed to pick up changes.
+# ------------------------------------------------------------------------------
+- name: "[Observability] Render the enabled Grafana dashboards"
+  tags: [observability]
+  ansible.builtin.template:
+    src: "observability/grafana/dashboards/{{ item }}.json"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards/{{ item }}.json"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ grafana_dashboards | dict2items | selectattr('value', 'truthy') | map(attribute='key') | list }}"
+  loop_control:
+    label: "{{ item }}"
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Find the provisioned Grafana dashboard files"
+  tags: [observability]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
+    patterns: "*.json"
+  register: grafana_dashboard_files
+
+- name: "[Observability] Remove stale Grafana dashboards"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ grafana_dashboard_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (item.path | basename | regex_replace('\.json$', ''))
+    not in (grafana_dashboards | dict2items | selectattr('value', 'truthy') | map(attribute='key') | list)
+  notify: "[Observability] Restart Grafana"
 
 # The rendered prometheus.yml is bind-mounted; a change to it does not recreate
 # the container, so trigger a lifecycle reload to apply it (cheap, no restart).

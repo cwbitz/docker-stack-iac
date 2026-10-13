@@ -1,0 +1,25 @@
+{% raw %}
+{
+  "annotations": { "list": [] }, "editable": true, "graphTooltip": 1, "schemaVersion": 39,
+  "tags": ["loki", "logs"], "title": "Loki", "uid": "loki",
+  "version": 1, "refresh": "30s", "time": { "from": "now-3h", "to": "now" }, "timezone": "browser",
+  "panels": [
+    { "id": 1, "type": "stat", "title": "Up", "datasource": "Prometheus", "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [ { "expr": "up{job=\"loki\"}", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" } },
+    { "id": 2, "type": "stat", "title": "Process memory", "datasource": "Prometheus", "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "targets": [ { "expr": "process_resident_memory_bytes{job=\"loki\"}", "refId": "A" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } } },
+    { "id": 3, "type": "timeseries", "title": "Requests /s by route", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [ { "expr": "sum by(route) (rate(loki_request_duration_seconds_count{job=\"loki\"}[5m]))", "legendFormat": "{{route}}", "refId": "A" } ] },
+    { "id": 4, "type": "timeseries", "title": "Request latency p95", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [ { "expr": "histogram_quantile(0.95, sum by(le) (rate(loki_request_duration_seconds_bucket{job=\"loki\"}[5m])))", "refId": "A" } ] },
+    { "id": 5, "type": "timeseries", "title": "Ingested bytes /s", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] },
+      "targets": [ { "expr": "sum(rate(loki_distributor_bytes_received_total{job=\"loki\"}[5m]))", "refId": "A" } ] }
+  ]
+}
+{% endraw %}
