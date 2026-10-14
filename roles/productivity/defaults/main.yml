@@ -2,8 +2,8 @@
 ---
 # Optional-image switches. Every productivity app is optional and defaults OFF;
 # enable them per host in host_vars/<alias>/main.yml. DB consumers use the
-# mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store are
-# self-contained. No optional image is ever a dependency of another.
+# mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store/
+# apprise are self-contained. No optional image is ever a dependency of another.
 vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
 n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
 # Assistant sandbox toggle (sandbox-api + sandbox-runner-1 + their mTLS material
@@ -11,6 +11,20 @@ n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {
 n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
 substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
 nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+# Database/cache endpoints. Nextcloud reads these from .env only on first install
+# and then persists them in config/config.php, so nextcloud_tasks.yml converges
+# the persisted values to these on every run (see the convergence task there).
+nextcloud_db_host: "postgres"
+nextcloud_cache_host: "valkey"
+
+# Hostnames Nextcloud accepts in the Host header. `localhost` is the image's
+# built-in default, the edge FQDN is what browsers use, and the container name
+# lets in-cluster tools (e.g. Homarr's Nextcloud integration) call the app
+# directly over the internal networks.
+nextcloud_trusted_domains:
+  - "localhost"
+  - "nextcloud.{{ domain_name }}"
+  - "nextcloud_app"
 # Nextcloud sidecar toggles (the app always comes with nextcloud_enabled;
 # each sidecar degrades a feature when disabled).
 nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
@@ -23,6 +37,17 @@ opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('o
 obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
+apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
+collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
+
+# Collabora Online: the WOPI document server behind Nextcloud's richdocuments
+# app. Served at https://<subdomain>.<domain>; the Nextcloud server reaches it
+# internally at http://collabora:9980. aliasgroups lists the WOPI hosts allowed
+# to embed it (host:port form), so a second Nextcloud (or a per-host subdomain)
+# is added by appending here.
+collabora_subdomain: "collabora"
+collabora_admin_username: "admin"
+collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 
 # Image version policy: all image tags flow through these role-default vars so
 # they are overridable per inventory/environment without editing templates.
@@ -47,6 +72,11 @@ notify_push_version: "v1.4.0"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
 whiteboard_version: "v2.0.0"
 
+# Collabora Online (CODE) document server: versioned release tags, used by the
+# Nextcloud richdocuments connector.
+# renovate: datasource=docker depName=collabora/code versioning=loose
+collabora_version: "26.04.5.1"
+
 # OpenCloud file sync/share/collaboration (single container with an embedded
 # IDM; no shared DB). Production image, not the rolling one.
 # renovate: datasource=docker depName=opencloudeu/opencloud
@@ -64,3 +94,14 @@ ntfy_version: "v2.28.0"
 # search backend). Pinned by build tag (YYYY.M.D-<sha>).
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
 searxng_version: "2026.9.20-2e624bed4"
+# Engines kept from SearXNG's default set (352 engines ship there; the reachable
+# ones ship `disabled: true`). Only non-Chinese engines that answer from this
+# network are enabled - the bing family is pointed at the China endpoint by the
+# template. Override per host to widen or narrow the set.
+searxng_engines:
+  - bing
+  - bing images
+  - bing news
+  - mojeek
+  - mwmbl
+  - naver

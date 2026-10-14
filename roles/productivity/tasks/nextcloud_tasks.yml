@@ -64,6 +64,38 @@
         dest: "entrypoint-wrapper.sh"
         mode: "0700"
 
+# Nextcloud reads POSTGRES_HOST/REDIS_HOST from .env only on first install and
+# then persists the endpoints in config/config.php. If a shared container is
+# renamed, config.php keeps the stale name and Nextcloud cannot boot — and occ
+# cannot repair it, because booting occ is exactly what needs the database.
+# Converge the two persisted keys directly (before any occ task), guarded by a
+# syntax check that restores the original on failure. A no-op once they match.
+- name: "[Nextcloud] Converge the persisted database + cache endpoints"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    argv:
+      - sh
+      - -c
+      - |
+        set -e
+        f=/var/www/html/config/config.php
+        bak=/tmp/nextcloud-config.php.bak
+        [ -f "$f" ] || { echo "SKIP: config.php not created yet"; exit 0; }
+        cp -a "$f" "$bak"
+        before=$(sha256sum "$f" | cut -d' ' -f1)
+        sed -i "s/'dbhost' => '[^']*'/'dbhost' => '{{ nextcloud_db_host }}'/" "$f"
+        sed -i "0,/'host' => '[^']*'/s//'host' => '{{ nextcloud_cache_host }}'/" "$f"
+        if ! php -l "$f" >/dev/null 2>&1; then
+          cp -a "$bak" "$f"
+          echo "ERROR: rewrite rejected by php -l, original restored"
+          exit 1
+        fi
+        rm -f "$bak"
+        [ "$before" = "$(sha256sum "$f" | cut -d' ' -f1)" ] || echo CHANGED
+  register: nextcloud_db_converge
+  changed_when: "'CHANGED' in nextcloud_db_converge.stdout"
+
 # First boot runs occ maintenance:install (admin creds from .env), which can
 # take a minute; retry until the container answers an occ config call.
 # occ config:set always rewrites the value and reports no change, so each
@@ -144,6 +176,47 @@
     (nextcloud_occ_trusted_proxies is defined)
     and (nextcloud_occ_trusted_proxies.rc is defined)
     and nextcloud_occ_trusted_proxies.rc == 0
+  retries: 30
+  delay: 10
+
+# The image only consumes NEXTCLOUD_TRUSTED_DOMAINS at first install, so an
+# existing instance never picks up a changed list. Converge the live config.
+- name: "[Nextcloud] Read the trusted domains"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - trusted_domains
+  register: nextcloud_cfg_trusted_domains
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: "[Nextcloud] Converge the trusted domains (edge FQDN + container name)"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:system:set"
+      - trusted_domains
+      - --type=json
+      - "--value={{ nextcloud_trusted_domains | to_json }}"
+  register: nextcloud_occ_trusted_domains
+  when: >-
+    ((nextcloud_cfg_trusted_domains.stdout | default('')).split('\n')
+     | map('trim') | reject('eq', '') | sort)
+    != (nextcloud_trusted_domains | sort)
+  until: >-
+    (nextcloud_occ_trusted_domains is defined)
+    and (nextcloud_occ_trusted_domains.rc is defined)
+    and nextcloud_occ_trusted_domains.rc == 0
   retries: 30
   delay: 10
 

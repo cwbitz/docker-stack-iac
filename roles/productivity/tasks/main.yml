@@ -89,6 +89,21 @@
   tags: [nextcloud]
   when: not nextcloud_enabled
 
+# Collabora Online (WOPI document server for Nextcloud's richdocuments app) (optional)
+- name: "[Productivity] Deploy Collabora Online"
+  ansible.builtin.include_tasks: collabora_tasks.yml
+  tags: [collabora]
+  when: collabora_enabled
+
+- name: "[Productivity] Remove Collabora Online (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "collabora"
+  tags: [collabora]
+  when: not collabora_enabled
+
 # OpenCloud (self-hosted file sync/share, embedded IDM, no shared DB) (optional)
 - name: "[Productivity] Deploy OpenCloud"
   ansible.builtin.include_tasks: opencloud_tasks.yml
@@ -133,3 +148,18 @@
     infra_stack_name: "ntfy"
   tags: [ntfy]
   when: not ntfy_enabled
+
+# Apprise API (notification fan-out gateway to 150+ providers) (optional)
+- name: "[Productivity] Deploy Apprise API"
+  ansible.builtin.include_tasks: apprise_tasks.yml
+  tags: [apprise]
+  when: apprise_enabled
+
+- name: "[Productivity] Remove Apprise API (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "apprise"
+  tags: [apprise]
+  when: not apprise_enabled

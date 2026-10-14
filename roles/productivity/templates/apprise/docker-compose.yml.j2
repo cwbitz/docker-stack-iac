@@ -1,0 +1,39 @@
+services:
+  apprise:
+    image: {{ ('caronc/apprise:' ~ apprise_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    container_name: apprise
+    restart: unless-stopped
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # simple stateful mode maps a configuration ID straight to /config/<id>,
+      # so the rendered configuration file is the destination list.
+      APPRISE_STATEFUL_MODE: "simple"
+      APPRISE_WORKER_COUNT: "1"
+      APPRISE_DEFAULT_FORMAT: "text"
+      TZ: "{{ timezone }}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - ./config:/config
+      - ./attach:/attach
+    networks:
+      - backend_net
+      - ingress_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.apprise.rule=Host(`apprise.{{ domain_name }}`)"
+      - "traefik.http.routers.apprise.entrypoints=websecure"
+      - "traefik.http.routers.apprise.middlewares=chain-private@file"
+      - "traefik.http.services.apprise.loadbalancer.server.port=8000"
+
+networks:
+  backend_net:
+    external: true
+  ingress_net:
+    external: true

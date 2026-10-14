@@ -1,0 +1,213 @@
+---
+# ==============================================================================
+# Task: Deploy Collabora Online (roles/productivity/tasks/collabora_tasks.yml)
+# ==============================================================================
+# WOPI document server behind Nextcloud's richdocuments app (online Office
+# editing). Served at https://<subdomain>.<domain> (Traefik terminates TLS; the
+# container speaks plain HTTP on 9980) and reached internally by Nextcloud at
+# http://collabora:9980. Stateless: the authoritative documents live in
+# Nextcloud, so no volume is kept. The Nextcloud wiring is applied here (gated on
+# nextcloud_enabled) so the component stays self-contained.
+
+- name: "[Collabora] Provide the admin console password"
+  tags: [collabora]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_collabora_admin_password"
+
+- name: "[Collabora] Set the admin password fact"
+  tags: [collabora]
+  ansible.builtin.set_fact:
+    collabora_admin_password: "{{ admin_secret | default('', true) }}"
+
+- name: "[Collabora] Deploy Collabora stack"
+  tags: [collabora]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "collabora"
+
+- name: "[Collabora] Resolve whether the Nextcloud wiring applies"
+  tags: [collabora]
+  ansible.builtin.set_fact:
+    collabora_active: "{{ collabora_enabled | bool and nextcloud_enabled | bool }}"
+
+# ------------------------------------------------------------------------------
+# Nextcloud wiring (richdocuments). The app comes from the app store, so the
+# list is read first and install only runs when it is absent. Like every occ
+# setting here, a value is read before it is written so a converged run reports
+# no change.
+# ------------------------------------------------------------------------------
+- name: "[Collabora] Set the richdocuments wiring facts"
+  tags: [collabora]
+  ansible.builtin.set_fact:
+    collabora_richdocuments_settings:
+      wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
+      public_wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
+      # CIDRs allowed to call the WOPI endpoints: the ingress/backend/egress
+      # bridges, i.e. the Nextcloud server itself.
+      wopi_allowlist: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }},{{ docker_network_egress_subnet }}"
+  when: collabora_active | bool
+
+- name: "[Collabora] Read the Nextcloud app list"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "app:list"
+      - "--output=json"
+  register: collabora_nc_apps
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: collabora_active | bool
+
+- name: "[Collabora] Install the richdocuments app"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "app:install"
+      - "richdocuments"
+  register: collabora_app_install
+  until: (collabora_app_install.rc | default(1)) == 0
+  retries: 30
+  delay: 10
+  when: >-
+    collabora_active | bool
+    and 'richdocuments' not in (collabora_nc_apps.stdout | default(''))
+
+- name: "[Collabora] Enable the richdocuments app"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "app:enable"
+      - "richdocuments"
+  register: collabora_app_enable
+  changed_when: "'already enabled' not in (collabora_app_enable.stdout | default(''))"
+  failed_when: false
+  when: collabora_active | bool
+
+- name: "[Collabora] Read the current richdocuments settings"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:app:get"
+      - "richdocuments"
+      - "{{ item.key }}"
+  loop: "{{ collabora_richdocuments_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: collabora_wopi_current
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: collabora_active | bool
+
+- name: "[Collabora] Apply the richdocuments settings"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:app:set"
+      - "richdocuments"
+      - "{{ item.item.key }}"
+      - "--value={{ item.item.value }}"
+  loop: "{{ collabora_wopi_current.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  register: collabora_wopi_apply
+  until: (collabora_wopi_apply.rc | default(1)) == 0
+  retries: 30
+  delay: 10
+  when: >-
+    collabora_active | bool
+    and (item.stdout | default('') | trim) != item.item.value
+
+# Nextcloud refuses to fetch from a private address unless this is enabled, and
+# the connector's internal URL (http://collabora:9980) is private.
+- name: "[Collabora] Read the allow_local_remote_servers setting"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:system:get"
+      - "allow_local_remote_servers"
+  register: collabora_allow_local
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: collabora_active | bool
+
+- name: "[Collabora] Allow Nextcloud to reach its private services"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "config:system:set"
+      - "allow_local_remote_servers"
+      - "--value=true"
+      - "--type=boolean"
+  register: collabora_allow_local_set
+  until: (collabora_allow_local_set.rc | default(1)) == 0
+  retries: 30
+  delay: 10
+  when: >-
+    collabora_active | bool
+    and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
+
+# richdocuments only READS a cached WOPI discovery; the cache is populated by
+# this command, which fetches /hosting/discovery + /hosting/capabilities from the
+# document server. Without it the token endpoint 500s (null discovery -> xpath()
+# on false) and the editor hangs at "Loading ...".
+- name: "[Collabora] Fetch the WOPI discovery and apply the connector config"
+  tags: [collabora]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "richdocuments:activate-config"
+  register: collabora_activate_config
+  changed_when: false
+  until: (collabora_activate_config.rc | default(1)) == 0
+  retries: 30
+  delay: 10
+  when: collabora_active | bool
+
+- name: "[Collabora] Report the document server"
+  tags: [collabora]
+  ansible.builtin.debug:
+    msg: >-
+      Collabora Online: https://{{ collabora_subdomain }}.{{ domain_name }}
+      (admin console user "{{ collabora_admin_username }}", password in
+      vault_collabora_admin_password). Nextcloud's richdocuments app points at
+      it; open a document in Nextcloud to test.
+  when: collabora_enabled | bool

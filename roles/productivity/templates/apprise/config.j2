@@ -1,0 +1,9 @@
+# ==============================================================================
+# Apprise configuration "{{ apprise_config_key }}" (rendered by Ansible from the
+# encrypted per-host vault - do NOT edit on the target host).
+# ==============================================================================
+# One Apprise URL per line; an optional "tag=<a,b>" line applies to the URLs
+# below it, so a sender can target a subset by passing tag=<a,b> to
+# POST /notify/{{ apprise_config_key }}.
+# The whole body is the operator-owned vault value vault_apprise_config.
+{{ vault_apprise_config | default('', true) | trim }}

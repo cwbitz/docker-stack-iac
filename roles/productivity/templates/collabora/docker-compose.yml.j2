@@ -1,0 +1,39 @@
+services:
+  collabora:
+    image: {{ ('collabora/code:' ~ collabora_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    container_name: collabora
+    restart: unless-stopped
+    # CODE forks a per-document sandbox (coolforkit) that needs MKNOD, and gains
+    # its privileges through file capabilities, so no-new-privileges must NOT be
+    # set (it would leave coolwsd unable to fork a document child).
+    cap_add:
+      - MKNOD
+    # Every document is rendered by a kit process on shared memory; the 64 MB
+    # container default is below what real documents need.
+    shm_size: "2gb"
+    environment:
+      # Traefik terminates TLS and forwards plain HTTP to the container's 9980.
+      DONT_GEN_SSL_CERT: "true"
+      extra_params: >-
+        --o:ssl.enable=false
+        --o:ssl.termination=true
+        --o:admin_console.username={{ collabora_admin_username }}
+        --o:admin_console.password={{ collabora_admin_password }}
+      # WOPI hosts allowed to embed this server (host:port form, space separated).
+      aliasgroup1: "{{ collabora_aliasgroups }}"
+      TZ: "{{ timezone }}"
+    networks:
+      - backend_net
+      - ingress_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.collabora.rule=Host(`{{ collabora_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.collabora.entrypoints=websecure"
+      - "traefik.http.routers.collabora.middlewares=chain-private@file"
+      - "traefik.http.services.collabora.loadbalancer.server.port=9980"
+
+networks:
+  backend_net:
+    external: true
+  ingress_net:
+    external: true

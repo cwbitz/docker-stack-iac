@@ -1,0 +1,55 @@
+---
+# ==============================================================================
+# Task: Deploy Apprise API (roles/productivity/tasks/apprise_tasks.yml)
+# ==============================================================================
+# Notification fan-out gateway: one HTTP call to /notify/<key> is dispatched to
+# every destination in that configuration (150+ providers: ntfy, Gotify,
+# DingTalk/WeCom/Lark, mail, Telegram, ...). It is NOT a push server - it keeps
+# no subscriptions and has no mobile client, so it complements ntfy rather than
+# replacing it. The destination list is the operator-owned vault value
+# vault_apprise_config, rendered to the configuration file; the stateful
+# "simple" mode maps the ID straight to that file. Attaches backend_net
+# (internal app-to-app: senders POST to http://apprise:8000) and ingress_net
+# (Traefik route).
+
+- name: "[Apprise] Ensure the stack and state directories exist"
+  tags: [apprise]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/apprise/{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0750"
+  loop:
+    - ""
+    - config
+    - attach
+
+# The destination list carries credentials (bot tokens, device keys), so it is
+# rendered 0600 from the vault; Apprise reads the configuration file per request,
+# so a change takes effect without a restart.
+- name: "[Apprise] Render the notification configuration"
+  tags: [apprise]
+  ansible.builtin.template:
+    src: "apprise/config.j2"
+    dest: "{{ default_app_config_root }}/apprise/config/{{ apprise_config_key }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
+
+- name: "[Apprise] Deploy Apprise stack"
+  tags: [apprise]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "apprise"
+
+- name: "[Apprise] Report the notification endpoint"
+  tags: [apprise]
+  ansible.builtin.debug:
+    msg: >-
+      Apprise: https://apprise.{{ domain_name }} (configure/manage destinations
+      in the UI) — send with
+      POST https://apprise.{{ domain_name }}/notify/{{ apprise_config_key }}
+      {"title":"...","body":"...","type":"info"}.
