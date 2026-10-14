@@ -254,7 +254,7 @@
 - name: "[Authentik] Look up existing SSO applications by slug"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item.slug }}/"
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ sso_app.slug }}/"
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
@@ -511,7 +511,7 @@
 - name: "[Authentik] Look up the OIDC applications by slug"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ oidc_slug }}/"
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
@@ -649,7 +649,7 @@
 - name: "[Authentik] Look up the SSO normal user groups"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/core/groups/?name={{ item | urlencode }}"
+    url: "https://auth.{{ domain_name }}/api/v3/core/groups/?name={{ group_name | urlencode }}"
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
@@ -810,7 +810,7 @@
 - name: "[Authentik] Read policy bindings for the applications"
   tags: [authentik]
   ansible.builtin.uri:
-    url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/?target={{ item }}"
+    url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/?target={{ app_pk }}"
     headers:
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
