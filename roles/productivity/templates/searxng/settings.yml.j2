@@ -1,7 +1,27 @@
 # SearXNG settings (rendered). The JSON output format is enabled so the n8n
 # Assistant can use this instance as its web-search backend. The server secret
 # comes from the SEARXNG_SECRET env var (.env, 0600), not this file.
-use_default_settings: true
+#
+# Engine set: the default list is dominated by services that are unreachable from
+# this network (google/duckduckgo/brave/startpage/wikipedia), which shows up as
+# every engine "timeout" in the UI, and the reachable ones ship `disabled: true`.
+# Only searxng_engines are kept, and each is enabled explicitly; the bing family
+# is pointed at the China endpoint (the default returns no results here).
+use_default_settings:
+  engines:
+    keep_only:
+{% for engine in searxng_engines %}
+      - {{ engine }}
+{% endfor %}
+
+engines:
+{% for engine in searxng_engines %}
+  - name: {{ engine }}
+    disabled: false
+{% if engine.startswith('bing') %}
+    base_url: https://cn.bing.com
+{% endif %}
+{% endfor %}
 
 server:
   base_url: "https://searxng.{{ domain_name }}/"

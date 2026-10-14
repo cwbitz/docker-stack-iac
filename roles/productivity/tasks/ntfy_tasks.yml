@@ -2,9 +2,13 @@
 # ==============================================================================
 # Task: Deploy ntfy (roles/productivity/tasks/ntfy_tasks.yml)
 # ==============================================================================
-# Self-hosted push-notification server (SQLite-backed). Attaches ingress_net
-# only; the web UI/API is exposed through Traefik (chain-private) and the
-# browser reaches it there. The admin user is provisioned declaratively in
+# Self-hosted push-notification server (SQLite-backed). Attaches backend_net
+# (internal app-to-app RPC — the Grafana contact point publishes to
+# http://ntfy:80) and ingress_net (Traefik route + egress for the ntfy.sh relay);
+# the web UI/API is exposed through Traefik (chain-private: LAN/NetBird only —
+# the iOS/Android clients fetch message content from here, so a client that can
+# receive the ntfy.sh relay push but cannot reach this route gains nothing; ntfy
+# enforces its own login). The admin user is provisioned declaratively in
 # server.yml with a bcrypt hash derived once from the persisted admin password
 # (throwaway Authelia container) and cached at .admin.hash so the rendered config
 # stays stable across redeploys.
@@ -86,3 +90,45 @@
       - src: "ntfy/server.yml.j2"
         dest: "server.yml"
         mode: "0644"
+
+# The rendered server.yml is bind-mounted and read at startup; a change to it
+# (the admin hash, the upstream token) does not recreate the container, so
+# restart ntfy whenever the rendered checksum differs from the recorded one (a
+# missing marker counts as different).
+- name: "[ntfy] Read the rendered server config checksum"
+  tags: [ntfy]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/ntfy/server.yml"
+    checksum_algorithm: sha256
+  register: ntfy_server_config
+
+- name: "[ntfy] Read the last applied server config checksum"
+  tags: [ntfy]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/ntfy/.server-config.sha256"
+  register: ntfy_server_config_applied
+  failed_when: false
+
+- name: "[ntfy] Restart ntfy to apply server config changes"
+  tags: [ntfy]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - ntfy
+  changed_when: true
+  when: >-
+    (ntfy_server_config.stat.checksum | default(''))
+    != (ntfy_server_config_applied.content | default('') | b64decode | trim)
+
+- name: "[ntfy] Record the applied server config checksum"
+  tags: [ntfy]
+  ansible.builtin.copy:
+    content: "{{ ntfy_server_config.stat.checksum }}"
+    dest: "{{ default_app_config_root }}/ntfy/.server-config.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (ntfy_server_config.stat.checksum | default(''))
+    != (ntfy_server_config_applied.content | default('') | b64decode | trim)

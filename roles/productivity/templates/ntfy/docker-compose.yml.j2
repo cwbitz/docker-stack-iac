@@ -27,6 +27,7 @@ services:
       - ntfy_data:/var/lib/ntfy
       - ./server.yml:/etc/ntfy/server.yml:ro
     networks:
+      - backend_net
       - ingress_net
 
 volumes:
@@ -34,5 +35,7 @@ volumes:
     name: ntfy_data
 
 networks:
+  backend_net:
+    external: true
   ingress_net:
     external: true

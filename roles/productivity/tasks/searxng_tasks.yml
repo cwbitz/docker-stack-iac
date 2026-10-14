@@ -34,3 +34,48 @@
       - src: "searxng/settings.yml.j2"
         dest: "settings.yml"
         mode: "0644"
+
+# The rendered settings.yml / .env are bind-mounted and read at startup; a change
+# to them does not recreate the container, so restart SearXNG whenever the
+# rendered checksums differ from the recorded ones (a missing marker counts as
+# different).
+- name: "[SearXNG] Read the rendered config checksums"
+  tags: [searxng]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/searxng/{{ item }}"
+    checksum_algorithm: sha256
+  loop:
+    - settings.yml
+    - .env
+  register: searxng_config
+
+- name: "[SearXNG] Read the applied config checksums"
+  tags: [searxng]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/searxng/.config.sha256"
+  register: searxng_config_applied
+  failed_when: false
+
+- name: "[SearXNG] Restart SearXNG to apply config changes"
+  tags: [searxng]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - searxng
+  changed_when: true
+  when: >-
+    (searxng_config.results | map(attribute='stat.checksum') | join('|'))
+    != (searxng_config_applied.content | default('') | b64decode | trim)
+
+- name: "[SearXNG] Record the applied config checksums"
+  tags: [searxng]
+  ansible.builtin.copy:
+    content: "{{ searxng_config.results | map(attribute='stat.checksum') | join('|') }}"
+    dest: "{{ default_app_config_root }}/searxng/.config.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (searxng_config.results | map(attribute='stat.checksum') | join('|'))
+    != (searxng_config_applied.content | default('') | b64decode | trim)
