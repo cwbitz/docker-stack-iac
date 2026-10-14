@@ -19,8 +19,8 @@
       "datasource": "Prometheus",
       "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(up == 1)", "refId": "A" },
-        { "expr": "count(up)", "refId": "B" }
+        { "expr": "sum(up == 1) or vector(0)", "refId": "A" },
+        { "expr": "count(up) or vector(0)", "refId": "B" }
       ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
     },
@@ -30,8 +30,24 @@
       "title": "Targets down",
       "datasource": "Prometheus",
       "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
-      "targets": [ { "expr": "sum(up == 0)", "refId": "A" } ],
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
+      "targets": [ { "expr": "sum(up == 0) or vector(0)", "refId": "A" } ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
     },
     {
       "id": 3,
@@ -39,7 +55,7 @@
       "title": "Jobs",
       "datasource": "Prometheus",
       "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
-      "targets": [ { "expr": "count(count by(job) (up))", "refId": "A" } ],
+      "targets": [ { "expr": "count(count by(job) (up)) or vector(0)", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
     },
     {

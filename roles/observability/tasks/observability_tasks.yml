@@ -95,12 +95,12 @@
       - "grafana/provisioning/dashboards"
       - "grafana/provisioning/alerting"
       - "alloy"
-    infra_stack_files: >-
-      {{ observability_stack_files
-         + (observability_alerting_files if ntfy_enabled | bool else []) }}
+    infra_stack_files: "{{ observability_stack_files }}"
     # Alert rules are always rendered (they surface in Grafana without a
     # receiver); the ntfy-backed contact point + notification policy are gated on
-    # ntfy being deployed, so an absent ntfy is never a hard dependency.
+    # ntfy being deployed and rendered separately below, with a Grafana restart
+    # (Grafana applies alerting provisioning only at startup), so an absent ntfy
+    # is never a hard dependency.
     observability_stack_files:
       - src: "observability/.env.j2"
         dest: ".env"
@@ -135,17 +135,10 @@
       - src: "observability/config.alloy.j2"
         dest: "alloy/config.alloy"
         mode: "0644"
-    observability_alerting_files:
-      - src: "observability/grafana/alerting/contact-points.yml.j2"
-        dest: "grafana/provisioning/alerting/contact-points.yml"
-        mode: "0644"
-      - src: "observability/grafana/alerting/notification-policies.yml.j2"
-        dest: "grafana/provisioning/alerting/notification-policies.yml"
-        mode: "0644"
 
 # When ntfy is disabled the alerting receiver files are not rendered; remove any
-# previously-rendered ones so a disable converges and Grafana falls back to its
-# built-in default policy instead of pointing at an absent ntfy.
+# previously-rendered ones so a disable converges instead of pointing at an
+# absent ntfy.
 - name: "[Observability] Remove the alerting receiver files when ntfy is disabled"
   tags: [observability]
   when: not (ntfy_enabled | bool)
@@ -156,6 +149,90 @@
     - contact-points.yml
     - notification-policies.yml
   notify: "[Observability] Restart Grafana"
+
+# The ntfy contact point + notification policy are rendered with a restart notify
+# because Grafana applies alerting provisioning only at startup (unlike
+# dashboards, it is not polled).
+- name: "[Observability] Render the ntfy alerting provisioning files"
+  tags: [observability]
+  when: ntfy_enabled | bool
+  ansible.builtin.template:
+    src: "observability/grafana/alerting/{{ item }}.yml.j2"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/{{ item }}.yml"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop:
+    - contact-points
+    - notification-policies
+  notify: "[Observability] Restart Grafana"
+
+# Apply any pending Grafana restart before touching alerting resources, so the
+# ntfy notification policy is in place when the built-in contact point is
+# removed (a receiver that is still referenced cannot be deleted).
+- name: "[Observability] Apply pending Grafana restarts"
+  tags: [observability]
+  ansible.builtin.meta: flush_handlers
+
+# Grafana seeds its built-in Alertmanager configuration with a contact point
+# named "empty" (no integrations). The ntfy-provisioned default policy replaces
+# it as the notification receiver, leaving the built-in entry unused; file
+# provisioning cannot remove it (deleteContactPoints only removes integrations),
+# so it is deleted through the receivers API. The API is reached over the
+# container network (no public DNS / Traefik dependency), like the Grafana API
+# playbook. Retried while Grafana finishes starting and applying provisioning;
+# idempotent once it is gone (404).
+- name: "[Observability] Inspect the Grafana container"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+  community.docker.docker_container_info:
+    name: grafana
+  register: grafana_container_info
+
+- name: "[Observability] Resolve the Grafana API base URL"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+  ansible.builtin.set_fact:
+    grafana_api_base: >-
+      http://{{ (grafana_container_info.container.NetworkSettings.Networks
+                 | dict2items | selectattr('key', 'ne', 'ingress_net')
+                 | map(attribute='value') | first).IPAddress }}:3000
+
+- name: "[Observability] Delete Grafana's built-in empty contact point"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+  ansible.builtin.uri:
+    url: "{{ grafana_api_base }}/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers/{{ grafana_builtin_receiver_uid }}"
+    method: DELETE
+    url_username: "admin"
+    url_password: "{{ vault_grafana_admin_password | default('admin', true) }}"
+    force_basic_auth: true
+    status_code: [200, 202, 404]
+  register: grafana_builtin_receiver
+  failed_when: false
+  until: grafana_builtin_receiver.status | default(0) in [200, 202, 404]
+  retries: 36
+  delay: 5
+
+- name: "[Observability] Fail when the built-in empty contact point could not be deleted"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_builtin_receiver.status | default(0) not in [200, 202, 404]
+  ansible.builtin.fail:
+    msg: >-
+      Grafana's built-in "empty" contact point could not be deleted
+      (HTTP {{ grafana_builtin_receiver.status | default('unreachable') }}).
+      Check that vault_grafana_admin_password matches Grafana's admin password and
+      that the ntfy notification policy is applied (Grafana applies alerting
+      provisioning at startup).
 
 # The rendered Alloy configuration is bind-mounted; a change to it (e.g. the
 # OTLP exporter) does not recreate the container, so restart Alloy whenever the
