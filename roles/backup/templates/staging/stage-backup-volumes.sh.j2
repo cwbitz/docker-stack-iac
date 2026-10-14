@@ -50,7 +50,8 @@ trap restart EXIT INT TERM
 # --- 3. tar the remaining named volumes ---------------------------------------
 {% for vol in backup_named_volumes if vol not in (backup_api_volumes | default([])) %}
 if docker volume inspect {{ vol }} >/dev/null 2>&1; then
-    docker run --rm -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine:{{ alpine_version }} \
+    docker rm -f "stage-backup-{{ vol }}" >/dev/null 2>&1 || true
+    docker run --rm --name "stage-backup-{{ vol }}" -v {{ vol }}:/v:ro -v "$STAGING:/out" alpine:{{ alpine_version }} \
         tar czf "/out/{{ vol }}.tar.gz" -C /v .
 fi
 {% endfor %}
@@ -58,7 +59,8 @@ fi
 # --- 4. GitLab: native backup, then the resulting backups dir + /etc/gitlab ----
 if docker container inspect gitlab >/dev/null 2>&1; then
     docker exec gitlab gitlab-backup create
-    docker run --rm -v gitlab_data:/v:ro -v "$STAGING:/out" alpine:{{ alpine_version }} \
+    docker rm -f stage-backup-gitlab >/dev/null 2>&1 || true
+    docker run --rm --name stage-backup-gitlab -v gitlab_data:/v:ro -v "$STAGING:/out" alpine:{{ alpine_version }} \
         tar czf /out/gitlab-backups.tar.gz -C /v backups
     if [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
         tar czf "$STAGING/gitlab-etc.tar.gz" -C "{{ default_app_config_root }}/gitlab/etc" .

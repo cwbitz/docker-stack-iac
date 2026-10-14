@@ -25,7 +25,8 @@ done
 # Nothing to do when no requested volume exists (component not deployed).
 [ "$n" -gt 0 ] || exit 0
 
-docker run --rm --user 0:0 --entrypoint /bin/sh "${mounts[@]}" -v "$STAGING:/out" "$IMAGE" -euc '
+docker rm -f backup-sqlite-volume >/dev/null 2>&1 || true
+docker run --rm --name backup-sqlite-volume --user 0:0 --entrypoint /bin/sh "${mounts[@]}" -v "$STAGING:/out" "$IMAGE" -euc '
     for vdir in /vols/*; do
         [ -d "$vdir" ] || continue
         v=$(basename "$vdir")

@@ -14,7 +14,8 @@ IMAGE="certbot/dns-cloudflare:{{ remnawave_certbot_version }}"
 mkdir -p "$CERTBOT_DIR/letsencrypt" "$CERT_ROOT"
 
 # certonly --keep-until-expiring only renews when the certificate is near expiry.
-docker run --rm \
+docker rm -f remnawave-certbot >/dev/null 2>&1 || true
+docker run --rm --name remnawave-certbot \
   -v "$CERTBOT_DIR/letsencrypt:/etc/letsencrypt" \
   -v "$CERTBOT_DIR/cloudflare.ini:/cloudflare.ini:ro" \
   "$IMAGE" \
