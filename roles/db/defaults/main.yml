@@ -33,3 +33,4 @@ postgres_apps:
   - name: "seerr"
   - name: "vaultwarden"
   - name: "infisical"
+  - name: "homarr"

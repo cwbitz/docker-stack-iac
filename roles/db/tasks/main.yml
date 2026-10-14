@@ -54,6 +54,9 @@
       - var: "vault_postgres_infisical_password"
         type: "base64"
         length: 36
+      - var: "vault_postgres_homarr_password"
+        type: "base64"
+        length: 36
 
 # Deploy the shared Postgres + Valkey backend stacks
 - name: "[DB] Deploy shared Postgres stack"

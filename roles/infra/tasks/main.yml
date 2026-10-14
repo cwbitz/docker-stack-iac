@@ -25,19 +25,19 @@
   tags: [authentik]
 
 # 5. Dashboards & Management Panels (optional)
-- name: "[Infra] Deploy Glance Dashboard"
-  ansible.builtin.include_tasks: glance_tasks.yml
-  tags: [glance]
-  when: glance_enabled
+- name: "[Infra] Deploy Homarr Dashboard"
+  ansible.builtin.include_tasks: homarr_tasks.yml
+  tags: [homarr]
+  when: homarr_enabled
 
-- name: "[Infra] Remove Glance Dashboard (disabled)"
+- name: "[Infra] Remove Homarr Dashboard (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
   vars:
-    infra_stack_name: "glance"
-  tags: [glance]
-  when: not glance_enabled
+    infra_stack_name: "homarr"
+  tags: [homarr]
+  when: not homarr_enabled
 
 - name: "[Infra] Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml

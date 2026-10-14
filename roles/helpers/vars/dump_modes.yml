@@ -39,6 +39,7 @@ dump_modes:
   dockhand: {db: api, container: dockhand, volume: dockhand_data}
   arcane: {db: api, container: arcane, volume: arcane_data}
   netbird: {db: none, container: netbird, volume: netbird_config}
+  homarr: {db: hook, container: homarr, volume: homarr_data}
   remnawave:
     db: hook
     conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
@@ -59,7 +60,7 @@ dump_modes:
       username: postgres
       password_var: vault_postgres_superuser
       format: custom
-      databases: [authentik, netbox, n8n, nextcloud, seerr, vaultwarden, infisical]
+      databases: [authentik, netbox, n8n, nextcloud, seerr, vaultwarden, infisical, homarr]
   valkey: {cache: none}
 
   # --- productivity ----------------------------------------------------------
@@ -70,99 +71,3 @@ dump_modes:
   opencloud: {db: quiesce, container: opencloud, volume: opencloud_config}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
-
-  # --- dev -------------------------------------------------------------------
-  gitlab: {db: native, container: gitlab}
-  netbox: {db: hook}
-  infisical:
-    db: hook
-    cache: quiesce
-    container: infisical_redis
-    volume: infisical_redis_data
-
-  # --- hms -------------------------------------------------------------------
-  seerr: {db: hook}
-  prowlarr: {db: api, container: prowlarr, volume: prowlarr_config}
-  bazarr: {db: api, container: bazarr, volume: bazarr_config}
-  cleanuparr: {db: api, container: cleanuparr, volume: cleanuparr_data}
-  jellyfin: {db: api, container: jellyfin, volume: jellyfin_config}
-  navidrome: {db: api, container: navidrome, volume: navidrome_data}
-  storyteller: {db: api, container: storyteller, volume: storyteller_data}
-  radarr: {db: api, container: radarr, volume: radarr_config}
-  radarr_4k: {db: api, container: radarr-4k, volume: radarr_4k_config}
-  sonarr: {db: api, container: sonarr, volume: sonarr_config}
-  sonarr_4k: {db: api, container: sonarr-4k, volume: sonarr_4k_config}
-  whisparr: {db: api, container: whisparr, volume: whisparr_config}
-  lidarr: {db: api, container: lidarr, volume: lidarr_config}
-  bindery_cwa: {db: api, container: bindery-cwa, volume: bindery_cwa_data}
-  bindery_abs: {db: api, container: bindery-abs, volume: bindery_abs_data}
-  bindery_st: {db: api, container: bindery-st, volume: bindery_st_data}
-  calibre_web_automated: {db: api, container: calibre_web_automated, volume: calibre_web_automated_config}
-  audiobookshelf: {db: api, container: audiobookshelf, volume: audiobookshelf_config}
-  dispatcharr: {db: quiesce, cache: quiesce, container: dispatcharr, volume: dispatcharr_data}
-  qbittorrent: {db: quiesce, container: qbittorrent, volume: qbittorrent_config}
-  sabnzbd: {db: quiesce, container: sabnzbd, volume: sabnzbd_config}
-  immich:
-    db: hook
-    conn: {hostname: immich_postgres, username: immich, password_var: vault_immich_db_password, database: immich, format: custom}
-
-  # --- backup ----------------------------------------------------------------
-  borgui: {db: none, container: borgui, volume: borgui_data}
-
-# Named docker volumes that carry application state and are staged (tarred or,
-# for `api` mode, copied through the SQLite Online Backup API) into the shared
-# staging dir. Ordered by the canonical role list (infra → observability → db →
-# productivity → dev → hms → backup). Postgres data volumes are excluded (their
-# databases are dumped per-DB), as are regenerable/self-state volumes and
-# bind-mounted user data. Kept here (not in a role default) so any backend or the
-# restore playbook can read the same canonical list.
-backup_named_volumes:
-  # infra
-  - arcane_data
-  - dockhand_data
-  - netbird_config
-  # observability
-  - grafana_data
-  # productivity
-  - vaultwarden_data
-  - substore_data
-  - n8n_data
-  - nextcloud_app
-  - opencloud_config
-  - ntfy_data
-  - obsidian_data
-  # dev
-  - netbox_media
-  - netbox_reports
-  - netbox_scripts
-  - infisical_redis_data
-  # hms - shared download clients & indexer
-  - qbittorrent_config
-  - sabnzbd_config
-  - prowlarr_config
-  # hms - video/TV&movies stack
-  - jellyfin_config
-  - bazarr_config
-  - cleanuparr_data
-  - seerr_config
-  - radarr_config
-  - radarr_4k_config
-  - sonarr_config
-  - sonarr_4k_config
-  - whisparr_config
-  - subgen_data
-  - dispatcharr_data
-  # hms - music streaming stack
-  - lidarr_config
-  - navidrome_data
-  # hms - book servers + bindery instances
-  - bindery_cwa_data
-  - bindery_abs_data
-  - bindery_st_data
-  - calibre_web_automated_config
-  - calibre_web_automated_library
-  - audiobookshelf_config
-  - audiobookshelf_metadata
-  - storyteller_data
-  # backup
-  - borgui_data

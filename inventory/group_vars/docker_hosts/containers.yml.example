@@ -45,7 +45,8 @@ containers:
       required: true
     authentik:
       required: true
-    glance:
+    # Homarr v2: UI/DB-configured dashboard (Postgres-backed).
+    homarr:
       enabled: false
     dockhand:
       enabled: false
@@ -99,9 +100,17 @@ containers:
     opencloud:
       enabled: false
       oidc_enabled: false
+    # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
+    collabora:
+      enabled: false
+    # Obsidian LiveSync backend (CouchDB).
     obsidian:
       enabled: false
     substore:
+      enabled: false
+    # Apprise API: notification fan-out gateway (one call -> 150+ providers);
+    # destinations come from vault_apprise_config.
+    apprise:
       enabled: false
   hms:
     prowlarr:

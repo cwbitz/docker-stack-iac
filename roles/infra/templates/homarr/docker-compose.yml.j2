@@ -1,0 +1,59 @@
+services:
+  homarr:
+    image: {{ ('ghcr.io/homarr-labs/homarr:' ~ homarr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    container_name: homarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Shared database layer (roles/db/): the database and role are created by
+      # the db role from its postgres_apps list, so they never need manual SQL.
+      # Homarr names its drivers "node-postgres" / "better-sqlite3"; the image
+      # also defaults DB_DIALECT to sqlite, and THAT is what selects the
+      # migration set (db/migrations/{sqlite,postgresql}), so it must be set too.
+      DB_DRIVER: "node-postgres"
+      DB_DIALECT: "postgresql"
+      # DB_URL takes priority over the discrete DB_HOST/DB_NAME/... values and
+      # DEFAULTS TO A SQLITE PATH, so the Postgres URL must be given explicitly
+      # (urlencode does not encode '/', hence the explicit replace).
+      DB_URL: >-
+        postgresql://homarr:{{ vault_postgres_homarr_password | urlencode | replace('/', '%2F') }}@postgres:5432/homarr
+      # Encrypts the credentials Homarr stores for its integrations.
+      SECRET_ENCRYPTION_KEY: "{{ vault_homarr_secret_encryption_key }}"
+      # Read-only Docker API through the GET-only socket proxy (no raw socket):
+      # container discovery and the capability probe work, lifecycle actions do
+      # not (POST is disabled).
+      DOCKER_HOST: "tcp://socket_proxy:2375"
+      TZ: "{{ timezone }}"
+    volumes:
+      # Application data (uploads, generated assets); the configuration itself
+      # lives in Postgres.
+      - homarr_data:/appdata
+    networks:
+      # backend_net reaches the shared Postgres and the dev apps, hms_net the
+      # media apps, ingress_net the edge; egress_net is outbound-only for
+      # external integrations.
+      - backend_net
+      - hms_net
+      - ingress_net
+      - egress_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.homarr.rule=Host(`{{ homarr_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.homarr.entrypoints=websecure"
+      - "traefik.http.routers.homarr.middlewares=chain-private@file"
+      - "traefik.http.services.homarr.loadbalancer.server.port=3000"
+
+volumes:
+  homarr_data:
+    name: homarr_data
+
+networks:
+  backend_net:
+    external: true
+  hms_net:
+    external: true
+  ingress_net:
+    external: true
+  egress_net:
+    external: true

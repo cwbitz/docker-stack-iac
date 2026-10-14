@@ -1,0 +1,41 @@
+---
+# ==============================================================================
+# Task: Deploy Homarr dashboard (roles/infra/tasks/homarr_tasks.yml)
+# ==============================================================================
+# Homarr v2 (ghcr.io/homarr-labs/homarr) — a UI/DB-configured dashboard with
+# 80+ API integrations. Its board layout is not YAML:
+# it lives in its database, so this role only provisions the container, its
+# shared-Postgres database/role (via the db role's postgres_apps) and the
+# encryption key. Boards, integrations and (optionally) OIDC are configured in
+# the UI. It has its own login, so the route uses chain-private.
+
+- name: "[Homarr] Provision the encryption key in the encrypted vault"
+  tags: [homarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "homarr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      # Homarr requires exactly 64 hex characters, i.e. 32 bytes of entropy.
+      - var: "vault_homarr_secret_encryption_key"
+        type: "hex"
+        length: 32
+
+- name: "[Homarr] Deploy Homarr dashboard"
+  tags: [homarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "homarr"
+
+- name: "[Homarr] Report the dashboard"
+  tags: [homarr]
+  ansible.builtin.debug:
+    msg: >-
+      Homarr: https://{{ homarr_subdomain }}.{{ domain_name }} — the first visit
+      creates the administrator account; boards and the 80+ integrations are
+      configured in the UI (they are stored in the shared Postgres).
+  when: homarr_enabled | bool
