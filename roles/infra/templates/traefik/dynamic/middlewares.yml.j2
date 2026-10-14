@@ -14,8 +14,11 @@ http:
     # individual apps may still define their own full CSP.
     secure-headers:
       headers:
-        customFrameOptionsValue: "SAMEORIGIN"
-        contentSecurityPolicy: "frame-ancestors 'self'"
+        # No X-Frame-Options and a frame-ancestors allowlist for this domain
+        # family: the internal services are reached from the LAN/VPN only, and
+        # apps such as the Collabora editor or dashboard embeds render inside
+        # another one of our own sites' iframe.
+        contentSecurityPolicy: "frame-ancestors 'self' https://*.{{ domain_name }}"
         referrerPolicy: "strict-origin-when-cross-origin"
         permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
         contentTypeNosniff: true
@@ -83,6 +86,15 @@ http:
           - "X-authentik-name"
           - "X-authentik-uid"
 
+    # Basic-auth for the internal Traefik API entrypoint (entryPoints.api, see
+    # traefik.yml.j2). That port is not published on the host, so only containers
+    # on the Traefik networks reach it; this is the credential Homarr's Traefik
+    # integration is configured with (http://traefik:8081).
+    api-basicauth:
+      basicAuth:
+        users:
+          - "{{ traefik_api_user }}:{{ traefik_api_password_hash }}"
+
     # --------------------------------------------------------------------------
     # 5. Middleware Chains
     # --------------------------------------------------------------------------
@@ -96,7 +108,7 @@ http:
           - "secure-headers"
 
     # [Chain 2] SSO-Managed: For services requiring unified SSO via Authentik
-    # (Glance, Dockhand, Arcane). LAN/VPN access only.
+    # (Dockhand, Arcane). LAN/VPN access only.
     chain-sso:
       chain:
         middlewares:

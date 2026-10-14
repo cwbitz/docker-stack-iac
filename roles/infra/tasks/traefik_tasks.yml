@@ -95,6 +95,36 @@
     name: helpers
     tasks_from: validate_dns_zone_access
 
+- name: "[Traefik] Provision the internal API credential in the encrypted vault"
+  tags: [traefik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "traefik"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      - var: "vault_traefik_api_password"
+        type: "base64"
+        length: 18
+
+# The middleware consumes a bcrypt digest (Traefik basicAuth never takes a
+# plaintext). Derived once and cached, so the random salt cannot churn the
+# rendered middleware; delete the cache file after changing the vault password.
+- name: "[Traefik] Derive and cache the internal API basic-auth digest"
+  tags: [traefik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: hash_password
+  vars:
+    hash_password_algorithm: "bcrypt"
+    hash_password_value: "{{ vault_traefik_api_password }}"
+    hash_password_cache: "{{ default_app_config_root }}/traefik/.api-basicauth.hash"
+    hash_password_owner: "{{ data_user }}"
+    hash_password_group: "{{ data_user }}"
+    hash_password_tag: "traefik"
+  when: vault_traefik_api_password | default('', true) | length > 0
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:

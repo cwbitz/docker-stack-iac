@@ -179,6 +179,13 @@ vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
 # change on first login.
 vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
 
+# Traefik internal API basic-auth password: the unpublished entryPoints.api
+# endpoint (:8081) that serves api@internal to in-cluster tools. Empty = generated
+# once into this same key; the middleware renders the bcrypt digest derived from
+# it. Consumed by Homarr's Traefik integration (URL http://traefik:8081,
+# "Username & Password"; user is the role default `api`).
+vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
+
 # borg-ui initial admin password (user 'admin'). Empty = generated once into this
 # key. Only applied on first start of borg-ui.
 vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
@@ -207,66 +214,11 @@ vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"
 # senders.
 vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 
-# Obsidian Self-hosted LiveSync backend (CouchDB) admin password (user: admin).
-# Empty = generated once into this key; also used to configure the Obsidian
-# LiveSync plugin.
-vault_obsidian_couchdb_password: "CHANGE_ME_OBSIDIAN_COUCHDB_PASSWORD"
-
-# OpenCloud admin password (user: admin). Only read on the very first init
-# (`opencloud init`); afterwards the password lives in the persisted config and
-# changes to this value are IGNORED — change it in the UI. Empty = generated once
-# into this key.
-vault_opencloud_admin_password: "CHANGE_ME_OPENCLOUD_ADMIN_PASSWORD"
-
-# qBittorrent WebUI admin password (user: admin). Empty = generated once into
-# this key; rendered into qBittorrent.conf as WebUI\Password_PBKDF2.
-vault_qbittorrent_admin_password: "CHANGE_ME_QBITTORRENT_ADMIN_PASSWORD"
-
-# Remnawave panel superadmin password. The role registers the FIRST user of a
-# fresh panel as the superadmin with it; empty = generated once into this key
-# (>=24 chars with upper+lower+digit). Once
-# the account exists a change here is IGNORED — change it in the UI. The
-# subscription page's API token is NOT set here: the role creates it via the panel
-# API and stores it in vault.yml automatically.
-vault_remnawave_admin_password: "CHANGE_ME_REMNAWAVE_ADMIN_PASSWORD"
-
-# Remnawave panel superadmin username. Empty = seeded to "admin" and written
-# back into this key.
-vault_remnawave_admin_username: "CHANGE_ME_REMNAWAVE_ADMIN_USERNAME"
-
-# Remnawave Hysteria2 (Salamander) obfuscation password. Empty = generated once
-# into this key (>=16 bytes).
-vault_remnawave_hy2_obfs_password: ""
-
-# Remnawave Hysteria2 public hostname: the name clients dial and the subject of
-# the HY2 TLS certificate (issued via the Cloudflare DNS-01 challenge). It is
-# NOT served by Traefik, so it may live in a different zone than vault_domain_name.
-# Must be created as a DNS record pointing at the proxy Node. Empty = falls back
-# to hy2.<domain>; set to a different FQDN when that name is taken. The Cloudflare
-# token above must have DNS-edit rights for this hostname's zone.
-vault_remnawave_hy2_server_name: ""
-
-# Remnawave REALITY camouflage target/SNI — the site whose TLS handshake REALITY
-# imitates. Choose a site that supports TLS 1.3 + HTTP/2, is NOT blocked where
-# your clients are, and is geographically close to the proxy Node. Avoid the
-# values Xray flags as GFW-blocking risks: server names ending in .ru/.ir/.cn,
-# or containing apple/icloud/microsoft (e.g. www.microsoft.com). Empty = built-in
-# fallback (www.cloudflare.com). A change here also changes the SNI clients must
-# present, so refresh subscriptions after applying it.
-vault_remnawave_reality_server_name: ""
-
-# Remnawave REALITY X25519 private key. Empty = generated with openssl (matching
-# `xray x25519`) into this key.
-vault_remnawave_reality_privkey: ""
-
-# Authentik SSO normal user (non-admin) used to log into the OIDC apps
-# (referenced by containers.yml: sso_identity). The user + its non-admin group are
-# created/kept in Authentik by authentik_tasks. `akadmin` is for Authentik
-# administration only and is not used for app logins.
-vault_sso_email: "CHANGE_ME_SSO_EMAIL"
-# Empty = generated once into this key.
-vault_sso_password: ""
-vault_sso_username: "authentik"
+# ntfy.sh access token used to relay iOS instant-notification poll requests
+# (upstream-access-token). Only needed when ntfy.sh rate-limits them (the ntfy
+# log shows "Unable to publish poll request ... HTTP 429"): create a free
+# ntfy.sh account and paste its token here. Leave empty (omit) otherwise.
+vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 
 # Vaultwarden admin panel password — the plaintext token the user types to log
 # into /admin (NOT the vault master password). With SIGNUPS_ALLOWED=false the

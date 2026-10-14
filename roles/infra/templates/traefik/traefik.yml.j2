@@ -40,6 +40,12 @@ entryPoints:
   metrics:
     address: ":9100"
 
+  # Dedicated internal Traefik API entrypoint, NOT published on the host. Serves
+  # the static api@internal service (routers/services/middlewares) to in-cluster
+  # tools such as Homarr's Traefik integration; a basic-auth middleware guards it.
+  api:
+    address: ":8081"
+
 # ------------------------------------------------------------------------------
 # API & Dashboard
 # ------------------------------------------------------------------------------

@@ -37,9 +37,13 @@ services:
       ingress_net:
         aliases:
           - "auth.{{ domain_name }}"
+          # The document servers fetch each WOPI document from Nextcloud by its
+          # public hostname; resolve it to the edge proxy (same reason as auth).
+          - "nextcloud.{{ domain_name }}"
       backend_net:
         aliases:
           - "auth.{{ domain_name }}"
+          - "nextcloud.{{ domain_name }}"
       egress_net:
         aliases:
           - "auth.{{ domain_name }}"
@@ -49,6 +53,12 @@ services:
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
       - "traefik.http.routers.traefik-dashboard.middlewares=chain-sso@file"
+      # Internal API entrypoint (static api@internal) for in-cluster tools: its
+      # port is not published on the host and the router adds basic-auth.
+      - "traefik.http.routers.traefik-api-internal.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.traefik-api-internal.entrypoints=api"
+      - "traefik.http.routers.traefik-api-internal.service=api@internal"
+      - "traefik.http.routers.traefik-api-internal.middlewares=api-basicauth@file"
 
 volumes:
   traefik_acme:

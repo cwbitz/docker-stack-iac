@@ -5,7 +5,7 @@
 # The panels below are optional and default OFF; enable them per host in
 # host_vars/<alias>/main.yml. Optional components are never hard-dependencies
 # of other images.
-glance_enabled: "{{ (containers | default({})).get('infra', {}).get('glance', {}).get('enabled', true) | bool }}"
+homarr_enabled: "{{ (containers | default({})).get('infra', {}).get('homarr', {}).get('enabled', true) | bool }}"
 dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
 arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
@@ -41,9 +41,9 @@ arcane_oidc_role_mappings:
   - claimValue: "{{ (sso_identity | default({})).groups | default(['app-users']) | first }}"
     roleId: "role_viewer"
 
-# Docker socket proxy (read-only gateway to the Docker API).
-# renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
-socket_proxy_version: "v0.5.0"
+# Docker socket proxy (read-only gateway to the Docker API). The image version
+# is shared with the borg-ui stack (roles/backup), so it is defined in the
+# inventory baseline / group_vars rather than here.
 
 traefik_acme_ca_servers:
   production: "https://acme-v02.api.letsencrypt.org/directory"
@@ -90,6 +90,16 @@ traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
 #     servers_transport: .. optional; defaults to selfsigned
 traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
 
+# Internal Traefik API entrypoint (entryPoints.api in traefik.yml.j2): serves the
+# static api@internal service to in-cluster tools only, because that entrypoint's
+# port is not published on the host (only containers on the Traefik networks can
+# reach it). A basic-auth middleware guards it; the plaintext credential lives in
+# the vault (vault_traefik_api_password, generated when empty) and the middleware
+# renders the bcrypt digest derived from it (see traefik_tasks.yml). Homarr's
+# Traefik integration uses http://traefik:8081 with this credential.
+traefik_api_user: "api"
+traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
+
 # CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
 crowdsec_version: "v1.7.8"
@@ -133,10 +143,6 @@ sso_identity:
 # authentik_tasks.yml DELETE the application + provider, so disabling an app
 # leaves no stale entry.
 authentik_sso_apps:
-  - slug: "glance"
-    name: "Glance"
-    container: "glance"
-    oidc_enabled: true
   - slug: "traefik"
     name: "Traefik"
     oidc_enabled: true
@@ -247,9 +253,15 @@ authentik_oidc_catalog:
       - { matching_mode: "strict", url: "oc://ios.opencloud.eu", redirect_uri_type: "authorization" }
     scopes: ["openid", "email", "profile", "offline_access"]
 
+# Homarr v2 — UI/DB-configured dashboard on the shared Postgres: boards and
+# integrations live in its database and are configured in the UI, so this role
+# only provisions the container, its database entry and the encryption key. It
+# has its own login, so its route uses chain-private.
+# renovate: datasource=docker depName=ghcr.io/homarr-labs/homarr
+homarr_version: "v2.5.2"
+homarr_subdomain: "homarr"
+
 # Management panels
-# renovate: datasource=docker depName=glanceapp/glance
-glance_version: "v0.8.5"
 # renovate: datasource=docker depName=fnsys/dockhand
 dockhand_version: "v1.0.42"
 # renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
