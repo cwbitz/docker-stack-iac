@@ -35,3 +35,17 @@
     servarr_volume: "whisparr_config"
     servarr_tag: "whisparr"
     servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/hotio/whisparr:{{ whisparr_version }}"
+
+# The whisparr UI generates its own API key; adopt it into the vault so the
+# dashboard widget (and any other integration) can reuse it.
+- name: "[Whisparr] Adopt the API key into the vault"
+  tags: [whisparr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: adopt_api_key
+  vars:
+    adopt_api_key_var: "vault_whisparr_api_key"
+    adopt_api_key_container: "whisparr"
+    adopt_api_key_command: >-
+      sed -n 's/.*<ApiKey>\(.*\)<\/ApiKey>.*/\1/p' /config/config.xml | head -1
+    adopt_api_key_tag: "whisparr"

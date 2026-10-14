@@ -11,3 +11,17 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "bazarr"
+
+# The bazarr UI generates its own API key; adopt it into the vault so the
+# dashboard widget (and any other integration) can reuse it.
+- name: "[Bazarr] Adopt the API key into the vault"
+  tags: [bazarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: adopt_api_key
+  vars:
+    adopt_api_key_var: "vault_bazarr_api_key"
+    adopt_api_key_container: "bazarr"
+    adopt_api_key_command: >-
+      sed -n 's/^ *apikey: *//p' /config/config/config.yaml | head -1
+    adopt_api_key_tag: "bazarr"

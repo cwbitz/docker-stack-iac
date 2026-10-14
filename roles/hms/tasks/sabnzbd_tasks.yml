@@ -12,7 +12,9 @@
   vars:
     infra_stack_name: "sabnzbd"
 
-# SABnzbd rejects requests whose Host header is not in [misc] host_whitelist
+# SABnzbd rejects requests whose Host header is not in [misc] host_whitelist.
+# Both the public hostname and the internal container name are listed: the
+# dashboard widget reaches it as http://sabnzbd:8080.
 # ("Hostname verification failed") and treats any client IP outside its
 # RFC1918 defaults as external ("External internet access denied"). The public
 # hostname and the CGNAT range used by mesh VPN clients (NetBird/Tailscale) are
@@ -54,7 +56,12 @@
 - name: "[SABnzbd] Evaluate which persisted config entries are missing"
   tags: [sabnzbd]
   ansible.builtin.set_fact:
-    sabnzbd_host_missing: "{{ ('sabnzbd.' ~ domain_name) not in (sabnzbd_ini.stdout | default('')) }}"
+    # Both the public hostname and the internal container name (used by the
+    # dashboard widget) must be present; the append sed below is not idempotent,
+    # so it only runs when one of them is actually missing.
+    sabnzbd_host_missing: >-
+      {{ ('sabnzbd.' ~ domain_name) not in (sabnzbd_ini.stdout | default(''))
+         or ',sabnzbd,' not in (sabnzbd_ini.stdout | default('')) }}
     sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (sabnzbd_ini.stdout | default('')) }}"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
@@ -83,8 +90,8 @@
       - -c
       - |
         sed -i -E \
-          -e 's|^host_whitelist = *(.*[^,[:space:]])[,[:space:]]*$|host_whitelist = \1,sabnzbd.{{ domain_name }},|' \
-          -e 's|^host_whitelist = *[,[:space:]]*$|host_whitelist = sabnzbd.{{ domain_name }},|' \
+          -e 's|^host_whitelist = *(.*[^,[:space:]])[,[:space:]]*$|host_whitelist = \1,sabnzbd.{{ domain_name }},sabnzbd,|' \
+          -e 's|^host_whitelist = *[,[:space:]]*$|host_whitelist = sabnzbd.{{ domain_name }},sabnzbd,|' \
           /config/sabnzbd.ini
   changed_when: true
   when: sabnzbd_host_missing | bool
@@ -119,3 +126,17 @@
   register: sabnzbd_start
   changed_when: sabnzbd_start.rc == 0
   when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool
+
+# The sabnzbd UI generates its own API key; adopt it into the vault so the
+# dashboard widget (and any other integration) can reuse it.
+- name: "[Sabnzbd] Adopt the API key into the vault"
+  tags: [sabnzbd]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: adopt_api_key
+  vars:
+    adopt_api_key_var: "vault_sabnzbd_api_key"
+    adopt_api_key_container: "sabnzbd"
+    adopt_api_key_command: >-
+      sed -n 's/^api_key *= *//p' /config/sabnzbd.ini | head -1
+    adopt_api_key_tag: "sabnzbd"
