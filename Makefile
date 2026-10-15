@@ -266,21 +266,24 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from the example (main.yml + encrypted vault)
-	@$(HOST_GUARD); \
-	d="inventory/host_vars/$(EFFECTIVE_HOST)"; mkdir -p "$$d"; \
+host-init: vault-init ## Scaffold host_vars/<HOST> from the example (comment-free); adds HOST to docker_hosts (HOST auto-detected, else docker-1)
+	@[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
+	host="$(HOST)"; [ -n "$$host" ] || host="$(EFFECTIVE_HOST)"; [ -n "$$host" ] || host="docker-1"; \
+	d="inventory/host_vars/$$host"; mkdir -p "$$d"; \
 	if [ ! -s "$$d/main.yml" ]; then \
-		cp inventory/host_vars/example/main.yml "$$d/main.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/main.yml "$$d/main.yml"; \
 		echo "host config created: $$d/main.yml"; \
 	else \
 		echo "host config exists: $$d/main.yml"; \
 	fi; \
 	if [ ! -s "$$d/vault.yml" ]; then \
-		ansible-vault encrypt --output="$$d/vault.yml" $(VAULT_EXAMPLE); \
-		echo "encrypted vault created: $$d/vault.yml (fill via 'make vault-edit HOST=$(EFFECTIVE_HOST)')"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py $(VAULT_EXAMPLE) "$$d/vault.yml"; \
+		ansible-vault encrypt "$$d/vault.yml"; \
+		echo "encrypted vault created: $$d/vault.yml (fill via 'make vault-edit HOST=$$host')"; \
 	else \
 		echo "vault file exists: $$d/vault.yml"; \
-	fi
+	fi; \
+	python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host '{{ vault_hosts.ip }}'
 
 vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; HOST=, FILE=)
 	@$(HOST_GUARD); \
