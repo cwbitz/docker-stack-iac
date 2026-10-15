@@ -136,7 +136,7 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### 第二步：配置加密 vault
 
 ```bash
-make host-init HOST=<hostname>   # 从示例创建该主机的加密 vault
+make host-init HOST=<hostname>   # 无注释生成 host_vars/<host>、加入 docker_hosts 并加密 vault
 make vault-edit HOST=<hostname>  # 填写变量（vi）
 ```
 

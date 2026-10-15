@@ -136,7 +136,8 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-make host-init HOST=<hostname>   # creates the encrypted per-host vault from the example
+make host-init HOST=<hostname>   # scaffolds host_vars/<host> comment-free from the example,
+                                 # adds it to docker_hosts, and encrypts the vault
 make vault-edit HOST=<hostname>  # fill the variables (vi)
 ```
 
