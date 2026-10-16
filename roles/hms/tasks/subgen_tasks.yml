@@ -1,17 +1,12 @@
 ---
 # ==============================================================================
-# Task: Deploy SubGen (roles/hms/tasks/subgen_tasks.yml)
+# Task: Deploy SubGen
 # ==============================================================================
-# SubGen (mccloud/subgen) generates subtitles with OpenAI Whisper for media that
-# has no external subtitles (e.g. Whisparr/nsfw content). Deployed in folder-watch
-# mode: it recursively scans TRANSCRIBE_FOLDERS (/media/nsfw) and monitors for new
-# files, generating .srt alongside each video. It binds the nsfw media library
-# directly, so it does not need Bazarr or arr integration (Bazarr does not support
-# Whisparr). Runs on hms_net only (no UI exposed).
+# Whisper subtitle generator in folder-watch mode (TRANSCRIBE_FOLDERS=/media/nsfw),
+# hms_net only. Binds the nsfw library directly, so no Bazarr/arr integration
+# (Bazarr does not support Whisparr).
 #
-# GPU: SubGen uses CUDA (NVIDIA, and an experimental amd variant). When the global
-# hwaccel_enabled is true, the host backend is auto-detected and the matching
-# image variant + TRANSCRIBE_DEVICE are applied; otherwise it falls back to CPU.
+# GPU variant + TRANSCRIBE_DEVICE are applied via gpu_detect when hwaccel_enabled.
 
 - name: "[Subgen] Ensure nsfw media subfolder exists"
   tags: [subgen]

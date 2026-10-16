@@ -2,21 +2,16 @@
 # ==============================================================================
 # Task: Deploy ntfy (roles/productivity/tasks/ntfy_tasks.yml)
 # ==============================================================================
-# Self-hosted push-notification server (SQLite-backed). Attaches backend_net
-# (internal app-to-app RPC — the Grafana contact point publishes to
-# http://ntfy:80) and ingress_net (Traefik route + egress for the ntfy.sh relay);
-# the web UI/API is exposed through Traefik (chain-private: LAN/NetBird only —
-# the iOS/Android clients fetch message content from here, so a client that can
-# receive the ntfy.sh relay push but cannot reach this route gains nothing; ntfy
-# enforces its own login). The admin user is provisioned declaratively in
-# server.yml with a bcrypt hash derived once from the persisted admin password
-# (throwaway Authelia container) and cached at .admin.hash so the rendered config
-# stays stable across redeploys.
+# SQLite-backed push-notification server. Attaches backend_net (app-to-app RPC:
+# the Grafana contact point publishes to http://ntfy:80) and ingress_net
+# (Traefik route + ntfy.sh relay egress). The route is chain-private (LAN/NetBird
+# only) and ntfy enforces its own login. The admin user is provisioned
+# declaratively in server.yml with a bcrypt hash derived once from the persisted
+# admin password and cached at .admin.hash so the rendered config stays stable.
 
-# Data lives in the fixed-name ntfy_data volume (DB-class state prefers a named
-# volume so the backup scheme can address it uniformly). Docker initializes a
-# fresh named volume from the image path, which is root-owned, so chown it to the
-# non-root runtime identity the container uses.
+# Fixed-name ntfy_data volume (so the backup scheme can address it uniformly).
+# Docker seeds a fresh volume root-owned, so chown it to the non-root runtime
+# identity the container runs as.
 - name: "[ntfy] Ensure the data volume exists"
   tags: [ntfy]
   community.docker.docker_volume:
@@ -54,10 +49,8 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-# Derive the bcrypt hash ONCE and cache it: ntfy reads auth-users at startup, so
-# a stable hash avoids recreating a byte-identical config on every run. The
-# plaintext password is passed on stdin, never on the command line. Delete the
-# cached .admin.hash if the vault password is ever changed.
+# ntfy reads auth-users at startup; the bcrypt hash is cached at .admin.hash for
+# a stable rendered config across redeploys.
 - name: "[ntfy] Derive and cache the admin bcrypt hash"
   tags: [ntfy]
   ansible.builtin.include_role:
@@ -91,10 +84,9 @@
         dest: "server.yml"
         mode: "0644"
 
-# The rendered server.yml is bind-mounted and read at startup; a change to it
-# (the admin hash, the upstream token) does not recreate the container, so
-# restart ntfy whenever the rendered checksum differs from the recorded one (a
-# missing marker counts as different).
+# server.yml is bind-mounted and read at startup, so a change to it (admin hash,
+# upstream token) does not recreate the container; restart ntfy when the rendered
+# checksum differs from the recorded one (a missing marker counts as different).
 - name: "[ntfy] Read the rendered server config checksum"
   tags: [ntfy]
   ansible.builtin.stat:

@@ -24,9 +24,8 @@ tls:
       minVersion: "VersionTLS13"
 
 http:
-  # Backend transport for non-Docker core infra (OpenWrt, PVE) which uses
-  # self-signed certificates. Referenced from routers.yml services via
-  # `serversTransport: selfsigned`.
+  # Backend transport for non-Docker core infra (OpenWrt, PVE) with self-signed
+  # certificates; referenced from routers.yml via `serversTransport: selfsigned`.
   serversTransports:
     selfsigned:
       insecureSkipVerify: true

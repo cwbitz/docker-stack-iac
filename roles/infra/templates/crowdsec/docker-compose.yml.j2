@@ -7,27 +7,24 @@ services:
       - no-new-privileges:true
     environment:
       - COLLECTIONS=crowdsecurity/linux crowdsecurity/traefik crowdsecurity/http-cve
-      # Container log acquisition via the Docker Engine API (GET-only) through
-      # socket_proxy; no raw docker socket is mounted.
+      # Log acquisition via the GET-only Docker API through socket_proxy.
       - DOCKER_HOST=tcp://socket_proxy:2375
       - GID={{ data_pgid }}
       - TZ={{ timezone }}
-      # BOUNCER_KEY_<name> is a CrowdSec image convention (fixed prefix + free
-      # suffix that becomes the bouncer name): auto-registers the "traefik"
-      # bouncer on first start. The same key is consumed by the Traefik bouncer
-      # plugin (rendered to traefik's stack dir as crowdsec_bouncer_key).
+      # BOUNCER_KEY_<name> (CrowdSec convention: prefix + bouncer name)
+      # auto-registers the "traefik" bouncer; the same key is consumed by the
+      # Traefik bouncer plugin (crowdsec_bouncer_key).
       - BOUNCER_KEY_traefik={{ vault_crowdsec_bouncer_key }}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
-      # Config override merged over the image default: enables the Prometheus
-      # /metrics endpoint on backend_net for the observability stack (see template).
+      # Merged over the image default; enables /metrics for observability.
       - ./config.yaml.local:/etc/crowdsec/config.yaml.local:ro
       - crowdsec_config:/etc/crowdsec
       - crowdsec_data:/var/lib/crowdsec/data
       - /var/log:/var/log:ro
-    # egress_net: internet egress for collection installs + CAPI sync.
-    # backend_net: reaches socket_proxy (log acquisition) + Traefik (LAPI :8080).
+    # egress_net: internet egress (collection installs, CAPI sync).
+    # backend_net: socket_proxy (logs) + Traefik (LAPI :8080).
     networks:
       - egress_net
       - backend_net

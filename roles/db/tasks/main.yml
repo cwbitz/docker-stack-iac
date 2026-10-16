@@ -1,22 +1,9 @@
 ---
-# ==============================================================================
-# Role: db - Shared Postgres & Valkey database layer
-# ==============================================================================
-# Deploys a single Postgres 18.6 + Valkey 9.1.1 backend (tags: db) that every
-# database/broker-consuming app shares:
-#   authentik, netbox, n8n, nextcloud, seerr, vaultwarden
-# Each app gets a dedicated role + database, provisioned by an idempotent
-# data-driven SQL that runs both on first init (/docker-entrypoint-initdb.d)
-# and on every deploy (convergent ensure task), so pre-existing volumes
-# converge too. Credentials in vault.yml.
-# The stacks only attach backend_net (internal, no egress).
-#
-# Per-component layout (mirrors roles/infra/): main.yml is the entry point that
-# provisions the shared vault.yml secrets in a single secrets
-# call (all db vars at once), then includes one subtask file per container
-# stack:
-#   tasks/postgres_tasks.yml (tag: postgres)
-#   tasks/valkey_tasks.yml   (tag: valkey)
+# Role: db - Shared Postgres & Valkey database layer.
+# Each app gets a dedicated role + database from idempotent data-driven SQL that
+# runs on first init (/docker-entrypoint-initdb.d) AND on every deploy
+# (convergent ensure task), so pre-existing volumes converge too; credentials
+# live in vault.yml. The stacks attach backend_net only (internal, no egress).
 
 - name: "[DB] Provision per-host secrets in the encrypted vault"
   tags: [db]
@@ -58,7 +45,6 @@
         type: "base64"
         length: 36
 
-# Deploy the shared Postgres + Valkey backend stacks
 - name: "[DB] Deploy shared Postgres stack"
   ansible.builtin.include_tasks: postgres_tasks.yml
   tags: [postgres]

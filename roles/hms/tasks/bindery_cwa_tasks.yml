@@ -1,14 +1,11 @@
 ---
 # ==============================================================================
-# Task: Deploy Bindery for Calibre-Web-Automated (roles/hms/tasks/bindery_cwa_tasks.yml)
+# Task: Deploy Bindery for Calibre-Web-Automated
 # ==============================================================================
-# Dedicated bindery instance that hands ebooks off to Calibre-Web-Automated
-# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
-# cwa.ingest_path: Bindery owns its library and copies finished
-# ebooks into the CWA ingest directory for CWA's auto-ingest watcher. The
-# downloads and media-library subfolders are created here. cwa.ingest_path is a
-# SQLite/web-UI setting configured after first boot (see AGENTS.md); this stack
-# only provides the mounts and env.
+# Bindery instance handing ebooks to CWA (strict one-to-one: one bindery == one
+# tool). cwa.ingest_path copies finished ebooks into CWA's auto-ingest dir; it is
+# a SQLite/web-UI setting configured after first boot — this stack only provides
+# the mounts and env (subfolders created here).
 
 - name: "[BinderyCwa] Ensure the config volume exists"
   tags: [bindery_cwa]

@@ -1,32 +1,25 @@
 # roles/productivity/defaults/main.yml
 ---
-# Optional-image switches. Every productivity app is optional and defaults OFF;
-# enable them per host in host_vars/<alias>/main.yml. DB consumers use the
-# mandatory shared layer (roles/db/); opencloud/obsidian/ntfy/sub_store/
-# apprise are self-contained. No optional image is ever a dependency of another.
+# Every productivity app is optional and defaults OFF; enable per host in
+# host_vars/<alias>/main.yml. No optional image is a dependency of another.
 vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
 n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
-# Assistant sandbox toggle (sandbox-api + sandbox-runner-1 + their mTLS material
-# are one unit; n8n itself runs without them).
+# Assistant sandbox toggle: sandbox-api + sandbox-runner-1 + their mTLS material are one unit.
 n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
 substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
 nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
-# Database/cache endpoints. Nextcloud reads these from .env only on first install
-# and then persists them in config/config.php, so nextcloud_tasks.yml converges
-# the persisted values to these on every run (see the convergence task there).
+# Database/cache endpoints: Nextcloud reads these from .env only on first
+# install, then persists them in config/config.php (converged by nextcloud_tasks.yml).
 nextcloud_db_host: "postgres"
 nextcloud_cache_host: "valkey"
 
-# Hostnames Nextcloud accepts in the Host header. `localhost` is the image's
-# built-in default, the edge FQDN is what browsers use, and the container name
-# lets in-cluster tools (e.g. Homarr's Nextcloud integration) call the app
-# directly over the internal networks.
+# Hostnames Nextcloud accepts in the Host header: localhost (image default), the
+# edge FQDN (browsers) and the container name (in-cluster tools, e.g. Homarr).
 nextcloud_trusted_domains:
   - "localhost"
   - "nextcloud.{{ domain_name }}"
   - "nextcloud_app"
-# Nextcloud sidecar toggles (the app always comes with nextcloud_enabled;
-# each sidecar degrades a feature when disabled).
+# Nextcloud sidecar toggles; each disabled sidecar degrades one feature.
 nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
 nextcloud_imaginary_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
 nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
@@ -40,23 +33,18 @@ searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('sea
 apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
 collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
 
-# Collabora Online: the WOPI document server behind Nextcloud's richdocuments
-# app. Served at https://<subdomain>.<domain>; the Nextcloud server reaches it
-# internally at http://collabora:9980. aliasgroups lists the WOPI hosts allowed
-# to embed it (host:port form), so a second Nextcloud (or a per-host subdomain)
-# is added by appending here.
+# Collabora WOPI document server behind Nextcloud's richdocuments app, served at
+# https://<subdomain>.<domain> and reached internally at http://collabora:9980.
+# collabora_aliasgroups lists the WOPI hosts allowed to embed it (host:port form).
 collabora_subdomain: "collabora"
 collabora_admin_username: "admin"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 
-# Image version policy: all image tags flow through these role-default vars so
-# they are overridable per inventory/environment without editing templates.
-# Renovate tracks each tag via the # renovate: annotation above the var (see
-# renovate.json and the Image version baseline table in AGENTS.md).
+# Image tags are role-default vars, overridable per host without editing
+# templates; Renovate tracks each via the # renovate: annotation above it.
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
 vaultwarden_version: "1.37.1"
-# n8n Assistant sandbox service (sandbox-certs/api/runner-dind images share one
-# release; image tags have no "v" prefix).
+# n8n Assistant sandbox images (certs/api/runner-dind) share one release; tags have no "v" prefix.
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
 n8n_sandbox_version: "1.4.0"
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
@@ -72,32 +60,27 @@ notify_push_version: "v1.4.0"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
 whiteboard_version: "v2.0.0"
 
-# Collabora Online (CODE) document server: versioned release tags, used by the
-# Nextcloud richdocuments connector.
+# Collabora Online (CODE) versioned release tags (loose versioning).
 # renovate: datasource=docker depName=collabora/code versioning=loose
 collabora_version: "26.04.5.1"
 
-# OpenCloud file sync/share/collaboration (single container with an embedded
-# IDM; no shared DB). Production image, not the rolling one.
+# OpenCloud production image (not the rolling tag); single container, embedded IDM.
 # renovate: datasource=docker depName=opencloudeu/opencloud
 opencloud_version: "7.2.4"
 
-# CouchDB backing Self-hosted LiveSync (the self-hostable Obsidian sync target).
+# CouchDB backing the Obsidian Self-hosted LiveSync plugin.
 # renovate: datasource=docker depName=couchdb
 obsidian_version: "3.5.2"
 
-# ntfy push-notification server.
 # renovate: datasource=docker depName=binwiederhier/ntfy
 ntfy_version: "v2.28.0"
 
-# SearXNG metasearch (self-hosted private search; also the n8n Assistant web
-# search backend). Pinned by build tag (YYYY.M.D-<sha>).
+# SearXNG metasearch (n8n Assistant web-search backend); build-tag versioning YYYY.M.D-<sha>.
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
 searxng_version: "2026.9.20-2e624bed4"
-# Engines kept from SearXNG's default set (352 engines ship there; the reachable
-# ones ship `disabled: true`). Only non-Chinese engines that answer from this
-# network are enabled - the bing family is pointed at the China endpoint by the
-# template. Override per host to widen or narrow the set.
+# Engines kept from SearXNG's default set (352 ship there; reachable ones are
+# disabled). Only non-Chinese engines reachable here are enabled; the bing family
+# is pointed at the China endpoint by the template. Override per host.
 searxng_engines:
   - bing
   - bing images

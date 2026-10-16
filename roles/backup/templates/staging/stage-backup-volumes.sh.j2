@@ -1,27 +1,18 @@
 #!/usr/bin/env bash
-# Produce every backup artifact for the host into the shared directories consumed
-# by all backup backends: volume tarballs into {{ backup_staging_dir }} and
-# logical Postgres dumps into {{ backup_dumps_dir }}. Runs on the host before a
-# backup run (see the backup systemd timer).
+# Produce every host backup artifact into the shared directories all backends
+# read: volume tarballs in {{ backup_staging_dir }}, Postgres dumps in {{ backup_dumps_dir }}.
 #
-# Flow:
-#   1. quiesce: stop the running containers whose state cannot be dumped live
-#      (embedded databases); a trap guarantees they are started again.
-#   2. api: for SQLite-bearing volumes, produce a consistent copy via
-#      backup-sqlite-volume.sh (SQLite Online Backup API).
-#   3. tar: archive every remaining named volume.
-#   4. native: GitLab runs its own consistent backup first, then its output and
-#      /etc/gitlab are staged.
-#   5. dumps: per-DB pg_dump of every distinct server (driven by dump_modes), so
-#      backends without DB hooks (borg-ui) archive the same data.
+# Flow: quiesce (stop containers whose embedded DB cannot be dumped live; a trap
+# restarts them) -> api (consistent SQLite copies via backup-sqlite-volume.sh) ->
+# tar the remaining named volumes -> native (GitLab's own backup + /etc/gitlab) ->
+# dumps (per-DB pg_dump from dump_modes, so hook-less backends get the same data).
 # Rendered by Ansible - Do NOT edit directly on target host
 set -euo pipefail
 
 STAGING="{{ backup_staging_dir }}"
 DUMPS="{{ backup_dumps_dir }}"
 mkdir -p "$STAGING" "$DUMPS"
-# Clear previous run's artifacts so a component that disappears is not archived
-# stale.
+# Clear the previous run's artifacts so a vanished component is not archived stale.
 rm -f "$STAGING"/*.tar.gz 2>/dev/null || true
 rm -f "$DUMPS"/* 2>/dev/null || true
 
@@ -68,8 +59,8 @@ if docker container inspect gitlab >/dev/null 2>&1; then
 fi
 
 # --- 5. Per-DB Postgres dumps (for backends without DB hooks) -----------------
-# Driven by the canonical dump_modes map: every hook server gets one custom-format
-# dump per database, plus a cluster globals (roles/passwords) file for pure DR.
+# Driven by the canonical dump_modes map: one custom-format dump per database, plus
+# a cluster globals (roles/passwords) file for pure DR.
 {% for component, mode in (dump_modes | default({})).items() %}
 {% if (mode.db | default('')) == 'hook' and mode.conn is defined %}
 {% set server = mode.conn.hostname %}

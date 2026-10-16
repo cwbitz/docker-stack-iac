@@ -27,12 +27,11 @@ services:
 
 {% if n8n_sandbox_enabled %}
   # ----------------------------------------------------------------------------
-  # n8n Assistant sandbox (Preview). n8n never runs Assistant code on its own
-  # host: it asks sandbox-api, which hands the work to sandbox-runner-1, a
-  # PRIVILEGED Docker-in-Docker container that creates a throwaway sandbox per
-  # execution. The mutual-TLS material is generated once by Ansible into the
-  # sandbox-tls volume before this stack deploys. These are internal-only
-  # (backend_net) — never exposed and never given n8n's env.
+  # n8n Assistant sandbox (Preview). n8n never runs Assistant code locally: it asks
+  # sandbox-api, which hands work to sandbox-runner-1, a PRIVILEGED
+  # Docker-in-Docker container creating a throwaway sandbox per execution. mTLS
+  # material is generated once into the sandbox-tls volume before this deploys.
+  # Internal-only (backend_net), never given n8n's env.
   # ----------------------------------------------------------------------------
   sandbox-api:
     image: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
@@ -87,8 +86,7 @@ services:
       - sandbox-tls:/tls:ro
     networks:
       # backend_net: control plane (reaches sandbox-api).
-      # egress_net: internet egress so the inner Docker can pull the sandbox
-      # image on first use (backend_net is internal).
+      # egress_net: egress so the inner Docker can pull the sandbox image (backend_net is internal).
       - backend_net
       - egress_net
 {% endif %}

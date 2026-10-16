@@ -1,7 +1,4 @@
 ---
-# ==============================================================================
-# Tasks: socket_proxy.yml - Safe Docker Socket Proxy Gateway
-# ==============================================================================
 
 - name: "[SocketProxy] Deploy Socket Proxy stack"
   tags: [socket_proxy]

@@ -1,59 +1,47 @@
-# roles/observability/defaults/main.yml
 ---
-# Observability stacks. Every service is optional and independently enabled via
-# the `containers` map (containers.observability.<service>.enabled); there is no
-# dependency graph. Consumers degrade gracefully: Grafana provisions a datasource
-# only for an enabled backend, Prometheus only scrapes enabled targets, and Alloy
-# only emits to enabled Loki/Tempo. The role runs while ANY service is enabled and
-# is torn down (compose project removed, volumes kept) when none is. It consumes
-# mandatory infra containers (socket_proxy + traefik + crowdsec) but nothing
-# depends on it back.
+# Observability stacks. Every service is independently enabled via
+# containers.observability.<service>.enabled (no dependency graph); the role runs
+# while any service is enabled, tears the project down (volumes kept) when none
+# is, and consumes socket_proxy/traefik/crowdsec but nothing depends on it.
 grafana_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool }}"
 prometheus_enabled: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('enabled', true) | bool }}"
 loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
 tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
 pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
 alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
-# Grafana alert delivery (the contact point + notification policy) depends on
-# ntfy, a productivity component. The alerting receiver is provisioned only while
-# ntfy is enabled, derived from the same `containers` map entry the productivity
-# role uses — an optional dependency is never assumed to be deployed.
+# Grafana alert delivery (contact point + notification policy) depends on ntfy (a
+# productivity component), so it is provisioned only while ntfy is enabled via
+# the same `containers` map entry — an optional dependency is never assumed.
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
 # NVIDIA GPU metrics exporter (utkuozdemir/nvidia_gpu_exporter), scraped by
-# Prometheus at nvidia_gpu_exporter:9835. Deployed only when enabled AND the
-# global hwaccel_enabled is on AND gpu_detect resolves an NVIDIA backend, so a
-# host without a usable NVIDIA GPU omits the service. Per-component
-# hwaccel_backend/device overrides are supported. Derived from
-# containers.observability.nvidia_gpu_exporter.
+# Prometheus at nvidia_gpu_exporter:9835; deployed only when enabled AND
+# hwaccel_enabled AND gpu_detect resolves NVIDIA.
 nvidia_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('nvidia_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=utkuozdemir/nvidia_gpu_exporter
 nvidia_gpu_exporter_version: "1.15.1"
 
-# AMD GPU metrics exporter (rocm/device-metrics-exporter), scraped by Prometheus
-# at amd_gpu_exporter:5000. Same gating as the NVIDIA exporter: only when enabled
-# AND hwaccel_enabled AND gpu_detect resolves an AMD backend. Derived from
-# containers.observability.amd_gpu_exporter.
+# AMD GPU metrics exporter (rocm/device-metrics-exporter), scraped at
+# amd_gpu_exporter:5000; same gating as the NVIDIA exporter (enabled AND
+# hwaccel_enabled AND gpu_detect resolves AMD).
 amd_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
      .get('amd_gpu_exporter', {}).get('enabled', true) | bool }}
 # renovate: datasource=docker depName=rocm/device-metrics-exporter
 amd_gpu_exporter_version: "v1.5.1"
 
-# Whole-stack gate: the role runs while any service is enabled, and the stack is
-# torn down when none is.
+# Whole-stack gate: the role runs while any service is enabled.
 observability_enabled: >-
   {{ (grafana_enabled | bool) or (prometheus_enabled | bool)
      or (loki_enabled | bool) or (tempo_enabled | bool)
      or (pyroscope_enabled | bool) or (alloy_enabled | bool)
      or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool) }}
 
-# Extra node-exporter targets scraped via Prometheus file_sd (other nodes, e.g.
-# Proxmox hosts), so adding a node needs no template edit. List of
-# {target: "<ip>:9100", instance: "<name>"}. The local host's own exporter is
-# auto-detected on :9100 and added only when it answers.
+# Extra node-exporter targets via Prometheus file_sd (other nodes, e.g. Proxmox),
+# no template edit needed; the local host's own exporter is auto-detected on
+# :9100 and added only when it answers. List of {target: "<ip>:9100", instance: "<name>"}.
 prometheus_extra_node_exporters_endpoint: []
 
 # Remote CrowdSec LAPI Prometheus metrics (host CrowdSec instances on other
@@ -61,39 +49,34 @@ prometheus_extra_node_exporters_endpoint: []
 prometheus_extra_crowdsec_targets: []
 
 # --- NetBird peers auto-discovery --------------------------------------------
-# When enabled, the observability stack discovers the mesh peers to scrape from
-# the NetBird management API — the running SERVICE's public interface, NOT the
-# sibling netbird-iac project's config. It reads each peer's overlay IP or FQDN
-# straight from /api/peers, so nothing about the mesh is hardcoded. The API token
-# (a NetBird service-user PAT) and the URL are credentials owned by THIS project.
+# Discovers mesh peers to scrape from the NetBird management API (the running
+# SERVICE's public interface, NOT the sibling netbird-iac config), reading each
+# peer's overlay IP/FQDN from /api/peers. Token (service-user PAT) and URL are
+# credentials owned by THIS project.
 netbird_discovery_enabled: false
 netbird_management_url: ""
 netbird_api_token: "{{ vault_netbird_api_token | default('', true) }}"
-# Only peers whose NetBird group is in this "contract" list become scrape targets.
-# The group names are the documented integration contract with the mesh tenant.
+# Only peers in one of these "contract" group names become scrape targets (the
+# group names are the documented integration contract with the mesh tenant).
 netbird_discovery_groups: ["endpoint", "home-router"]
-# Scrape target = the peer's NetBird FQDN (dns_label from the API, e.g.
-# "docker-1.netbird.selfhosted"), always. Prometheus resolves it via the
-# NetBird embedded DNS, which listens on this host's own overlay IP (a `dns:`
-# override below) — so no overlay IP is baked into the target list.
-# The target files are regenerated during the observability deploy; Prometheus's
-# file_sd re-reads them (default 5m) without a restart.
+# Scrape target is always the peer's NetBird FQDN (dns_label from the API),
+# resolved via the NetBird embedded DNS at this host's own overlay IP (a `dns:`
+# override below) — no overlay IP is baked into the target list. Targets are
+# regenerated on deploy; Prometheus file_sd re-reads them (default 5m) without a
+# restart.
 netbird_targets_dir: "{{ default_app_config_root }}/observability/prometheus/targets.d"
 
-# Publish Loki beyond the internal backend network so remote Alloy instances can
-# push over the NetBird overlay, e.g. "<host-overlay-ip>:3100" (the docker host's own
-# overlay address). Empty = internal only (the default, safest).
+# Publish Loki beyond the internal backend network for remote Alloy over the
+# NetBird overlay: "<host-overlay-ip>:3100". Empty = internal only (default).
 loki_publish: ""
 
-# Publish the Alloy OTLP receiver beyond the internal backend network so hosts or
-# services outside this stack can send traces, e.g. "<host-overlay-ip>" (both the
-# gRPC 4317 and HTTP 4318 receivers are bound). Empty = internal only (default).
+# Publish the Alloy OTLP receiver beyond the internal backend network (gRPC 4317 +
+# HTTP 4318) for external trace senders: "<host-overlay-ip>". Empty = internal only.
 alloy_otlp_publish: ""
 
 # --- Grafana dashboards (per-dashboard provisioning switch) -------------------
-# Provisioned dashboards (one JSON per monitored object). Toggle each on/off from
-# host_vars via `grafana_dashboards_overrides` (e.g. {traefik: false}); the base
-# defaults below stay intact (combined, not replaced).
+# Toggle per host via `grafana_dashboards_overrides` (e.g. {traefik: false}); the
+# base defaults below are combined, not replaced.
 grafana_dashboards_default:
   host-overview: true      # node-exporter host metrics (all instances)
   netbird-peers: true      # NetBird mesh peers (host metrics)
@@ -110,9 +93,8 @@ grafana_dashboards_default:
 grafana_dashboards_overrides: {}
 grafana_dashboards: "{{ grafana_dashboards_default | combine(grafana_dashboards_overrides) }}"
 
-# Observability stack. Host OS metrics come from a node-exporter installed by the
-# host supply layer (systemd service, not a container), scraped by Prometheus at
-# DOCKER_HOST_IP:9100.
+# Host OS metrics come from a node-exporter owned by the host supply layer (a
+# systemd service, not a container) and scraped at DOCKER_HOST_IP:9100.
 # renovate: datasource=docker depName=grafana/grafana
 grafana_version: "13.1.3"
 # renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
@@ -126,14 +108,12 @@ pyroscope_version: "2.2.1"
 # renovate: datasource=docker depName=grafana/alloy
 alloy_version: "v1.18.1"
 
-# Observability retention windows (sane defaults, adjustable per inventory).
-# Note: Tempo 3.x removed the compactor block; its retention uses the built-in
-# default (block_retention 336h).
+# Retention windows (adjustable per inventory). Tempo 3.x has no compactor block,
+# so its retention is the built-in default (block_retention 336h).
 prometheus_retention: "30d"
-# Prometheus admin API (delete_series / snapshot / clean_tombstones). OFF by
-# default (destructive, powerful). Turn on only to purge a deleted monitored
-# object's stale series immediately (`make prune-series INSTANCE=<name>`);
-# otherwise retention (prometheus_retention) ages them out on its own.
+# Prometheus admin API (delete_series / snapshot / clean_tombstones), OFF by
+# default (destructive). Enable only to purge a deleted object's stale series
+# immediately (`make prune-series INSTANCE=<name>`); otherwise retention ages them out.
 prometheus_admin_api_enabled: false
 loki_retention: "720h"
 pyroscope_retention: "720h"

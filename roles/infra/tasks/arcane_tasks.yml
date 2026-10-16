@@ -1,13 +1,8 @@
 ---
-# ==============================================================================
-# Task: Deploy Arcane Docker Management Stack (roles/infra/tasks/arcane_tasks.yml)
-# ==============================================================================
 
 # ------------------------------------------------------------------------------
-# Per-host secret provisioning (idempotent) via the shared helper. Generates a
-# unique ENCRYPTION_KEY and JWT_SECRET per managed host and persists them in the
-# encrypted per-host vault file:
-#   inventory/host_vars/<hostname>/vault.yml
+# Per-host secrets (unique ENCRYPTION_KEY + JWT_SECRET) persisted in the
+# encrypted per-host vault: inventory/host_vars/<hostname>/vault.yml
 # ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
   tags: [arcane]
@@ -25,9 +20,6 @@
         type: "hex"
         length: 32
 
-# ------------------------------------------------------------------------------
-# Arcane deployment
-# ------------------------------------------------------------------------------
 - name: "[Arcane] Deploy Arcane management stack"
   tags: [arcane]
   ansible.builtin.include_role:

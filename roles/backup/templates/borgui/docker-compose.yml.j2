@@ -15,10 +15,8 @@ services:
     volumes:
       - borgui_data:/data
       - borgui_cache:/home/borg/.cache/borg
-      # Read-only artifacts: /staging (volume tarballs + GitLab) and /dumps
-      # (Postgres dumps) are the plan source directories and the raw restorable
-      # artifacts. /borgui holds this backend's encrypted Borg repositories
-      # (`/borgui/<host>`). /restore is a transient restore-extraction area.
+      # /staging + /dumps (ro) are the plan sources/raw artifacts; /borgui holds
+      # this backend's encrypted Borg repos (/borgui/<host>); /restore is transient.
       - "{{ backup_staging_dir }}:/staging:ro"
       - "{{ backup_dumps_dir }}:/dumps:ro"
       - "{{ backup_root }}/borgui:/borgui:rw"
@@ -28,9 +26,8 @@ services:
       - backend_net
       - egress_net
 
-  # Dedicated privileged Docker socket proxy for borg-ui. Least privilege: only
-  # the container read + lifecycle/exec surface its Docker hook scripts need.
-  # Kept on the internal backend_net and never published.
+  # Dedicated privileged socket proxy for borg-ui: only the container read +
+  # lifecycle/exec its Docker hook scripts need; internal backend_net, never published.
   borgui_socket_proxy:
     image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ socket_proxy_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: borgui_socket_proxy

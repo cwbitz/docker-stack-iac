@@ -10,9 +10,9 @@ services:
       TZ: "{{ timezone }}"
       CRON: "false"
       EXTRA_PKGS: "postgresql-client"
-      # The repository's container-side mount path is a project decision and may
-      # change; Borg identifies a repo by ID and prompts on a path change. Accept
-      # relocation non-interactively (belt-and-braces with the config option).
+      # Accept repo relocation non-interactively: the container mount path is a
+      # project decision and Borg warns (it keys on repo ID) - belt-and-braces
+      # with the config option.
       BORG_RELOCATED_REPO_ACCESS_IS_OK: "yes"
       BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK: "yes"
     volumes:
@@ -29,8 +29,8 @@ services:
     networks:
       - backend_net
       - egress_net
-      # hms_net is needed to reach the dedicated Immich Postgres (immich_postgres)
-      # for its pg_dump hook; the shared/remnawave DBs are already on backend_net.
+      # hms_net reaches the dedicated Immich Postgres (immich_postgres) for its
+      # pg_dump hook; the shared/remnawave DBs are already on backend_net.
       - hms_net
 
 volumes:

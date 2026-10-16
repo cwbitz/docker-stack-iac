@@ -1,9 +1,7 @@
-# Borgmatic configuration (secrets rendered from the encrypted per-host vault)
-# Managed by Ansible - Do NOT edit directly on target host
-# Backup scope: staged named-volume tarballs ({{ backup_staging_dir }}) plus a
-# logical dump of every distinct Postgres server via the postgresql hook. Bind
-# data roots (media/downloads/nextcloud/opencloud) and rendered compose stacks
-# are NOT backed up (handled upstream / git-managed).
+# Borgmatic configuration - secrets from the encrypted per-host vault; managed by
+# Ansible, do NOT edit on the host.
+# Backup scope: staged volume tarballs ({{ backup_staging_dir }}) + a logical dump
+# of every Postgres server via the hook; bind data roots and rendered stacks are NOT.
 
 source_directories:
   - /mnt/source/staging
@@ -26,17 +24,16 @@ archive_name_format: '{{ inventory_hostname }}-{now:%Y-%m-%d-%H%M%S}'
 
 encryption_passphrase: "{{ vault_borgmatic_repo_passphrase }}"
 
-# The repository's container-side mount path is a project decision and may change
-# (Borg identifies a repo by its ID, not its path, and warns on a path change).
+# Accept repo relocation: the container mount path is a project decision and Borg
+# warns on a path change (it keys on repo ID, not path).
 relocated_repo_access_is_ok: true
 
 keep_daily: 7
 keep_weekly: 4
 keep_monthly: 6
 
-# Integrity checks run as part of each `borgmatic create` (in addition to the
-# separate verify run). repository is cheap and always on; archives/data are
-# throttled by frequency so a big repository does not pay the full cost nightly.
+# Integrity checks per `borgmatic create`: repository always on; archives/data
+# throttled so a big repo does not pay the full cost nightly.
 checks:
   - name: repository
   - name: archives
@@ -55,9 +52,8 @@ loki:
   send_logs: true
 {% endif %}
 
-# One postgresql_databases entry per distinct Postgres server, derived from the
-# canonical dump_modes map (only hook entries that carry a conn). Apps on the
-# shared Postgres are covered by the single `all` dump here.
+# One entry per distinct Postgres server from the canonical dump_modes map (only
+# hook entries with a conn); shared-Postgres apps are covered by the `all` dump.
 postgresql_databases:
 {% for component, mode in (dump_modes | default({})).items() %}
 {% if (mode.db | default('')) == 'hook' and mode.conn is defined %}

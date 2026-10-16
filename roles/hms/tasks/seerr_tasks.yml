@@ -1,8 +1,8 @@
 ---
 # ==============================================================================
-# Task: Deploy Seerr (roles/hms/tasks/seerr_tasks.yml)
+# Task: Deploy Seerr
 # ==============================================================================
-# Media requests; consumes the shared Postgres (roles/db/, vault.yml).
+# Consumes the shared Postgres (roles/db/, vault.yml).
 
 - name: "[Seerr] Provision per-host secrets in the encrypted vault"
   tags: [seerr]

@@ -2,17 +2,11 @@
 # ==============================================================================
 # Role: productivity - Self-hosted productivity applications
 # ==============================================================================
-# Deploys the productivity app stacks (tags: productivity):
-#   vaultwarden, n8n, searxng, sub_store, nextcloud, opencloud, obsidian, ntfy
-# The shared database layer (roles/db/) serves the DB consumers here:
-# vaultwarden/n8n/nextcloud use Postgres (+ Valkey where noted) on
-# backend_net, with matching per-app credentials from vault.yml.
-# opencloud/obsidian/ntfy are self-contained (embedded IDM / CouchDB / SQLite).
-# Developer tooling (netbox/gitlab/infisical) lives in roles/dev/.
-# Each optional app is torn down (compose project removed, volumes kept) when
-# its enable flag is false.
+# Deploys the productivity app stacks (tag: productivity).
+# DB consumers (vaultwarden/n8n/nextcloud) share roles/db/ on backend_net;
+# opencloud/obsidian/ntfy are self-contained; dev tooling lives in roles/dev/.
+# Each optional app's compose project is removed (volumes kept) when disabled.
 
-# Vaultwarden (password manager, shared Postgres) (optional)
 - name: "[Productivity] Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
@@ -27,7 +21,6 @@
   tags: [vaultwarden]
   when: not vaultwarden_enabled
 
-# n8n (workflow automation, shared Postgres + Valkey) (optional)
 - name: "[Productivity] Deploy n8n"
   ansible.builtin.include_tasks: n8n_tasks.yml
   tags: [n8n]
@@ -42,7 +35,6 @@
   tags: [n8n]
   when: not n8n_enabled
 
-# SearXNG (self-hosted metasearch; n8n Assistant web-search backend) (optional)
 - name: "[Productivity] Deploy SearXNG Metasearch"
   ansible.builtin.include_tasks: searxng_tasks.yml
   tags: [searxng]
@@ -59,7 +51,6 @@
 
 # NetBird (mesh VPN agent) lives in roles/infra/ — see infra main.yml.
 
-# Sub-Store (subscription management, file-based) (optional)
 - name: "[Productivity] Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml
   tags: [sub_store]
@@ -74,7 +65,6 @@
   tags: [sub_store]
   when: not substore_enabled
 
-# Nextcloud (self-hosted file sync, shared Postgres + Valkey, cron + imaginary sidecars) (optional)
 - name: "[Productivity] Deploy Nextcloud"
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
@@ -89,7 +79,6 @@
   tags: [nextcloud]
   when: not nextcloud_enabled
 
-# Collabora Online (WOPI document server for Nextcloud's richdocuments app) (optional)
 - name: "[Productivity] Deploy Collabora Online"
   ansible.builtin.include_tasks: collabora_tasks.yml
   tags: [collabora]
@@ -104,7 +93,6 @@
   tags: [collabora]
   when: not collabora_enabled
 
-# OpenCloud (self-hosted file sync/share, embedded IDM, no shared DB) (optional)
 - name: "[Productivity] Deploy OpenCloud"
   ansible.builtin.include_tasks: opencloud_tasks.yml
   tags: [opencloud]
@@ -119,7 +107,6 @@
   tags: [opencloud]
   when: not opencloud_enabled
 
-# Obsidian self-hosted LiveSync backend = CouchDB (optional)
 - name: "[Productivity] Deploy Obsidian LiveSync (CouchDB)"
   ansible.builtin.include_tasks: obsidian_tasks.yml
   tags: [obsidian]
@@ -134,7 +121,6 @@
   tags: [obsidian]
   when: not obsidian_enabled
 
-# ntfy (self-hosted push notifications, SQLite) (optional)
 - name: "[Productivity] Deploy ntfy"
   ansible.builtin.include_tasks: ntfy_tasks.yml
   tags: [ntfy]
@@ -149,7 +135,6 @@
   tags: [ntfy]
   when: not ntfy_enabled
 
-# Apprise API (notification fan-out gateway to 150+ providers) (optional)
 - name: "[Productivity] Deploy Apprise API"
   ansible.builtin.include_tasks: apprise_tasks.yml
   tags: [apprise]

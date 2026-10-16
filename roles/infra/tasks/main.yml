@@ -1,7 +1,4 @@
 ---
-# ==============================================================================
-# Role: infra - Core Security, Gateway & Observability Infrastructure
-# ==============================================================================
 
 # 1. Base Security & Docker Socket Gateway
 - name: "[Infra] Deploy Socket Proxy"

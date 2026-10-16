@@ -1,13 +1,8 @@
 ---
-# ==============================================================================
-# Task: Deploy Homarr dashboard (roles/infra/tasks/homarr_tasks.yml)
-# ==============================================================================
-# Homarr v2 (ghcr.io/homarr-labs/homarr) — a UI/DB-configured dashboard with
-# 80+ API integrations. Its board layout is not YAML:
-# it lives in its database, so this role only provisions the container, its
-# shared-Postgres database/role (via the db role's postgres_apps) and the
-# encryption key. Boards, integrations and (optionally) OIDC are configured in
-# the UI. It has its own login, so the route uses chain-private.
+# Homarr v2 dashboard (ghcr.io/homarr-labs/homarr). Board layout and integrations
+# live in its database, not YAML, so this role provisions only the container, its
+# shared-Postgres database/role (db role's postgres_apps) and the encryption key;
+# boards/integrations/optional OIDC are UI-configured. Own login => chain-private.
 
 - name: "[Homarr] Provision the encryption key in the encrypted vault"
   tags: [homarr]

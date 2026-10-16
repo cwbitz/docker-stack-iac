@@ -1,11 +1,9 @@
 ---
 # ==============================================================================
-# Task: Deploy Feishin (roles/hms/tasks/feishin_tasks.yml)
+# Task: Deploy Feishin
 # ==============================================================================
-# Feishin is a modern self-hosted music player (web client) that connects to a
-# Navidrome/Jellyfin/OpenSubsonic-compatible backend. Stateless: no persistent
-# volume; config comes from the SERVER_* env vars (pre-wired to navidrome when
-# enabled) plus the browser.
+# Stateless music-player web client (no volume); config via SERVER_* env vars,
+# pre-wired to navidrome when enabled.
 
 - name: "[Feishin] Deploy Feishin stack"
   tags: [feishin]

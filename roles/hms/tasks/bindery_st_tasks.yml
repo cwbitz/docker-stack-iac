@@ -1,16 +1,12 @@
 ---
 # ==============================================================================
-# Task: Deploy Bindery for Storyteller (roles/hms/tasks/bindery_st_tasks.yml)
+# Task: Deploy Bindery for Storyteller
 # ==============================================================================
-# Dedicated bindery instance that hands paired ebook+audiobook off to Storyteller
-# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
-# external drop mode with drop_pair_gating so ebook+audiobook land together in
-# Storyteller's watch folder; BINDERY_LIBRARY_DIR points at Storyteller's media
-# library for scan-reconciliation. The downloads and media-library subfolders are
-# created here. import.mode=external, import.drop_folder and import.drop_pair_gating
-# (no UI — set via PUT /api/v1/setting/import.drop_pair_gating) are SQLite/web-UI
-# settings configured after first boot (see AGENTS.md); this stack only provides
-# mounts and env.
+# Bindery instance handing paired ebook+audiobook to Storyteller (strict
+# one-to-one) via external drop mode; import.drop_pair_gating lands both in
+# Storyteller's watch folder and BINDERY_LIBRARY_DIR points at its library for
+# scan-reconciliation. import.mode/drop_folder/drop_pair_gating are SQLite/web-UI
+# settings set after first boot (drop_pair_gating has no UI: PUT /api/v1/setting/import.drop_pair_gating).
 
 - name: "[BinderySt] Ensure the config volume exists"
   tags: [bindery_st]

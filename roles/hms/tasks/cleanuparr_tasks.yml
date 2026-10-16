@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy Cleanuparr (roles/hms/tasks/cleanuparr_tasks.yml)
+# Task: Deploy Cleanuparr
 # ==============================================================================
-# stale-media cleanup; hms_net only.
 
 - name: "[Cleanuparr] Deploy Cleanuparr stack"
   tags: [cleanuparr]

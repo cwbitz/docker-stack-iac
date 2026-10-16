@@ -1,7 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Dockhand Docker Management Panel (roles/infra/tasks/dockhand_tasks.yml)
-# ==============================================================================
 
 - name: "[Dockhand] Deploy Dockhand container management panel"
   tags: [dockhand]

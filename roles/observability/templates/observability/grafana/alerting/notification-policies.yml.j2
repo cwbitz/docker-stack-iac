@@ -1,9 +1,6 @@
-# ==============================================================================
-# Grafana notification policies (file-provisioned)
-# Managed by Ansible - do NOT edit on the target host.
-# ==============================================================================
-# Route every alert to the ntfy contact point. Provisioned only while ntfy is
-# deployed (ntfy_enabled); without it Grafana keeps its built-in default policy.
+# Rendered by Ansible - do NOT edit on the target host.
+# Routes every alert to the ntfy contact point; provisioned only while ntfy is
+# deployed (without it Grafana keeps its built-in default policy).
 apiVersion: 1
 
 policies:

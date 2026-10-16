@@ -1,14 +1,10 @@
 ---
 # ==============================================================================
-# Task: Deploy Sonarr 4K companion (roles/hms/tasks/sonarr_4k_tasks.yml)
+# Task: Deploy Sonarr 4K companion
 # ==============================================================================
-# Optional second Sonarr instance for 4K content (arr_4k_instances.sonarr).
-# Mounts ONLY the 4K subfolders (<media>/4k and <downloads>/4k) so isolation is
-# enforced at the mount level — it cannot see the 1080p library. The subfolders
-# are created here (owner/group = data_puid/data_pgid) before the stack deploys.
-# Use a separate download-client category/save path under <downloads>/4k.
-# The provisioned key is pre-shared with recyclarr (rendered into recyclarr.yml
-# as a sonarr-4k section).
+# Optional second Sonarr for 4K (arr_4k_instances.sonarr); mounts ONLY the 4K
+# subfolders, so isolation is enforced at the mount level. Creates the subfolders
+# and provisions a key pre-shared with recyclarr (sonarr-4k section).
 
 - name: "[Sonarr4k] Ensure 4K media/downloads subfolders exist"
   tags: [sonarr, sonarr_4k]

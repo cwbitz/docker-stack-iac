@@ -2,60 +2,50 @@
 # ==============================================================================
 # Ansible Inventory template (inventory/hosts.yml.example)
 # ==============================================================================
-# Copy this to inventory/hosts.yml and edit the host name / IP for your
-# environment. The real inventory/hosts.yml is gitignored (it contains real
-# hostnames); only this example is committed.
+# Copy this to inventory/hosts.yml and edit the host name / management address.
+# The real inventory/hosts.yml is gitignored (it holds real hostnames); only this
+# example is committed.
 #
-# Real values (IPs, SSH keys, credentials) are resolved from the encrypted
-# per-host inventory/host_vars/<hostname>/vault.yml via {{ vault_host.* }} /
-# {{ vault_* }} (each host's vault describes that host). Inventory names are
-# REAL hostnames; each real
-# host_vars/<hostname>/ directory is also gitignored (only host_vars/example/ is
-# committed). See inventory/host_vars/example/vault.yml.example.
+# Inventory names are REAL hostnames; each real inventory/host_vars/<hostname>/
+# directory is also gitignored (only host_vars/example/ is committed). All real
+# values (IPs, SSH keys, credentials, domain) live in the encrypted per-host
+# vault.yml and are referenced via {{ vault_* }}.
 #
 # Single group:
-#   - docker_hosts: ALL managed hosts (LAN and remote alike), reached over SSH
+#   - docker_hosts: EVERY managed host (LAN and remote alike), reached over SSH
 #     from the control node. The project is always driven from the control node;
 #     there is no on-box/local execution mode.
 #
-# Connection identities (ansible/root/admin users + keys/passwords) and every
-# other per-host setting live in inventory/host_vars/<hostname>/main.yml.
+# Per-host settings live in inventory/host_vars/<hostname>/main.yml; the shared
+# SSH connection wiring lives in inventory/group_vars/docker_hosts/main.yml.
 # ==============================================================================
 
 all:
   vars:
-    # Supported ansible-core engine range for the control node. Any install
-    # method is fine (mise/pip/pipx/apt); the playbook preflight asserts the
-    # running engine is within [min, max) and fails fast otherwise. Set
-    # ansible_core_allow_untested=true to deliberately bypass for an untested
-    # newer engine.
+    # Supported ansible-core engine range (any install method). The preflight
+    # asserts the running engine is within [min, max) and fails fast; set
+    # ansible_core_allow_untested=true to bypass for an untested newer engine.
     ansible_core_min_version: "2.19.0"
     ansible_core_max_version: "2.20.0"
     ansible_core_allow_untested: false
-    # Derived storage paths (not user-maintained): computed from the per-host
-    # data_path + media_dir/downloads_dir/app_config_dir in host_vars.
+    # Derived storage paths (computed from the per-host data_path + dir names).
     media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
     downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
     default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
 
     # --- Shared defaults (all hosts) ------------------------------------------
-    # These hold the required baseline so a fresh clone works with only the
-    # inventory + a copied group_vars scaffold. Override per host in
-    # host_vars/<hostname>/main.yml, or per group in group_vars/ (gitignored
-    # local overrides; committed scaffolds are *.example).
+    # The required baseline so a fresh clone works with only the inventory + a
+    # copied group_vars scaffold. Override per host (host_vars/) or per group
+    # (group_vars/; committed scaffolds are *.example).
 
     # SSH password-then-key fallback for the steady-state `ansible` account.
-    # An Ansible-defined connection variable; the per-host password is always
-    # present, the key optional.
     ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
 
-    # Container timezone. Empty = resolve the host's IANA timezone once and
-    # reuse it for every stack's TZ. Docker containers do NOT inherit the host
-    # timezone, so the value is always rendered.
+    # Container timezone. Empty = resolve the host's IANA timezone once and reuse
+    # it (containers do NOT inherit the host timezone).
     timezone: ""
 
-    # ---- Container registry mirrors & proxy (operator-facing) ----------------
-    # All default to EMPTY (pull/download directly); override per host.
+    # ---- Container registry mirrors & proxy (all default EMPTY = direct) -----
     # Every compose image is routed by its registry through the shared image_ref
     # filter: ghcr.io via registry_mirror_ghcr, registry.gitlab.com via
     # registry_mirror_gitlab, Docker Hub via these daemon registry-mirrors.
@@ -69,9 +59,7 @@ all:
     # renovate: datasource=docker depName=alpine
     alpine_version: "3.24"
 
-    # Docker socket proxy image, shared by two roles (the read-only edge proxy in
-    # roles/infra and the privileged per-stack proxy borg-ui ships in roles/backup),
-    # so it lives in the shared baseline instead of a role default.
+    # Read-only Docker socket proxy image, shared by roles/infra and roles/backup.
     # renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
     socket_proxy_version: "v0.5.0"
 
@@ -94,8 +82,8 @@ all:
     # Managed Nodes (control-node over SSH)
     #    Add every managed host here (one entry per real hostname); each entry
     #    needs only ansible_host (the real management address; the committed
-    #    template carries CHANGE_ME_HOST_IP, and this file is gitignored), plus a
-    #    matching inventory/host_vars/<hostname>/ directory created from
+    #    template carries CHANGE_ME_HOST_IP, and this file is gitignored). Create a
+    #    matching inventory/host_vars/<hostname>/ directory from
     #    inventory/host_vars/example/.
     # --------------------------------------------------------------------------
     docker_hosts:

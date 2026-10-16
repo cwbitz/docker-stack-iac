@@ -2,14 +2,10 @@
 # ==============================================================================
 # Task: Deploy borg-ui backup panel (roles/backup/tasks/borgui_tasks.yml)
 # ==============================================================================
-# borg-ui is an alternative backup backend to the host-side borgmatic scheme,
-# deployed opt-in for evaluation. It keeps its own application state in a SQLite
-# database under DATA_DIR (/data) and uses the shared Valkey only as an archive
-# cache. Its Docker hook scripts need to stop/inspect containers, so the stack
-# ships a DEDICATED privileged socket proxy (EXEC/POST/START/STOP) - never the
-# read-only socket_proxy used for log collection. The route is chain-private
-# (borg-ui has its own login); app-level OIDC is opt-in and finished in the
-# borg-ui UI (the Authentik provider/client are provisioned into the vault).
+# Alternative backup backend to the host-side borgmatic scheme, deployed opt-in.
+# Own SQLite state under DATA_DIR (/data); its Docker hook scripts stop/inspect
+# containers, so it ships a DEDICATED privileged socket proxy (EXEC/POST/START/
+# STOP), never the read-only socket_proxy. chain-private route (own login).
 
 - name: "[BorgUI] Provision per-host secrets in the encrypted vault"
   tags: [borgui]

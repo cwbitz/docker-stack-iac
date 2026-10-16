@@ -1,11 +1,9 @@
 ---
 # ==============================================================================
-# Task: Deploy Radarr (roles/hms/tasks/radarr_tasks.yml)
+# Task: Deploy Radarr
 # ==============================================================================
-# movies; hms_net + ingress_net.
-# The API key provisioned here (vault.yml) is pre-shared with recyclarr,
-# which renders it into recyclarr.yml — paste the same key into the Radarr UI
-# once (Settings > General).
+# hms_net + ingress_net. The API key (vault.yml) is injected via RADARR__AUTH__APIKEY
+# (overrides config.xml; UI field read-only) and pre-shared with recyclarr's recyclarr.yml.
 
 - name: "[Radarr] Ensure movies media/downloads subfolders exist"
   tags: [radarr]

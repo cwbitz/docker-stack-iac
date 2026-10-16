@@ -1,9 +1,9 @@
 ---
 # ==============================================================================
-# Task: Deploy Immich (roles/hms/tasks/immich_tasks.yml)
+# Task: Deploy Immich
 # ==============================================================================
-# 3-service stack (server + machine-learning + dedicated vectorchord postgres,
-# NOT the shared db layer). Only the server is Traefik-exposed.
+# Immich stack: server + machine-learning + in-stack valkey + dedicated
+# vectorchord postgres (NOT the shared db layer). Only the server is exposed.
 
 - name: "[Immich] Provision per-host secrets in the encrypted vault"
   tags: [immich]

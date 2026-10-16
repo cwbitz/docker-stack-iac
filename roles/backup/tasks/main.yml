@@ -2,23 +2,15 @@
 # ==============================================================================
 # Role: backup - Host-level scheduled backups (tags: backup)
 # ==============================================================================
-# Domain entry point. The role is scheme-agnostic: it dispatches to a per-scheme
-# task file for every configured backup scheme, so additional schemes can be
-# added alongside Borgmatic without touching this file's structure.
-#
-# The enabled schemes are resolved into backup_schemes_enabled; each scheme file
-# is self-contained and decides whether to deploy, skip (no repository target)
-# or tear down (disabled) based on its own flags. Wired into site.yml as
-# Phase 7.
+# Scheme-agnostic entry point: resolves the enabled schemes into
+# backup_schemes_enabled and dispatches each registered scheme to its
+# <scheme>.yml task file (self-contained: deploy / skip with no repo target /
+# tear down when disabled). Every registered scheme is dispatched even when
+# disabled, so it can still tear its compose project down.
 #
 # Scheme registry (add a scheme here + a matching <scheme>.yml task file):
-#   borgmatic -> tasks/borgmatic.yml   (borgmatic_enabled / \
-#   borgmatic_repo_configured)
-#   borgui    -> tasks/borgui.yml      (borgui_enabled; panel, own scheduler)
-#
-# Every registered scheme is dispatched (enabled or not) so a disabled scheme can
-# still tear its compose project down; each <scheme>.yml decides deploy / skip /
-# teardown from its own flags.
+#   borgmatic -> tasks/borgmatic.yml  (borgmatic_enabled / borgmatic_repo_configured)
+#   borgui    -> tasks/borgui.yml     (borgui_enabled; panel, own scheduler)
 - name: "[Backup] Resolve the registered backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
@@ -37,8 +29,7 @@
       vault_borgmatic_ssh_privkey_file); borg-ui is configured in its UI.
   when: backup_schemes_enabled | length == 0
 
-# Backend-agnostic staging: produced whenever any backend needs it, so no
-# backend depends on another being enabled.
+# Backend-agnostic staging: produced whenever any backend needs it.
 - name: "[Backup] Deploy backup staging + scheduling"
   ansible.builtin.include_tasks: staging_tasks.yml
   tags: [backup, staging]

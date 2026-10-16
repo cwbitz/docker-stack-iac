@@ -1,18 +1,15 @@
 [Legal]
 Accepted=true
 
-# qBittorrent migrates (and, mid-migration, clears the WebUI credentials) any
-# config whose [Meta] MigrationVersion is older than the binary's. Pin the current
-# version so the renderer's config is consumed as-is instead of migrated.
+# qBittorrent migrates configs whose [Meta] MigrationVersion is older than the
+# binary's, clearing the WebUI credentials mid-migration; pin the current version.
 [Meta]
 MigrationVersion={{ qbittorrent_migration_version }}
 
 [Preferences]
-# Bind the WebUI to the static ingress_net address only, so it is reachable
-# solely via Traefik (chain-private) and NOT on the macvlan LAN IP (which would
-# bypass allowlist/CrowdSec/TLS). The admin login is provisioned from the vault
-# (vault_qbittorrent_admin_password) as qBittorrent's PBKDF2 secret, so there is
-# no temporary password to read from the container logs.
+# Bind the WebUI to the static ingress_net address so it is reachable only via
+# Traefik (chain-private), not the macvlan LAN IP (which would bypass
+# allowlist/CrowdSec/TLS). Login is the vault PBKDF2 secret.
 WebUI\Address={{ qbittorrent_ingress_ip }}
 WebUI\Port=8080
 WebUI\LocalHostAuth=false

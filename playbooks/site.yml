@@ -1,14 +1,11 @@
 ---
 # ==============================================================================
 # Master Infrastructure Deployment Playbook (site.yml)
-# Description: Orchestrates server baseline initialization and container infrastructure.
 # ==============================================================================
 
-# Preflight: runs locally on the control node. This project is always driven
-# from the control node; managed hosts are reached over SSH (there is no on-box
-# execution mode). The preflight validates the running ansible-core engine
-# against the supported range (any install method), failing fast with install
-# hints otherwise. Tagged [always], so it runs on focused runs too.
+# Control-node preflight (this project is always driven from the control node;
+# there is no on-box execution mode): validates the running ansible-core against
+# the supported range, failing fast with install hints. Tagged [always].
 - name: "Preflight: validate the ansible-core engine"
   hosts: all
   connection: local
@@ -67,12 +64,9 @@
          or preflight_ansible_core_version is version(ansible_core_min_version, '<')
          or preflight_ansible_core_version is version(ansible_core_max_version, '>='))
 
-# Preflight on the control node: every managed host's connection address lives in
-# the gitignored inventory (the committed template carries the CHANGE_ME_HOST_IP
-# placeholder). It is validated here, as an implicit localhost play and before
-# any connection is attempted, so an unfilled entry fails with the command that
-# fixes it instead of an opaque SSH-resolution error. Tagged [always], so focused
-# runs check it too.
+# Validates every managed host's ansible_host before any connection is attempted,
+# as a localhost play, so an unfilled CHANGE_ME_HOST_IP fails with the `make
+# host-init` fix instead of an opaque SSH error. Tagged [always].
 - name: "Preflight: verify the managed hosts are configured"
   hosts: localhost
   connection: local
@@ -140,11 +134,9 @@
       loop_control:
         label: "{{ item.key }}"
 
-# Preflight on the managed host: the steady-state `ansible` account must be
-# reachable. site.yml connects as it; if it was never bootstrapped the run fails
-# with guidance. A configured key is sufficient; otherwise the effective sshd
-# `PasswordAuthentication` must not be `no`, because the generated ansible
-# password is the only remaining path. Tagged [always] so focused runs check it.
+# The steady-state `ansible` account must be reachable: a configured key, or sshd
+# PasswordAuthentication not `no` (the generated password is then the only path).
+# Fails with guidance if the host was never bootstrapped. Tagged [always].
 - name: "Preflight: verify the ansible account is reachable"
   hosts: all
   become: true
@@ -185,9 +177,8 @@
     - role: docker
       tags: [docker]
 
-# Phase 3: Shared Database Layer (Postgres + Valkey)
-# Deployed before infra so Authentik et al. can connect to the shared
-# Postgres/Valkey on their first start.
+# Phase 3: Shared Database Layer (Postgres + Valkey) - before infra so Authentik
+# et al. can connect on their first start.
 - name: Deploy shared database layer
   hosts: all
   become: true

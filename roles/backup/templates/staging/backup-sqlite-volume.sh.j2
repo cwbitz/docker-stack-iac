@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Produce crash-consistent copies of one or more SQLite-bearing named docker
-# volumes as <volume>.tar.gz in {{ backup_staging_dir }}. Every SQLite database
-# found in a volume is replaced by a copy taken through the SQLite Online Backup
-# API (sqlite3 ".backup"), which is consistent even while the owning container is
-# running. All requested volumes are handled by ONE throwaway container (the
-# image ships sqlite3, so there is no per-volume package install).
+# Crash-consistent copies of one or more SQLite-bearing named volumes as
+# <volume>.tar.gz in {{ backup_staging_dir }} (SQLite Online Backup API, safe on
+# a live file); all volumes handled by ONE throwaway sqlite3 container.
 # Rendered by Ansible - Do NOT edit directly on target host
 #
 # Usage: backup-sqlite-volume.sh <volume> [<volume> ...]

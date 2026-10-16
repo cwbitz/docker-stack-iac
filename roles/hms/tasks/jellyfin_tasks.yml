@@ -1,11 +1,9 @@
 ---
 # ==============================================================================
-# Task: Deploy Jellyfin (roles/hms/tasks/jellyfin_tasks.yml)
+# Task: Deploy Jellyfin
 # ==============================================================================
-# media server; hms_net + ingress_net. Hardware transcoding: when the global
-# hwaccel_enabled is true, the host backend is auto-detected (NVIDIA/AMD/Intel)
-# and the matching device mount + group is applied; otherwise (or if no device is
-# found) it runs CPU-only with no device mounts.
+# Media server; hms_net + ingress_net. GPU device mounts come from gpu_detect via
+# hwaccel_enabled; otherwise CPU-only with no mounts.
 
 - name: "[Jellyfin] Detect host GPU for hardware transcoding"
   tags: [jellyfin, gpu_detect]

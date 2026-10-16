@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy SABnzbd (roles/hms/tasks/sabnzbd_tasks.yml)
+# Task: Deploy SABnzbd
 # ==============================================================================
-# usenet downloader; hms_net + ingress_net.
 
 - name: "[SABnzbd] Deploy SABnzbd stack"
   tags: [sabnzbd]
@@ -12,15 +11,11 @@
   vars:
     infra_stack_name: "sabnzbd"
 
-# SABnzbd rejects requests whose Host header is not in [misc] host_whitelist.
-# Both the public hostname and the internal container name are listed: the
-# dashboard widget reaches it as http://sabnzbd:8080.
-# ("Hostname verification failed") and treats any client IP outside its
-# RFC1918 defaults as external ("External internet access denied"). The public
-# hostname and the CGNAT range used by mesh VPN clients (NetBird/Tailscale) are
-# not defaults, so both are ensured here. SABnzbd rewrites sabnzbd.ini on
-# shutdown, so the edits are done while the container is stopped (throwaway run
-# of the same image).
+# SABnzbd rejects requests whose Host is not in [misc] host_whitelist and treats
+# client IPs outside its RFC1918 defaults as external ("External internet access
+# denied"), so the public hostname, the internal container name (dashboard widget
+# uses http://sabnzbd:8080) and the CGNAT mesh-VPN range are ensured here. It
+# rewrites sabnzbd.ini on shutdown, so edits run while the container is stopped.
 - name: "[SABnzbd] Wait for the container config file to appear"
   tags: [sabnzbd]
   ansible.builtin.command:
@@ -56,9 +51,8 @@
 - name: "[SABnzbd] Evaluate which persisted config entries are missing"
   tags: [sabnzbd]
   ansible.builtin.set_fact:
-    # Both the public hostname and the internal container name (used by the
-    # dashboard widget) must be present; the append sed below is not idempotent,
-    # so it only runs when one of them is actually missing.
+    # Public hostname + internal name (dashboard widget) must both be present; the
+    # append sed below is non-idempotent, so gate on one being missing.
     sabnzbd_host_missing: >-
       {{ ('sabnzbd.' ~ domain_name) not in (sabnzbd_ini.stdout | default(''))
          or ',sabnzbd,' not in (sabnzbd_ini.stdout | default('')) }}
@@ -127,8 +121,7 @@
   changed_when: sabnzbd_start.rc == 0
   when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool
 
-# The sabnzbd UI generates its own API key; adopt it into the vault so the
-# dashboard widget (and any other integration) can reuse it.
+# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Sabnzbd] Adopt the API key into the vault"
   tags: [sabnzbd]
   ansible.builtin.include_role:

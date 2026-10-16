@@ -2,10 +2,9 @@
 # ==============================================================================
 # Task: Deploy NetBox (roles/dev/tasks/netbox_tasks.yml)
 # ==============================================================================
-# IPAM/DCIM sharing the Postgres + Valkey backends (roles/db/, vault.yml).
-# NetBox's netbox role is granted CREATEDB in the shared initdb (it installs
-# its own extensions). Attaches backend_net (db/valkey), ingress_net (web via
-# Traefik) and egress_net (plugin downloads need outbound).
+# IPAM/DCIM sharing the Postgres + Valkey backends (roles/db/, vault.yml). Its PG
+# role is granted CREATEDB (it installs its own extensions). Attaches backend_net
+# (db/valkey), ingress_net (Traefik) and egress_net (plugin downloads need outbound).
 
 - name: "[NetBox] Provision per-host secrets in the encrypted vault"
   tags: [netbox]

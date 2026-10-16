@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy FlareSolverr (roles/hms/tasks/flaresolverr_tasks.yml)
+# Task: Deploy FlareSolverr
 # ==============================================================================
-# Cloudflare-aware proxy; hms_net only.
 
 - name: "[FlareSolverr] Deploy FlareSolverr stack"
   tags: [flaresolverr]

@@ -2,13 +2,11 @@
 # ==============================================================================
 # Task: Deploy Infisical (roles/dev/tasks/infisical_tasks.yml)
 # ==============================================================================
-# Self-hosted secret management + dynamic CI/CD credentials. Shares the Postgres
+# Self-hosted secret management + dynamic CI/CD credentials, sharing the Postgres
 # backend (roles/db/, vault.yml) on backend_net. Runs its OWN dedicated Redis
-# container in-stack (Infisical requires a Redis 6/7 instance it owns for the
-# persistent job queue - the shared valkey is not used). Traefik-exposed via
-# docker labels, chain-private@file (own auth, LAN/VPN + CrowdSec). First admin
-# is created by registering once in the web UI after deploy (signups then
-# auto-disable for self-hosted installs).
+# in-stack (Infisical needs a Redis 6/7 it owns for its persistent job queue; the
+# shared valkey is not used). Route chain-private@file (own auth). First admin is
+# created by registering once in the web UI (signup auto-disables afterwards).
 
 - name: "[Infisical] Provision per-host secrets in the encrypted vault"
   tags: [infisical]

@@ -1,13 +1,6 @@
 ---
-# ==============================================================================
-# Task: Deploy shared Postgres (roles/db/tasks/postgres_tasks.yml)
-# ==============================================================================
-# Single Postgres 18.6 instance shared by every DB-consuming app. Renders the
-# stack under <default_app_config_root>/postgres:
-#   - docker-compose.yml  (config_file override + read-only conf mount)
-#   - .env (0600)         - PG superuser password only
-#   - postgresql.conf     - tuning overrides (no secrets)
-#   - initdb/ (0600)      - one-shot role/database bootstrap SQL
+# Single Postgres instance shared by every DB-consuming app; rendered under
+# <default_app_config_root>/postgres (read-only conf mount, one-shot initdb/ SQL).
 
 - name: "[DB-Postgres] Deploy shared Postgres stack"
   tags: [postgres]
@@ -29,13 +22,9 @@
         dest: "initdb/00-create-apps.sql"
         mode: "0600"
 
-# ------------------------------------------------------------------------------
-# Convergent role/database provisioning. The rendered SQL is idempotent
-# (DO-guarded roles + \gexec create-if-missing databases), so it can be piped
-# into psql on EVERY run — not just first init. This converges pre-existing
-# postgres_data volumes too, removing the need for any manual
-# CREATE ROLE/DATABASE step when a new app is added later.
-# ------------------------------------------------------------------------------
+# Convergent role/database provisioning: the rendered SQL is idempotent
+# (DO-guarded roles + \gexec create-if-missing databases), piped into psql on
+# every run to converge pre-existing volumes.
 - name: "[DB-Postgres] Wait for Postgres to accept connections"
   tags: [postgres]
   ansible.builtin.command: "docker exec {{ postgres_container }} pg_isready -U postgres -d postgres"

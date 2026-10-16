@@ -4,14 +4,12 @@
 #
 #   make prune-series INSTANCE=<instance>
 #
-# Deletes every series with `instance="<name>"` through the Prometheus admin API
-# and then cleans tombstones, so a deleted monitored object stops appearing in
-# Grafana queries AND template-variable dropdowns immediately (otherwise it
-# lingers until the retention window ages it out).
+# Deletes every series with `instance="<name>"` via the Prometheus admin API and
+# cleans tombstones, so a deleted object disappears from Grafana queries and
+# template-variable dropdowns at once rather than lingering until retention.
 #
-# Requires `prometheus_admin_api_enabled: true` (off by default) in host_vars,
-# applied by an observability deploy. The Prometheus outward route is
-# chain-sso@file; this play reaches the container's localhost:9090 instead.
+# Requires prometheus_admin_api_enabled: true (off by default, host_vars); reaches
+# the container's localhost:9090 instead of the chain-sso outward route.
 # ==============================================================================
 
 - name: Prune one instance's Prometheus series

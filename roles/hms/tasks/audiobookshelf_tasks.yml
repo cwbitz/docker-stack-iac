@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy AudioBookShelf (roles/hms/tasks/audiobookshelf_tasks.yml)
+# Task: Deploy AudioBookShelf
 # ==============================================================================
-# audiobook server; hms_net + ingress_net.
 
 - name: "[AudioBookShelf] Deploy AudioBookShelf stack"
   tags: [audiobookshelf]

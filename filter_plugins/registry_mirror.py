@@ -22,10 +22,8 @@ Usage in a template: ``image: {{ 'ghcr.io/foo/bar:1.2.3' | image_ref }}``.
 
 from __future__ import annotations
 
-# Prefer Ansible's own exception type so failures surface as filter errors; fall
-# back to a plain ValueError when imported outside an Ansible runtime (editors,
-# linters, direct execution), which keeps static tooling from reporting an
-# unresolved import.
+# Prefer Ansible's own exception so failures surface as filter errors; fall back to
+# ValueError outside an Ansible runtime (editors/linters), avoiding import errors.
 try:  # pragma: no cover - exercised by the Ansible runtime
     from ansible.errors import AnsibleFilterError as _FilterError
 except ImportError:  # pragma: no cover - outside Ansible

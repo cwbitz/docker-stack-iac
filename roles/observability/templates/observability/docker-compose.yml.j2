@@ -40,8 +40,8 @@ services:
       - prometheus_data:/prometheus
       - ./prometheus:/etc/prometheus:ro
 {% if netbird_discovery_enabled | bool and netbird_local_overlay_ip | default('') | length > 0 %}
-    # Resolve the peers' NetBird FQDN (dns_label) via the embedded DNS, which
-    # listens on this host's own overlay IP.
+    # Resolve peer NetBird FQDNs (dns_label) via the embedded DNS on this host's
+    # own overlay IP.
     dns:
       - "{{ netbird_local_overlay_ip }}"
 {% endif %}
@@ -88,8 +88,7 @@ services:
     volumes:
       - tempo_data:/var/tempo
       - ./tempo:/etc/tempo:ro
-    # Tempo has no web UI; it is consumed by Grafana internally (datasource),
-    # so it gets no Traefik router and no Authentik gate.
+    # No web UI: consumed by Grafana as a datasource, so no router/gate.
     networks:
       - ingress_net
       - backend_net
@@ -132,7 +131,7 @@ services:
       - "--storage.path=/var/lib/alloy/data"
       - "/etc/alloy/config.alloy"
     environment:
-      # Container log/discovery via the Docker Engine API (GET-only) through
+      # Container log/discovery via the GET-only Docker Engine API through
       # socket_proxy; no raw docker socket is mounted.
       - DOCKER_HOST=tcp://socket_proxy:2375
     volumes:
@@ -151,9 +150,8 @@ services:
 {% endif %}
 
 {% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}
-  # NVIDIA GPU metrics for Prometheus. Included only when enabled AND an NVIDIA
-  # backend is detected; uses the NVIDIA container runtime (driver capabilities
-  # utility) and listens on :9835 (scraped by the nvidia-gpu-exporter job).
+  # NVIDIA GPU metrics; included only when enabled AND an NVIDIA backend is detected.
+  # NVIDIA runtime, listens on :9835 (scraped by the nvidia-gpu-exporter job).
   nvidia_gpu_exporter:
     image: {{ ('utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: nvidia_gpu_exporter
@@ -177,9 +175,8 @@ services:
 {% endif %}
 
 {% if amd_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'amd' %}
-  # AMD GPU metrics for Prometheus (rocm/device-metrics-exporter). Included only
-  # when enabled AND an AMD backend is detected; needs the amdgpu driver's
-  # /dev/kfd + /dev/dri and /sys, listens on :5000 (scraped by amd-gpu-exporter).
+  # AMD GPU metrics (rocm/device-metrics-exporter); included only when enabled AND
+  # an AMD backend is detected. Needs /dev/kfd + /dev/dri + /sys; listens on :5000.
   amd_gpu_exporter:
     image: {{ ('rocm/device-metrics-exporter:' ~ amd_gpu_exporter_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: amd_gpu_exporter

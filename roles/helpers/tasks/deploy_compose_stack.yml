@@ -7,27 +7,24 @@
 # {{ default_app_config_root }}/<stack> and applies it with docker_compose_v2.
 # Invoke from any role via include_role tasks_from=deploy_compose_stack.
 #
-# Parameters (passed via include vars):
-#   infra_stack_name           Stack directory name under default_app_config_root.
-#                              Also selects the compose template:
-#                              <templates_dir>/<name>/docker-compose.yml.j2
-#   infra_stack_tag            (optional) Tag applied to the helper's tasks.
-#                              Defaults to infra_stack_name; override when the
-#                              component tag differs (e.g. the 4K companions use
-#                              dir "sonarr-4k" but component tag "sonarr_4k").
-#   infra_stack_subdirs        (optional) Extra subdirectories to create under the stack
-#                              dir. A bare relative-path string gets owner/group data_user
-#                              and mode 0755; a mapping { path, owner, group, mode } sets
-#                              only the attributes it names, so a directory the container
-#                              manages itself (a bind-mounted config dir the app chowns)
-#                              is left untouched.
-#   infra_stack_files          (optional) List of { src, dest, mode } auxiliary templates
-#                              rendered before the compose file. src is relative to
-#                              the caller's templates/ dir; dest is relative to the stack dir.
+# Params (include vars):
+#   infra_stack_name    Stack dir name under default_app_config_root; also selects
+#                       <templates_dir>/<name>/docker-compose.yml.j2.
+#   infra_stack_tag     (optional) Tag for the helper's tasks; defaults to
+#                       infra_stack_name, override when the component tag differs
+#                       (4K companions: dir "sonarr-4k", tag "sonarr_4k").
+#   infra_stack_subdirs (optional) Extra subdirectories under the stack dir. A bare
+#                       string gets owner/group data_user and mode 0755; a mapping
+#                       { path, owner, group, mode } sets only the attributes it
+#                       names, so a directory the container chowns itself is left
+#                       untouched.
+#   infra_stack_files   (optional) { src, dest, mode } auxiliary templates rendered
+#                       before the compose file; src is relative to the caller's
+#                       templates/, dest to the stack dir.
 #
-# The CALLER role's templates/ directory is resolved automatically from
-# ansible_parent_role_paths (set by include_role); because include_role changes
-# role_path to this role, it cannot be taken from the caller's role_path.
+# The CALLER role's templates/ dir is resolved from ansible_parent_role_paths (set by
+# include_role): include_role changes role_path to this role, so it cannot come from
+# the caller's role_path.
 # ==============================================================================
 
 - name: "[ComposeStack] Resolve the caller role's templates directory"
@@ -84,7 +81,5 @@
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: present
-    # Remove orphan containers (a service dropped from the compose file, e.g. a
-    # disabled nested toggle like nextcloud whiteboard) so toggling a component
-    # off actually tears its container down.
+    # Remove orphan containers (a service dropped from the compose file, e.g. a disabled nested toggle) so toggling a component off tears its container down.
     remove_orphans: true

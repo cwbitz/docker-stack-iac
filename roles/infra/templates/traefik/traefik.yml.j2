@@ -1,5 +1,5 @@
 # ==============================================================================
-# Traefik Static Configuration (Production Enterprise Profile)
+# Traefik Static Configuration
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
 
@@ -7,9 +7,6 @@ global:
   checkNewVersion: false
   sendAnonymousUsage: false
 
-# ------------------------------------------------------------------------------
-# EntryPoints
-# ------------------------------------------------------------------------------
 entryPoints:
   web:
     address: ":80"
@@ -40,28 +37,19 @@ entryPoints:
   metrics:
     address: ":9100"
 
-  # Dedicated internal Traefik API entrypoint, NOT published on the host. Serves
-  # the static api@internal service (routers/services/middlewares) to in-cluster
-  # tools such as Homarr's Traefik integration; a basic-auth middleware guards it.
+  # Internal Traefik API entrypoint, NOT published on the host. Serves
+  # api@internal to in-cluster tools (e.g. Homarr's Traefik integration),
+  # guarded by a basic-auth middleware.
   api:
     address: ":8081"
 
-# ------------------------------------------------------------------------------
-# API & Dashboard
-# ------------------------------------------------------------------------------
 api:
   dashboard: true
   insecure: false
 
-# ------------------------------------------------------------------------------
-# Health Check
-# ------------------------------------------------------------------------------
 ping:
   entryPoint: ping
 
-# ------------------------------------------------------------------------------
-# Prometheus Metrics
-# ------------------------------------------------------------------------------
 metrics:
   prometheus:
     entryPoint: metrics
@@ -113,9 +101,6 @@ accessLog:
         Authorization: drop # Strictly drop tokens in logs for security
         Content-Type: keep
 
-# ------------------------------------------------------------------------------
-# Dynamic Service Discovery Providers
-# ------------------------------------------------------------------------------
 providers:
   docker:
     endpoint: "tcp://socket_proxy:2375"
@@ -129,10 +114,8 @@ providers:
 # ------------------------------------------------------------------------------
 # Experimental: CrowdSec Bouncer Plugin (local)
 # ------------------------------------------------------------------------------
-# Runs the bouncer in-process (no separate container). The plugin source is
-# pre-fetched by traefik_tasks.yml into the stack's plugins-local/src/<module>
-# (mounted at /plugins-local) and loaded from disk, so no registry download
-# happens at startup.
+# Runs the bouncer in-process (no separate container); the pinned source is
+# pre-fetched into plugins-local/src/<module> and loaded from disk.
 experimental:
   localPlugins:
     bouncer:

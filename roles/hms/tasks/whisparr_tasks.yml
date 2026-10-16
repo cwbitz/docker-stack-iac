@@ -1,9 +1,8 @@
 ---
 # ==============================================================================
-# Task: Deploy Whisparr (roles/hms/tasks/whisparr_tasks.yml)
+# Task: Deploy Whisparr
 # ==============================================================================
-# adult content; hms_net + ingress_net. The nsfw media/downloads subfolders are
-# created here. Whisparr API key is set manually in the UI (not auto-generated).
+# hms_net + ingress_net. Creates the nsfw media/downloads subfolders.
 
 - name: "[Whisparr] Ensure nsfw media/downloads subfolders exist"
   tags: [whisparr]
@@ -36,8 +35,7 @@
     servarr_tag: "whisparr"
     servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/hotio/whisparr:{{ whisparr_version }}"
 
-# The whisparr UI generates its own API key; adopt it into the vault so the
-# dashboard widget (and any other integration) can reuse it.
+# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Whisparr] Adopt the API key into the vault"
   tags: [whisparr]
   ansible.builtin.include_role:

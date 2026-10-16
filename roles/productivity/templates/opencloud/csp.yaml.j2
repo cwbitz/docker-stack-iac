@@ -1,7 +1,5 @@
-# OpenCloud proxy Content-Security-Policy (referenced by
-# PROXY_CSP_CONFIG_FILE_LOCATION). Mirrors the upstream default with the
-# domain-specific optional entries (Collabora / external IdP / companion)
-# dropped since those services are not deployed.
+# OpenCloud proxy CSP (referenced by PROXY_CSP_CONFIG_FILE_LOCATION). Mirrors the
+# upstream default, minus the optional Collabora/IdP/companion entries.
 directives:
   child-src:
     - "'self'"

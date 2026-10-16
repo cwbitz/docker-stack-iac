@@ -2,12 +2,10 @@
 # ==============================================================================
 # Task: Deploy Collabora Online (roles/productivity/tasks/collabora_tasks.yml)
 # ==============================================================================
-# WOPI document server behind Nextcloud's richdocuments app (online Office
-# editing). Served at https://<subdomain>.<domain> (Traefik terminates TLS; the
-# container speaks plain HTTP on 9980) and reached internally by Nextcloud at
-# http://collabora:9980. Stateless: the authoritative documents live in
-# Nextcloud, so no volume is kept. The Nextcloud wiring is applied here (gated on
-# nextcloud_enabled) so the component stays self-contained.
+# WOPI document server behind Nextcloud's richdocuments app. Served at
+# https://<subdomain>.<domain> (Traefik terminates TLS; container speaks plain
+# HTTP on 9980) and reached internally at http://collabora:9980. Stateless, with
+# the Nextcloud wiring gated on nextcloud_enabled so it stays self-contained.
 
 - name: "[Collabora] Provide the admin console password"
   tags: [collabora]
@@ -36,10 +34,9 @@
     collabora_active: "{{ collabora_enabled | bool and nextcloud_enabled | bool }}"
 
 # ------------------------------------------------------------------------------
-# Nextcloud wiring (richdocuments). The app comes from the app store, so the
-# list is read first and install only runs when it is absent. Like every occ
-# setting here, a value is read before it is written so a converged run reports
-# no change.
+# Nextcloud wiring (richdocuments). The app comes from the app store, so the app
+# list is read first and install runs only when absent; like every occ setting
+# here, a value is read before it is written so a converged run reports no change.
 # ------------------------------------------------------------------------------
 - name: "[Collabora] Set the richdocuments wiring facts"
   tags: [collabora]
@@ -47,8 +44,7 @@
     collabora_richdocuments_settings:
       wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
       public_wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
-      # CIDRs allowed to call the WOPI endpoints: the ingress/backend/egress
-      # bridges, i.e. the Nextcloud server itself.
+      # WOPI callers allowed: the ingress/backend/egress bridge subnets (Nextcloud itself).
       wopi_allowlist: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }},{{ docker_network_egress_subnet }}"
   when: collabora_active | bool
 
@@ -182,10 +178,9 @@
     collabora_active | bool
     and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
 
-# richdocuments only READS a cached WOPI discovery; the cache is populated by
-# this command, which fetches /hosting/discovery + /hosting/capabilities from the
-# document server. Without it the token endpoint 500s (null discovery -> xpath()
-# on false) and the editor hangs at "Loading ...".
+# richdocuments only READS a cached WOPI discovery; this command fetches
+# /hosting/discovery + /hosting/capabilities from the document server to populate
+# it. Without it the token endpoint 500s and the editor hangs at "Loading ...".
 - name: "[Collabora] Fetch the WOPI discovery and apply the connector config"
   tags: [collabora]
   community.docker.docker_container_exec:

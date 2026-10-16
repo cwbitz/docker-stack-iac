@@ -2,69 +2,48 @@
 # ==============================================================================
 # Per-host configuration template (inventory/host_vars/example/main.yml)
 # ==============================================================================
-# Copy this to inventory/host_vars/<hostname>/main.yml for every host you manage
-# (one directory per host). This example/ folder is the only committed content
-# under host_vars/; every real <hostname>/ directory is gitignored.
-#
-# THE single per-host variable file the user maintains. Real secrets stay in the
-# encrypted vault.yml next to this file (user input, control-generated values,
-# and values a host returns); shared SSH connection options live in
-# group_vars/docker_hosts/main.yml (not user-maintained).
-#
-# Sections are ordered by function: identity/access, host basics, environment,
-# cloud/runtime, then per-subsystem knobs (registry, containers, mesh, proxy,
-# observability, gitlab, backup).
+# Copy to inventory/host_vars/<hostname>/main.yml for every managed host (this
+# example/ directory is the only committed content under host_vars/). This is
+# THE single per-host file you maintain: non-secret settings here, secrets in
+# the encrypted vault.yml next to it. The shared SSH wiring lives in
+# group_vars/docker_hosts/main.yml.
 
 # --- Data identity ------------------------------------------------------------
-# The shared data identity (user + uid/gid) that owns app data and that the
-# deployed containers run as (Docker PUID/PGID).
+# Shared data identity (user + uid/gid) that owns app data; the deployed
+# containers run as this PUID/PGID.
 data_user: "CHANGE_ME_DATA_USER"
 data_puid: 5000
 data_pgid: 5000
 
-# --- SSH connection identities (aliases over the vault) -----------------------
-# `make host-bootstrap` probes [ansible, admin, root] and uses the first that
-# works; normal runs (site.yml) always use `ansible`. Each identity may set a
-# password AND/OR a private key; SSH tries the password, then the key. The
-# private key path is explicit per identity (never derived from the public key
-# path).
-#
-# `pubkey` is an optional control-node path to the matching public key. When
-# set, `make host-bootstrap` authorizes it for that account on the target; empty
-# is ignored (keys are never generated). Only paths, never raw key strings.
-#
-#   ansible  steady-state account created by bootstrap; key-first (a password is
-#            generated into vault.yml only when no pubkey is configured).
-#   admin    preferred bootstrap identity; created only when host_admin_enabled
-#            is set, and always given a password (key optional, additional).
-#   root     fallback bootstrap identity (user is always root).
+# --- SSH connection identities ------------------------------------------------
+# The aliases (ansible/admin/root) are wired in group_vars/docker_hosts/main.yml;
+# the actual user/password/key paths live in vault.yml (see
+# inventory/host_vars/example/vault.yml.example). `make host-bootstrap` probes
+# [ansible, admin, root] and uses the first that works; normal runs use `ansible`.
 
 # --- Host basics: timezone + storage roots ------------------------------------
-# [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once
-# and reuse it (Docker containers do NOT inherit the host timezone). Set to
-# override. When `timezone` is set AND differs from the host, bootstrap writes
-# it to the host as an escape hatch; the supply layer normally owns host tz.
+# [OPTIONAL] timezone: empty = resolve the host's IANA timezone once and reuse it
+# (containers do NOT inherit the host timezone). Set to override; when it differs
+# from the host, bootstrap writes it to the host.
 timezone: ""
 
-# Storage roots (user sets data_path + directory names; full paths are derived in
-# hosts.yml all.vars).
+# Storage roots (full paths are derived in hosts.yml from data_path + names).
 data_path: "/mnt/data"
 media_dir: "media"
 downloads_dir: "downloads"
 app_config_dir: "stacks"
 
 # --- Runtime & cloud credentials ----------------------------------------------
-# Base domain routed by Traefik (per host, not a secret; the vault holds the
-# credentials below).
+# domain_name is the base domain routed by Traefik (the credentials below resolve
+# from vault.yml).
 domain_name: "CHANGE_ME_DOMAIN"
 app_admin_email: "{{ vault_app_admin_email }}"
 acme_email: "{{ vault_acme_email }}"
 cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
 
 # --- LAN & NetBird topology (per host, not secrets) ---------------------------
-# macvlan network: the physical LAN subnet/gateway the macvlan containers join.
-# Empty subnet = the macvlan network is not created on this host (the gateway is
-# only used when the subnet is set).
+# macvlan: the physical LAN subnet/gateway the macvlan containers join. Empty
+# subnet = the macvlan network is not created on this host.
 docker_network_macvlan_subnet: ""
 docker_network_macvlan_gateway: ""
 
@@ -74,48 +53,34 @@ netbird_management_url: ""
 
 # --- Hardware acceleration (global switch) ------------------------------------
 # true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
-# forced per host (auto|nvidia|amd|intel; default auto). Per-component overrides
-# are available as <role>_<component>_hwaccel_backend / _hwaccel_device (see
-# roles/hms/defaults/main.yml) for multi-GPU hosts.
+# forced per host (auto|nvidia|amd|intel; default auto); per-component overrides
+# live in roles/hms/defaults/main.yml.
 hwaccel_enabled: false
 # hwaccel_backend: auto
 
-# Manage the optional human `admin` account (always gets a password; its key is
-# additional). false = only the `ansible` service account is provisioned.
+# Manage the optional human `admin` bootstrap account (always gets a password;
+# its key is additional). false = only the `ansible` service account is created.
 host_admin_enabled: true
 
 # --- Container engine source & mirrors ----------------------------------------
-# All mirrors/proxies default to EMPTY (pull/download directly); set them here
-# (or in host_vars/<hostname>/main.yml) to route through a mirror on a given host.
-# Every compose image is routed by its registry through the shared image_ref
-# filter (ghcr.io via registry_mirror_ghcr, registry.gitlab.com via
-# registry_mirror_gitlab, Docker Hub via the daemon registry-mirrors).
-# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors"), tried
-# in order. Empty uses Docker's built-in defaults (direct).
+# All mirrors/proxies default to EMPTY (direct). Every compose image is routed by
+# its registry through the shared image_ref filter: Docker Hub via the daemon
+# registry-mirrors, GHCR via github_proxy, GitLab via registry_mirror_gitlab.
+# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors").
 # docker_registry_mirrors:
 #   - "https://docker.1ms.run"
-# [OPTIONAL] GitHub / GHCR proxy: prepended to GitHub release/raw download URLs,
-# and the GHCR image prefix (registry_mirror_ghcr) is derived from it.
-# Empty downloads directly.
+# [OPTIONAL] GitHub / GHCR proxy (also prepended to GitHub release/raw URLs).
 # github_proxy: "https://gh-proxy.com/"
-# [OPTIONAL] GitLab Container Registry mirror host: replaces registry.gitlab.com
-# in image references (the storyteller image). Empty (or "registry.gitlab.com")
-# pulls directly; e.g. "glcr.nju.edu.cn" (NJU GLCR) accelerates it.
+# [OPTIONAL] GitLab Container Registry mirror host (replaces registry.gitlab.com).
 # registry_mirror_gitlab: "glcr.nju.edu.cn"
 
 # --- Container configuration (per-host override) ------------------------------
-# Containers are ON by default in inventory/group_vars/docker_hosts/containers.yml,
-# keyed by role (infra/observability/db/productivity/hms/dev/backup) then
-# container, where each entry is a dict: enabled, oidc_enabled (bool),
-# hwaccel_backend/device, ...
-# Partial overrides are fine (missing roles/containers/attributes keep defaults).
-# Containers marked required (socket_proxy, crowdsec, traefik, authentik,
-# postgres, valkey) have no switch.
-#
-# App-level OIDC: only for apps with BOTH a built-in login and OIDC support. The
-# group default is false; set `oidc_enabled: true` to ALSO allow Authentik OIDC
-# login alongside the app's built-in login. Apps with no built-in login always
-# use Authentik forward-auth; apps without OIDC support always use their own.
+# Containers are configured in group_vars/docker_hosts/containers.yml, keyed by
+# role then container; each entry holds enabled / oidc_enabled / hwaccel_*. A
+# partial override is fine (missing keys/attributes keep their defaults, e.g.
+# enabled=true). The required containers (socket_proxy, crowdsec, traefik,
+# authentik, postgres, valkey) have no switch. App-level oidc_enabled adds
+# Authentik OIDC login for apps that ALSO have their own built-in login.
 #
 # Example — disable the media stack and backups, and use Authentik OIDC for GitLab:
 # containers:
@@ -130,11 +95,10 @@ host_admin_enabled: true
 #     borgui: {enabled: true, oidc_enabled: false}
 
 # --- Authentik SSO identity (per-host override) -------------------------------
-# Non-admin normal user used to log into the OIDC apps (`akadmin` is for
-# Authentik administration only). The baseline (vault-backed username/email/
-# password + constant groups/anchor) lives in roles/infra/defaults/main.yml;
-# override here only when a host needs a different identity shape. An empty
-# username disables the managed SSO user for this host.
+# Non-admin user that logs into the OIDC apps (`akadmin` is for Authentik
+# administration only; the baseline lives in roles/infra/defaults/main.yml).
+# Override only when a host needs a different identity shape; an empty username
+# disables the managed SSO user for this host.
 # sso_identity:
 #   username: "{{ vault_sso_username | default('authentik', true) }}"
 #   email: "{{ vault_sso_email | default('', true) }}"
@@ -144,24 +108,18 @@ host_admin_enabled: true
 #   password: "{{ vault_sso_password | default('', true) }}"
 
 # --- NetBird mesh agent (router peer) -----------------------------------------
-# The NetBird container's /proc/sys is read-only, so it cannot enable IP
-# forwarding itself; the role provisions it on the host (a routing peer needs
-# forwarding to reach machines behind it). IPv4 forwarding is always ensured
-# while netbird is enabled; IPv6 forwarding is opt-in per host.
-# [OPTIONAL] Set true to also persist net.ipv6.conf.all.forwarding=1 (e.g. when
-# using IPv6 overlay addressing). Default false.
-# netbird_ipv6_forwarding: true
-# [OPTIONAL] Set false to leave host sysctl entirely to the supply layer.
-# netbird_manage_sysctl: false
+# The container's /proc/sys is read-only, so the role enables IP forwarding on
+# the host (IPv4 always while netbird is enabled; IPv6 opt-in below).
+# [OPTIONAL] netbird_ipv6_forwarding: persist net.ipv6.conf.all.forwarding=1.
+# [OPTIONAL] netbird_manage_sysctl: false leaves host sysctl to the supply layer.
 
 # --- Remnawave proxy control plane (per-host override) ------------------------
 # Panel/subscription hostnames are labels under domain_name; override a label
-# when it collides with another service. The HY2 hostname is NOT behind Traefik:
-# it is defined in the vault (vault_remnawave_hy2_server_name, empty = fallback
-# to hy2.<domain>); override the resolved value here to pin a different name or
-# zone, or set it to "" to disable the HY2 inbound entirely. The REALITY
-# camouflage target/serverNames should fit the proxy Nodes' region and the ports
-# must be free on the Node. Defaults (see roles/infra/defaults/main.yml):
+# when it collides with another service. The HY2 hostname is NOT behind Traefik
+# (real value in the vault: vault_remnawave_hy2_server_name, empty = hy2.<domain>);
+# set it to "" to disable the HY2 inbound. The REALITY camouflage target /
+# serverNames should fit the proxy Nodes' region and the ports must be free on
+# the Node. Defaults (see roles/infra/defaults/main.yml):
 #   remnawave_subdomain: "remnawave"
 #   remnawave_subscription_subdomain: "remnawave-sub"
 #   remnawave_hy2_server_name: "hy2.{{ domain_name }}"
@@ -175,16 +133,14 @@ host_admin_enabled: true
 #   remnawave_hy2_obfs_packet_size: "512-1200"
 
 # --- Observability: extra node-exporter targets (Prometheus file_sd) -----------
-# Other nodes whose node-exporter is scraped by this host's Prometheus. Rendered
-# into prometheus/targets.d/extra.yml; add/remove here (or drop a file in that
-# dir on the host) without touching templates. The local host's own exporter is
-# auto-detected on :9100.
+# Other nodes whose node-exporter this host's Prometheus scrapes (rendered into
+# prometheus/targets.d/extra.yml). The local host's own exporter is auto-detected
+# on :9100.
 # prometheus_extra_node_exporters_endpoint:
 #   - target: "<node-ip>:9100"
 #     instance: "<node-name>"
 
-# Extra CrowdSec LAPI metric targets (this project runs none on the LAN; the
-# NetBird peers are discovered automatically).
+# Extra CrowdSec LAPI metric targets (the NetBird peers are auto-discovered).
 prometheus_extra_crowdsec_targets: []
 # NetBird peer auto-discovery for Prometheus (reads the management API).
 netbird_discovery_enabled: true
@@ -192,19 +148,16 @@ netbird_discovery_enabled: true
 prometheus_admin_api_enabled: true
 
 # --- GitLab footprint ---------------------------------------------------------
-# Puma web workers and Sidekiq background-job concurrency: the two biggest
-# GitLab memory knobs. Defaults are 2 / 10 (personal/small-team). Raise them for
-# many concurrent web users or heavy parallel CI. A change triggers a GitLab
-# reconfigure (container restart) on the next deploy.
+# Puma web workers / Sidekiq concurrency: the two biggest GitLab memory knobs. A
+# change triggers a GitLab reconfigure (container restart) on the next deploy.
 #   gitlab_puma_workers: 2
 #   gitlab_sidekiq_max_concurrency: 10
 
 # --- Backup: borg-ui API automation -------------------------------------------
 # Optional (only when containers.backup.borgui.enabled): create the repository +
-# backup plan idempotently instead of via the UI. The defaults archive the staged
-# dump directory (/local) into a repo under /borgui.
+# backup plan via the API instead of the UI. Defaults archive the staged dump
+# directory (/local) into a repo under /borgui.
 #   borgui_api_configure: true
-#   borgui_api_run_after_configure: true
 #   borgui_api_repo_name: "my-host"
 #   borgui_api_repo_path: "/borgui/my-host"
 #   borgui_api_source_dirs: ["/local"]

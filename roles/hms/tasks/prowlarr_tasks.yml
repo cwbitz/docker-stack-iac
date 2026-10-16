@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy Prowlarr (roles/hms/tasks/prowlarr_tasks.yml)
+# Task: Deploy Prowlarr
 # ==============================================================================
-# indexer manager; hms_net + ingress_net.
 
 - name: "[Prowlarr] Deploy Prowlarr stack"
   tags: [prowlarr]
@@ -12,8 +11,7 @@
   vars:
     infra_stack_name: "prowlarr"
 
-# The prowlarr UI generates its own API key; adopt it into the vault so the
-# dashboard widget (and any other integration) can reuse it.
+# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Prowlarr] Adopt the API key into the vault"
   tags: [prowlarr]
   ansible.builtin.include_role:

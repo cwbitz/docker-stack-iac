@@ -1,19 +1,12 @@
-# roles/hms/defaults/main.yml
 ---
 # ==============================================================================
-# Image version policy: all image tags flow through these role-default vars so
-# they are overridable per inventory/environment without editing templates.
-# The authoritative tag set is the project-wide Image version baseline table in
-# AGENTS.md; defaults here match that baseline (validated stable set).
+# Image tags are role-default vars (overridable per inventory without editing
+# templates); defaults mirror the docs/images.md image table.
 # ==============================================================================
 
 # ==============================================================================
-# Optional-image switches. Core infra (socket_proxy/crowdsec/traefik/authentik
-# + the shared db layer) is always deployed; every hms app below is optional and defaults OFF; enable them per host in
-# host_vars/<alias>/main.yml. Optional apps are never hard-dependencies of other apps: recyclarr
-# renders sonarr/radarr config only for enabled apps, and seerr/bazarr/
-# cleanuparr/prowlarr connect to the arrs at runtime via their own UIs, not
-# through rendered compose/config files.
+# Every hms app is optional, enabled per host in host_vars/<alias>/main.yml, and
+# never a hard-dependency of another app (see AGENTS.md).
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -56,21 +49,17 @@ bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_s
 storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 
 # ------------------------------------------------------------------------------
-# Photo stack (matches enable-block order above)
+# Photo stack
 # ------------------------------------------------------------------------------
 immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
-# Machine-learning container toggle (immich-server + redis + postgres always come
-# with immich_enabled; ML is the only optional part).
+# immich-server + redis + postgres always come with immich_enabled; ML is the only optional part.
 immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
 
 # ==============================================================================
-# Hardware acceleration overrides (per component). The host-level switch
-# `hwaccel_enabled` (host_vars) and `hwaccel_backend` (auto|nvidia|amd|intel|none,
-# default auto) drive detection. Override per component on multi-GPU hosts to
-# pick a backend and/or pin a specific card by STABLE id (NVIDIA UUID/index, or
-# a /dev/dri render node like renderD129 or a PCI address). Empty backend =
-# inherit the host value; empty device = use all devices of the chosen backend.
-# See roles/helpers/tasks/gpu_detect.yml.
+# Per-component hardware acceleration. Empty backend inherits the host-level
+# `hwaccel_backend`; empty device = all devices of the chosen backend. Override
+# on multi-GPU hosts by stable id (NVIDIA UUID/index, /dev/dri render node, PCI
+# address). See roles/helpers/tasks/gpu_detect.yml.
 # ==============================================================================
 jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
 jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
@@ -82,24 +71,19 @@ immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immic
 immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
 
 # ==============================================================================
-# Image version tags. Every image flows through these role-default vars so they
-# stay overridable per inventory. Renovate keeps them current via the
-# # renovate: annotation above each var (see renovate.json and the Image version
-# baseline table in AGENTS.md).
+# Renovate keeps each tag current via the annotation above its var (renovate.json).
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# Shared download clients & indexer (matches enable-block order above)
+# Shared download clients & indexer
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/linuxserver/qbittorrent versioning=loose
 qbittorrent_version: "5.2.3_v2.0.14-ls472"
 # renovate: datasource=docker depName=ghcr.io/linuxserver/sabnzbd versioning=regex:^version-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 sabnzbd_version: "version-5.1.0"
-# SABnzbd treats a client as local only when its address matches [misc]
-# local_ranges, and defining that setting replaces its RFC1918 auto-detection.
-# The private ranges are therefore listed explicitly; the CGNAT range covers
-# mesh VPN clients (NetBird/Tailscale). Add a host's own ranges when it is
-# reached from another network.
+# Defining [misc] local_ranges replaces SABnzbd's RFC1918 auto-detection, so the
+# private ranges are listed explicitly; CGNAT covers mesh VPN clients
+# (NetBird/Tailscale). Clients outside these ranges are treated as external.
 sabnzbd_local_ranges:
   - "10.0.0.0/8"
   - "172.16.0.0/12"
@@ -115,7 +99,7 @@ prowlarr_version: "2.5.2.5491-ls156"
 flaresolverr_version: "v3.5.0"
 
 # ------------------------------------------------------------------------------
-# Video/TV&movies stack (matches enable-block order above)
+# Video/TV&movies stack
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/jellyfin/jellyfin
 jellyfin_version: "10.11.11"
@@ -139,7 +123,7 @@ subgen_version: "2026.07.3"
 dispatcharr_version: "0.31.0"
 
 # ------------------------------------------------------------------------------
-# Music streaming stack (matches enable-block order above)
+# Music streaming stack
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 lidarr_version: "3.1.0.4875-ls39"
@@ -149,7 +133,7 @@ navidrome_version: "0.63.2"
 feishin_version: "1.15.1"
 
 # ------------------------------------------------------------------------------
-# Book servers + bindery instances (matches enable-block order above)
+# Book servers + bindery instances
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/vavallee/bindery
 bindery_version: "v1.31.0"
@@ -157,29 +141,23 @@ bindery_version: "v1.31.0"
 calibre_web_automated_version: "v4.0.6"
 # renovate: datasource=docker depName=ghcr.io/advplyr/audiobookshelf
 audiobookshelf_version: "2.36.0"
-# The regex versioning keeps Renovate on the CPU tag and off the -cuda/-rocm/
-# -sycl variants (the GPU suffix is appended separately in storyteller_tasks.yml).
+# Regex versioning keeps Renovate on the CPU tag, off the -cuda/-rocm/-sycl variants.
 # renovate: datasource=docker depName=registry.gitlab.com/storyteller-platform/storyteller versioning=regex:^web-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 storyteller_version: "web-v2.14.20"
-# Canonical Storyteller registry (always registry.gitlab.com). The shared
-# `image_ref` macro routes the pull through registry_mirror_gitlab
-# (group_vars/host_vars, e.g. glcr.nju.edu.cn) when set.
+# The shared `image_ref` macro routes this through registry_mirror_gitlab when set.
 storyteller_registry: "registry.gitlab.com"
-# Storyteller CUDA tag variant. Leave empty to auto-select the highest stable
-# variant compatible with the host CUDA driver version (detected via nvidia-smi
-# when hwaccel_enabled and an NVIDIA GPU is present): cuda-13.1.0 for CUDA 13.1+,
-# cuda-12.9.0 for 12.x/13.0.x, cuda-11.8.0 for 11.x, else CPU fallback. Set
-# explicitly (e.g. "cuda-12.9.0") to override auto-detection, e.g. for an RTX
-# 10-series GPU or a driver whose CUDA version the auto-match would misjudge.
+# Storyteller CUDA tag variant. Empty = auto-select the highest stable variant for
+# the host CUDA driver version (nvidia-smi, when hwaccel_enabled + NVIDIA): 13.1+
+# → cuda-13.1.0, 12.x/13.0.x → cuda-12.9.0, 11.x → cuda-11.8.0, else CPU. Set
+# explicitly (e.g. "cuda-12.9.0") to override, e.g. for a misjudged driver.
 storyteller_cuda_variant: ""
 
 # ------------------------------------------------------------------------------
-# Photo stack (matches enable-block order above)
+# Photo stack
 # ------------------------------------------------------------------------------
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
 immich_server_version: "v3.1.0"
-# CPU-tag-only regex versioning; the -cuda/-rocm/-openvino suffix is appended
-# separately in immich_tasks.yml.
+# Regex versioning keeps Renovate on the CPU tag; the -cuda/-rocm/-openvino suffix is appended in immich_tasks.yml.
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 immich_ml_version: "v3.1.0"
 # renovate: datasource=docker depName=ghcr.io/immich-app/postgres versioning=regex:^(?<major>\d+)-.+$
@@ -189,47 +167,30 @@ immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 immich_valkey_version: "9"
 
 # ==============================================================================
-# qBittorrent optionally binds a real LAN address via macvlan_net (disabled by
-# default; enable only when you want the torrent client on the physical LAN).
+# qBittorrent optionally binds a real LAN address via macvlan_net (off by default).
 # ==============================================================================
 qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
 
-# When macvlan is enabled, qBittorrent gets a real LAN IP — its WebUI would
-# otherwise be reachable in clear-text HTTP on the LAN, bypassing the Traefik
-# edge (allowlist/CrowdSec/TLS). To keep the WebUI Traefik-only, bind it to a
-# static ingress_net address (below) via the rendered qBittorrent.conf
-# (WebUI\Address). Must be an unused address inside the ingress_net subnet
-# (172.20.0.0/16).
+# With macvlan the WebUI would otherwise be reachable in clear-text on the LAN,
+# bypassing the Traefik edge; bind it to this static ingress_net address
+# (WebUI\Address) to keep it Traefik-only. Must be unused in the ingress_net subnet.
 qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
-# Optional static LAN address for the macvlan attachment. Empty = Docker picks an
-# address from the macvlan subnet (can collide with statically-assigned LAN
-# devices such as the router). Set `containers.hms.qbittorrent.macvlan_ip` to an
-# address reserved outside the router's DHCP pool / static assignments.
+# Optional static LAN address for the macvlan attachment. Empty = Docker picks one
+# from the macvlan subnet (may collide with statically-assigned LAN devices), so
+# set `containers.hms.qbittorrent.macvlan_ip` to an address outside the DHCP pool.
 qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
-# WebUI login. The password is a user-overridable credential managed in vault.yml
-# (vault_qbittorrent_admin_password) and rendered as WebUI\Password_PBKDF2.
+# WebUI login; password is vault_qbittorrent_admin_password, rendered as WebUI\Password_PBKDF2.
 qbittorrent_webui_username: "admin"
-# Current qBittorrent config migration version, pinned into the rendered
-# qBittorrent.conf so the app consumes it as-is instead of migrating it (a
-# migration rewrites the file and clears the WebUI credentials).
+# Pinned in qBittorrent.conf so the app consumes it as-is; a migration rewrites the file and clears the WebUI credentials.
 qbittorrent_migration_version: 8
 
 # ==============================================================================
-# 4K companion instances (all disabled by default).
-#
-# Each arr-style app can run a second, isolated instance for 4K content. The
-# companion mounts ONLY the 4K subfolder of the media/downloads roots
-# (<root>/4k:/media and <root>/4k:/downloads) — isolation is enforced at the
-# mount level, so the 4K instance physically cannot scan/import the 1080p
-# library even if its UI root folder is misconfigured. The 4K subfolders are
-# created by the playbook (owner/group = data_puid/data_pgid) before the stack
-# deploys — no manual host-side setup. In the 4K instance UI, the root folder
-# is simply /media and the download client must use a separate category/save
-# path under <downloads_root>/4k. Main + 4K instances both feed the same
-# Jellyfin library (the main instance sees the whole tree, including /4k).
-#
-# Enabling an entry here deploys a separate compose project `<key>-4k` with
-# volume name `<key>_4k_config` and renders the matching recyclarr section.
+# 4K companion instances (all disabled by default). Each arr app's second,
+# isolated instance mounts ONLY the 4K subfolder of the media/downloads roots
+# (<root>/4k), so it cannot scan/import the 1080p library even if its UI root
+# folder is misconfigured. The playbook creates the subfolders. Enabling an entry
+# deploys compose project `<key>-4k` with volume `<key>_4k_config` and its
+# recyclarr section.
 # ==============================================================================
 arr_4k_instances:
   sonarr:
@@ -248,21 +209,13 @@ arr_4k_instances:
     downloads_subdir: "4k"
 
 # ==============================================================================
-# Bindery per-tool instances.
-#
-# Each entry maps a bindery instance to the external tool it hands downloaded
-# books off to (strict one-to-one). One bindery instance == one import.drop_folder
-# == one external tool. The downloads subdir is where the download client lands
-# completed files for that tool's content type; BINDERY_LIBRARY_DIR (library_dir,
-# mounted from the external tool's media library) is where Bindery scans for
-# scan-reconciliation. bindery-cwa additionally mounts the CWA ingest directory
-# (cwa.ingest_path target) so Bindery can copy finished ebooks to CWA's auto-ingest
-# watcher; bindery-abs/bindery-st mount their downloads dir as the external-drop
-# target. import.mode/drop_folder/cwa.ingest_path/drop_pair_gating are SQLite/
-# web-UI settings configured after first boot (see AGENTS.md).
+# Bindery per-tool instances (throwaway volume-init image = the global
+# `alpine_version`). Strict one-to-one: one instance == one import.drop_folder ==
+# one external tool. library_dir (mounted from the tool's media library) is where
+# Bindery scans for scan-reconciliation; bindery-cwa also mounts the CWA ingest
+# dir (cwa.ingest_path target). import.mode/drop_folder/cwa.ingest_path/
+# drop_pair_gating are SQLite/web-UI settings set after first boot (see docs/components/hms.md).
 # ==============================================================================
-# Bindery per-tool instances (the throwaway Alpine volume-init image is the
-# global `alpine_version`).
 bindery_instances:
   cwa:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"

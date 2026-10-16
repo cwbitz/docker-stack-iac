@@ -1,8 +1,5 @@
 ---
-# ==============================================================================
-# Observability role constants (roles/observability/vars/main.yml)
-# ==============================================================================
-# Grafana seeds its built-in Alertmanager configuration with a contact point
-# named "empty" that carries no integrations. The receivers API addresses it by
-# its deterministic UID, base64url("empty") (Grafana models.NameToUid).
+# Grafana's built-in Alertmanager contact point "empty" carries no integrations;
+# the receivers API addresses it by its deterministic UID, base64url("empty")
+# (Grafana models.NameToUid).
 grafana_builtin_receiver_uid: "ZW1wdHk"

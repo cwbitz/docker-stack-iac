@@ -1,12 +1,7 @@
 ---
-# ==============================================================================
-# Bootstrap: host timezone escape hatch
-# (roles/bootstrap/tasks/timezone_tasks.yml)
-# ==============================================================================
-# The host timezone is normally owned by the supply layer (image/cloud-init).
-# This is an opt-in escape hatch: when the operator explicitly sets `timezone`
-# in host_vars AND it differs from the host's current IANA timezone, apply it.
-# Empty `timezone` (the default) leaves the host untouched.
+# Host timezone is normally owned by the supply layer (image/cloud-init). This
+# is an opt-in escape hatch: apply `timezone` only when set explicitly in
+# host_vars AND it differs from the host's current IANA timezone; empty = no-op.
 
 - name: "[Bootstrap] Detect the host timezone"
   when: (timezone | default('')) | length > 0

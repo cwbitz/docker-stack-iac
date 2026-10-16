@@ -5,35 +5,29 @@ SHELL := /bin/bash
 # docker-stack-iac convenience wrapper
 # ==============================================================================
 
-# Ansible Vault password file (outside the repo), exported under Ansible's own
-# env-var name so every ansible-* invocation picks it up.
+# Ansible Vault password file (outside the repo), exported under Ansible's env-var name.
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
-# Fixed paths (not operator knobs): the playbooks and inventory are part of the
-# repo layout. Non-mainstream cases can call ansible directly.
+# Fixed repo-layout paths (not operator knobs); non-mainstream cases can call ansible directly.
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
 
-# Unified operator hint, printed only when a vault command cannot decrypt a
-# file (the vault password is missing or does not match).
+# Operator hint for a vault file that cannot be decrypted (password missing or wrong).
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
-# Per-host vault target. HOST=<hostname> overrides; otherwise the single managed
-# host is auto-detected from the inventory (which requires the vault password,
-# so it is resolved at recipe time, after vault-init has run).
+# Per-host vault target: HOST=<hostname> overrides, else the single managed host is
+# auto-detected (resolved at recipe time, after vault-init has run).
 HOST ?=
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
 HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
-# Management address written into the inventory entry by host-init. Empty writes
-# the CHANGE_ME_HOST_IP placeholder, which the site preflight rejects until it is
-# replaced with the host's real address.
+# Management address written by host-init; empty writes the CHANGE_ME_HOST_IP
+# placeholder the site preflight rejects.
 HOST_IP ?=
 
-# Operator knobs for the scaffolding target. They are command-line inputs: a
-# value inherited from the environment is called out, because make lets an
-# environment variable win over the file default silently.
+# Operator knobs for the scaffolding target; an environment-inherited value is
+# flagged because make lets env win over the file default silently.
 $(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
 # Vault filename for vault-view / vault-edit (empty => vault.yml)
@@ -42,20 +36,15 @@ FILE ?=
 # Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
 
-# Refresh SSH host keys before connecting (HOST_KEY=1). Useful after a managed
-# host is rebuilt: its new host key would otherwise fail the "host key changed"
-# check. hostkey-init scans every inventory host and (re)writes its key into
-# the control node's known_hosts. deploy/dry-run/host-bootstrap call it when set.
+# Refresh SSH host keys before connecting (HOST_KEY=1), e.g. after a host rebuild;
+# hostkey-init scans every inventory host and (re)writes its key into known_hosts.
+# deploy/dry-run/host-bootstrap call it when set.
 HOST_KEY ?=
 # known_hosts file to write (control node). Defaults to OpenSSH's user file.
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
-# Public targets, listed by `make help`. Internal install/agent helpers
-# (ensure-*, keychain-*, agent-needed, agent-fallback, agent-load, agent-check)
-# are deliberately absent: they are only invoked by `install` and the agent
-# fallback.
-# Public targets, listed by `make help` in this exact order. Internal helpers
-# (ensure-*, keychain-*, agent-*) are deliberately not listed.
+# Public targets, listed by `make help` in this order; internal helpers
+# (ensure-*, keychain-*) are only invoked by `install`/the agent fallback.
 HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-view \
                 dry-run deploy list print bench restore \
                 help
@@ -78,17 +67,14 @@ help: ## Show this help
 		$(MAKEFILE_LIST)
 	@printf '\n'
 
-# ------------------------------------------------------------------------------
 # Setup
-# ------------------------------------------------------------------------------
 
-# `install` is the single entry point that ensures every control-node dependency
-# is present and fails loudly otherwise. The helpers below are internal (not
-# shown by `make help` and not in the public .PHONY set).
+# `install` is the single control-node dependency entry point and fails loudly
+# otherwise; the helpers below are internal (not in the public .PHONY set).
 SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
-# (internal) Ensure sshpass is installed: passwordless sudo => apt-get, else a
-# rootless extract into SSHPASS_BIN. Aborts when neither path works.
+# (internal) Ensure sshpass: passwordless sudo => apt-get, else a rootless extract
+# into SSHPASS_BIN; abort when neither works.
 ensure-sshpass:
 	@set -e; \
 	if command -v sshpass >/dev/null 2>&1 || [ -x "$(SSHPASS_BIN)" ]; then \
@@ -109,10 +95,9 @@ ensure-sshpass:
 	echo "Install it manually, or use key-only bootstrap credentials (no sshpass needed)."; \
 	exit 1
 
-# Keychain 3 (single pinned zipapp) is the control node's ssh-agent fallback: it
-# is only needed when a configured private key has file permissions OpenSSH
-# refuses (e.g. the WSL /mnt/c mount, mode 0777). The download URL is fixed; a
-# failure aborts so the operator can place the asset manually and re-run.
+# Keychain 3 (pinned zipapp) is the ssh-agent fallback, needed only when a key's
+# permissions OpenSSH refuses (e.g. WSL /mnt/c, mode 0777); a failed download aborts
+# so the operator can place the asset manually.
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
 KEYCHAIN_SHA256  := $(shell awk '!/^#/ && NF {print $$2; exit}' $(KEYCHAIN_PIN) | sed 's/^sha256://')
@@ -120,20 +105,17 @@ KEYCHAIN_URL     ?= https://github.com/danielrobbins/keychain/releases/download/
 KEYCHAIN_BIN     ?= $(HOME)/.local/bin/keychain
 KEYCHAIN_CACHE   ?= $(HOME)/.cache/docker-stack-iac
 KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
-# Start (or reuse) the Keychain agent in the CURRENT shell; --eval prints the
-# SSH_AUTH_SOCK / SSH_AGENT_PID exports on stdout (banner goes to stderr).
+# Start/reuse the Keychain agent in the current shell; --eval prints the
+# SSH_AUTH_SOCK/SSH_AGENT_PID exports (banner to stderr).
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
 
 # ------------------------------------------------ shared ssh-agent runner ----
-# Identical across the 5 IaC projects: the generic scripts/run-with-ssh-agent.sh
-# is driven by the SSH_AGENT_* environment variables, so only the per-project
-# values below differ (the private-key hostvar names, and the inventory/playbook
-# paths already defined above). The agent is prepared proactively only when a
-# configured key has permissions OpenSSH would refuse (e.g. WSL /mnt/c), and the
-# runner retries once on a refused-key failure as a safety net.
+# scripts/run-with-ssh-agent.sh is driven by the SSH_AGENT_* env vars, so only the
+# per-project values below differ. The agent is prepared only when a configured
+# key's permissions OpenSSH refuses (e.g. WSL /mnt/c); the runner retries once.
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
-# Per-project fork: hostvars holding the control-node private-key paths.
+# Hostvars holding the control-node private-key paths.
 SSH_AGENT_KEY_VARS ?= vault_host_ansible_ssh_privkey_file vault_host_admin_ssh_privkey_file vault_host_root_ssh_privkey_file
 export SSH_AGENT_ENV
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
@@ -142,12 +124,11 @@ export SSH_AGENT_INVENTORY     := $(INV)
 export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
 
 # (shared) Probe: exit 0 when a configured private key has unsafe permissions
-# (group/other bits set, e.g. 0777), i.e. OpenSSH would refuse it.
+# (group/other bits) that OpenSSH would refuse.
 SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | SSH_AGENT_KEY_VARS="$(SSH_AGENT_KEY_VARS)" python3 -c "import json,os,sys; names=os.environ['SSH_AGENT_KEY_VARS'].split(); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in names if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
 
-# (shared) Canned recipe: prepare the Keychain ssh-agent. Reuse a loaded agent;
-# otherwise start Keychain and load the configured keys. SSH_AGENT_FORCE=1 skips
-# the permission probe. Writes SSH_AGENT_ENV for the runner to source.
+# (shared) Canned recipe: prepare the Keychain ssh-agent (reuse a loaded agent, else
+# start Keychain and load keys). SSH_AGENT_FORCE=1 skips the probe; writes SSH_AGENT_ENV.
 define SSH_AGENT_PREPARE
 	@set -e; \
 	mkdir -p "$$(dirname "$(SSH_AGENT_ENV)")"; \
@@ -199,8 +180,8 @@ ensure-keychain: verify-keychain-pin
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
-# Install the pinned control-node toolchain (mise/asdf), the Ansible collections
-# declared in requirements.yml, and the control-node CLI dependencies.
+# Install the pinned toolchain (mise/asdf), the requirements.yml collections, and
+# control-node CLI dependencies.
 install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collections, and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
@@ -216,16 +197,14 @@ install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collect
 	fi
 	@$(MAKE) --no-print-directory ensure-ansible-collections
 
-# Internal. Install/refresh the pinned Ansible collections into the
-# project-local `collections/` dir (selected by ansible.cfg's `collections_path`,
-# which REPLACES the global ~/.ansible/collections). ansible-galaxy is
-# idempotent and version-aware: it no-ops when the pinned versions are present,
-# and installs/upgrades to the exact requirements.yml pins otherwise.
+# Internal. Install/refresh the pinned collections into the project-local
+# `collections/` dir (ansible.cfg's collections_path REPLACES the global tree).
+# ansible-galaxy is version-aware: it no-ops when the pins are present.
 ensure-ansible-collections:
 	@ansible-galaxy collection install -r requirements.yml
 
-# (internal) Diagnostic probe: exit 0 when a configured private key would be
-# refused by OpenSSH. Shared across the 5 projects.
+# (internal) Diagnostic probe: exit 0 when a configured private key would be refused
+# by OpenSSH.
 agent-needed: vault-init
 	@$(SSH_AGENT_PROBE)
 
@@ -233,8 +212,7 @@ agent-needed: vault-init
 agent-fallback: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 
-# (internal) Prepare the Keychain ssh-agent unconditionally. Unused by this
-# Ansible-only project, kept so the block is identical across the 5 projects.
+# (internal) Prepare the Keychain ssh-agent unconditionally (SSH_AGENT_FORCE=1).
 agent-ensure: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 agent-ensure: SSH_AGENT_FORCE := 1
@@ -255,9 +233,7 @@ agent-check: ensure-keychain
 		exit 1; \
 	fi
 
-# ------------------------------------------------------------------------------
 # Vault
-# ------------------------------------------------------------------------------
 
 vault-init: ## One-time: generate the vault password (idempotent)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
@@ -327,9 +303,7 @@ vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; defaul
 		else cat "$$p"; fi; \
 	done
 
-# ------------------------------------------------------------------------------
 # Server
-# ------------------------------------------------------------------------------
 
 # (internal) Syntax check + ansible-lint (invoked by CI).
 lint: vault-init
@@ -344,9 +318,8 @@ lint: vault-init
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
 
-# (internal) Scan every inventory host and (re)write its SSH host key into the
-# control node's known_hosts (removing any stale entry first). Invoked by
-# deploy/dry-run/host-bootstrap when HOST_KEY=1, and usable standalone.
+# (internal) Scan every inventory host and (re)write its key into known_hosts (stale
+# entry removed); run by HOST_KEY=1 and usable standalone.
 hostkey-init: vault-init
 	@set -e; \
 	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
@@ -374,16 +347,14 @@ deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline 
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
-# Bootstrap only (idempotent): create the ansible service account and any
-# configured admin account, without running the site deploy.
+# Bootstrap only (idempotent): create the ansible + configured admin accounts
+# without running the site deploy.
 host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); HOST_KEY=1 refreshes host keys first
 	@set -e; \
 	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
-# ------------------------------------------------------------------------------
 # Operations
-# ------------------------------------------------------------------------------
 
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \

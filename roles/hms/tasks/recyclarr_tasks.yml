@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy Recyclarr (roles/hms/tasks/recyclarr_tasks.yml)
+# Task: Deploy Recyclarr
 # ==============================================================================
-# cron sync of quality profiles; hms_net only.
 
 - name: "[Recyclarr] Deploy Recyclarr stack"
   tags: [recyclarr]

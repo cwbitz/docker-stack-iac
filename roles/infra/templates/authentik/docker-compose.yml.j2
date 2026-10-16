@@ -20,10 +20,9 @@ services:
       - "traefik.http.routers.authentik.middlewares=chain-private@file"
       - "traefik.http.services.authentik.loadbalancer.server.port=9000"
 {% if opencloud_oidc_enabled | bool %}
-      # OpenCloud validates all its clients against ONE shared (GLOBAL) issuer,
-      # so it fetches discovery at the issuer ROOT. Authentik only serves
-      # discovery under /application/o/<slug>/, so rewrite the root discovery
-      # path to the OpenCloud web provider's discovery endpoint.
+      # OpenCloud's clients validate against ONE shared (GLOBAL) issuer and fetch
+      # discovery at its ROOT. Authentik serves discovery only under
+      # /application/o/<slug>/, so rewrite the root to the web provider's endpoint.
       - "traefik.http.routers.opencloud-discovery.rule=Host(`auth.{{ domain_name }}`) && Path(`/.well-known/openid-configuration`)"
       - "traefik.http.routers.opencloud-discovery.entrypoints=websecure"
       - "traefik.http.routers.opencloud-discovery.priority=1000"
@@ -43,8 +42,8 @@ services:
     volumes:
       - ./media:/media
       - ./custom-templates:/templates
-    # egress_net: internet egress for SMTP, notifications & background tasks.
-    # backend_net: reaches the shared Postgres (no direct host exposure).
+    # egress_net: internet egress (SMTP, notifications, background tasks).
+    # backend_net: the shared Postgres.
     networks:
       - egress_net
       - backend_net

@@ -3,10 +3,9 @@
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
 # Rendered from the operator-owned `vault_traefik_dynamic_routers` list (kept in
-# the encrypted per-host vault because the router hostnames reveal the internal
-# topology). Each entry: name (router id, <name>-backend service and default
-# Host label), url (backend URL), optional host / middlewares / entrypoints /
-# servers_transport. An empty list renders an empty (valid) routers file.
+# the vault because router hostnames reveal internal topology). Each entry: name
+# (router id, <name>-backend service, default Host label), url, optional host /
+# middlewares / entrypoints / servers_transport. Empty renders a valid empty file.
 # ==============================================================================
 
 http:

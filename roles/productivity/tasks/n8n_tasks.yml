@@ -2,11 +2,10 @@
 # ==============================================================================
 # Task: Deploy n8n (roles/productivity/tasks/n8n_tasks.yml)
 # ==============================================================================
-# Workflow automation sharing the Postgres + Valkey backends (roles/db/).
-# Attaches backend_net (db/valkey), ingress_net (webhook/UI via Traefik) and
-# egress_net (webhooks/credentials need outbound; backend_net has none).
-# Task runners run in-process; external sidecar runner containers are not used
-# (they require docker-socket access).
+# Workflow automation sharing the Postgres + Valkey backends (roles/db/). Attaches
+# backend_net (db/valkey), ingress_net (webhook/UI via Traefik) and egress_net
+# (webhooks/credentials need outbound). Task runners run in-process (external
+# sidecar runners need docker-socket access and are not used).
 
 - name: "[n8n] Provision per-host secrets in the encrypted vault"
   tags: [n8n]
@@ -31,10 +30,9 @@
         type: "hex"
         length: 32
 
-# The sandbox mutual-TLS material is generated once into the n8n_sandbox_tls
-# volume BEFORE the stack deploys (the stack mounts it read-only). A marker
-# makes generation idempotent, so re-deploys never regenerate certs or churn the
-# sandbox-api/runner containers.
+# mTLS material is generated once into the n8n_sandbox_tls volume BEFORE the stack
+# deploys (mounted read-only); a marker keeps it idempotent so re-deploys never
+# regenerate certs or churn the sandbox-api/runner containers.
 - name: "[n8n] Check whether the sandbox mTLS material exists"
   tags: [n8n]
   ansible.builtin.command:

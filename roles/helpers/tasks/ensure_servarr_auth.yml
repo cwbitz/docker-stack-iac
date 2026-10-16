@@ -3,26 +3,22 @@
 # Require a Servarr app's own Forms login (roles/helpers/tasks/ensure_servarr_auth.yml)
 # ==============================================================================
 # Sets <AuthenticationMethod>Forms</AuthenticationMethod> and
-# <AuthenticationRequired>Enabled</AuthenticationRequired>, so the app enforces
-# its own login on every request.
+# <AuthenticationRequired>Enabled</AuthenticationRequired>, so the app enforces its
+# own login on every request.
 #
-# A fresh Servarr boots with <AuthenticationMethod>None</AuthenticationMethod>
-# (auth disabled) and its first-run wizard is what creates the admin user. Forcing
-# Forms on that unconfigured state locks the operator out: the login page appears
-# but no user exists. So this helper ENFORCES Forms+Enabled only once the app is
-# already configured (an AuthenticationMethod other than None is present); while
-# the app is unconfigured it leaves it open for the wizard, and enforces the Forms
-# login on a later run.
+# Enforced only once the app is configured (an AuthenticationMethod other than None
+# is present): a fresh Servarr boots with None (auth disabled) and its first-run
+# wizard creates the admin user, so forcing Forms earlier shows a login page with no
+# account. While unconfigured it is left open for the wizard; the Forms login is
+# applied on a later run.
 #
-# Why Enabled and not DisabledForLocalAddresses: the app sits behind Traefik, so
-# every request arrives from a PRIVATE Docker address. DisabledForLocalAddresses
-# treats private/loopback addresses as "local" and skips authentication for them
-# — a session is never actually required, so logging out has no lasting effect
-# (the next proxied request is unauthenticated-local again). Enabled requires
-# auth regardless of the source address, giving a real login/logout lifecycle.
+# Enabled, not DisabledForLocalAddresses: the app sits behind Traefik, so every
+# request arrives from a PRIVATE Docker address, which DisabledForLocalAddresses
+# treats as local and skips auth for — no session is required and logging out has
+# no effect. Enabled requires auth regardless of source address.
 #
-# config.xml is rewritten on shutdown, so the edit is done while the container is
-# stopped, using a throwaway run of the same image.
+# config.xml is rewritten on shutdown, so the edit runs while the container is
+# stopped, via a throwaway run of the same image.
 #
 # Params (include vars):
 #   servarr_container   running container name (e.g. sonarr)
@@ -51,13 +47,10 @@
   retries: 12
   delay: 5
   until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
-  # Read-only probe: run it under --check too, otherwise the dependent tasks'
-  # guards reference a skipped result.
+  # Read-only probe: also run under --check, else the dependent guards see a skipped result.
   check_mode: false
 
-# A non-None AuthenticationMethod means the app is past its first-run wizard
-# (existing installs, or the operator already created the admin user). None (or a
-# missing line) means it is still unconfigured and must be left open.
+# Non-None AuthenticationMethod = past the first-run wizard; None/absent = unconfigured.
 - name: "[Servarr] Decide whether the app is already configured ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.set_fact:

@@ -2,11 +2,10 @@
 # ==============================================================================
 # Task: Deploy OpenCloud (roles/productivity/tasks/opencloud_tasks.yml)
 # ==============================================================================
-# File sync/share/collaboration server. Single container with an embedded IDM
-# (no shared Postgres/Valkey). Its generated config/secrets live in the named
-# volume opencloud_config; file data is bind-mounted under
-# {{ data_path }}/opencloud. Attaches ingress_net (Traefik web route) and
-# egress_net (backend_net is not needed — there is no external DB).
+# File sync/share/collaboration server: one container with an embedded IDM (no
+# shared Postgres/Valkey). Generated config/secrets live in the named volume
+# opencloud_config; file data is bind-mounted at {{ data_path }}/opencloud.
+# Attaches ingress_net (Traefik) and egress_net (no external DB, no backend_net).
 
 - name: "[OpenCloud] Ensure data directory exists"
   tags: [opencloud]
@@ -17,9 +16,8 @@
     group: "{{ data_pgid }}"
     mode: "0750"
 
-# The admin password is only read on the very first `opencloud init`; after
-# that it lives in the persisted config, so a later change to the vault value
-# is ignored (change it in the UI instead).
+# The admin password is read only on the first `opencloud init`; afterwards a
+# later vault change is ignored (change it in the UI instead).
 - name: "[OpenCloud] Provide the initial admin password"
   tags: [opencloud]
   ansible.builtin.include_role:
@@ -34,9 +32,9 @@
   ansible.builtin.set_fact:
     opencloud_admin_password: "{{ admin_secret | default('', true) }}"
 
-# Docker creates the named config volume root-owned while the container runs as
-# data_puid/data_pgid, so `opencloud init` cannot write /etc/opencloud. Chown it
-# with a throwaway container first (creates the volume when absent).
+# Docker seeds the config volume root-owned while the container runs as
+# data_puid/data_pgid, so chown /etc/opencloud with a throwaway container first
+# (which also creates the volume when absent).
 - name: "[OpenCloud] Ensure the config volume is owned by the service user"
   tags: [opencloud]
   ansible.builtin.command:

@@ -1,8 +1,7 @@
 ---
 # ==============================================================================
-# Task: Deploy Bazarr (roles/hms/tasks/bazarr_tasks.yml)
+# Task: Deploy Bazarr
 # ==============================================================================
-# subtitle manager; hms_net + ingress_net.
 
 - name: "[Bazarr] Deploy Bazarr stack"
   tags: [bazarr]
@@ -12,8 +11,7 @@
   vars:
     infra_stack_name: "bazarr"
 
-# The bazarr UI generates its own API key; adopt it into the vault so the
-# dashboard widget (and any other integration) can reuse it.
+# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Bazarr] Adopt the API key into the vault"
   tags: [bazarr]
   ansible.builtin.include_role:

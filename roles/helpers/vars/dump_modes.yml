@@ -3,11 +3,9 @@
 # Canonical per-component dump-mode map (roles/helpers/vars/dump_modes.yml)
 # ==============================================================================
 # INTERNAL ONLY - never exposed in the operator-facing `containers` map and never
-# overridden per host. This is the single source of truth for HOW each component's
-# state is turned into a crash-consistent artifact before it is archived. Both
-# backup backends (borgmatic and borg-ui) render their actions from it, so
-# switching a component's dump strategy after an image upgrade is a one-line edit
-# here and neither backend carries component-specific backup knowledge.
+# overridden per host. The single source of truth for how each component's state
+# becomes a crash-consistent artifact before archiving; both backup backends
+# (borgmatic and borg-ui) render their actions from it.
 #
 # Per component:
 #   db:     native | hook | api | quiesce | none
@@ -27,14 +25,13 @@
 #   snapshot engine point-in-time snapshot (e.g. Redis/Valkey BGSAVE)
 #   none     not backed up (regenerable, cache-only, or no persistence)
 #
-# Only data-bearing components appear. Voltages excluded by design (bind user
-# data such as media/downloads/nextcloud) are not listed.
+# Only data-bearing components appear; bind-mounted user data
+# (media/downloads/nextcloud) is not listed.
 dump_modes:
   # --- infra -----------------------------------------------------------------
-  # Apps on the shared Postgres carry db: hook but NO conn: they are covered by
-  # the single `postgres` dump (database: all) below, so they do not each produce
-  # a postgresql_databases entry. Only distinct database servers (postgres,
-  # immich, remnawave) define conn.
+  # Apps on the shared Postgres carry db: hook but NO conn: the single `postgres`
+  # dump (database: all) below covers them. Only distinct database servers
+  # (postgres, immich, remnawave) define conn.
   authentik: {db: hook}
   dockhand: {db: api, container: dockhand, volume: dockhand_data}
   arcane: {db: api, container: arcane, volume: arcane_data}
@@ -49,10 +46,10 @@ dump_modes:
   grafana: {db: api, container: grafana, volume: grafana_data}
 
   # --- db --------------------------------------------------------------------
-  # Shared Postgres: per-DB custom dumps (one entry per app database) so a single
-  # database can be restored by name. Enumerated from the db role's postgres_apps;
-  # cluster globals (roles/passwords) are reproduced by Ansible's postgres_apps SQL,
-  # and the host dump script also writes a globals-only file for pure DR.
+  # Shared Postgres: per-DB custom dumps (one per app database) so a single database
+  # can be restored by name; enumerated from the db role's postgres_apps. Cluster
+  # globals (roles/passwords) are reproduced by that role's SQL, and the host dump
+  # script also writes a globals-only file for pure DR.
   postgres:
     db: hook
     conn:

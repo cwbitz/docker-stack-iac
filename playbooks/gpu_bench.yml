@@ -2,17 +2,13 @@
 # ==============================================================================
 # GPU benchmark of the hardware-accelerated containers (playbooks/gpu_bench.yml)
 # ==============================================================================
-# Opt-in validation run (NOT part of the deploy): exercises each hardware-
-# accelerated container's representative GPU workload and prints the result.
-# The numbers are per-image (NVENC transcode vs matmul vs whisper) and are not
-# directly comparable. Runs serially: a single GPU is time-shared, so parallel
-# runs would contend and give meaningless numbers.
+# Opt-in validation run (NOT part of the deploy): exercises each accelerated
+# container's representative GPU workload. Numbers are per-image (NVENC vs matmul
+# vs whisper) and not comparable; runs serially because a single GPU is shared.
 #
 # A deployed container whose GPU path fails (no CUDA device, NVENC unavailable,
-# missing model) is reported and FAILS the run, so a broken GPU passthrough is
-# not hidden as a green run. A container that is simply not deployed is skipped.
-# Override with -e gpu_bench_allow_failures=true to report the failures without
-# failing (e.g. a host that intentionally runs some component on CPU).
+# missing model) FAILS the run; a simply-undeployed one is skipped. Override with
+# -e gpu_bench_allow_failures=true to report without failing.
 # ==============================================================================
 
 - name: Benchmark the GPU paths of the hardware-accelerated containers
@@ -20,10 +16,8 @@
   become: true
   gather_facts: false
   vars:
-    # FP16 matmul size for the compute benchmarks. Empty/unset = auto-scale from
-    # the host's available memory (>=8GB -> 4096, >=2GB -> 2048, else 1024), so it
-    # adapts after a RAM upgrade without edits. Override with
-    # -e gpu_bench_matmul_n=4096.
+    # FP16 matmul size; empty = auto-scale from host RAM (>=8GB -> 4096, >=2GB ->
+    # 2048, else 1024). Override with -e gpu_bench_matmul_n=4096.
     gpu_bench_matmul_n: ""
     # When true, a failed GPU path is reported but does not fail the run.
     gpu_bench_allow_failures: false

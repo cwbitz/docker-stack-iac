@@ -1,20 +1,12 @@
 ---
-# ==============================================================================
-# Tasks: traefik.yml - Traefik Edge Reverse Proxy & Ingress Gateway
-# ==============================================================================
 
 # ------------------------------------------------------------------------------
-# CrowdSec bouncer plugin, installed as a LOCAL plugin.
-#
-# Traefik 3.7's remote-plugin loader fetches from the Traefik plugin registry
-# (plugins.traefik.io) with a hardcoded 10s HTTP timeout and disables ALL
-# plugins on failure — which rejects every router referencing auth-crowdsec@file
-# and takes the whole edge down. Instead, pre-fetch the pinned archive here and
-# unpack it into the stack's plugins-local/src/<module> (mounted at
-# /plugins-local, Traefik's fixed local-plugin root), so Traefik loads it from
-# disk with no startup network fetch. Idempotent: the marker file records
-# module@version and the fetch/unpack is skipped until the pinned version
-# changes.
+# CrowdSec bouncer plugin, installed as a LOCAL plugin: Traefik's remote-plugin
+# loader has a hardcoded 10s download timeout and disables all plugins on
+# failure, which rejects every auth-crowdsec@file router and takes the edge down.
+# The pinned archive is pre-fetched into plugins-local/src/<module> (mounted at
+# /plugins-local). The marker file records module@version and skips the fetch
+# until the pinned version changes.
 # ------------------------------------------------------------------------------
 - name: "[Traefik] Ensure the local-plugin directories exist"
   tags: [traefik]
@@ -108,9 +100,8 @@
         type: "base64"
         length: 18
 
-# The middleware consumes a bcrypt digest (Traefik basicAuth never takes a
-# plaintext). Derived once and cached, so the random salt cannot churn the
-# rendered middleware; delete the cache file after changing the vault password.
+# Traefik basicAuth needs a bcrypt digest (not plaintext), cached so the random
+# salt cannot churn the middleware; delete the cache after changing the password.
 - name: "[Traefik] Derive and cache the internal API basic-auth digest"
   tags: [traefik]
   ansible.builtin.include_role:
@@ -147,18 +138,16 @@
       - src: "traefik/dynamic/tls.yml.j2"
         dest: "dynamic/tls.yml"
         mode: "0644"
-      # CrowdSec bouncer LAPI key rendered from the per-host vault. crowdsec_tasks
-      # (which provisions the key) runs before traefik in main.yml, so this var
-      # is always defined when traefik renders. Mounted ro into the container.
+      # CrowdSec bouncer LAPI key from the per-host vault; crowdsec_tasks runs
+      # first in main.yml, so it is always defined here. Mounted ro.
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
 
-# The static configuration (traefik.yml) is bind-mounted and Traefik reads it
-# only at startup, while deploy_compose_stack recreates the container only when
-# the compose file changes — so a traefik.yml edit (e.g. enabling tracing) would
-# silently not converge. Restart the container whenever the rendered checksum
-# differs from the recorded one (a missing marker counts as different).
+# traefik.yml is bind-mounted and read only at startup, while deploy_compose_stack
+# recreates the container only when the compose file changes — so a traefik.yml
+# edit would silently not converge. Restart whenever the rendered checksum differs
+# from the recorded one (a missing marker counts as different).
 - name: "[Traefik] Read the rendered static configuration checksum"
   tags: [traefik]
   ansible.builtin.stat:

@@ -2,22 +2,21 @@
 # Dynamic Middleware Chains
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
-# Middlewares within a chain execute in the order listed (allowlist first to
-# reject unauthorized sources early, then threat/rate limiting, auth, headers).
+# Middlewares in a chain execute in listed order (allowlist first, then
+# threat/rate limiting, auth, headers).
 
 http:
   middlewares:
     # --------------------------------------------------------------------------
     # 1. Base Security Headers
     # --------------------------------------------------------------------------
-    # Modern security headers. CSP is limited to frame-ancestors (clickjacking);
-    # individual apps may still define their own full CSP.
+    # Security headers. CSP is limited to frame-ancestors (clickjacking); apps
+    # may still define their own full CSP.
     secure-headers:
       headers:
-        # No X-Frame-Options and a frame-ancestors allowlist for this domain
-        # family: the internal services are reached from the LAN/VPN only, and
-        # apps such as the Collabora editor or dashboard embeds render inside
-        # another one of our own sites' iframe.
+        # No X-Frame-Options, and a frame-ancestors allowlist for this domain
+        # family: services are LAN/VPN-only and some (Collabora, dashboards) are
+        # framed by another of our own sites.
         contentSecurityPolicy: "frame-ancestors 'self' https://*.{{ domain_name }}"
         referrerPolicy: "strict-origin-when-cross-origin"
         permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
@@ -58,11 +57,10 @@ http:
     # --------------------------------------------------------------------------
     # 4. Auth Middlewares
     # --------------------------------------------------------------------------
-    # CrowdSec threat intelligence & Bouncer mitigation. Runs in-process via the
-    # Traefik plugin (stream mode): decisions synced from LAPI every 60s into a
-    # local cache, no per-request LAPI calls. Client IP is the TCP peer since
-    # Traefik is the edge (no proxy in front), so no forwarded-header trust is
-    # configured. LAPI key read from a mounted file (crowdsecLapiKeyFile).
+    # CrowdSec bouncer, in-process via the Traefik plugin (stream mode): decisions
+    # synced from LAPI every 60s into a local cache, no per-request calls. Client
+    # IP is the TCP peer (Traefik is the edge, no proxy in front), so no
+    # forwarded-header trust. LAPI key read from a mounted file.
     auth-crowdsec:
       plugin:
         bouncer:
@@ -72,9 +70,8 @@ http:
           crowdsecLapiHost: crowdsec:8080
           crowdsecLapiKeyFile: /etc/traefik/crowdsec/bouncer_key
 
-    # Authentik Identity Provider (SSO)
-    # The Authorization header is not forwarded to backends; add
-    # X-authentik-jwt per-app only if the backend verifies it.
+    # Authentik IdP (SSO). The Authorization header is not forwarded to backends;
+    # add X-authentik-jwt per app only if the backend verifies it.
     auth-authentik:
       forwardAuth:
         address: "http://authentik_server:9000/outpost.goauthentik.io/auth/traefik"
@@ -86,10 +83,9 @@ http:
           - "X-authentik-name"
           - "X-authentik-uid"
 
-    # Basic-auth for the internal Traefik API entrypoint (entryPoints.api, see
-    # traefik.yml.j2). That port is not published on the host, so only containers
-    # on the Traefik networks reach it; this is the credential Homarr's Traefik
-    # integration is configured with (http://traefik:8081).
+    # Basic-auth for the internal Traefik API entrypoint (entryPoints.api). The
+    # port is unpublished, so only containers on the Traefik networks reach it;
+    # this is the credential Homarr uses (http://traefik:8081).
     api-basicauth:
       basicAuth:
         users:
@@ -98,8 +94,8 @@ http:
     # --------------------------------------------------------------------------
     # 5. Middleware Chains
     # --------------------------------------------------------------------------
-    # [Chain 1] Private Default: For core infra routers & the Traefik dashboard.
-    # LAN/VPN access only, services with their own built-in auth (PVE, OpenWrt).
+    # [Chain 1] Private: core infra routers + Traefik dashboard; LAN/VPN only,
+    # services with their own auth (PVE, OpenWrt).
     chain-private:
       chain:
         middlewares:
@@ -107,8 +103,8 @@ http:
           - "auth-crowdsec"
           - "secure-headers"
 
-    # [Chain 2] SSO-Managed: For services requiring unified SSO via Authentik
-    # (Dockhand, Arcane). LAN/VPN access only.
+    # [Chain 2] SSO: services behind unified Authentik SSO (Dockhand, Arcane);
+    # LAN/VPN only.
     chain-sso:
       chain:
         middlewares:
@@ -117,16 +113,15 @@ http:
           - "auth-authentik"
           - "secure-headers"
 
-    # [Chain 3] Public-Exposed: Open to the Internet (Blogs, Nextcloud shares,
-    # Public Web). No IP allowlist.
+    # [Chain 3] Public: internet-exposed (blogs, Nextcloud shares); no allowlist.
     chain-public:
       chain:
         middlewares:
           - "auth-crowdsec"
           - "secure-headers"
 
-    # [Chain 4] Anti-Brute-Force: For sensitive login/sync endpoints
-    # (Vaultwarden password manager). LAN/VPN access only, rate limited.
+    # [Chain 4] Anti-brute-force: sensitive login/sync (Vaultwarden); LAN/VPN
+    # only, rate limited.
     chain-rate-limit:
       chain:
         middlewares:
@@ -135,8 +130,8 @@ http:
           - "auth-crowdsec"
           - "secure-headers"
 
-    # [Chain 5] Physical LAN Isolated: Inaccessible even via NetBird VPN
-    # (Datacenter IPMI, underlying core routers). Physical LAN access only.
+    # [Chain 5] Physical-LAN isolated: unreachable even via VPN (IPMI, core
+    # routers); physical LAN only.
     chain-strict-lan:
       chain:
         middlewares:

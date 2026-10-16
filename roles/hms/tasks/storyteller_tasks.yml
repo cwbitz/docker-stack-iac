@@ -1,13 +1,10 @@
 ---
 # ==============================================================================
-# Task: Deploy Storyteller (roles/hms/tasks/storyteller_tasks.yml)
+# Task: Deploy Storyteller
 # ==============================================================================
-# book app (ebook+audiobook readaloud alignment); hms_net + ingress_net.
-# GPU: when the global hwaccel_enabled is true, the host hardware is auto-detected
-# (NVIDIA/AMD/Intel/CPU) and the matching image tag variant + device mounts are
-# applied; if no device is found it falls back to the CPU image. For NVIDIA, the
-# CUDA variant is auto-selected from the host CUDA driver version (or overridden
-# by storyteller_cuda_variant when non-empty).
+# Book readaloud alignment; hms_net + ingress_net.
+# GPU image variant + mounts come from gpu_detect via hwaccel_enabled; for NVIDIA
+# the CUDA tag is auto-selected from the host driver (override: storyteller_cuda_variant).
 
 - name: "[Storyteller] Detect host GPU for hardware-accelerated alignment"
   tags: [storyteller, gpu_detect]

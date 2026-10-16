@@ -4,8 +4,7 @@ services:
     container_name: obsidian_couchdb
     restart: unless-stopped
     # CouchDB's entrypoint is built for its own uid (5984); running as that
-    # non-root user keeps the entrypoint from chowning the bind mounts and
-    # avoids starting the container as root.
+    # non-root user avoids the entrypoint chowning bind mounts and running as root.
     user: "5984:5984"
     security_opt:
       - no-new-privileges:true
@@ -23,9 +22,8 @@ services:
       - ingress_net
 
 volumes:
-  # Bind-backed named volume: docker manages it as a named volume (the backup
-  # scheme can address and archive it uniformly) while the bytes stay on the
-  # data disk at {{ data_path }}/obsidian, so no data migration is needed.
+  # Bind-backed named volume: docker manages it as a named volume (so the backup
+  # scheme can archive it) while the bytes stay on the data disk at {{ data_path }}/obsidian.
   obsidian_data:
     name: obsidian_data
     driver: local

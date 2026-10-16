@@ -1,9 +1,4 @@
 ---
-# ==============================================================================
-# Role: observability - Observability stacks
-# ==============================================================================
-
-# 1. Observability stack (optional)
 - name: "[Observability] Deploy the observability stack"
   ansible.builtin.include_tasks: observability_tasks.yml
   tags: [observability]

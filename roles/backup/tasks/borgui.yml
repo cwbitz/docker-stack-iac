@@ -2,13 +2,10 @@
 # ==============================================================================
 # Scheme: borg-ui (roles/backup/tasks/borgui.yml)
 # ==============================================================================
-# The borg-ui backup scheme: an optional web panel that is an alternative backup
-# backend to borgmatic (evaluation). It runs its own repositories/schedules and
-# must never target the same repository as the borgmatic scheme. It keeps its own
-# SQLite application state in a named volume and uses the shared Valkey only as
-# an archive cache; its Docker hook scripts need container lifecycle/exec access,
-# so the stack ships a DEDICATED privileged socket proxy (not the read-only
-# socket_proxy). Dispatched from main.yml.
+# borg-ui backup scheme (optional borgmatic alternative): own repos/schedules,
+# must never target borgmatic's repo; own SQLite state; its Docker hook scripts
+# need lifecycle/exec access, so it ships a DEDICATED privileged socket proxy
+# (never the read-only socket_proxy).
 
 - name: "[BorgUI] Deploy"
   tags: [borgui]

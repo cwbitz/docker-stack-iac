@@ -1,7 +1,4 @@
-# ==============================================================================
-# Prometheus scrape configuration (observability stack)
-# Managed by Ansible - Do NOT edit directly on target host
-# ==============================================================================
+# Rendered by Ansible - do NOT edit on the target host.
 
 global:
   scrape_interval: 15s
@@ -17,13 +14,12 @@ scrape_configs:
     static_configs:
       - targets: ["{{ ansible_host }}:9100"]
         labels:
-          # The host's own name (matches the NetBird peer name and the log
-          # `host` label), so metrics, logs and traces correlate on one identity.
+          # Matches the NetBird peer name and the log `host` label, so metrics,
+          # logs and traces correlate on one identity.
           instance: "{{ inventory_hostname }}"
 {% endif %}
-    # Extra node-exporters from other nodes, added without editing this file:
-    # the static list (prometheus_extra_node_exporters_endpoint -> extra.yml) and
-    # the discovered NetBird peers (-> netbird-peers.yml).
+    # Extra node-exporters from other nodes without editing this file: the static
+    # list (extra.yml) plus discovered NetBird peers (netbird-peers.yml).
     file_sd_configs:
       - files: ["/etc/prometheus/targets.d/extra.yml", "/etc/prometheus/targets.d/netbird-peers.yml"]
 

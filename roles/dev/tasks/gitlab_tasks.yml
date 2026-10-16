@@ -2,13 +2,11 @@
 # ==============================================================================
 # Task: Deploy GitLab CE (roles/dev/tasks/gitlab_tasks.yml)
 # ==============================================================================
-# Self-hosted Git. Deliberately keeps GitLab's bundled Postgres/Redis inside
-# the container (omnibus install — wiring external DBs is fragile and unsupported
-# by the docker image). Config rendered to gitlab.rb; egress for clone/push.
-# Git over SSH is not exposed (HTTPS-only) to keep the Traefik-only edge posture.
-# /etc/gitlab is bind-mounted as a directory so runtime-generated
-# gitlab-secrets.json survives container recreation; the backup staging script
-# (roles/backup) tars it together with the native gitlab-backup output.
+# Self-hosted Git, keeping the bundled Postgres/Redis inside the container
+# (omnibus: external DBs are unsupported by the image). gitlab.rb is rendered;
+# egress for clone/push; Git over SSH is not exposed (HTTPS-only, Traefik edge
+# only). /etc/gitlab is bind-mounted as a directory so gitlab-secrets.json
+# survives recreation, and the backup staging script tars it with gitlab-backup.
 
 - name: "[GitLab] Deploy GitLab CE stack"
   tags: [gitlab]
@@ -18,20 +16,18 @@
   vars:
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
-      # GitLab's reconfigure owns /etc/gitlab's ownership and mode (ends up
-      # root:root 0775); only ensure it exists so a deploy never fights it.
+      # GitLab's reconfigure owns /etc/gitlab (root:root 0775); only ensure it exists.
       - path: "etc"
     infra_stack_files:
       - src: "gitlab/gitlab.rb.j2"
         dest: "etc/gitlab.rb"
         mode: "0600"
 
-# The omnibus image only runs `gitlab-ctl reconfigure` on container start, and
+# The omnibus image runs `gitlab-ctl reconfigure` only on container start and
 # deploy_compose_stack does not recreate the container for a bind-mounted config
-# change, so a gitlab.rb edit would silently not converge. Restart the container
-# when the rendered config checksum changes (recorded in a marker), which
-# re-runs reconfigure. Skipped on first install (no marker yet): the fresh
-# container is already starting with the new config.
+# change, so restart when the rendered gitlab.rb checksum changes (recorded in a
+# marker); on first install no marker exists and the fresh container already uses
+# the new config.
 - name: "[GitLab] Read the rendered configuration checksum"
   tags: [gitlab]
   ansible.builtin.stat:

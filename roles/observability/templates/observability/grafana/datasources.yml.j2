@@ -1,11 +1,7 @@
-# ==============================================================================
-# Grafana datasource provisioning (observability stack)
-# Managed by Ansible - Do NOT edit directly on target host
-# ==============================================================================
-# Explicit `uid`s so ALERT-RULE provisioning can reference the datasources by a
-# stable uid (alert rules need a real uid; a NAME does not resolve). Grafana 13
-# will NOT adopt a new uid for an already-existing datasource, so a pre-existing
-# install needs a one-time data_source uid migration (see AGENTS.md).
+# Rendered by Ansible - do NOT edit on the target host.
+# Explicit `uid`s let alert-rule provisioning reference datasources by a stable uid
+# (a NAME does not resolve). Grafana 13 will not adopt a new uid for an existing
+# datasource, so a pre-existing install needs a one-time uid migration.
 
 apiVersion: 1
 

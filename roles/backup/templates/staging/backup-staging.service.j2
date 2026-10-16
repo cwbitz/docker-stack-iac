@@ -5,8 +5,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
-# Backend-agnostic staging: always stage volumes + dumps. borgmatic is optional,
-# so its two steps ignore failure when the container is not deployed/enabled.
+# Always stage volumes + dumps; borgmatic's two steps ignore failure when it is not deployed.
 ExecStartPre=-/usr/bin/docker start borgmatic
 ExecStart=/usr/local/bin/stage-backup-volumes.sh
 ExecStart=-/usr/bin/docker exec borgmatic borgmatic

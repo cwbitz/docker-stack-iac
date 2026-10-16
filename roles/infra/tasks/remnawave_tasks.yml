@@ -1,15 +1,9 @@
 ---
-# ==============================================================================
-# Task: Remnawave proxy-management panel (control plane only)
-# (roles/infra/tasks/remnawave_tasks.yml)
-# ==============================================================================
-# The panel manages users/subscriptions and pushes config to proxy NODES, which
-# are separate servers (not deployed here). The stack is self-contained: a
-# dedicated Postgres + Valkey (unix socket) in the same compose project plus the
-# bundled subscription page. Control-generated secrets are provisioned into
-# vault.yml; the first superadmin is registered via the panel API, and the
-# subscription-page API token is created once via the panel API and persisted in
-# vault.yml (host-returned).
+# Panel manages users/subscriptions and pushes config to proxy NODES (separate
+# servers, not deployed here). Self-contained: dedicated Postgres + Valkey (unix
+# socket) in the same project plus the bundled subscription page. Secrets go to
+# vault.yml; the first superadmin is registered via the API, and the
+# subscription-page API token is created once via the API and persisted.
 
 # ------------------------------------------------------------------------------
 # Per-host secrets (idempotent): app secret, dedicated DB password, metrics
@@ -38,13 +32,11 @@
         length: 32
 
 # ------------------------------------------------------------------------------
-# Initial superadmin credentials, resolved as a non-empty vault.yml value or a
-# default/generated one persisted in the encrypted vault.yml:
-#   username: vault_remnawave_admin_username    (seeded to "admin")
-#   password: vault_remnawave_admin_password    (generated; Remnawave
-#             requires >=24 chars with upper+lower+digit)
-# The role registers the FIRST user as the superadmin with them; a later change
-# only takes effect after a Rescue-CLI reset + a fresh registration.
+# Initial superadmin credentials (vault value, else generated+persisted):
+#   username: vault_remnawave_admin_username   (seeded to "admin")
+#   password: vault_remnawave_admin_password   (>=24 chars, upper+lower+digit)
+# The FIRST registered user becomes superadmin; a later change only takes effect
+# after a Rescue-CLI reset + fresh registration.
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Provide the initial superadmin password"
   tags: [remnawave]
@@ -83,10 +75,9 @@
     secret_store_value: "{{ remnawave_superadmin_username }}"
 
 # ------------------------------------------------------------------------------
-# REALITY X25519 private key and HY2 obfuscation password, resolved as a
-# non-empty vault.yml value or a generated one persisted in the encrypted vault.yml.
-# The X25519 key is generated with openssl: the raw 32-byte key is base64url
-# encoded, matching `xray x25519` (openssl and xray derive identical public keys).
+# REALITY X25519 private key and HY2 obfuscation password (vault value, else
+# generated+persisted). The X25519 key is raw 32 bytes base64url-encoded via
+# openssl, matching `xray x25519` (same public keys).
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Provide the REALITY private key"
   tags: [remnawave]
@@ -130,8 +121,8 @@
   when: not (remnawave_hy2_enabled | bool)
 
 # ------------------------------------------------------------------------------
-# Deploy the panel (the subscription page is added by the re-deploy below only
-# once its API token exists; the template omits that service while empty).
+# Deploy the panel; the subscription page is added by the re-deploy below once
+# its API token exists (the template omits the service while empty).
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Deploy Remnawave stack"
   tags: [remnawave]
@@ -149,9 +140,8 @@
         mode: "0600"
 
 # ------------------------------------------------------------------------------
-# API token bootstrap: only while it is not yet persisted. The token is created
-# by the panel itself (JWT), so it is obtained over the API and stored in
-# vault.yml; later runs reuse the persisted value.
+# API token bootstrap: only while not yet persisted (the panel issues the JWT);
+# it is fetched over the API, stored in vault.yml and reused afterwards.
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
@@ -377,9 +367,9 @@
       when: remnawave_cert_timer_unit.stat.exists
 
 # ------------------------------------------------------------------------------
-# Config Profile upsert (idempotent) via the panel API using the persisted API
-# token. The GET response and the pushed body contain the REALITY private key,
-# so the tasks are no_log.
+# Config Profile upsert (idempotent) via the panel API with the persisted token.
+# The GET response and pushed body contain the REALITY private key, so the tasks
+# are no_log.
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Render the managed Config Profile config"
   tags: [remnawave]
@@ -452,10 +442,9 @@
       != (remnawave_profile_config | to_nice_json)
 
 # ------------------------------------------------------------------------------
-# Stock "Default-Profile" cleanup: Remnawave ships a reserved default profile
-# (fixed UUID, see remnawave_stock_profile_uuid) that this IaC does not use.
-# Remove it so the panel converges to the single managed profile. Refuses to
-# delete while a proxy Node still references it (point the Node at
+# Stock "Default-Profile" cleanup: remove the reserved default profile
+# (remnawave_stock_profile_uuid) so the panel converges to the single managed
+# profile. Refuses to delete while a proxy Node references it (point the Node at
 # remnawave_profile_name first).
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] List the proxy Nodes"

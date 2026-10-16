@@ -1,20 +1,14 @@
 ---
 # ==============================================================================
-# Task: Deploy qBittorrent (roles/hms/tasks/qbittorrent_tasks.yml)
+# Task: Deploy qBittorrent
 # ==============================================================================
-# torrent downloader; hms_net + ingress_net (+ optional macvlan_net).
-# The WebUI admin password is a user-overridable credential managed in vault.yml
-# (vault_qbittorrent_admin_password; generated once and persisted when empty) and
-# rendered into qBittorrent.conf as WebUI\Password_PBKDF2, so no temporary
-# password has to be read from the container logs.
+# Runs on hms_net + ingress_net (+ optional macvlan_net). WebUI password is
+# vault_qbittorrent_admin_password, rendered as WebUI\Password_PBKDF2.
 #
-# qBittorrent owns /config/qBittorrent/qBittorrent.conf inside the named volume
-# and rewrites it (via a qBittorrent_new.conf rename) on shutdown. That rename
-# cannot replace a single bind-mounted file, so the config is NOT bind-mounted:
-# the rendered config is seeded INTO the volume (while the container is stopped)
-# and qBittorrent then manages it normally. A change is applied only when the
-# rendered config differs from the last applied checksum (marker), so unchanged
-# deploys leave the running container untouched.
+# The config is seeded INTO the named volume, not bind-mounted: qBittorrent
+# rewrites qBittorrent.conf via a qBittorrent_new.conf rename on shutdown, which
+# cannot replace a single bind-mounted file. Re-seeded only when the rendered
+# config's checksum (marker) changes.
 
 - name: "[qBittorrent] Provide the WebUI admin password"
   tags: [qbittorrent]

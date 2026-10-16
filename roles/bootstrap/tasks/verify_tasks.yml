@@ -1,12 +1,7 @@
 ---
-# ==============================================================================
-# Bootstrap: register a verification connection
-# (roles/bootstrap/tasks/verify_tasks.yml)
-# ==============================================================================
-# Adds an in-memory alias of this host that connects as the freshly created
-# `ansible` account, so the next play in bootstrap.yml can prove the new
-# credential works BEFORE any sshd change (there is none here) or hand-off to
-# site.yml. Uses the password just persisted plus the optional key.
+# Registers an in-memory alias of this host connecting as the fresh `ansible`
+# account (persisted password plus the optional key), so the next play proves
+# the new credential works before hand-off to site.yml.
 
 - name: "[Bootstrap] Register the ansible identity for a connection test"
   ansible.builtin.add_host:

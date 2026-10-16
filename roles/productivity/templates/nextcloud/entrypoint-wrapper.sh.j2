@@ -1,9 +1,8 @@
 #!/bin/sh
 # ==============================================================================
-# Nextcloud custom entrypoint wrapper (mounted at /usr/local/bin/nextcloud-init
-# and set as the compose entrypoint). Runs as root: creates a host-uid-matching
-# Apache user for the NFS-mounted data dir, then execs the stock /entrypoint.sh
-# which drops to that user (APACHE_RUN_USER) for install/occ/apache.
+# Nextcloud entrypoint wrapper (compose entrypoint at /usr/local/bin/nextcloud-init).
+# Runs as root: creates a host-uid-matching Apache user for the data dir, then
+# execs the stock /entrypoint.sh which drops to that user (APACHE_RUN_USER).
 # ==============================================================================
 set -eu
 
@@ -11,9 +10,8 @@ uid="{{ data_puid }}"
 gid="{{ data_pgid }}"
 name="nc-data"
 
-# Create the host-uid user/group, reconciling an account that already exists
-# with a different uid/gid (e.g. after a PUID change) so a restart does not
-# fail with "already exists" and loop.
+# Create the host-uid user/group, reconciling an existing account with a
+# different uid/gid (e.g. after a PUID change) so a restart does not loop.
 if getent group "$gid" >/dev/null 2>&1; then
     :
 elif getent group "$name" >/dev/null 2>&1; then
@@ -29,11 +27,10 @@ else
     useradd -u "$uid" -g "$gid" -M -d /home/"$name" -s /bin/sh "$name"
 fi
 
-# Point the image entrypoint and Apache at the created user.
 export APACHE_RUN_USER="$name"
 export APACHE_RUN_GROUP="#$gid"
 
-# Ensure the NFS data dir exists and is owned by the target uid/gid.
+# Ensure the data dir exists and is owned by the target uid/gid.
 mkdir -p "{{ data_path }}/nextcloud" || true
 chown "$uid:$gid" "{{ data_path }}/nextcloud" 2>/dev/null || true
 

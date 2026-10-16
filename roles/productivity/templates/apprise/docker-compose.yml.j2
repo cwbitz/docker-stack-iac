@@ -7,8 +7,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      # simple stateful mode maps a configuration ID straight to /config/<id>,
-      # so the rendered configuration file is the destination list.
+      # simple stateful mode maps an ID straight to /config/<id> (the rendered config file).
       APPRISE_STATEFUL_MODE: "simple"
       APPRISE_WORKER_COUNT: "1"
       APPRISE_DEFAULT_FORMAT: "text"

@@ -2,19 +2,16 @@
 # ==============================================================================
 # Restore (playbooks/restore.yml)
 # ==============================================================================
-# Modular, data-driven restore of Docker named volumes + Postgres databases +
-# GitLab from a backup archive. Nothing is hardcoded: the volume list comes from
-# `backup_named_volumes` and the database list from the canonical `dump_modes`
-# map, so a new component is handled by updating those two sources only.
+# Modular, data-driven restore of named volumes + Postgres databases + GitLab from
+# an archive: the volume list comes from `backup_named_volumes`, the DB list from
+# the canonical `dump_modes` map, so a new component needs no change here.
 #
-# Extraction uses each backend's own container (borgmatic's `borgmatic extract`,
-# borg-ui's bundled borg), so no extra image is pulled and the passphrase never
-# leaves the host/container.
+# Extraction runs in each backend's own container (borgmatic / borg-ui), so no
+# extra image is pulled and the passphrase stays on the host.
 #
 # Usage:
 #   ansible-playbook playbooks/restore.yml \
-#     -e restore_backend=borgmatic|borgui \
-#     -e restore_archive=latest|<name> \
+#     -e restore_backend=borgmatic|borgui -e restore_archive=latest|<name> \
 #     -e restore_only=sonarr,vaultwarden   # optional component/db/volume names
 #   (or: make restore BACKUP_BACKEND=... ARCHIVE=... ONLY=...)
 
@@ -38,8 +35,8 @@
     restore_only: >-
       {{ restore_only_raw.split(',') | map('trim') | reject('equalto', '') | list }}
     restore_borgui_repo: "/borgui/{{ inventory_hostname }}"
-    # Passphrase precedence: RESTORE_PASSPHRASE override -> vault value; if both
-    # are empty the play prompts for it interactively (see the pause task).
+    # Passphrase precedence: RESTORE_PASSPHRASE, else the vault value; if both are
+    # empty the play prompts (see the pause task).
     restore_passphrase_env: "{{ lookup('ansible.builtin.env', 'RESTORE_PASSPHRASE') | default('', true) }}"
     restore_passphrase_vault: >-
       {{ (vault_borgmatic_repo_passphrase if restore_backend == 'borgmatic'
@@ -98,7 +95,6 @@
         state: directory
         mode: "0750"
 
-    # --- resolve the archive name (latest -> explicit) -----------------------
     - name: "[Restore] Resolve latest archive (borgmatic)"
       tags: [restore]
       ansible.builtin.shell: |
@@ -127,7 +123,6 @@
              else ((restore_latest_borgmatic.stdout | default('', true) if restore_backend == 'borgmatic'
                     else restore_latest_borgui.stdout | default('', true)) | trim) }}
 
-    # --- extract -------------------------------------------------------------
     - name: "[Restore] Extract the archive (borgmatic)"
       tags: [restore]
       ansible.builtin.shell: |
@@ -153,7 +148,6 @@
       changed_when: false
       when: restore_backend == 'borgui'
 
-    # --- volumes -------------------------------------------------------------
     - name: "[Restore] Restore named volumes"
       tags: [restore]
       ansible.builtin.shell: |
@@ -174,7 +168,6 @@
              | map(attribute='key') | list | first | default('')) in restore_only)
       changed_when: false
 
-    # --- databases -----------------------------------------------------------
     - name: "[Restore] Flatten the per-database restore targets"
       tags: [restore]
       ansible.builtin.set_fact:
@@ -221,7 +214,6 @@
         or (item.db in restore_only)
       changed_when: false
 
-    # --- GitLab --------------------------------------------------------------
     - name: "[Restore] Restore GitLab files (if present in the archive)"
       tags: [restore]
       ansible.builtin.shell: |
@@ -239,7 +231,6 @@
         echo "gitlab files staged (run: docker exec gitlab gitlab-backup restore)"
       changed_when: false
 
-    # --- start stacks --------------------------------------------------------
     - name: "[Restore] Start the rendered stacks"
       tags: [restore]
       ansible.builtin.shell: |

@@ -1,11 +1,9 @@
 ---
 # ==============================================================================
-# Task: Deploy Navidrome (roles/hms/tasks/navidrome_tasks.yml)
+# Task: Deploy Navidrome
 # ==============================================================================
-# Navidrome is a self-hosted Subsonic-compatible music streaming server. It
-# scans the music library (media/music, read-only) and serves it over the
-# Subsonic API. /data (named volume) holds the DB + cache. The music library
-# subfolder is created here; indexers/import tools write into it.
+# Subsonic-compatible music server; scans media/music read-only. The /data volume
+# holds its DB + cache; the library subfolder is created here.
 
 - name: "[Navidrome] Ensure music library subfolder exists"
   tags: [navidrome]

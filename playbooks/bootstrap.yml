@@ -3,24 +3,21 @@
 # Bootstrap playbook (playbooks/bootstrap.yml)
 # ==============================================================================
 # Creates the steady-state `ansible` service account and, when configured, the
-# `admin` account on each managed host. Run once per host before the first
-# `site.yml` deploy, and again whenever the connection identities change.
-# Idempotent and safe to re-run.
+# `admin` account. Run once per host before the first site.yml deploy, and again
+# whenever the connection identities change. Idempotent and safe to re-run.
 #
 #   make host-bootstrap            # all docker_hosts
 #   make host-bootstrap HOST=...   # not supported; use -e or --limit
 #
-# Credential order is FIXED: ansible first (self-heal), then admin (least
-# privilege), then root; each identity tries password then key. If the probe
-# connects as `ansible`, its account is left untouched (only the mirrors and the
-# configured public keys are reconciled); otherwise the account is (re)created.
-# If no credential works the run fails with an actionable message. sshd is never
-# touched, so existing access survives a failure.
+# Credential order is FIXED: ansible (self-heal), admin (least privilege), root;
+# each tries password then key. A successful `ansible` probe leaves its account
+# untouched (only mirrors + configured public keys reconciled), otherwise it is
+# (re)created; no working credential fails with guidance. sshd is never touched,
+# so existing access survives a failure.
 # ==============================================================================
 
-# Play 1: probe every managed host from the control node and inject the chosen
-# bootstrap identity. Mirrors the "probe then add_host" pattern (passwords go
-# through the environment, never argv).
+# Play 1 (control node): probe each managed host and inject the chosen identity
+# (passwords via env, never argv).
 - name: "Bootstrap: probe and select the connection identity"
   hosts: all
   connection: local
@@ -148,8 +145,8 @@
         loop_var: probe_result
         label: "{{ probe_result.probe_host }}"
 
-# Play 2: run the bootstrap role over the injected identity. Play vars shadow
-# the steady-state ansible_* host vars so the connection uses the probed identity.
+# Play 2: run the bootstrap role over the injected identity (its play vars shadow
+# the steady-state ansible_* host vars).
 - name: "Bootstrap the ansible service account"
   hosts: docker_hosts
   become: true
@@ -160,9 +157,8 @@
     ansible_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
     ansible_ssh_private_key_file: "{{ hostvars[inventory_hostname].bootstrap_conn.key }}"
     ansible_ssh_common_args: "{{ hostvars[inventory_hostname].bootstrap_conn.common_args }}"
-    # The probed identity's password doubles as the sudo/become password: the
-    # ansible account has NOPASSWD sudo (empty password is fine), and the admin
-    # account uses its own account password for sudo.
+    # The probed identity's password doubles as the sudo password: the ansible
+    # account has NOPASSWD sudo, the admin account uses its own password.
     ansible_become_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
   roles:
     - role: bootstrap

@@ -1,19 +1,12 @@
 ---
-# ==============================================================================
-# Bootstrap: create the `ansible` service account (and optional `admin` account)
-# (roles/bootstrap/tasks/main.yml)
-# ==============================================================================
-# Runs over a probed bootstrap connection (ansible, admin or root; injected by
-# playbooks/bootstrap.yml). Idempotently creates the steady-state `ansible`
-# account (key optional, NOPASSWD sudo, persisted password) unless the probe
-# already connected as it (self-heal), creates/repairs the `admin` account when
-# configured, authorizes each identity's configured public key, then verifies
-# the ansible connection. sshd is never modified here: if the new connection
-# fails the run aborts before any hardening, so the existing access is intact.
+# Bootstrap: create the `ansible` service account (and optional `admin` account).
+# Runs over the probed bootstrap connection (ansible/admin/root, injected by
+# playbooks/bootstrap.yml) and verifies the resulting ansible connection; sshd
+# is never modified, so a failure leaves existing access intact.
 #
-# NOTE: the connection user is the probed identity (ansible/admin/root) injected
-# via add_host, which shadows the `ansible_user` host var; the target account
-# names are therefore read from the vault (via host_ssh_identities).
+# NOTE: the connection user is the probed identity injected via add_host, which
+# shadows the `ansible_user` host var; target account names therefore come from
+# the vault (via host_ssh_identities).
 
 - name: "[Bootstrap] Resolve the probed identity and service account"
   ansible.builtin.set_fact:
@@ -35,20 +28,17 @@
         length: 24
   when: not (bootstrap_use_key | bool)
 
-# --------------------------------------------------------------------------
-# Service account: create/repair only when we did NOT connect as it, so a
-# working ansible login is never disturbed (self-heals a lost password/key).
-# --------------------------------------------------------------------------
+# Service account: created/repaired only when we did NOT connect as it, so a
+# working ansible login is never disturbed.
 - name: "[Bootstrap] Ensure the ansible service group exists"
   ansible.builtin.group:
     name: "{{ bootstrap_service_user }}"
     gid: "{{ ansible_service_gid }}"
   when: not (bootstrap_service_connected | bool)
 
-# usermod refuses to change the uid while the account still has running
-# processes (a lingering `systemd --user` from an earlier login keeps it "in
-# use"). The bootstrap connection is a different identity, so terminating the
-# ansible user's own sessions here is safe.
+# usermod refuses a uid change while the account has running processes (a
+# lingering `systemd --user` counts); the bootstrap connection is a different
+# identity, so terminating the ansible user's sessions here is safe.
 - name: "[Bootstrap] Stop the ansible user's lingering sessions (uid change)"
   ansible.builtin.command:
     argv:
@@ -82,12 +72,9 @@
     recurse: true
   when: not (bootstrap_service_connected | bool)
 
-# --------------------------------------------------------------------------
-# Admin identity (optional, opt-in via host_admin_enabled). This is a HUMAN
-# operator account, so it always gets a password (generated when empty) for
-# console login and sudo; a configured public key is installed additionally.
-# Root always exists and is never created; the service account is above.
-# --------------------------------------------------------------------------
+# Admin identity (opt-in via host_admin_enabled): a HUMAN operator account, so
+# it always gets a password (generated when empty); root always exists and is
+# never created.
 - name: "[Bootstrap] Resolve the admin identity settings"
   ansible.builtin.set_fact:
     bootstrap_admin: "{{ host_ssh_identities.admin }}"
@@ -122,11 +109,9 @@
     - bootstrap_admin.user != 'root'
     - bootstrap_admin.user != bootstrap_service_user
 
-# --------------------------------------------------------------------------
-# SSH public keys (per identity, opt-in): authorize every explicitly supplied
-# host_ssh_identities.<id>.pubkey for its account. Empty/unset -> ignored
-# (never generated). Paths only, never raw key strings.
-# --------------------------------------------------------------------------
+# SSH public keys (per identity, opt-in): authorize each explicitly supplied
+# host_ssh_identities.<id>.pubkey for its account; empty/unset is ignored and
+# keys are never generated (paths only, never raw key strings).
 - name: "[Bootstrap] Resolve the explicitly supplied public keys"
   ansible.builtin.set_fact:
     bootstrap_pubkey_specs: >-
@@ -203,10 +188,7 @@
     loop_var: pubkey_file
     label: "{{ pubkey_file.pubkey_spec.id }}"
 
-# --------------------------------------------------------------------------
-# Sudo: NOPASSWD for the automation account; password sudo for the (optional)
-# human admin.
-# --------------------------------------------------------------------------
+# Sudo: NOPASSWD for the automation account; password sudo for the human admin.
 - name: "[Bootstrap] Resolve the sudo accounts"
   ansible.builtin.set_fact:
     bootstrap_sudo_nopasswd_users: "{{ [bootstrap_service_user] }}"

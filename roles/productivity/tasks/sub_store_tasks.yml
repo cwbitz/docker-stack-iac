@@ -2,9 +2,8 @@
 # ==============================================================================
 # Task: Deploy Sub-Store (roles/productivity/tasks/sub_store_tasks.yml)
 # ==============================================================================
-# Subscription aggregation tool (file-based storage, no shared DB). Attaches
-# ingress_net (Traefik web route) only; normal network egress for fetching
-# subscriptions.
+# Subscription aggregation tool (file-based, no shared DB). Attaches ingress_net
+# (Traefik) only; outbound egress for fetching subscriptions.
 
 - name: "[SubStore] Deploy Sub-Store stack"
   tags: [sub_store]

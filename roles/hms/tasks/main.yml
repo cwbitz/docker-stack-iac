@@ -1,17 +1,11 @@
 ---
 # ==============================================================================
-# Role: hms - Home Media Server
+# Role: hms
 # ==============================================================================
-# Deploys the HMS stacks (tags: hms) on hms_net (interconnect with normal
-# egress) + ingress_net for any Traefik-exposed UI.
-# One task file per app (flat, *_tasks suffix, matching roles/infra and
-# roles/productivity). sonarr/radarr provision their own API keys (in the
-# generated vault.yml), pre-shared with recyclarr which renders them
-# into recyclarr.yml. seerr consumes the shared Postgres (roles/db/,
-# vault.yml); the linuxserver apps store state in named volumes
-# (PUID/PGID = data_puid/pgid).
-# Each optional app is torn down (compose project removed, volumes kept) when
-# its enable flag is false (and, for the 4K companions, when not in arr_4k_enabled).
+# Apps run on hms_net + ingress_net (Traefik UIs); linuxserver apps use named
+# volumes as data_puid/data_pgid. sonarr/radarr API keys are pre-shared with
+# recyclarr; seerr uses the shared Postgres. Disabling an app tears down its
+# compose project (volumes kept).
 
 - name: "[HMS] Derive enabled 4K instances"
   ansible.builtin.set_fact:

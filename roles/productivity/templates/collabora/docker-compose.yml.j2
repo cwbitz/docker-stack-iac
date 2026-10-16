@@ -3,13 +3,11 @@ services:
     image: {{ ('collabora/code:' ~ collabora_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
     container_name: collabora
     restart: unless-stopped
-    # CODE forks a per-document sandbox (coolforkit) that needs MKNOD, and gains
-    # its privileges through file capabilities, so no-new-privileges must NOT be
-    # set (it would leave coolwsd unable to fork a document child).
+    # CODE forks a per-document sandbox (coolforkit) that needs MKNOD and file
+    # capabilities, so no-new-privileges must NOT be set (it breaks the fork).
     cap_add:
       - MKNOD
-    # Every document is rendered by a kit process on shared memory; the 64 MB
-    # container default is below what real documents need.
+    # Documents render via a kit process on shared memory; the 64 MB default is too small.
     shm_size: "2gb"
     environment:
       # Traefik terminates TLS and forwards plain HTTP to the container's 9980.

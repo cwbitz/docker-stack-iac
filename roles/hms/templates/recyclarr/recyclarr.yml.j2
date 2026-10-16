@@ -1,11 +1,8 @@
 # recyclarr configuration (rendered at deploy time)
 # Managed by Ansible - Do NOT edit directly on target host
-# The API keys below match what sonarr/radarr use: they are injected into the
-# apps via SONARR__AUTH__APIKEY / RADARR__AUTH__APIKEY env vars at deploy time
-# (Servarr reads these from the environment, overriding config.xml), so recyclarr
-# authenticates with the same keys with no manual paste into the UI.
-# Sections render only for enabled apps, so disabling an optional arr app
-# never leaves a dangling recyclarr config behind.
+# API keys match sonarr/radarr's SONARR__AUTH__APIKEY / RADARR__AUTH__APIKEY
+# values (Servarr overrides config.xml), so no manual paste is needed.
+# Sections render only for enabled apps, leaving no dangling config when disabled.
 {% if sonarr_enabled %}
 sonarr:
   base_url: http://sonarr:8989

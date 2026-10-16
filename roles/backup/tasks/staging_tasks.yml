@@ -2,13 +2,10 @@
 # ==============================================================================
 # Task: Backup staging + scheduling (roles/backup/tasks/staging_tasks.yml)
 # ==============================================================================
-# Backend-agnostic staging: a set of host scripts produces every backup artifact
-# (named-volume tarballs into {{ backup_staging_dir }}, SQLite `.backup` copies,
-# GitLab native backup, per-DB Postgres dumps into {{ backup_dumps_dir }}), then
-# a systemd timer runs staging daily and triggers the borgmatic run when
-# borgmatic is enabled. Any backend (borgmatic, borg-ui, a future scheme)
-# consumes these directories, so none depends on another being enabled. Dump
-# actions are derived from the canonical dump_modes map.
+# Backend-agnostic staging: host scripts produce every backup artifact (volume
+# tarballs in {{ backup_staging_dir }}, SQLite `.backup` copies, GitLab native
+# backup, per-DB Postgres dumps in {{ backup_dumps_dir }}) and a daily timer
+# triggers the borgmatic run. Dump actions come from the canonical dump_modes map.
 
 - name: "[Staging] Load the canonical dump-mode map"
   tags: [staging]

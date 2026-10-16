@@ -3,9 +3,9 @@
 # Shared GPU hardware detection helper
 # (roles/helpers/tasks/gpu_detect.yml)
 #
-# Detects the hardware-acceleration backend available on the host and exposes it
-# (plus stable device selectors) as facts so a compose template can auto-select
-# the matching image tag variant and pin specific GPUs. Called via include_role:
+# Detects the hardware-acceleration backend available on the host and exposes it,
+# plus stable device selectors, as facts, so a compose template can auto-select the
+# matching image tag variant and pin specific GPUs. Called via include_role:
 #
 #   ansible.builtin.include_role:
 #     name: helpers
@@ -18,11 +18,9 @@
 # Backend values: auto|nvidia|amd|intel. "auto" priority: NVIDIA -> AMD -> Intel
 # -> none. A forced backend whose device is absent, or an "auto" run that finds a
 # display device with NO kernel driver bound (a passed-through GPU missing its
-# driver), FAILS with guidance.
-#
-# Multi-GPU: devices are enumerated with STABLE identifiers (NVIDIA UUIDs/indexes,
-# /dev/dri render nodes). Set gpu_detect_device to one of them to pin a component
-# to a specific card; empty means "all devices".
+# driver), FAILS with guidance. Multi-GPU devices are enumerated with STABLE
+# identifiers (NVIDIA UUIDs/indexes, /dev/dri render nodes): set gpu_detect_device
+# to one to pin a component to a specific card; empty means "all devices".
 #
 # Facts set (using <prefix>_...):
 #   _hwaccel        = "nvidia" | "amd" | "intel" | "none"

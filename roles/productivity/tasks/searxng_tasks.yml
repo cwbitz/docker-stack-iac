@@ -2,10 +2,9 @@
 # ==============================================================================
 # Task: Deploy SearXNG (roles/productivity/tasks/searxng_tasks.yml)
 # ==============================================================================
-# Self-hosted metasearch engine (aggregates many search engines, no tracking,
-# no API key). Routed at searxng.<domain> behind Authentik forward-auth (it has
-# no built-in login), and used as the web-search backend of the n8n Assistant
-# (n8n reaches it internally over backend_net at http://searxng:8080).
+# Self-hosted metasearch (no tracking/API key). Routed at searxng.<domain> behind
+# Authentik forward-auth (no built-in login) and used as the n8n Assistant
+# web-search backend (n8n reaches it at http://searxng:8080 over backend_net).
 
 - name: "[SearXNG] Provision per-host secrets in the encrypted vault"
   tags: [searxng]
@@ -35,10 +34,9 @@
         dest: "settings.yml"
         mode: "0644"
 
-# The rendered settings.yml / .env are bind-mounted and read at startup; a change
-# to them does not recreate the container, so restart SearXNG whenever the
-# rendered checksums differ from the recorded ones (a missing marker counts as
-# different).
+# settings.yml/.env are bind-mounted and read at startup, so a change does not
+# recreate the container; restart SearXNG when their rendered checksums differ
+# from the recorded ones (a missing marker counts as different).
 - name: "[SearXNG] Read the rendered config checksums"
   tags: [searxng]
   ansible.builtin.stat:

@@ -1,9 +1,7 @@
-# roles/docker/defaults/main.yml
 ---
 # Keys managed in /etc/docker/daemon.json. The role MERGES these over the
-# existing file (managed keys win, every other key is preserved), so
-# operator-managed entries such as `runtimes.*` (nvidia/amd/...) or driver
-# options survive a deploy instead of being enumerated by the role.
+# existing file (managed keys win, others preserved), so operator-managed
+# entries (`runtimes.*` etc.) survive a deploy.
 docker_daemon_managed: >-
   {{
     (

@@ -2,11 +2,10 @@
 # ==============================================================================
 # Shared control-node prerequisite checks (roles/helpers/tasks/control_node_prereqs.yml)
 #
-# Include this file from any component that must verify tooling on the Ansible
-# control node before proceeding. All future control-node pre-steps belong here
-# so they are checked consistently across components.
+# Verifies tooling on the Ansible control node; include from any component that
+# needs it. All control-node pre-steps belong here so they run consistently.
 #
-# Optional parameter: secrets_component (used in failure messages).
+# Optional param: secrets_component (used in failure messages).
 # ==============================================================================
 
 - name: "[ControlNode] Check openssl availability on the control node"

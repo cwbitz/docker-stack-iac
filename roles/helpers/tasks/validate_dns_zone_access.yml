@@ -3,18 +3,17 @@
 # Helper: validate DNS-01 zone access for a Cloudflare API token
 # (roles/helpers/tasks/validate_dns_zone_access.yml)
 # ==============================================================================
-# Read-only preflight: verify the token can resolve (Zone:Read) at least one
-# Cloudflare zone covering each required hostname, so ACME DNS-01 fails fast with
-# actionable guidance instead of at certificate issuance. No DNS records are
-# created. Zone discovery mirrors certbot's dns-cloudflare plugin: the hostname
-# and every parent suffix (down to two labels) is queried.
+# Read-only preflight: verifies the token can resolve (Zone:Read) a zone covering
+# each required hostname, so ACME DNS-01 fails fast with actionable guidance instead
+# of at issuance. No DNS records are created. Zone discovery mirrors certbot's
+# dns-cloudflare plugin: the hostname and every parent suffix (down to two labels)
+# is queried.
 #
 # Params:
 #   dns_zone_api_token  : Cloudflare API token (sensitive; never logged)
 #   dns_zone_hostnames  : list of FQDNs that need ACME DNS-01
 #   dns_zone_label      : short label for task names/errors (e.g. "Traefik")
-#   dns_zone_tag        : caller's component tag, so these tasks run under
-#                         `--tags <component>` (default: dns_zone)
+#   dns_zone_tag        : caller's component tag (default: dns_zone)
 #   dns_zone_max_labels : optional suffix depth limit (default 5)
 
 - name: "[ZoneAccess] Validate the call contract"
@@ -58,8 +57,7 @@
   changed_when: false
   failed_when: false
   no_log: true
-  # uri does not support check mode, so it would be skipped under `--check`
-  # (dry-run) and the preflight would fail spuriously. It is a read-only GET.
+  # uri has no check mode and would be skipped under --check, failing the preflight spuriously; it is a read-only GET.
   check_mode: false
 
 - name: "[ZoneAccess] Determine which required hostnames are manageable"

@@ -1,14 +1,6 @@
 ---
-# roles/bootstrap/defaults/main.yml
-# ==============================================================================
-# Service-account identity. Part of the project-wide uid/gid scheme:
-#   0-999        system/OS accounts
-#   1000-2999    ordinary interactive logins
-#   3000-4999    TrueNAS-managed (auto users + Apps) - never assigned here
-#   5000-5999    shared data identity (e.g. the media/NFS owner)
-#   6000-6499    service / automation accounts (this role creates `ansible`)
-# Keep these in the 6000 block and out of the shared-data block.
-# ==============================================================================
+# Service-account identifiers: the 6000 block of the project-wide uid/gid
+# scheme (service/automation accounts), kept out of the shared-data block.
 # The `ansible` service account's fixed uid/gid (override per host if needed).
 ansible_service_user: ansible
 ansible_service_uid: 6000

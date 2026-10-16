@@ -1,8 +1,6 @@
-# Managed by Ansible - Do NOT edit directly on target host.
-# Extra node-exporter targets scraped via Prometheus file_sd. Configure through
-# the host/group var `prometheus_extra_node_exporters_endpoint` (a list of
-# {target: "<ip>:9100", instance: "<name>"}), so adding another node needs no
-# template change.
+# Rendered by Ansible - do NOT edit on the target host.
+# Extra node-exporter targets via file_sd, from `prometheus_extra_node_exporters_endpoint`
+# (a list of {target: "<ip>:9100", instance: "<name>"}); no template change needed.
 {% for t in prometheus_extra_node_exporters_endpoint %}
 - targets: ["{{ t.target }}"]
   labels:

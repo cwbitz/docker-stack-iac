@@ -1,14 +1,12 @@
 ---
 # ==============================================================================
-# Task: Deploy Bindery for Audiobookshelf (roles/hms/tasks/bindery_abs_tasks.yml)
+# Task: Deploy Bindery for Audiobookshelf
 # ==============================================================================
-# Dedicated bindery instance that hands audiobooks off to Audiobookshelf
-# (strict one-to-one: one bindery == one drop/ingest target == one tool). Uses
-# external drop mode: Bindery drops finished audiobooks into the downloads dir
-# for ABS's library/watch, and BINDERY_LIBRARY_DIR points at ABS's media library
-# for scan-reconciliation. The downloads and media-library subfolders are created
-# here. import.mode=external and import.drop_folder are SQLite/web-UI settings
-# configured after first boot (see AGENTS.md); this stack only provides mounts/env.
+# Bindery instance handing audiobooks to ABS (strict one-to-one: one bindery ==
+# one tool) via external drop mode: finished audiobooks land in the downloads dir
+# (ABS library/watch) and BINDERY_LIBRARY_DIR points at ABS's library for
+# scan-reconciliation. import.mode/drop_folder are SQLite/web-UI settings set after
+# first boot — this stack only provides mounts/env.
 
 - name: "[BinderyAbs] Ensure the config volume exists"
   tags: [bindery_abs]

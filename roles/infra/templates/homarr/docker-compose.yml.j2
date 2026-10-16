@@ -6,33 +6,28 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      # Shared database layer (roles/db/): the database and role are created by
-      # the db role from its postgres_apps list, so they never need manual SQL.
-      # Homarr names its drivers "node-postgres" / "better-sqlite3"; the image
-      # also defaults DB_DIALECT to sqlite, and THAT is what selects the
-      # migration set (db/migrations/{sqlite,postgresql}), so it must be set too.
+      # DB/role come from the db role's postgres_apps (no manual SQL). Homarr
+      # names its drivers "node-postgres"/"better-sqlite3", and DB_DIALECT
+      # defaults to sqlite — that value selects the migration set
+      # (db/migrations/{sqlite,postgresql}), so it must be set too.
       DB_DRIVER: "node-postgres"
       DB_DIALECT: "postgresql"
-      # DB_URL takes priority over the discrete DB_HOST/DB_NAME/... values and
-      # DEFAULTS TO A SQLITE PATH, so the Postgres URL must be given explicitly
-      # (urlencode does not encode '/', hence the explicit replace).
+      # DB_URL (priority over DB_HOST/NAME/...) defaults to a SQLite path, so the
+      # Postgres URL must be explicit; urlencode leaves '/', hence the replace.
       DB_URL: >-
         postgresql://homarr:{{ vault_postgres_homarr_password | urlencode | replace('/', '%2F') }}@postgres:5432/homarr
       # Encrypts the credentials Homarr stores for its integrations.
       SECRET_ENCRYPTION_KEY: "{{ vault_homarr_secret_encryption_key }}"
-      # Read-only Docker API through the GET-only socket proxy (no raw socket):
-      # container discovery and the capability probe work, lifecycle actions do
-      # not (POST is disabled).
+      # Read-only Docker API via the GET-only socket proxy: discovery/probe work,
+      # lifecycle actions do not (POST disabled).
       DOCKER_HOST: "tcp://socket_proxy:2375"
       TZ: "{{ timezone }}"
     volumes:
-      # Application data (uploads, generated assets); the configuration itself
-      # lives in Postgres.
+      # Application data (uploads, assets); config lives in Postgres.
       - homarr_data:/appdata
     networks:
-      # backend_net reaches the shared Postgres and the dev apps, hms_net the
-      # media apps, ingress_net the edge; egress_net is outbound-only for
-      # external integrations.
+      # backend_net: shared Postgres + dev apps; hms_net: media apps;
+      # ingress_net: edge; egress_net: outbound external integrations.
       - backend_net
       - hms_net
       - ingress_net

@@ -25,9 +25,8 @@ services:
       - OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/
       - OIDC_PROVIDER_NAME=authentik
       - OIDC_SCOPES=openid email profile
-      # Group claim + declarative role mappings (claimValue -> roleId) so SSO
-      # users get a role on login (non-admin by default; without a role the
-      # Arcane panel is blank). Managed here, so not editable in the UI.
+      # Group claim + role mappings (claimValue -> roleId) so SSO users get a
+      # role on login (non-admin; blank panel without one). Managed here, not UI.
       - OIDC_GROUPS_CLAIM=groups
       - 'OIDC_ROLE_MAPPINGS={{ arcane_oidc_role_mappings | to_json }}'
 {% endif %}

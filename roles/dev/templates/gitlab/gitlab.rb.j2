@@ -3,14 +3,12 @@
 external_url 'https://gitlab.{{ domain_name }}'
 
 gitlab_rails['time_zone'] = '{{ timezone }}'
-# When initial_root_password is unset GitLab generates a random root password
-# on first reconfigure (printed once in the reconfigure output).
+# Unset initial_root_password => GitLab generates a random root password on first reconfigure.
 {% if vault_gitlab_root_password | default('', true) | length > 0 %}
 gitlab_rails['initial_root_password'] = '{{ vault_gitlab_root_password }}'
 {% endif %}
 
-# Keep native backups (written to /var/opt/gitlab/backups, staged by the backup
-# role) for 30 days so the backups dir does not grow unbounded.
+# Keep native backups (/var/opt/gitlab/backups, staged by the backup role) 30 days.
 gitlab_rails['backup_keep_time'] = 2592000
 
 # Homelab footprint: disable prometheus and registry overhead
@@ -22,22 +20,19 @@ registry['enable'] = false
 puma['worker_processes'] = {{ gitlab_puma_workers | int }}
 sidekiq['max_concurrency'] = {{ gitlab_sidekiq_max_concurrency | int }}
 
-# TLS is terminated by the edge Traefik (Cloudflare DNS-01); disable GitLab's
-# built-in Let's Encrypt client (it would try HTTP-01 against an external_url
-# whose A record does not point at this box).
+# TLS is terminated by the edge Traefik (Cloudflare DNS-01); GitLab's Let's
+# Encrypt client would try HTTP-01 against an external_url not pointing here.
 letsencrypt['enable'] = false
 
-# Traefik reaches GitLab over plain HTTP on the private ingress network (see the
-# loadbalancer.server.port=80 label), so GitLab serves HTTP internally and does
-# not need a certificate on that hop. external_url stays https so GitLab
-# generates https links; no internal http->https redirect (Traefik owns the
-# public redirect).
+# Traefik reaches GitLab over plain HTTP on ingress_net (label
+# loadbalancer.server.port=80), so serve HTTP internally; external_url stays https
+# so GitLab emits https links, and Traefik owns the http->https redirect.
 nginx['listen_port'] = 80
 nginx['listen_https'] = false
 nginx['redirect_http_to_https'] = false
 
 {% if gitlab_oidc_enabled | bool %}
-# App-level SSO via Authentik OpenID Connect (route: chain-private@file). The
+# App-level SSO via Authentik OpenID Connect (route: chain-private@file); the
 # local root/password login stays available alongside it.
 gitlab_rails['omniauth_enabled'] = true
 gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
