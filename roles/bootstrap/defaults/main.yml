@@ -2,9 +2,5 @@
 # Service-account identifiers: the 6000 block of the project-wide uid/gid
 # scheme (service/automation accounts), kept out of the shared-data block.
 # The `ansible` service account's fixed uid/gid (override per host if needed).
-ansible_service_user: ansible
 ansible_service_uid: 6000
 ansible_service_gid: 6000
-
-# Optional human admin account (created only when host_admin_enabled is set).
-bootstrap_admin_user: admin
