@@ -4,66 +4,47 @@
 # ==============================================================================
 # Usage Instructions
 # ------------------
-# 1. Create the real vault file for each host (the encrypted per-host vault):
-#      make vault-new HOST=<hostname>          (encrypts this example)
+# 1. Scaffold the real vault file for each host (the encrypted per-host vault):
+#      make host-init HOST=<hostname>          (copies this example + encrypts)
 #    or manually:
 #      cp inventory/host_vars/example/vault.yml.example \
 #         inventory/host_vars/<hostname>/vault.yml
 #      ansible-vault encrypt inventory/host_vars/<hostname>/vault.yml
-# 2. Replace every "<CHANGE_ME_...>" placeholder with your actual values.
-#    Real hostnames / internal IPs / passwords / tokens exist ONLY in the local
-#    vault.yml. All values in this example are redacted placeholders — it is
-#    provided for structure and schema reference only.
+# 2. Replace every "<CHANGE_ME_...>" placeholder with your actual values. All
+#    values in this example are redacted placeholders (structure + schema
+#    reference only); real values exist ONLY in the local vault.yml.
 # 3. To edit later:
 #      make vault-edit HOST=<hostname>
 #    (edit handles decryption and re-encryption automatically)
 #
-# vault.yml is the SINGLE SOURCE OF TRUTH for the values YOU set: real
-# IPs/hostnames in inventory/hosts.yml and host_vars/<hostname>/main.yml are
-# referenced via {{ vault_* }}. Any new real value must be added to vault.yml
-# first and registered here as a placeholder (keep the framework in sync).
+# vault.yml is the SINGLE SOURCE OF TRUTH for the values YOU set: everything real
+# in inventory/hosts.yml and host_vars/<hostname>/main.yml is referenced via
+# {{ vault_* }}. Any new real value must be added here first and registered in
+# this example as a placeholder (keep the framework in sync).
 #
-# The per-host vault is a SINGLE encrypted file holding everything: the values
-# YOU set (below), values the control node generates and passes to the host
-# (crypto keys, generated admin passwords, the ansible service password), and
-# values a managed host creates and returns (e.g. the Remnawave panel API token).
-# Generated and host-returned values appear here automatically; you may override
-# any of them.
+# The per-host vault is a SINGLE encrypted file holding everything: the values YOU
+# set (below), values the control node generates and passes to the host (crypto
+# keys, generated admin passwords, the ansible service password), and values a
+# managed host creates and returns (e.g. the Remnawave panel API token). Generated
+# and host-returned values appear here automatically; you may override any of them.
 #
-# Inventory names are REAL hostnames (e.g. <hostname>). Each real
-# inventory/host_vars/<hostname>/ directory is gitignored; only this example/
+# The vault file is gitignored (never committed, even encrypted): each real
+# inventory/host_vars/<hostname>/ directory is local-only, and only this example/
 # directory is committed, so no real hostname or internal address lands in git.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
 # 1. System Access & Privilege Elevation
 # ------------------------------------------------------------------------------
-# Shared data identity that owns the app data and that the containers run as
-# (Docker PUID/PGID). Part of the project-wide uid/gid scheme:
-#   0-999      system/OS accounts
-#   1000-2999  ordinary interactive logins
-#   3000-4999  TrueNAS-managed (auto users + Apps) - never assigned here
-#   5000-5999  shared data identity (this user; e.g. the media/NFS owner)
-#   6000-6499  service/automation accounts (the `ansible` account; see
-#              roles/bootstrap/defaults/main.yml)
-# Keep this user in 5000-5999 and the `ansible` service account in 6000-6499,
-# so the shared data owner and the automation account never collide.
-vault_data_user: "CHANGE_ME_DATA_USER"
-
-# Process Owner UID/GID for containerized services (e.g., Docker PUID/PGID).
-# Recommended: 5000 / 5000 (shared data identity).
-vault_data_puid: "CHANGE_ME_PUID"
-vault_data_pgid: "CHANGE_ME_PGID"
+# The shared data identity (data_user / data_puid / data_pgid) is a non-secret
+# per-host setting, so it lives in inventory/host_vars/<hostname>/main.yml.
 
 # --- Connection identities ----------------------------------------------------
 # Three SSH identities, mapped by host_ssh_identities in host_vars/<host>/main.yml.
 # `make host-bootstrap` probes [ansible, admin, root] and uses the first that
-# works: the ansible account is created/repaired unless the probe already
-# connected as it, the admin account is created/authorized when configured, and
-# root always exists. Each identity may set a password AND/OR a private key; SSH
-# tries the password, then the key. Leave a *_user empty to skip that identity.
-# Each identity's private key path is explicit; it is never derived from the
-# public key path. A configured pubkey is authorized for its account on the
+# works. Each identity may set a password AND/OR a private key (SSH tries the
+# password, then the key); the private key path is explicit, never derived from
+# the public key path. A configured pubkey is authorized for its account on the
 # target (empty/unset is ignored; keys are never generated).
 
 # Steady-state automation account (key-first).
@@ -105,10 +86,10 @@ vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 # ------------------------------------------------------------------------------
 # 4. Core Infrastructure Topology
 #    Traefik dynamic routers for non-Docker infra (rendered into
-#    roles/infra/templates/traefik/dynamic/routers.yml). Kept in the vault so
-#    real internal hostnames/URLs never reach git. Schema: see
-#    roles/infra/defaults/main.yml (traefik_dynamic_routers). Empty list =
-#    no extra routers. Put the literal backend IP/host directly in each url.
+#    roles/infra/templates/traefik/dynamic/routers.yml). Kept in the vault so real
+#    internal hostnames/URLs never reach git. Schema (traefik_dynamic_routers in
+#    roles/infra/defaults/main.yml): name + url, plus optional host/middlewares/
+#    entrypoints/servers_transport. Empty list = no extra routers.
 # ------------------------------------------------------------------------------
 vault_traefik_dynamic_routers:
   - name: "CHANGE_ME_ROUTER_NAME"
@@ -118,53 +99,45 @@ vault_traefik_dynamic_routers:
 
 # ------------------------------------------------------------------------------
 # 5. Per-Host App Credentials (user-settable; generated once when left empty)
-#    User-overridable app credentials. Each may be left empty; for the ones a
-#    role can generate, an empty value is generated once and written back into
-#    the SAME variable in the encrypted vault.yml, then reused. Fill one here to
-#    override the generated value.
-#    Referenced with | default('') guards so an unfilled value does not break
-#    deploys.
-#
-#    WebUI login passwords are USER-MANAGED: you choose them. After changing one
-#    in an app's UI, backfill the new value here; while this value is set it wins
-#    over any generated value.
+#    Each may be left empty: for the ones a role can generate, an empty value is
+#    generated once and written back into the SAME variable here, then reused; a
+#    value you set wins. Referenced with | default('') guards so an unfilled value
+#    does not break deploys. WebUI login passwords are user-managed: after
+#    changing one in an app's UI, backfill the new value here.
 # ------------------------------------------------------------------------------
 
-# Authentik akadmin password. Empty = generated once into this same key. Applied
-# only on a fresh Authentik
-# database's first start; a later change is IGNORED (change it in the UI). The
-# bootstrap token (auto-generated separately) only authenticates the
+# Authentik akadmin password. Empty = generated once into this key. Applied only
+# on a fresh Authentik database's first start; a later change is IGNORED (change
+# it in the UI). Distinct from the bootstrap token, which only authenticates the
 # SSO/OIDC-provisioning API and is NOT the login password.
 vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 
-# Borgmatic repository targets (all empty = backup disabled; the whole backup
-# phase is skipped until at least one target is configured).
+# Borgmatic repository targets (all empty = backup disabled; the phase is skipped
+# until at least one target is configured).
 # Local repo: container-side path inside the borgmatic container, backed by the
-# bind at {{ data_path }}/backups. e.g. /mnt/borg
+# bind at {{ data_path }}/backups (e.g. /mnt/borg).
 vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
-# Host path to the SSH private key used to reach the remote repo; mounted
-# read-only into the borgmatic container at /root/.ssh/id_ed25519
+# Host path to the SSH private key for the remote repo (mounted read-only at
+# /root/.ssh/id_ed25519 in the borgmatic container).
 vault_borgmatic_ssh_privkey_file: "CHANGE_ME_BORGMATIC_SSH_PRIVKEY_FILE"
 # SSH remote repo: only enabled when BOTH it and the private key above are
-# non-empty. Repo URL, e.g. ssh://user@host:22/./repo
+# non-empty (e.g. ssh://user@host:22/./repo).
 vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
 
-# GitLab root password. When empty GitLab auto-generates a random one on first
-# reconfigure (written to the /etc/gitlab host bind as initial_root_password and
-# shown in docker logs); when set it is written to the rendered gitlab.rb. The
-# bootstrap value is exposed in a config/log either way, so change it in the
-# webui after first login (GitLab does not force the change).
+# GitLab root password. Empty = GitLab auto-generates one on first reconfigure
+# (exposed via the initial-password file on the host / docker logs); when set it
+# is written to gitlab.rb. Change it in the web UI after first login (GitLab does
+# not force the change).
 vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
 
 # Grafana admin password. Empty = Grafana falls back to admin/admin and forces a
 # change on first login.
 vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
 
-# Traefik internal API basic-auth password: the unpublished entryPoints.api
-# endpoint (:8081) that serves api@internal to in-cluster tools. Empty = generated
-# once into this same key; the middleware renders the bcrypt digest derived from
-# it. Consumed by Homarr's Traefik integration (URL http://traefik:8081,
-# "Username & Password"; user is the role default `api`).
+# Traefik internal API basic-auth password (the unpublished entryPoints.api :8081
+# that serves api@internal to in-cluster tools). Empty = generated once into this
+# key; the middleware renders the bcrypt digest. Used by Homarr's Traefik
+# integration (URL http://traefik:8081; user is the role default `api`).
 vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
 
 # borg-ui initial admin password (user 'admin'). Empty = generated once into this
@@ -175,46 +148,34 @@ vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
 # the Assistant model (the sandbox stack still deploys).
 vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 
-# NetBird mesh VPN client agent join credential (agent env: NB_SETUP_KEY). The
-# management URL is a per-host setting (netbird_management_url in
-# host_vars/<host>/main.yml); leave the port out for the default (https://host
-# implies 443), e.g. https://api.netbird.io (Cloud) or https://netbird.example.com.
+# NetBird mesh VPN agent join credential (agent env NB_SETUP_KEY). The management
+# URL is a per-host setting (netbird_management_url in host_vars/<host>/main.yml);
+# e.g. https://api.netbird.io (Cloud, omit the port for 443).
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 
 # NetBox superuser password (empty = generated once into this key; change it in
-# the web UI after first login)
+# the web UI after first login).
 vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
 
 # Nextcloud admin password (empty = generated once into this key; change it in
-# the web UI after first login)
+# the web UI after first login).
 vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"
 
-# ntfy admin password (user: admin; the server is deny-all by default). Empty =
-# generated once into this key; use it to log in and to mint access tokens for
-# senders.
+# ntfy admin password (user: admin; deny-all by default). Empty = generated once
+# into this key; use it to log in and mint sender access tokens.
 vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 
-# ntfy.sh access token used to relay iOS instant-notification poll requests
-# (upstream-access-token). Only needed when ntfy.sh rate-limits them (the ntfy
-# log shows "Unable to publish poll request ... HTTP 429"): create a free
-# ntfy.sh account and paste its token here. Leave empty (omit) otherwise.
+# ntfy.sh access token to relay iOS instant-notification poll requests
+# (upstream-access-token); only needed when ntfy.sh rate-limits them (log shows
+# "Unable to publish poll request ... HTTP 429"). Create a free ntfy.sh account
+# and paste its token here; leave empty otherwise.
 vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 
-# Vaultwarden admin panel password — the plaintext token the user types to log
-# into /admin (NOT the vault master password). With SIGNUPS_ALLOWED=false the
-# admin panel is the only way to create the first user, and the first registered
-# account becomes the owner. The deploy derives an Argon2id PHC hash from this
-# password at deploy time (throwaway debian:bookworm-slim container,
-# deterministic salt) and sets ADMIN_TOKEN to the hash, so the plaintext never
-# reaches the rendered .env. Empty = generated once into this key (the only way
-# to create the first user).
-#
-# First-boot flow (vaultwarden):
-#   1. Set this password (e.g. openssl rand -base64 48) BEFORE the first deploy.
-#   2. Deploy: ansible-playbook site.yml --tags vaultwarden --limit <deploy host>.
-#   3. Visit https://vault.<domain>/admin and authenticate with this plaintext password.
-#   4. In the admin panel, invite the first user (email). Without SMTP the
-#      invitee registers directly at https://vault.<domain>/#/signup with that
-#      email; the first registered account becomes the owner.
-#   5. Log in and enable 2FA on the owner account.
+# Vaultwarden admin panel password — the plaintext token typed at /admin (NOT the
+# vault master password). With SIGNUPS_ALLOWED=false the admin panel is the only
+# way to create the first user, and the first registered account becomes the owner.
+# The deploy derives an Argon2id hash from this password and sets ADMIN_TOKEN to
+# it, so the plaintext never reaches the rendered .env. Empty = generated once into
+# this key. Set it (e.g. openssl rand -base64 48) BEFORE the first deploy, then log
+# in at https://vault.<domain>/admin and invite the first user; enable 2FA after.
 vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
