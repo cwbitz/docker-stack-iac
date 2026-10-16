@@ -18,9 +18,9 @@
 # --- Data identity ------------------------------------------------------------
 # The shared data identity (user + uid/gid) that owns app data and that the
 # deployed containers run as (Docker PUID/PGID).
-data_user: "{{ vault_data_user }}"
-data_puid: "{{ vault_data_puid }}"
-data_pgid: "{{ vault_data_pgid }}"
+data_user: "CHANGE_ME_DATA_USER"
+data_puid: 5000
+data_pgid: 5000
 
 # --- SSH connection identities (aliases over the vault) -----------------------
 # `make host-bootstrap` probes [ansible, admin, root] and uses the first that
@@ -38,30 +38,6 @@ data_pgid: "{{ vault_data_pgid }}"
 #   admin    preferred bootstrap identity; created only when host_admin_enabled
 #            is set, and always given a password (key optional, additional).
 #   root     fallback bootstrap identity (user is always root).
-host_ssh_identities:
-  ansible:
-    user: "{{ vault_host_ansible_user | default('ansible', true) }}"
-    password: "{{ vault_host_ansible_password | default('', true) }}"
-    privkey: "{{ vault_host_ansible_ssh_privkey_file | default('', true) }}"
-    pubkey: "{{ vault_host_ansible_ssh_pubkey_file | default('', true) }}"
-  admin:
-    user: "{{ vault_host_admin_user | default('admin', true) }}"
-    password: "{{ vault_host_admin_password | default('', true) }}"
-    privkey: "{{ vault_host_admin_ssh_privkey_file | default('', true) }}"
-    pubkey: "{{ vault_host_admin_ssh_pubkey_file | default('', true) }}"
-  root:
-    user: "root"
-    password: "{{ vault_host_root_password | default('', true) }}"
-    privkey: "{{ vault_host_root_ssh_privkey_file | default('', true) }}"
-    pubkey: "{{ vault_host_root_ssh_pubkey_file | default('', true) }}"
-
-# Steady-state Ansible connection interface (fixed names; sourced from the
-# `ansible` identity above). Shared connection options live in
-# group_vars/docker_hosts/main.yml.
-host_ssh_identity: "{{ host_ssh_identities['ansible'] }}"
-ansible_user: "{{ host_ssh_identity.user }}"
-ansible_password: "{{ host_ssh_identity.password }}"
-ansible_ssh_private_key_file: "{{ host_ssh_identity.privkey }}"
 
 # --- Host basics: timezone + storage roots ------------------------------------
 # [OPTIONAL] Container timezone. Empty = resolve the host's IANA timezone once
@@ -77,11 +53,24 @@ media_dir: "media"
 downloads_dir: "downloads"
 app_config_dir: "stacks"
 
-# --- Runtime & cloud credentials (aliases over vault) -------------------------
-domain_name: "{{ vault_domain_name }}"
+# --- Runtime & cloud credentials ----------------------------------------------
+# Base domain routed by Traefik (per host, not a secret; the vault holds the
+# credentials below).
+domain_name: "CHANGE_ME_DOMAIN"
 app_admin_email: "{{ vault_app_admin_email }}"
 acme_email: "{{ vault_acme_email }}"
 cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+
+# --- LAN & NetBird topology (per host, not secrets) ---------------------------
+# macvlan network: the physical LAN subnet/gateway the macvlan containers join.
+# Empty subnet = the macvlan network is not created on this host (the gateway is
+# only used when the subnet is set).
+docker_network_macvlan_subnet: ""
+docker_network_macvlan_gateway: ""
+
+# NetBird management API base URL (empty = NetBird Cloud): used by the agent
+# (NB_MANAGEMENT_URL) and by Prometheus peer discovery.
+netbird_management_url: ""
 
 # --- Hardware acceleration (global switch) ------------------------------------
 # true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
@@ -90,6 +79,10 @@ cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
 # roles/hms/defaults/main.yml) for multi-GPU hosts.
 hwaccel_enabled: false
 # hwaccel_backend: auto
+
+# Manage the optional human `admin` account (always gets a password; its key is
+# additional). false = only the `ansible` service account is provisioned.
+host_admin_enabled: true
 
 # --- Container engine source & mirrors ----------------------------------------
 # All mirrors/proxies default to EMPTY (pull/download directly); set them here
@@ -189,6 +182,14 @@ hwaccel_enabled: false
 # prometheus_extra_node_exporters_endpoint:
 #   - target: "<node-ip>:9100"
 #     instance: "<node-name>"
+
+# Extra CrowdSec LAPI metric targets (this project runs none on the LAN; the
+# NetBird peers are discovered automatically).
+prometheus_extra_crowdsec_targets: []
+# NetBird peer auto-discovery for Prometheus (reads the management API).
+netbird_discovery_enabled: true
+# Prometheus admin API (enables `make prune-series`).
+prometheus_admin_api_enabled: true
 
 # --- GitLab footprint ---------------------------------------------------------
 # Puma web workers and Sidekiq background-job concurrency: the two biggest

@@ -7,7 +7,7 @@
 # hostnames); only this example is committed.
 #
 # Real values (IPs, SSH keys, credentials) are resolved from the encrypted
-# per-host inventory/host_vars/<hostname>/vault.yml via {{ vault_hosts.* }} /
+# per-host inventory/host_vars/<hostname>/vault.yml via {{ vault_host.* }} /
 # {{ vault_* }} (each host's vault describes that host). Inventory names are
 # REAL hostnames; each real
 # host_vars/<hostname>/ directory is also gitignored (only host_vars/example/ is
@@ -93,12 +93,12 @@ all:
     # --------------------------------------------------------------------------
     # Managed Nodes (control-node over SSH)
     #    Add every managed host here (one entry per real hostname); each entry
-    #    needs only ansible_host (real value via {{ vault_hosts.ip }} resolved
-    #    from that host's own vault), plus a matching
-    #    inventory/host_vars/<hostname>/ directory created from
+    #    needs only ansible_host (the real management address; the committed
+    #    template carries CHANGE_ME_HOST_IP, and this file is gitignored), plus a
+    #    matching inventory/host_vars/<hostname>/ directory created from
     #    inventory/host_vars/example/.
     # --------------------------------------------------------------------------
     docker_hosts:
       hosts:
         docker-1:
-          ansible_host: "{{ vault_hosts.ip }}"
+          ansible_host: "CHANGE_ME_HOST_IP"

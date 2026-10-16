@@ -76,7 +76,7 @@
     driver_options:
       parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
     ipam_config:
-      - subnet: "{{ vault_macvlan_subnet }}"
-        gateway: "{{ vault_macvlan_gateway }}"
-  when: vault_macvlan_subnet is defined and vault_macvlan_subnet | length > 0
+      - subnet: "{{ docker_network_macvlan_subnet }}"
+        gateway: "{{ docker_network_macvlan_gateway }}"
+  when: docker_network_macvlan_subnet | default('') | length > 0
   tags: [network]

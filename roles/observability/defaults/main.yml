@@ -67,7 +67,7 @@ prometheus_extra_crowdsec_targets: []
 # straight from /api/peers, so nothing about the mesh is hardcoded. The API token
 # (a NetBird service-user PAT) and the URL are credentials owned by THIS project.
 netbird_discovery_enabled: false
-netbird_management_url: "{{ vault_netbird_management_url | default('', true) }}"
+netbird_management_url: ""
 netbird_api_token: "{{ vault_netbird_api_token | default('', true) }}"
 # Only peers whose NetBird group is in this "contract" list become scrape targets.
 # The group names are the documented integration contract with the mesh tenant.

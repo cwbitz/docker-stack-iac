@@ -35,13 +35,16 @@
 | `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | 稳态 `ansible` 账号；密钥优先，未配置密钥时才生成密码写入 `vault.yml`（私钥路径需显式指定） |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | 排在 `ansible` 之后、`root` 之前探测的 bootstrap 身份；仅当 `host_admin_enabled` 开启时创建（始终设置密码） |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | 兜底 bootstrap 身份（用户名恒为 root） |
-| `vault_domain_name` | 经 Traefik 路由的基域名 |
 | `vault_acme_email` | ACME/Let's Encrypt 联系邮箱（证书到期通知；不验证） |
 | `vault_app_admin_email` | 由应用自动创建的首个管理员邮箱（如 `admin@<域名>`） |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token，用于自动签发 TLS |
-| `vault_hosts` | 本机真实主机名 + 管理 IP（`vault_hosts.hostname` / `vault_hosts.ip`） |
-| `vault_macvlan_subnet` / `vault_macvlan_gateway` | macvlan 网络所需的物理 LAN 子网/网关 |
 | `vault_traefik_dynamic_routers` | 非 Docker 核心基础设施的 Traefik 路由（列表；内部主机名 + 字面后端 URL） |
+
+每主机非机密设置放在 `inventory/host_vars/<host>/main.yml`：`domain_name`（Traefik 基域名）、
+`docker_network_macvlan_subnet` / `_gateway`（留空 = 不创建 macvlan 网络）、
+`netbird_management_url`（留空 = NetBird Cloud）。
+
+每台主机的管理地址**不是** vault 变量：它写在 gitignored 的 `inventory/hosts.yml` 中（`ansible_host`，committed 模板里是 `CHANGE_ME_HOST_IP` 占位符），由 `make host-init ... HOST_IP=<地址>` 写入。
 
 ### 登录密码（可选——留空则生成一次并写入 `vault.yml`）
 
@@ -62,7 +65,7 @@ Grafana（admin/admin + 强制改密）无需变量。Authentik 的 bootstrap to
 
 | 变量 | 用途 / 留空行为 |
 |---|---|
-| `vault_netbird_setup_key`（可选 `vault_netbird_management_url`） | NetBird 组网加入凭据（加入必需） |
+| `vault_netbird_setup_key` | NetBird 组网加入凭据（加入必需） |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | 备份仓库目标；全部为空则跳过备份阶段 |
 
 ### 每主机（`inventory/host_vars/<hostname>/main.yml`）
@@ -136,11 +139,12 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### 第二步：配置加密 vault
 
 ```bash
-make host-init HOST=<hostname>   # 无注释生成 host_vars/<host>、加入 docker_hosts 并加密 vault
+make host-init HOST=<hostname> HOST_IP=<管理IP>   # 无注释生成 host_vars/<host> 并写入清单条目
+                                            # （不传 IP 则写 CHANGE_ME_HOST_IP，preflight 会拒绝）
 make vault-edit HOST=<hostname>  # 填写变量（vi）
 ```
 
-按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<hostname>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。
+按清单填写核心变量（也可直接用 `ansible-vault edit inventory/host_vars/<hostname>/vault.yml` 编辑）。登录密码变量可留空——部署时会自动生成并打印。preflight 会校验每台主机在 `inventory/hosts.yml` 里都有真实的 `ansible_host`：仍是 `CHANGE_ME_HOST_IP` 占位符时会**在建立任何连接之前**失败，并给出应执行的 `make host-init ... HOST_IP=` 命令。
 
 ### 第三步：部署
 

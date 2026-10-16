@@ -26,6 +26,16 @@ HOST ?=
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
 HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
+# Management address written into the inventory entry by host-init. Empty writes
+# the CHANGE_ME_HOST_IP placeholder, which the site preflight rejects until it is
+# replaced with the host's real address.
+HOST_IP ?=
+
+# Operator knobs for the scaffolding target. They are command-line inputs: a
+# value inherited from the environment is called out, because make lets an
+# environment variable win over the file default silently.
+$(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
+
 # Vault filename for vault-view / vault-edit (empty => vault.yml)
 FILE ?=
 
@@ -266,9 +276,10 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from the example (comment-free); adds HOST to docker_hosts (HOST auto-detected, else docker-1)
+host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP)
 	@[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
 	host="$(HOST)"; [ -n "$$host" ] || host="$(EFFECTIVE_HOST)"; [ -n "$$host" ] || host="docker-1"; \
+	ip="$(HOST_IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
 	d="inventory/host_vars/$$host"; mkdir -p "$$d"; \
 	if [ ! -s "$$d/main.yml" ]; then \
 		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/main.yml "$$d/main.yml"; \
@@ -279,11 +290,20 @@ host-init: vault-init ## Scaffold host_vars/<HOST> from the example (comment-fre
 	if [ ! -s "$$d/vault.yml" ]; then \
 		python3 $(CURDIR)/scripts/render_clean_template.py $(VAULT_EXAMPLE) "$$d/vault.yml"; \
 		ansible-vault encrypt "$$d/vault.yml"; \
-		echo "encrypted vault created: $$d/vault.yml (fill via 'make vault-edit HOST=$$host')"; \
+		echo "encrypted vault created: $$d/vault.yml"; \
 	else \
 		echo "vault file exists: $$d/vault.yml"; \
 	fi; \
-	python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host '{{ vault_hosts.ip }}'
+	entry=$$(python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host "$$ip" $(if $(FORCE_IP),--force)); \
+	printf '%s\n' "$$entry"; \
+	effective_host=$$(printf '%s\n' "$$entry" | sed -n 's/^effective ansible_host=//p'); \
+	placeholders=$$( { ansible-vault view "$$d/vault.yml" 2>/dev/null || cat "$$d/vault.yml"; } | grep -c 'CHANGE_ME' || true); \
+	printf '%s\n' \
+		"" \
+		"Scaffold ready: $(INV) (host $$host, ansible_host: $${effective_host:-unset}) + $$d/main.yml + $$d/vault.yml (encrypted)." \
+		"Vault placeholders remaining: $$placeholders (every CHANGE_ME_* value is operator input that must be filled in;" \
+		"generated values — keys, passwords, tokens — fill themselves on the first deploy)." \
+		"  edit the vault: make vault-edit HOST=$$host    verify: make print HOST=$$host"
 
 vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; HOST=, FILE=)
 	@$(HOST_GUARD); \

@@ -88,9 +88,6 @@ vault_host_root_ssh_privkey_file: "CHANGE_ME_ROOT_SSH_PRIVATE_KEY_FILE"
 # ------------------------------------------------------------------------------
 # 2. Infrastructure Identity & Global Domain Configuration
 # ------------------------------------------------------------------------------
-# Base domain name for public/internal service routing
-vault_domain_name: "example.com"
-
 # ACME/Let's Encrypt contact email (certificate expiry notices; the CA does not
 # verify it). Consumed by Traefik's certresolver and the Remnawave HY2 certbot.
 vault_acme_email: "acme@example.com"
@@ -106,23 +103,7 @@ vault_app_admin_email: "admin@example.com"
 vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 
 # ------------------------------------------------------------------------------
-# 4. Host Topology (this host's real hostname + management IP)
-#    Consumed by inventory/hosts.yml (ansible_host) and netbird (NB_HOSTNAME).
-#    One vault per host, so this describes THIS host only.
-# ------------------------------------------------------------------------------
-vault_hosts:
-  hostname: "CHANGE_ME_HOSTNAME"
-  ip: "CHANGE_ME_MANAGEMENT_IP"
-
-# ------------------------------------------------------------------------------
-# 5. LAN & Internal Networking
-#    Consumed by group_vars/all/main.yml (docker_network_macvlan_*).
-# ------------------------------------------------------------------------------
-vault_macvlan_subnet: "CHANGE_ME_LAN_SUBNET"
-vault_macvlan_gateway: "CHANGE_ME_LAN_GATEWAY"
-
-# ------------------------------------------------------------------------------
-# 6. Core Infrastructure Topology
+# 4. Core Infrastructure Topology
 #    Traefik dynamic routers for non-Docker infra (rendered into
 #    roles/infra/templates/traefik/dynamic/routers.yml). Kept in the vault so
 #    real internal hostnames/URLs never reach git. Schema: see
@@ -136,7 +117,7 @@ vault_traefik_dynamic_routers:
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
-# 7. Per-Host App Credentials (user-settable; generated once when left empty)
+# 5. Per-Host App Credentials (user-settable; generated once when left empty)
 #    User-overridable app credentials. Each may be left empty; for the ones a
 #    role can generate, an empty value is generated once and written back into
 #    the SAME variable in the encrypted vault.yml, then reused. Fill one here to
@@ -194,11 +175,10 @@ vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
 # the Assistant model (the sandbox stack still deploys).
 vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 
-# NetBird mesh VPN client agent join credentials (agent env: NB_SETUP_KEY +
-# NB_MANAGEMENT_URL). The management URL is a plain URL; leave the port out for
-# the default (https://host implies 443), e.g. https://api.netbird.io (Cloud) or
-# https://netbird.example.com (self-hosted). Omit for NetBird Cloud.
-vault_netbird_management_url: "CHANGE_ME_NETBIRD_MANAGEMENT_URL"
+# NetBird mesh VPN client agent join credential (agent env: NB_SETUP_KEY). The
+# management URL is a per-host setting (netbird_management_url in
+# host_vars/<host>/main.yml); leave the port out for the default (https://host
+# implies 443), e.g. https://api.netbird.io (Cloud) or https://netbird.example.com.
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 
 # NetBox superuser password (empty = generated once into this key; change it in

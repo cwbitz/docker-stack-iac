@@ -35,13 +35,16 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account; key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
-| `vault_domain_name` | Base domain routed through Traefik |
 | `vault_acme_email` | ACME/Let's Encrypt contact email (cert expiry notices; not verified) |
 | `vault_app_admin_email` | Email for the first admin of apps that provision one (e.g. `admin@<domain>`) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
-| `vault_hosts` | This host's real hostname + management IP (`vault_hosts.hostname` / `vault_hosts.ip`) |
-| `vault_macvlan_subnet` / `vault_macvlan_gateway` | Physical LAN subnet/gateway for the macvlan network |
 | `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
+
+Per-host non-secret settings live in `inventory/host_vars/<host>/main.yml`: `domain_name`
+(Traefik base domain), `docker_network_macvlan_subnet` / `_gateway` (empty = no macvlan
+network) and `netbird_management_url` (empty = NetBird Cloud).
+
+The per-host management address is **not** a vault variable: it lives in the gitignored `inventory/hosts.yml` as `ansible_host` (the committed template carries the `CHANGE_ME_HOST_IP` placeholder), written by `make host-init ... HOST_IP=<address>`.
 
 ### Login passwords (optional — empty = generated once and stored in `vault.yml`)
 
@@ -62,7 +65,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 
 | Variable | Purpose / empty behavior |
 |---|---|
-| `vault_netbird_setup_key` (+ optional `vault_netbird_management_url`) | NetBird mesh join credentials (required to join) |
+| `vault_netbird_setup_key` | NetBird mesh join credential (required to join) |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | Backup repository targets; all empty = backup phase skipped |
 
 ### Per-host (`inventory/host_vars/<hostname>/main.yml`)
@@ -136,12 +139,13 @@ cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
 ### Step 2 — Configure the encrypted vault
 
 ```bash
-make host-init HOST=<hostname>   # scaffolds host_vars/<host> comment-free from the example,
-                                 # adds it to docker_hosts, and encrypts the vault
+make host-init HOST=<hostname> HOST_IP=<management-ip>   # scaffolds host_vars/<host> comment-free from the
+                                                 # example and writes the inventory entry (IP omitted
+                                                 # => CHANGE_ME_HOST_IP, rejected by the preflight)
 make vault-edit HOST=<hostname>  # fill the variables (vi)
 ```
 
-Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them.
+Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make host-init ... HOST_IP=` command to run.
 
 ### Step 3 — Deploy
 
