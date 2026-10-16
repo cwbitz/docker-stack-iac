@@ -23,7 +23,7 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
@@ -69,12 +69,12 @@ The single per-host file the user maintains; it overrides the group defaults in 
 
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
-- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in `hosts.yml`).
+- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
 - `containers` — optional component switches (default off; see `containers.yml.example`).
 
-The SSH connection identities are wiring, not user input: they are defined once in `inventory/group_vars/docker_hosts/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `host_admin_enabled` is set; `root` always exists.
+The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `host_admin_enabled` is set; `root` always exists.
 
 ### Control-node prerequisites
 

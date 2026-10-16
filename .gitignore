@@ -36,7 +36,8 @@ inventory/host_vars/*
 
 # Group-wide overrides are local-only. The committed scaffold is the matching
 # *.example; the real files (copied from the scaffold, holding local values) are
-# never committed.
+# never committed. The project-owned baseline for every host
+# (inventory/group_vars/all/main.yml) is committed.
 inventory/group_vars/docker_hosts/*
 !inventory/group_vars/docker_hosts/*.example
 

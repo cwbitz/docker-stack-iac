@@ -5,8 +5,8 @@
 # Copy to inventory/host_vars/<hostname>/main.yml for every managed host (this
 # example/ directory is the only committed content under host_vars/). This is
 # THE single per-host file you maintain: non-secret settings here, secrets in
-# the encrypted vault.yml next to it. The shared SSH wiring lives in
-# group_vars/docker_hosts/main.yml.
+# the encrypted vault.yml next to it. The shared SSH wiring lives in the
+# committed inventory/group_vars/all/main.yml.
 
 # --- Data identity ------------------------------------------------------------
 # Shared data identity (user + uid/gid) that owns app data; the deployed
@@ -16,10 +16,11 @@ data_puid: 5000
 data_pgid: 5000
 
 # --- SSH connection identities ------------------------------------------------
-# The aliases (ansible/admin/root) are wired in group_vars/docker_hosts/main.yml;
-# the actual user/password/key paths live in vault.yml (see
-# inventory/host_vars/example/vault.yml.example). `make host-bootstrap` probes
-# [ansible, admin, root] and uses the first that works; normal runs use `ansible`.
+# The aliases (ansible/admin/root) are wired in the committed
+# inventory/group_vars/all/main.yml; the actual user/password/key paths live in
+# vault.yml (see inventory/host_vars/example/vault.yml.example). `make
+# host-bootstrap` probes [ansible, admin, root] and uses the first that works;
+# normal runs use `ansible`.
 
 # --- Host basics: timezone + storage roots ------------------------------------
 # [OPTIONAL] timezone: empty = resolve the host's IANA timezone once and reuse it
@@ -27,7 +28,8 @@ data_pgid: 5000
 # from the host, bootstrap writes it to the host.
 timezone: ""
 
-# Storage roots (full paths are derived in hosts.yml from data_path + names).
+# Storage roots (full paths are derived in the committed
+# inventory/group_vars/all/main.yml from data_path + names).
 data_path: "/mnt/data"
 media_dir: "media"
 downloads_dir: "downloads"
