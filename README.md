@@ -1,8 +1,6 @@
 <div align="center">
 
-# Ansible Docker Stack Deployer
-
-[English](README.md) | [简体中文](README.zh-CN.md)
+# Docker Stack IaC
 
 Ansible control node that deploys a Docker Compose application stack onto Debian hosts
 
@@ -23,7 +21,7 @@ One control node, many hosts, zero repeated setup
 
 ---
 
-## 1. Variables Checklist (required to run)
+## Variables checklist (required to run)
 
 Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); there is no `group_vars/all` — internal SSH connection options live in `group_vars/docker_hosts/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/` and `inventory/hosts.yml.example` templates are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
@@ -31,7 +29,6 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 
 | Variable | Purpose |
 |---|---|
-| `vault_data_user` / `vault_data_puid` / `vault_data_pgid` | Shared data identity (app-data owner) and container PUID/PGID |
 | `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account; key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
@@ -40,9 +37,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 | `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
 
-Per-host non-secret settings live in `inventory/host_vars/<host>/main.yml`: `domain_name`
-(Traefik base domain), `docker_network_macvlan_subnet` / `_gateway` (empty = no macvlan
-network) and `netbird_management_url` (empty = NetBird Cloud).
+Non-secret per-host settings (data identity, base domain, LAN/NetBird topology, component switches, ...) live in `inventory/host_vars/<hostname>/main.yml` — see *Per-host settings* below.
 
 The per-host management address is **not** a vault variable: it lives in the gitignored `inventory/hosts.yml` as `ansible_host` (the committed template carries the `CHANGE_ME_HOST_IP` placeholder), written by `make host-init ... HOST_IP=<address>`.
 
@@ -68,17 +63,18 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | `vault_netbird_setup_key` | NetBird mesh join credential (required to join) |
 | `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | Backup repository targets; all empty = backup phase skipped |
 
-### Per-host (`inventory/host_vars/<hostname>/main.yml`)
+### Per-host settings (`inventory/host_vars/<hostname>/main.yml`)
 
-The single per-host file the user maintains. Shared defaults for all managed hosts live in `inventory/group_vars/docker_hosts/` and are overridden here per host (per-node settings are repeated per node — there is no `group_vars/all/main.yml`):
+The single per-host file the user maintains; it overrides the group defaults in `inventory/group_vars/docker_hosts/`:
 
-- `timezone` — optional; empty (group default) resolves the host's IANA timezone once. Set to override the container `TZ` (and, when it differs, apply it to the host as an escape hatch).
+- `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
-- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots: set the base path and directory names; full paths (`media_storage_root` etc.) are derived in `hosts.yml` `all.vars`.
-- Connection identities — `host_ssh_identities.{ansible,admin,root}` (each `user`/`password`/`privkey`/`pubkey`, aliases over the vault `vault_*`). `make host-bootstrap` probes `[ansible, admin, root]`; it creates/repairs `ansible` (unless already connected as it) and creates/authorizes `admin` when `host_admin_enabled` is set. `root` always exists.
+- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in `hosts.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
-- `<role>_<component>_enabled` — optional component switches (default off).
+- `containers` — optional component switches (default off; see `containers.yml.example`).
+
+The SSH connection identities are wiring, not user input: they are defined once in `inventory/group_vars/docker_hosts/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `host_admin_enabled` is set; `root` always exists.
 
 ### Control-node prerequisites
 
@@ -91,7 +87,7 @@ The single per-host file the user maintains. Shared defaults for all managed hos
 
 ---
 
-## 2. Database & Cache Topology
+## Database & cache topology
 
 The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_net`, no egress), and each application either connects to them or brings its own storage.
 
@@ -117,7 +113,7 @@ Shared credentials (`vault.yml`) are provisioned automatically per host; per-app
 
 ---
 
-## 3. Usage Flow
+## Usage flow
 
 ### Step 1 — Prepare the control node
 
@@ -128,15 +124,7 @@ make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_
 
 Record the connection identities in the per-host vault: the `ansible` account (key-first; password generated only when no key is set) and a bootstrap identity (`vault_host_admin_*` preferred, `vault_host_root_*` fallback).
 
-Create the inventory and the per-host directory from the committed templates (both the real `hosts.yml` and every real `host_vars/<hostname>/` directory are gitignored):
-
-```bash
-cp inventory/hosts.yml.example inventory/hosts.yml   # then edit the host name/IP
-mkdir -p inventory/host_vars/<hostname>
-cp inventory/host_vars/example/main.yml inventory/host_vars/<hostname>/main.yml
-```
-
-### Step 2 — Configure the encrypted vault
+### Step 2 — Scaffold the host, then configure the vault
 
 ```bash
 make host-init HOST=<hostname> HOST_IP=<management-ip>   # scaffolds host_vars/<host> comment-free from the
@@ -183,10 +171,11 @@ The preflight play validates the running ansible-core engine against the support
 | `bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
 
 `lint` (`--syntax-check` + `ansible-lint` all playbooks) is an **internal** target
-invoked by CI; it is intentionally hidden from `make help`, but developers can
-still run it.
+invoked by CI; it is hidden from `make help` but can be run directly.
 
-For the removed convenience targets, use the underlying Ansible commands directly: connectivity is `ansible docker_hosts -m ping`, component tags are `ansible-playbook playbooks/site.yml --list-tags`, and the local cache/retry files are removed by hand (`rm -rf .cache *.retry`).
+Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
+`ansible-playbook playbooks/site.yml --list-tags`, cache/retry cleanup
+`rm -rf .cache *.retry`.
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
@@ -204,11 +193,11 @@ After the run, a user-overridable credential left empty is generated once and wr
 | **qBittorrent** | Log in as `admin` with the `vault.yml` value (`vault_qbittorrent_admin_password`). |
 | **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
 | **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
-| **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password` (or the `vault.yml` value); the bootstrap token is only the SSO-provisioning API credential. |
-
-**Convention**: after changing any of these passwords in an app's UI, backfill the new value into the matching `vault_*_password`. The persisted auto-generated file is never overwritten, so an empty entry keeps reporting the original (stale) value.
+| **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password`; the bootstrap token is only the SSO-provisioning API credential. |
 | **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
 | **n8n** | Create the first owner account via the web UI signup. |
+
+**Convention**: after changing any of these passwords in an app's UI, backfill the new value into the matching `vault_*_password`. A vault value is only auto-filled when empty, so an empty entry otherwise keeps the originally generated value.
 
 After topology or variable changes, refresh facts with `ansible-playbook ... --flush-cache` (24h fact cache in `.cache/facts/`).
 
@@ -227,8 +216,8 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 - Only Debian hosts are supported as managed nodes.
 - Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, `macvlan_net`.
 - SSH hardening defaults (host key checking off, pipelining, ControlPersist) are intentional — do not "fix" them.
-- Per-host overrides for manual secrets go into `host_vars/<hostname>/vault_*.yml` (auto-loaded once created).
-- The shared database containers are `postgres` and `valkey` on `backend_net`. When upgrading from a release that named them `db_postgres`/`db_valkey`, remove the orphaned old containers once after the first deploy (`docker rm -f db_postgres db_valkey`); the pinned `postgres_data`/`valkey_data` volumes are reused, so no data is lost.
+- Per-host overrides for manual secrets go into `host_vars/<hostname>/vault.yml`.
+- The shared database containers are `postgres` and `valkey` on `backend_net`; their data lives in the pinned `postgres_data` / `valkey_data` volumes.
 
 ---
 

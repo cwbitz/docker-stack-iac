@@ -3,9 +3,9 @@
 This runbook covers the two backup backends this project can run, how each
 component's state is made consistent, and how to verify and restore.
 
-> The host-level `borgmatic` scheme is the default. `borg-ui` is an optional panel
-> deployed for evaluation; it runs its own scheduler and must not target the same
-> Borg repository as `borgmatic`.
+> The host-side `borgmatic` scheme is the primary backend. `borg-ui` is an optional
+> panel with its own scheduler; it must not target the same Borg repository as
+> `borgmatic`.
 
 ## 1. Backup backends
 
@@ -125,13 +125,13 @@ Capability checks (per backend):
 Performance capture (same host, same dataset, cold then warm):
 
 ```bash
-# scheme A
+# borgmatic
 time /usr/local/bin/stage-backup-volumes.sh
 time docker exec borgmatic borgmatic --verbosity 1 --stats
 docker exec borgmatic borg info --stats <repo>
 docker exec borgmatic borgmatic check
 
-# scheme C
+# borg-ui
 # trigger a Backup Plan from the borg-ui UI; read the job duration/logs and
 # compare the same `borg info --stats` metrics for its repository.
 ```
@@ -151,7 +151,7 @@ optionally run it. Enabled per host with `borgui_api_configure: true`; knobs
 The repo passphrase is generated into `vault.yml` as
 `vault_borgui_repo_passphrase`.
 
-API gotchas found while building this:
+API notes:
 
 - Collection/detail endpoints require a **trailing slash** (`/api/repositories/`,
   `/api/backup-plans/`); the version without it 404s.
@@ -160,7 +160,7 @@ API gotchas found while building this:
   and the archive/contents endpoints take the repository **path** as the
   `repository` query parameter.
 
-## 7b. Layout, decoupling, per-DB dumps, restore helper
+## 8. Host layout, dumps & restore helper
 
 Host layout (single root, one dir per concern):
 
@@ -180,9 +180,9 @@ borg-ui **container image's own** filesystem and is not our data (the empty
 
 Staging is **backend-agnostic** (`backup_needs_staging = borgmatic_enabled or
 borgui_enabled`), deployed from `tasks/main.yml` and run by the
-`backup-staging.timer` unit (which also triggers borgmatic when enabled). borg-ui
-therefore no longer depends on borgmatic being on. All staging vars are
-domain-level (`backup_staging_dir`, `backup_dumps_dir`, `backup_sqlite_helper`,
+`backup-staging.timer` unit (which also triggers borgmatic when enabled); borg-ui
+does not depend on borgmatic. All staging vars are domain-level
+(`backup_staging_dir`, `backup_dumps_dir`, `backup_sqlite_helper`,
 `backup_named_volumes`); the volume list and `dump_modes` live in
 `roles/helpers/vars/dump_modes.yml`.
 
@@ -192,19 +192,24 @@ lists each shared DB; the host dump script writes each `<server>-<db>.dump` plus
 with `make restore ... ONLY=<db>` (or `pg_restore` the dump directly). NOTE:
 borgmatic's own `restore --database <name>` needs `--original-port <port>`
 (borgmatic otherwise builds the request with `port=None` against an archive dump
-at `port=5432` and reports it missing) — see the gotcha in §8.
+at `port=5432` and reports it missing) — see the gotcha in §9.
 
-**borg-ui independence**: borg-ui consumes the backend-agnostic host
-staging/dumps (`/staging` + `/dumps`); no extra privilege. The alternative where
-borg-ui runs its own dump via a Docker hook was rejected: it needs the `docker`
-CLI in its container, but the packages API install fails because the container
-runs non-root (`/var/lib/apt/lists/partial: Permission denied`), and running it
-root/privileged would break the `no-new-privileges` non-root model.
+Both backends must cover the same data: borgmatic streams its Postgres dumps via
+hooks (they never hit disk) and borg-ui's container has no `docker`/`pg_dump`, so
+the host staging script also writes a logical dump of every distinct DB server
+into `backup_dumps_dir` (`pg_dumpall` for the shared Postgres, `pg_dump -Fc` for
+Immich and Remnawave), mounted read-only into borg-ui at `/dumps` and added to its
+plan's `source_directories`. borgmatic ignores this directory (its hooks stream
+their own dumps), so there is no duplication.
 
-**borg-ui cache**: in-process (no external dependency). It was measured against
-the shared Valkey on the same repo (N=3): valkey 0.34 s / 165 MiB vs memory
-0.35 s / 160 MiB — equivalent, so the in-process cache is used and borg-ui has no
-`valkey` dependency.
+**borg-ui independence**: borg-ui consumes the shared host staging/dumps
+(`/staging` + `/dumps`) and needs no extra privilege. It cannot dump in-container:
+its non-root container cannot install the `docker` CLI
+(`/var/lib/apt/lists/partial: Permission denied`) and a privileged container would
+break the `no-new-privileges` model.
+
+**borg-ui cache**: in-process (no external dependency; performance measured
+equivalent to the shared Valkey), so borg-ui has no `valkey` dependency.
 
 **Modular restore helper** (`playbooks/restore.yml`, `make restore`): extracts
 with each backend's own container, then restores named volumes + Postgres DBs +
@@ -225,40 +230,7 @@ make restore BACKUP_BACKEND=borgui ARCHIVE=latest          # explicit when both 
 make restore BACKUP_BACKEND=borgmatic ONLY=netbox PASSPHRASE='…'   # override passphrase
 ```
 
-## 8. Verified results (<host>) and gotchas
-
-Non-destructive restore (extract + scratch restore, no live data touched):
-
-- borgmatic archive: `sonarr.db`/`logs.db` integrity `ok`; `vaultwarden`
-  29/29 tables + migrations 46/46; `netbox` 198/198 tables; `immich_postgres`
-  67/67; `remnawave-db` 37/37; `ntfy` `user.db`/`cache.db` `ok`.
-- borg-ui archive: 38 files restored; `sonarr_config.tar.gz` checksum identical
-  to source.
-- borg-ui DB coverage: borgmatic streams its Postgres dumps via hooks (they are
-  never on disk), and borg-ui's container has no `docker`/`pg_dump`, so its plan
-  as first configured covered only volume state. To make the two backends cover
-  the same data, the host staging script also writes logical dumps of every
-  distinct DB server into `backup_dumps_dir` (`{{ data_path }}/backup-dumps`,
-  `pg_dumpall` for the shared Postgres + `pg_dump -Fc` for Immich and Remnawave),
-  mounted read-only into borg-ui at `/dumps` and added to the plan's
-  `source_directories`. borgmatic ignores this directory (its hooks stream their
-  own dumps), so there is no duplication. After this, borg-ui's archive covers
-  the same volumes, GitLab tarballs and all three Postgres servers as borgmatic
-  (41 vs 51 files; borgmatic additionally stores per-DB custom-format dumps and
-  its own config/manifest).
-
-Full destructive DR drills (test data), two rounds:
-
-- Round 1 — borgmatic: emptied `sonarr_config` volume + dropped/recreated the
-  `vaultwarden` DB; volume restored from the archive (app up) and the DB restored
-  (migrations 46/46, 29 tables). borg-ui: emptied `sonarr_config`, restored via
-  its API, app up.
-- Round 2 — borgmatic: dropped/recreated `netbox` (198 tables before/after,
-  `pg_restore` from the archive). borg-ui: emptied `dispatcharr_data`, restored
-  `local/dispatcharr_data.tar.gz` via its API, app up with its `db/jwt/logos/...`
-  tree intact.
-
-Gotchas:
+## 9. Gotchas
 
 - **`borgmatic restore --database <name>` reports the dump missing**: borgmatic
   builds the requested dump from `--database <name>` with `hostname=UNSPECIFIED`

@@ -1,0 +1,20 @@
+# Documentation
+
+Reference docs for this project. Start with [`../README.md`](../README.md) (setup + variables) and [`../AGENTS.md`](../AGENTS.md) (conventions, commands, gotchas).
+
+| Doc | Covers |
+|---|---|
+| [architecture.md](architecture.md) | Execution model, deploy phases, Docker networks, storage roots, TLS |
+| [images.md](images.md) | Image version baseline (component → var) + Renovate/toolchain policy |
+| [gpu.md](gpu.md) | GPU-capable image variants + multi-GPU pinning |
+| [netbird.md](netbird.md) | NetBird client agent + mesh peer discovery |
+| [backup-restore.md](backup-restore.md) | Backup backends, restore runbook, gotchas |
+| [components/infra.md](components/infra.md) | infra: edge/security/auth, homarr, dockhand, arcane, remnawave |
+| [components/authentik.md](components/authentik.md) | Authentik SSO/OIDC provisioning |
+| [components/db.md](components/db.md) | Shared Postgres + Valkey |
+| [components/observability.md](components/observability.md) | Grafana / Prometheus / Loki / Tempo / Pyroscope / Alloy |
+| [components/productivity.md](components/productivity.md) | vaultwarden / n8n / searxng / nextcloud / opencloud / obsidian / ntfy / apprise |
+| [components/dev.md](components/dev.md) | netbox / gitlab / infisical |
+| [components/hms.md](components/hms.md) | media stack, Whisparr notes, bindery instances |
+| [components/backup.md](components/backup.md) | borgmatic + borg-ui schemes |
+| [components/helpers.md](components/helpers.md) | shared helpers library (parameter contracts) |
