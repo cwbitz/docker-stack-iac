@@ -17,7 +17,7 @@
       "type": "stat",
       "title": "Up",
       "datasource": "Prometheus",
-      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 4, "x": 0, "y": 0 },
       "targets": [ { "expr": "up{job=\"traefik\"}", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
     },
