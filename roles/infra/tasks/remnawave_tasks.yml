@@ -319,6 +319,11 @@
     argv: ["/usr/local/bin/remnawave-cert.sh"]
   register: remnawave_cert_run
   changed_when: false
+  # certbot queries the ACME directory even with --keep-until-expiring, so a
+  # transient read timeout to Let's Encrypt must not fail the whole run.
+  until: remnawave_cert_run.rc | default(1) == 0
+  retries: 5
+  delay: 15
 
 - name: "[Remnawave] Install the certificate renewal systemd service"
   tags: [remnawave]
@@ -488,6 +493,7 @@
        | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
     - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0
+
 # ------------------------------------------------------------------------------
 # Initial subscription user (operator-named, remnawave_initial_user): ensured
 # once and never modified or removed, so the operator keeps full control of its
