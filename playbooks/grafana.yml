@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Grafana API setup: automation service account + token, a kiosk playlist, and
+# Grafana API setup: admin service account + token, a kiosk playlist, and
 # datasource correlations.
 #
 #   make grafana
@@ -16,8 +16,10 @@
   vars:
     grafana_api_user: "{{ vault_grafana_admin_user | default('admin') }}"
     grafana_api_password: "{{ vault_grafana_admin_password | default('', true) }}"
-    grafana_sa_name: "automation"
-    grafana_sa_token_name: "automation"
+    # Same convention as the other apps: the privileged automation identity is
+    # named `admin`, and its token lives in vault_grafana_service_admin_access_token.
+    grafana_sa_name: "admin"
+    grafana_sa_token_name: "admin"
     grafana_playlist_uid: "observability"
     grafana_playlist_name: "Observability"
     # Dashboards (by uid) rotated by the kiosk playlist.
@@ -138,7 +140,7 @@
         status_code: [200, 201]
       register: grafana_sa_token
       no_log: true
-      when: (vault_grafana_service_account_token | default('', true) | length) == 0
+      when: (vault_grafana_service_admin_access_token | default('', true) | length) == 0
 
     - name: "[Grafana] Persist the service-account token in the vault"
       ansible.builtin.include_role:
@@ -146,7 +148,7 @@
         tasks_from: store_secret
       vars:
         secret_store_file: "vault.yml"
-        secret_store_var: "vault_grafana_service_account_token"
+        secret_store_var: "vault_grafana_service_admin_access_token"
         secret_store_value: "{{ grafana_sa_token.json.key | default('', true) }}"
       when:
         - grafana_sa_token is defined
@@ -237,6 +239,6 @@
       ansible.builtin.debug:
         msg: >-
           Service account '{{ grafana_sa_name }}' ensured
-          (token in vault: {{ 'yes' if (vault_grafana_service_account_token | default('', true) | length) > 0 else 'created' }});
+          (token in vault: {{ 'yes' if (vault_grafana_service_admin_access_token | default('', true) | length) > 0 else 'created' }});
           playlist '{{ grafana_playlist_name }}' {{ 'exists' if grafana_playlist_get.status == 200 else 'created' }};
           correlations ensured: {{ grafana_correlations | map(attribute='label') | join(', ') }}.

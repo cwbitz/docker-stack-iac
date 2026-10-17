@@ -183,3 +183,6 @@ vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
 # backend API port and handed to the frontend at start). Empty = generated once
 # into this key.
 vault_substore_backend_path: ""
+# Grafana automation service-account token, minted through the admin API by
+# `make grafana` and written back here. Empty = created on that next run.
+vault_grafana_service_admin_access_token: ""
