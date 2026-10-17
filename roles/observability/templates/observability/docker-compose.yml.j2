@@ -73,6 +73,13 @@ services:
       - "{{ loki_publish }}:3100"
 {% endif %}
     networks:
+      # `backend_net` is internal, and Docker installs no port-publish (DNAT)
+      # rule for a container whose only network is internal — so a published
+      # Loki must also join a non-internal network (ingress_net, as the other
+      # services do).
+{% if loki_publish | length > 0 %}
+      - ingress_net
+{% endif %}
       - backend_net
 {% endif %}
 
