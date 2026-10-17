@@ -55,7 +55,7 @@ prometheus_extra_crowdsec_targets: []
 # credentials owned by THIS project.
 netbird_discovery_enabled: false
 netbird_management_url: ""
-netbird_api_token: "{{ vault_netbird_api_token | default('', true) }}"
+netbird_api_token: "{{ vault_netbird_service_admin_access_token | default('', true) }}"
 # Only peers in one of these "contract" group names become scrape targets (the
 # group names are the documented integration contract with the mesh tenant).
 netbird_discovery_groups: ["endpoint", "home-router"]
@@ -68,6 +68,9 @@ netbird_targets_dir: "{{ default_app_config_root }}/observability/prometheus/tar
 
 # Publish Loki beyond the internal backend network for remote Alloy over the
 # NetBird overlay: "<host-overlay-ip>:3100". Empty = internal only (default).
+# Publishing requires Loki on a NON-internal network too (the compose adds
+# ingress_net when this is set): Docker installs no port-publish (DNAT) rule for
+# a container whose only network is `internal: true`.
 loki_publish: ""
 
 # Publish the Alloy OTLP receiver beyond the internal backend network (gRPC 4317 +

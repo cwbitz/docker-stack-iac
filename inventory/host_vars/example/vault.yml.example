@@ -186,3 +186,7 @@ vault_substore_backend_path: ""
 # Grafana automation service-account token, minted through the admin API by
 # `make grafana` and written back here. Empty = created on that next run.
 vault_grafana_service_admin_access_token: ""
+# NetBird API token for the management API (observability integration): the
+# NetBird peer discovery snapshot (netbird_discovery_enabled in host_vars) and the
+# dashboard/ad-hoc API queries need it; empty = the integration is skipped.
+vault_netbird_service_admin_access_token: "CHANGE_ME_NETBIRD_API_TOKEN"
