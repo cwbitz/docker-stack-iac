@@ -10,7 +10,7 @@
 
 - name: "[Bootstrap] Resolve the probed identity and service account"
   ansible.builtin.set_fact:
-    bootstrap_service_user: "{{ vault_host_ansible_user | default('ansible') }}"
+    bootstrap_service_user: "ansible"
     bootstrap_service_connected: >-
       {{ (probe_identity | default('')) | lower == 'ansible' }}
     bootstrap_use_key: "{{ host_ssh_identities.ansible.pubkey | default('', true) | length > 0 }}"
@@ -198,6 +198,25 @@
              and bootstrap_admin.user | default('') != 'root'
              and bootstrap_admin.user | default('') != bootstrap_service_user)
          else [] }}
+
+# Minimal Debian images ship without the sudo package (/etc/sudoers.d may not
+# exist at all), yet the grants below, and the `become` the deploy relies on,
+# both need it. Detected via /etc/debian_version because this role runs with
+# gather_facts: false (so ansible_os_family is unavailable).
+- name: "[Bootstrap] Detect a Debian-family host for the sudo package"
+  ansible.builtin.stat:
+    path: /etc/debian_version
+  register: bootstrap_debian_family
+
+- name: "[Bootstrap] Ensure sudo is installed for the sudoers grants"
+  ansible.builtin.apt:
+    name: sudo
+    state: present
+    update_cache: true
+  when:
+    - (bootstrap_sudo_nopasswd_users | length
+       + bootstrap_sudo_password_users | length) > 0
+    - bootstrap_debian_family.stat.exists
 
 - name: "[Bootstrap] Grant the automation account passwordless sudo"
   ansible.builtin.copy:

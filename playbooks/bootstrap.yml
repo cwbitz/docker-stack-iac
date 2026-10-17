@@ -79,10 +79,18 @@
           key="${key/#\~/$HOME}"
           kopt=""; [ -n "$key" ] && kopt="-i $key"
           base="$opts -o Port=$PORT -o PreferredAuthentications=password,publickey -o NumberOfPasswordPrompts=1"
+          # An identity other than root must also be able to escalate: a
+          # half-provisioned account can log in before its sudo access exists, and
+          # choosing it then blocks the bootstrap from repairing the host. The
+          # NOPASSWD service account is proven with `sudo -n true`; a password-sudo
+          # identity (the `admin` account) proves escalation at deploy time via
+          # ansible_become_password, so login is enough for it.
+          remote="true"
+          if [ "$id" != "ROOT" ] && [ -z "$pw" ]; then remote="sudo -n true"; fi
           if [ -n "$pw" ]; then
-            SSHPASS="$pw" sshpass -e ssh $base $kopt "$user@$HOST" true >/dev/null 2>&1 && return 0
+            SSHPASS="$pw" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
           else
-            ssh $base -o BatchMode=yes $kopt "$user@$HOST" true >/dev/null 2>&1 && return 0
+            ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
           fi
           return 1
         }
@@ -140,6 +148,7 @@
           key: >-
             {{ (hostvars[probe_result.probe_host].host_ssh_identities | default({}))[(probe_result.stdout | trim | lower)].privkey }}
           common_args: "-o PreferredAuthentications=password,publickey"
+          become: "{{ (probe_result.stdout | trim | lower) != 'root' }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         loop_var: probe_result
@@ -149,7 +158,6 @@
 # the steady-state ansible_* host vars).
 - name: "Bootstrap the ansible service account"
   hosts: docker_hosts
-  become: true
   gather_facts: false
   tags: [bootstrap]
   vars:
@@ -157,6 +165,10 @@
     ansible_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
     ansible_ssh_private_key_file: "{{ hostvars[inventory_hostname].bootstrap_conn.key }}"
     ansible_ssh_common_args: "{{ hostvars[inventory_hostname].bootstrap_conn.common_args }}"
+    # Only escalate when the probed identity is not root: a root identity needs
+    # no sudo, and `become` for it would invoke sudo on a host that may not have
+    # the package yet.
+    ansible_become: "{{ hostvars[inventory_hostname].bootstrap_conn.become }}"
     # The probed identity's password doubles as the sudo password: the ansible
     # account has NOPASSWD sudo, the admin account uses its own password.
     ansible_become_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
