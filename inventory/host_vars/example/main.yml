@@ -124,6 +124,7 @@ host_admin_enabled: true
 # the Node. Defaults (see roles/infra/defaults/main.yml):
 #   remnawave_subdomain: "remnawave"
 #   remnawave_subscription_subdomain: "remnawave-sub"
+#   remnawave_initial_user: "admin"   # subscription user ensured once (empty = none)
 #   remnawave_hy2_server_name: "hy2.{{ domain_name }}"
 #   remnawave_hy2_port: "20000-20100"
 #   remnawave_reality_port: 443

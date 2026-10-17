@@ -248,6 +248,11 @@ remnawave_subscription_subdomain: "remnawave-sub"
 remnawave_admin_username: "admin"
 remnawave_api_token_name: "subscription-page"
 remnawave_api_token_expires_days: 3650
+# Initial subscription user ensured once by the role (never modified, never
+# removed). Empty = create none; the operator can rename it per host.
+remnawave_initial_user: "admin"
+# Its expiry (ISO-8601 UTC); default: ten years out.
+remnawave_initial_user_expire_at: "{{ '%Y-%m-%dT%H:%M:%S.000Z' | strftime((ansible_date_time.epoch | int) + 315360000) }}"
 # renovate: datasource=docker depName=remnawave/backend
 remnawave_version: "3.4.4"
 # renovate: datasource=docker depName=remnawave/subscription-page

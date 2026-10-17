@@ -488,3 +488,75 @@
        | selectattr('uuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
     - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0
+# ------------------------------------------------------------------------------
+# Initial subscription user (operator-named, remnawave_initial_user): ensured
+# once and never modified or removed, so the operator keeps full control of its
+# traffic limit, expiry and squads in the panel. It joins the panel's first
+# internal squad, so its subscription carries whatever inbounds the operator's
+# proxy Nodes expose. Empty knob = create none. Panel API calls authenticate with
+# the API token: an admin JWT is rejected (403) outside the browser flow.
+# ------------------------------------------------------------------------------
+- name: "[Remnawave] Look up the initial subscription user"
+  tags: [remnawave]
+  when: (remnawave_initial_user | default('', true) | length) > 0
+  ansible.builtin.uri:
+    url: >-
+      https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users/by-username/{{
+      remnawave_initial_user | urlencode }}
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200, 404]
+  register: remnawave_initial_user_lookup
+  changed_when: false
+  no_log: true
+
+- name: "[Remnawave] Read the internal squads"
+  tags: [remnawave]
+  when:
+    - (remnawave_initial_user | default('', true) | length) > 0
+    - remnawave_initial_user_lookup.status == 404
+  ansible.builtin.uri:
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200]
+  register: remnawave_initial_user_squads
+  changed_when: false
+  no_log: true
+
+- name: "[Remnawave] Create the initial subscription user in the first internal squad"
+  tags: [remnawave]
+  when:
+    - (remnawave_initial_user | default('', true) | length) > 0
+    - remnawave_initial_user_lookup.status == 404
+    - (remnawave_initial_user_squads.json.response.internalSquads | default([]) | length) > 0
+  ansible.builtin.uri:
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    body_format: json
+    body:
+      username: "{{ remnawave_initial_user }}"
+      status: "ACTIVE"
+      expireAt: "{{ remnawave_initial_user_expire_at }}"
+      trafficLimitBytes: 0
+      trafficLimitStrategy: "NO_RESET"
+      activeInternalSquads:
+        - "{{ remnawave_initial_user_squads.json.response.internalSquads | map(attribute='uuid') | first }}"
+    validate_certs: true
+    status_code: [201]
+  register: remnawave_initial_user_created
+  no_log: true
+
+- name: "[Remnawave] Report the initial subscription user"
+  tags: [remnawave]
+  when: (remnawave_initial_user | default('', true) | length) > 0
+  ansible.builtin.debug:
+    msg: >-
+      Remnawave subscription user '{{ remnawave_initial_user }}'
+      {{ 'created' if (remnawave_initial_user_created is defined) else 'already present' }}; its
+      subscription is https://{{ remnawave_subscription_subdomain }}.{{ domain_name }}/<shortUuid>
+      (copy it from the user in the panel).
