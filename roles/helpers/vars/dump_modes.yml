@@ -68,3 +68,59 @@ dump_modes:
   opencloud: {db: quiesce, container: opencloud, volume: opencloud_config}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
+# Named docker volumes that carry application state and are staged (tarred or,
+# for `api` mode, copied through the SQLite Online Backup API) into the shared
+# staging dir. Ordered by the canonical role list (infra → observability → db →
+# productivity → dev → hms → backup). Postgres data volumes are excluded (their
+# databases are dumped per-DB), as are regenerable/self-state volumes and
+# bind-mounted user data. Kept here (not in a role default) so any backend or the
+# restore playbook can read the same canonical list.
+backup_named_volumes:
+  # infra
+  - arcane_data
+  - dockhand_data
+  - netbird_config
+  # observability
+  - grafana_data
+  # productivity
+  - vaultwarden_data
+  - substore_data
+  - n8n_data
+  - nextcloud_app
+  - ntfy_data
+  - obsidian_data
+  # dev
+  - netbox_media
+  - netbox_reports
+  - netbox_scripts
+  - infisical_redis_data
+  # hms - shared download clients & indexer
+  - qbittorrent_config
+  - sabnzbd_config
+  - prowlarr_config
+  # hms - video/TV&movies stack
+  - jellyfin_config
+  - bazarr_config
+  - cleanuparr_data
+  - seerr_config
+  - radarr_config
+  - radarr_4k_config
+  - sonarr_config
+  - sonarr_4k_config
+  - whisparr_config
+  - subgen_data
+  - dispatcharr_data
+  # hms - music streaming stack
+  - lidarr_config
+  - navidrome_data
+  # hms - book servers + bindery instances
+  - bindery_cwa_data
+  - bindery_abs_data
+  - bindery_st_data
+  - calibre_web_automated_config
+  - calibre_web_automated_library
+  - audiobookshelf_config
+  - audiobookshelf_metadata
+  - storyteller_data
+  # backup
+  - borgui_data
