@@ -265,6 +265,11 @@
         return_content: true
         status_code: 200
       register: netbird_peers_api
+      # The management server is intermittently slow/unreachable; retry rather
+      # than fail the whole deploy on a transient timeout.
+      until: netbird_peers_api.status | default(0) == 200
+      retries: 10
+      delay: 5
       no_log: true
       changed_when: false
 
