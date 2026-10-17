@@ -31,6 +31,9 @@ obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('ob
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
 apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
+# Apprise "simple" configuration ID: the rendered destination file is
+# config/<key> and callers POST /notify/<key>.
+apprise_config_key: "apprise"
 collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
 
 # Collabora WOPI document server behind Nextcloud's richdocuments app, served at
@@ -74,6 +77,9 @@ obsidian_version: "3.5.2"
 
 # renovate: datasource=docker depName=binwiederhier/ntfy
 ntfy_version: "v2.28.0"
+
+# renovate: datasource=docker depName=caronc/apprise
+apprise_version: "2.0.1"
 
 # SearXNG metasearch (n8n Assistant web-search backend); build-tag versioning YYYY.M.D-<sha>.
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
