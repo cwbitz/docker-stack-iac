@@ -21,3 +21,21 @@ The image table in [images.md](images.md) pins the **CPU** tag (latest stable). 
 
 The Storyteller CUDA variant is **auto-selected** from the host CUDA driver version (detected via `nvidia-smi` when `hwaccel_enabled` and an NVIDIA GPU is present): `cuda-13.1.0` for CUDA 13.1+, `cuda-12.9.0` for 12.x/13.0.x, `cuda-11.8.0` for 11.x, else CPU fallback. Set `storyteller_cuda_variant` (e.g. `cuda-12.9.0`) to override — e.g. for an RTX 10-series GPU or a driver whose CUDA version the auto-match would misjudge. AMD (ROCm) uses `HSA_OVERRIDE_GFX_VERSION` for per-GPU-architecture driver overrides (not auto-detectable from device nodes); Intel (SYCL) has a single variant with no version matching.
 
+## After a GPU driver upgrade or reload
+
+The GPU is injected into a container's `/dev` when the container is created. After
+a host NVIDIA driver upgrade (or a driver module reload), the devices inside a
+long-running container go stale and the container can no longer initialise the GPU
+library — the nvidia-gpu-exporter logs `Failed to initialize NVML: Unknown Error`
+and the GPU dashboard panels show **No data** while `nvidia-smi` on the host works
+and a freshly started container works.
+
+Recreate the GPU-consuming containers after such an upgrade:
+
+```
+docker restart nvidia_gpu_exporter
+make deploy TAGS=<every hwaccel component>   # e.g. immich,storyteller,subgen,jellyfin
+```
+
+`make bench` exercises the same paths and fails loudly on a broken GPU.
+
