@@ -5,11 +5,12 @@
 # Rendered from the operator-owned `vault_traefik_dynamic_routers` list (kept in
 # the vault because router hostnames reveal internal topology). Each entry: name
 # (router id, <name>-backend service, default Host label), url, optional host /
-# middlewares / entrypoints / servers_transport. Empty renders a valid empty file.
+# middlewares / entrypoints / servers_transport. Empty renders a comment-only
+# file: Traefik rejects an empty routers/services map as a standalone element.
 # ==============================================================================
 
-http:
 {% if traefik_dynamic_routers | length > 0 %}
+http:
   routers:
 {% for r in traefik_dynamic_routers %}
     {{ r.name }}:
@@ -34,7 +35,4 @@ http:
         servers:
           - url: "{{ r.url }}"
 {% endfor %}
-{% else %}
-  routers: {}
-  services: {}
 {% endif %}
