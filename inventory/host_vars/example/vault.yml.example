@@ -179,3 +179,7 @@ vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 # this key. Set it (e.g. openssl rand -base64 48) BEFORE the first deploy, then log
 # in at https://vault.<domain>/admin and invite the first user; enable 2FA after.
 vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
+# Sub-Store backend path (same origin as the frontend; routed by Traefik to the
+# backend API port and handed to the frontend at start). Empty = generated once
+# into this key.
+vault_substore_backend_path: ""

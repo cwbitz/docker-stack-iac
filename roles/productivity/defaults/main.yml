@@ -54,6 +54,10 @@ n8n_sandbox_version: "1.4.0"
 n8n_version: "2.35.3"
 # renovate: datasource=docker depName=xream/sub-store
 substore_version: "2.36.38"
+# Sub-Store backend path on the same origin as the frontend (the frontend
+# auto-connects to it). Generated once into the vault; Traefik routes it to
+# the backend port, so it is the API/aggregation endpoint of the deployment.
+substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
 # renovate: datasource=docker depName=nextcloud
 nextcloud_version: "34.0.3-apache"
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
