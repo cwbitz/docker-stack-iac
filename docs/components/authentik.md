@@ -16,4 +16,3 @@
 
 ## Per-app OIDC config
 - Grafana `GF_AUTH_GENERIC_OAUTH_*`; Arcane `OIDC_*`; Nextcloud `user_oidc` app + `occ user_oidc:provider`; GitLab OmniAuth `openid_connect` in `gitlab.rb`. Dockhand OIDC is configured in its UI (no env vars).
-- **OpenCloud**: four public clients (web/desktop/android/ios) must all validate against ONE issuer, so the catalog gives them Authentik **global issuer mode** with the same signing key and the stack adds a Traefik router/middleware rewriting `auth.<domain>/.well-known/openid-configuration` to the OpenCloud web provider's discovery. OpenCloud then runs with `OC_OIDC_ISSUER=https://auth.<domain>/`, `OC_EXCLUDE_RUN_SERVICES=idp` and auto-provisioning (users get the default role).

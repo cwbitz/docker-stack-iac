@@ -40,7 +40,7 @@ Values:
 | Apps on shared Postgres (authentik, netbox, vaultwarden, n8n, nextcloud, infisical, seerr) | hook (covered by `all`) | – |
 | GitLab | native | `gitlab-backup create` + `/etc/gitlab` |
 | SQLite apps + `ntfy` | api | `<volume>.tar.gz` with `.backup`-consistent DBs |
-| `dispatcharr`, `opencloud`, `obsidian`, `qbittorrent`, `sabnzbd` | quiesce | `<volume>.tar.gz` |
+| `dispatcharr`, `obsidian`, `qbittorrent`, `sabnzbd` | quiesce | `<volume>.tar.gz` |
 | `infisical_redis` | cache quiesce | `infisical_redis_data.tar.gz` |
 | `valkey`, `immich_redis`, `remnawave_redis` | none | not backed up (cache / no persistence) |
 

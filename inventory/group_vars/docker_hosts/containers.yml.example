@@ -93,9 +93,6 @@ containers:
       imaginary_enabled: false
       push_enabled: false
       whiteboard_enabled: false
-    opencloud:
-      enabled: false
-      oidc_enabled: false
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
       enabled: false

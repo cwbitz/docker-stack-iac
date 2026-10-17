@@ -13,7 +13,7 @@ Reference docs for this project. Start with [`../README.md`](../README.md) (setu
 | [components/authentik.md](components/authentik.md) | Authentik SSO/OIDC provisioning |
 | [components/db.md](components/db.md) | Shared Postgres + Valkey |
 | [components/observability.md](components/observability.md) | Grafana / Prometheus / Loki / Tempo / Pyroscope / Alloy |
-| [components/productivity.md](components/productivity.md) | vaultwarden / n8n / searxng / nextcloud / opencloud / obsidian / ntfy / apprise |
+| [components/productivity.md](components/productivity.md) | vaultwarden / n8n / searxng / nextcloud / obsidian / ntfy / apprise |
 | [components/dev.md](components/dev.md) | netbox / gitlab / infisical |
 | [components/hms.md](components/hms.md) | media stack, Whisparr notes, bindery instances |
 | [components/backup.md](components/backup.md) | borgmatic + borg-ui schemes |

@@ -4,7 +4,7 @@
 # ==============================================================================
 # Deploys the productivity app stacks (tag: productivity).
 # DB consumers (vaultwarden/n8n/nextcloud) share roles/db/ on backend_net;
-# opencloud/obsidian/ntfy are self-contained; dev tooling lives in roles/dev/.
+# obsidian/ntfy are self-contained; dev tooling lives in roles/dev/.
 # Each optional app's compose project is removed (volumes kept) when disabled.
 
 - name: "[Productivity] Deploy Vaultwarden"
@@ -92,20 +92,6 @@
     infra_stack_name: "collabora"
   tags: [collabora]
   when: not collabora_enabled
-
-- name: "[Productivity] Deploy OpenCloud"
-  ansible.builtin.include_tasks: opencloud_tasks.yml
-  tags: [opencloud]
-  when: opencloud_enabled
-
-- name: "[Productivity] Remove OpenCloud (disabled)"
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: teardown_compose_stack
-  vars:
-    infra_stack_name: "opencloud"
-  tags: [opencloud]
-  when: not opencloud_enabled
 
 - name: "[Productivity] Deploy Obsidian LiveSync (CouchDB)"
   ansible.builtin.include_tasks: obsidian_tasks.yml

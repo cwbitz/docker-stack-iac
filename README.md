@@ -29,7 +29,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 
 | Variable | Purpose |
 |---|---|
-| `vault_host_ansible_user` / `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account; key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account (name fixed); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
 | `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_acme_email` | ACME/Let's Encrypt contact email (cert expiry notices; not verified) |
@@ -48,7 +48,6 @@ The per-host management address is **not** a vault variable: it lives in the git
 | `vault_gitlab_root_password` | GitLab auto-generates a random root password |
 | `vault_netbox_superuser_password` | A random superuser password is generated on first boot |
 | `vault_nextcloud_admin_password` | A random admin password is generated on first boot |
-| `vault_opencloud_admin_password` | A random admin password is generated (only honored on first `opencloud init`) |
 | `vault_obsidian_couchdb_password` | A random CouchDB admin password is generated on first boot |
 | `vault_ntfy_admin_password` | A random admin password is generated on first boot |
 | `vault_vaultwarden_admin_password` | A random admin-panel password is generated (hash is derived into `ADMIN_TOKEN`) |
@@ -101,7 +100,6 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 | Vaultwarden | Shared Postgres | — | external (shared) |
 | Infisical | Shared Postgres | **own dedicated Redis** (in-stack) | external DB + self-contained Redis |
 | GitLab | Bundled omnibus Postgres | — | self-contained |
-| OpenCloud | Embedded IDM (no shared DB) | — | self-contained |
 | Obsidian (CouchDB) | Own CouchDB datastore | — | self-contained |
 | ntfy | Own SQLite | — | self-contained |
 | Grafana | Embedded SQLite (`grafana_data` volume) | — | self-contained |
@@ -186,7 +184,6 @@ After the run, a user-overridable credential left empty is generated once and wr
 | **GitLab** | Log in as `root` with the `vault.yml` value (or `vault_gitlab_root_password`); change it in the web UI. |
 | **NetBox** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
 | **Nextcloud** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
-| **OpenCloud** | Log in as `admin` with the `vault.yml` value; it is only honored on first init, so change it in the UI. |
 | **Obsidian** | Use the `vault.yml` value with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
 | **ntfy** | Log in as `admin` with the `vault.yml` value, then mint access tokens for senders. |
 | **Vaultwarden** | Use the `vault.yml` value at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |

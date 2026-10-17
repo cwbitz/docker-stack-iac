@@ -102,11 +102,6 @@
         path: /
         user: admin
         note: ""
-      opencloud:
-        role: productivity
-        path: /
-        user: admin
-        note: ""
       obsidian_couchdb:
         role: productivity
         path: /_utils/

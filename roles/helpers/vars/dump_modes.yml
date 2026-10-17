@@ -65,9 +65,9 @@ dump_modes:
   n8n: {db: hook, cache: none}
   nextcloud: {db: hook, cache: none, volume: nextcloud_app}
   ntfy: {db: api, container: ntfy, volume: ntfy_data}
-  opencloud: {db: quiesce, container: opencloud, volume: opencloud_config}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
+
 # Named docker volumes that carry application state and are staged (tarred or,
 # for `api` mode, copied through the SQLite Online Backup API) into the shared
 # staging dir. Ordered by the canonical role list (infra → observability → db →

@@ -39,7 +39,6 @@ Every compose template renders tags only through role-default vars, and each var
 | whiteboard | ghcr | `whiteboard_version` |
 | n8n | ghcr | `n8n_version` |
 | n8n-sandbox (api/runner/certs/sandbox) | ghcr | `n8n_sandbox_version` |
-| opencloud | dockerhub | `opencloud_version` |
 | couchdb | dockerhub | `obsidian_version` |
 | ntfy | dockerhub | `ntfy_version` |
 | apprise | dockerhub | `apprise_version` |

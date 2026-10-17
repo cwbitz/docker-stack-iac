@@ -26,7 +26,6 @@ nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).g
 nextcloud_whiteboard_enabled: >-
   {{ (containers | default({})).get('productivity', {}).get('nextcloud', {})
      .get('whiteboard_enabled', true) | bool }}
-opencloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('opencloud', {}).get('enabled', true) | bool }}"
 obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
@@ -70,10 +69,6 @@ whiteboard_version: "v2.0.0"
 # Collabora Online (CODE) versioned release tags (loose versioning).
 # renovate: datasource=docker depName=collabora/code versioning=loose
 collabora_version: "26.04.5.1"
-
-# OpenCloud production image (not the rolling tag); single container, embedded IDM.
-# renovate: datasource=docker depName=opencloudeu/opencloud
-opencloud_version: "7.2.4"
 
 # CouchDB backing the Obsidian Self-hosted LiveSync plugin.
 # renovate: datasource=docker depName=couchdb
