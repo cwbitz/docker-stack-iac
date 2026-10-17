@@ -47,8 +47,7 @@
 # the public key path. A configured pubkey is authorized for its account on the
 # target (empty/unset is ignored; keys are never generated).
 
-# Steady-state automation account (key-first).
-vault_host_ansible_user: "CHANGE_ME_ANSIBLE_USER"          # e.g. "ansible"
+# Steady-state automation account (key-first); the account name is fixed.
 vault_host_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no pubkey is set
 vault_host_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        # [OPTIONAL] control-node path to the ansible public key
 vault_host_ansible_ssh_privkey_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
@@ -112,6 +111,28 @@ vault_traefik_dynamic_routers:
 # SSO/OIDC-provisioning API and is NOT the login password.
 vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 
+# Authentik server secret key (signs sessions/cookies) and the bootstrap token
+# used by the SSO/OIDC-provisioning API as its Bearer credential (NOT a login
+# credential). Both empty = generated once into these keys; do not rotate the
+# secret key afterwards — it invalidates every active session.
+vault_authentik_secret_key: ""
+vault_authentik_bootstrap_token: ""
+
+# Arcane management panel: per-host encryption key + JWT secret, plus the OIDC
+# client pair Authentik provisions for its login (catalog entry `arcane` in
+# roles/infra/defaults/main.yml). All empty = generated once into these keys.
+vault_arcane_encryption_key: ""
+vault_arcane_jwt_secret: ""
+vault_arcane_oidc_client_id: ""
+vault_arcane_oidc_client_secret: ""
+
+# Non-admin SSO identity used by app logins (the `sso_identity` in
+# roles/infra/defaults/main.yml). SSO provisioning runs only while the username
+# resolves; the password is generated once into `vault_sso_password` when empty
+# (then changed in the UI). Both are overridable per host.
+vault_sso_username: "authentik"
+vault_sso_email: "sso@example.com"
+
 # Borgmatic repository targets (all empty = backup disabled; the phase is skipped
 # until at least one target is configured).
 # Local repo: container-side path inside the borgmatic container, backed by the
@@ -124,15 +145,38 @@ vault_borgmatic_ssh_privkey_file: "CHANGE_ME_BORGMATIC_SSH_PRIVKEY_FILE"
 # non-empty (e.g. ssh://user@host:22/./repo).
 vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
 
+# Borg repository encryption passphrase (the archive key material). Empty =
+# generated once into this key. KEEP IT with the vault: without it the repository's
+# archives cannot be decrypted, even with the repository itself at hand.
+vault_borgmatic_repo_passphrase: ""
+
 # GitLab root password. Empty = GitLab auto-generates one on first reconfigure
 # (exposed via the initial-password file on the host / docker logs); when set it
 # is written to gitlab.rb. Change it in the web UI after first login (GitLab does
 # not force the change).
 vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
 
+# GitLab OIDC client pair, provisioned in Authentik for GitLab's SSO login
+# (catalog entry `gitlab`). Empty = generated once into these keys.
+vault_gitlab_oidc_client_id: ""
+vault_gitlab_oidc_client_secret: ""
+
+# Grafana admin username (the login user; `admin` unless renamed in the UI). Read
+# by playbooks/grafana.yml to mint the automation service-account token.
+vault_grafana_admin_user: "admin"
+
 # Grafana admin password. Empty = Grafana falls back to admin/admin and forces a
 # change on first login.
 vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
+
+# Grafana OIDC client pair, provisioned in Authentik for Grafana's SSO login
+# (catalog entry `grafana`). Empty = generated once into these keys.
+vault_grafana_oauth_client_id: ""
+vault_grafana_oauth_client_secret: ""
+
+# Grafana automation service-account token, minted through the admin API by
+# `make grafana` and written back here. Empty = created on that next run.
+vault_grafana_service_admin_access_token: ""
 
 # Traefik internal API basic-auth password (the unpublished entryPoints.api :8081
 # that serves api@internal to in-cluster tools). Empty = generated once into this
@@ -140,9 +184,26 @@ vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
 # integration (URL http://traefik:8081; user is the role default `api`).
 vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
 
+# CrowdSec bouncer API key: auto-registers the `traefik` bouncer with the local
+# LAPI (BOUNCER_KEY_traefik) and is consumed by the Traefik bouncer plugin. Empty =
+# generated once into this key.
+vault_crowdsec_bouncer_key: ""
+
 # borg-ui initial admin password (user 'admin'). Empty = generated once into this
 # key. Only applied on first start of borg-ui.
 vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
+
+# borg-ui server secret key (signs sessions) and the passphrase for the repository
+# its API automation creates (repokey). Both empty = generated once into these
+# keys; keep the passphrase with the vault, since it decrypts that repository.
+vault_borgui_secret_key: ""
+vault_borgui_repo_passphrase: ""
+
+# borg-ui OIDC client pair, provisioned in Authentik (catalog entry `borgui`); the
+# admin pastes them into borg-ui's own Settings > System > OIDC. Empty = generated
+# once into these keys.
+vault_borgui_oidc_client_id: ""
+vault_borgui_oidc_client_secret: ""
 
 # n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
 # the Assistant model (the sandbox stack still deploys).
@@ -153,6 +214,11 @@ vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 # e.g. https://api.netbird.io (Cloud, omit the port for 443).
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 
+# NetBird API token for the management API (observability integration): the
+# NetBird peer discovery snapshot (netbird_discovery_enabled in host_vars) and the
+# dashboard/ad-hoc API queries need it; empty = the integration is skipped.
+vault_netbird_service_admin_access_token: "CHANGE_ME_NETBIRD_API_TOKEN"
+
 # NetBox superuser password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
@@ -160,6 +226,10 @@ vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
 # Nextcloud admin password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"
+
+# Collabora Online admin-console password (the user comes from
+# collabora_admin_username). Empty = generated once into this key.
+vault_collabora_admin_password: "CHANGE_ME_COLLABORA_ADMIN_PASSWORD"
 
 # ntfy admin password (user: admin; deny-all by default). Empty = generated once
 # into this key; use it to log in and mint sender access tokens.
@@ -171,6 +241,11 @@ vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 # and paste its token here; leave empty otherwise.
 vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 
+# Apprise notification fan-out destination list: the whole config body, rendered
+# 0600 to `config/<apprise_config_key>` (simple mode). Senders POST to
+# http://apprise:8000/notify/<key>. Empty = apprise runs with no destinations.
+vault_apprise_config: ""
+
 # Vaultwarden admin panel password — the plaintext token typed at /admin (NOT the
 # vault master password). With SIGNUPS_ALLOWED=false the admin panel is the only
 # way to create the first user, and the first registered account becomes the owner.
@@ -179,14 +254,30 @@ vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 # this key. Set it (e.g. openssl rand -base64 48) BEFORE the first deploy, then log
 # in at https://vault.<domain>/admin and invite the first user; enable 2FA after.
 vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
+
+# Bazarr API key. Bazarr mints it in its own UI; the deploy adopts it into this
+# key while it is empty, so the dashboards/integrations can use it. Set it first
+# only if you want to pin a specific key.
+vault_bazarr_api_key: ""
+
+# Homarr dashboard secret encryption key: exactly 64 hex characters (32 bytes).
+# Empty = generated once into this key. Keep it with the vault — rotating it makes
+# the integration secrets Homarr already encrypted unreadable.
+vault_homarr_secret_encryption_key: ""
+
 # Sub-Store backend path (same origin as the frontend; routed by Traefik to the
 # backend API port and handed to the frontend at start). Empty = generated once
 # into this key.
 vault_substore_backend_path: ""
-# Grafana automation service-account token, minted through the admin API by
-# `make grafana` and written back here. Empty = created on that next run.
-vault_grafana_service_admin_access_token: ""
-# NetBird API token for the management API (observability integration): the
-# NetBird peer discovery snapshot (netbird_discovery_enabled in host_vars) and the
-# dashboard/ad-hoc API queries need it; empty = the integration is skipped.
-vault_netbird_service_admin_access_token: "CHANGE_ME_NETBIRD_API_TOKEN"
+
+# ------------------------------------------------------------------------------
+# 6. Remnawave Node Identity (REALITY / Hysteria2 camouflage)
+# ------------------------------------------------------------------------------
+# REALITY camouflage site: `serverNames` and the handshake target (port 443).
+# Empty = the built-in www.cloudflare.com. Pick a TLS 1.3 + HTTP/2 site that is
+# not blocked for your clients and avoids the values Xray flags.
+vault_remnawave_reality_server_name: ""
+
+# Hysteria2 hostname clients dial and the HY2 TLS certificate subject (Cloudflare
+# DNS-01). Empty = hy2.<domain_name>; not routed through Traefik.
+vault_remnawave_hy2_server_name: ""

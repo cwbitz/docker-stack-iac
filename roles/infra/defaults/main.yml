@@ -172,53 +172,6 @@ authentik_oidc_catalog:
     client_id_var: "vault_borgui_oidc_client_id"
     client_secret_var: "vault_borgui_oidc_client_secret"
     redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
-  # OpenCloud's four public clients (web/desktop/android/ios) all validate against
-  # ONE issuer, so all use GLOBAL issuer mode with the same signing key and shared
-  # discovery (Traefik rewrites auth.<domain>/.well-known/openid-configuration).
-  # The web client does PKCE itself, so it must be public (no client secret).
-  opencloud:
-    name: "OpenCloud"
-    provider_name: "opencloud"
-    oidc_enabled_var: "opencloud_oidc_enabled"
-    client_type: "public"
-    client_id: "web"
-    issuer_mode: "global"
-    redirect_uris:
-      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/oidc-callback.html", redirect_uri_type: "authorization" }
-      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/oidc-silent-redirect.html", redirect_uri_type: "authorization" }
-      - { matching_mode: "strict", url: "https://opencloud.{{ domain_name }}/", redirect_uri_type: "authorization" }
-    scopes: ["openid", "email", "profile"]
-  opencloud-desktop:
-    name: "OpenCloud Desktop"
-    provider_name: "opencloud-desktop"
-    oidc_enabled_var: "opencloud_oidc_enabled"
-    client_type: "public"
-    client_id: "OpenCloudDesktop"
-    issuer_mode: "global"
-    redirect_uris:
-      - { matching_mode: "regex", url: "http://127.0.0.1(:[0-9]+)?(/.*)?", redirect_uri_type: "authorization" }
-      - { matching_mode: "regex", url: "http://localhost(:[0-9]+)?(/.*)?", redirect_uri_type: "authorization" }
-    scopes: ["openid", "email", "profile", "offline_access"]
-  opencloud-android:
-    name: "OpenCloud Android"
-    provider_name: "opencloud-android"
-    oidc_enabled_var: "opencloud_oidc_enabled"
-    client_type: "public"
-    client_id: "OpenCloudAndroid"
-    issuer_mode: "global"
-    redirect_uris:
-      - { matching_mode: "strict", url: "oc://android.opencloud.eu", redirect_uri_type: "authorization" }
-    scopes: ["openid", "email", "profile", "offline_access"]
-  opencloud-ios:
-    name: "OpenCloud iOS"
-    provider_name: "opencloud-ios"
-    oidc_enabled_var: "opencloud_oidc_enabled"
-    client_type: "public"
-    client_id: "OpenCloudIOS"
-    issuer_mode: "global"
-    redirect_uris:
-      - { matching_mode: "strict", url: "oc://ios.opencloud.eu", redirect_uri_type: "authorization" }
-    scopes: ["openid", "email", "profile", "offline_access"]
 
 # Homarr v2 dashboard on the shared Postgres; boards/integrations live in the DB
 # and are UI-configured, so this role only provisions the container, its DB entry

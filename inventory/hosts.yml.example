@@ -22,17 +22,16 @@
 # group-wide overrides in inventory/group_vars/docker_hosts/main.yml.
 # ==============================================================================
 
-all:
-  children:
-    # --------------------------------------------------------------------------
-    # Managed Nodes (control-node over SSH)
-    #    Add every managed host here (one entry per real hostname); each entry
-    #    needs only ansible_host (the real management address; the committed
-    #    template carries CHANGE_ME_HOST_IP, and this file is gitignored). Create a
-    #    matching inventory/host_vars/<hostname>/ directory from
-    #    inventory/host_vars/example/.
-    # --------------------------------------------------------------------------
-    docker_hosts:
-      hosts:
-        docker-1:
-          ansible_host: "CHANGE_ME_HOST_IP"
+# --------------------------------------------------------------------------
+# Managed Nodes (control-node over SSH)
+#    `make host-init HOST=<name> HOST_IP=<addr>` adds the entry (and creates the
+#    matching inventory/host_vars/<hostname>/ directory); with no arguments it
+#    scaffolds the default host `docker-1` with a placeholder address. Each entry
+#    needs only ansible_host (the real management address; this file is
+#    gitignored).
+# --------------------------------------------------------------------------
+docker_hosts:
+  hosts:
+    # One entry per managed host, e.g.:
+    #   docker-1:
+    #     ansible_host: "10.0.10.31"
