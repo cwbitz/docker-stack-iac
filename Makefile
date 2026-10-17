@@ -36,28 +36,28 @@ FILE ?=
 # Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
 
-# Refresh SSH host keys before connecting (HOST_KEY=1), e.g. after a host rebuild;
+# Refresh SSH host keys before connecting (REFRESH=1), e.g. after a host rebuild;
 # hostkey-init scans every inventory host and (re)writes its key into known_hosts.
 # deploy/dry-run/host-bootstrap call it when set.
-HOST_KEY ?=
+REFRESH ?=
 # known_hosts file to write (control node). Defaults to OpenSSH's user file.
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 # Public targets, listed by `make help` in this order; internal helpers
 # (ensure-*, keychain-*) are only invoked by `install`/the agent fallback.
-HELP_TARGETS := install host-init host-bootstrap vault-init vault-edit vault-view \
+HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
                 dry-run deploy list print bench restore \
                 help
 
 .PHONY: help install \
-        vault-init host-init vault-edit vault-view \
+        vault-init host-init hostkey-init vault-edit vault-view \
         dry-run deploy host-bootstrap \
         list print bench restore
 
 # Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections \
-        agent-needed agent-fallback agent-ensure agent-load agent-check lint hostkey-init
+        agent-needed agent-fallback agent-ensure agent-load agent-check lint
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -319,8 +319,9 @@ lint: vault-init
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
 
 # (internal) Scan every inventory host and (re)write its key into known_hosts (stale
-# entry removed); run by HOST_KEY=1 and usable standalone.
-hostkey-init: vault-init
+# entry removed); run by REFRESH=1 and usable standalone.
+.PHONY: hostkey-init
+hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts
 	@set -e; \
 	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
 	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$tmp" >/dev/null; \
@@ -338,20 +339,20 @@ hostkey-init: vault-init
 
 dry-run: vault-init agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
 	@set -e; \
-	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; HOST_KEY=1 refreshes host keys first
+deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first
 	@set -e; \
-	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
 # Bootstrap only (idempotent): create the ansible + configured admin accounts
 # without running the site deploy.
-host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); HOST_KEY=1 refreshes host keys first
+host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); REFRESH=1 refreshes host keys first
 	@set -e; \
-	if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
+	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
 # Operations
