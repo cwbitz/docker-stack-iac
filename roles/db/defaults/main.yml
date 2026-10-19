@@ -1,12 +1,4 @@
-# roles/db/defaults/main.yml
 ---
-# Shared database layer (Postgres + Valkey) for every database/broker-consuming
-# app; attach backend_net only (internal, no egress), reach it by container name.
-# renovate: datasource=docker depName=postgres
-postgres_version: "18.6"
-# renovate: datasource=docker depName=valkey/valkey
-valkey_version: "9.1.1"
-
 # Tuned via the read-only rendered postgresql.conf, selected with
 # `-c config_file=/etc/postgresql/postgresql.conf`; sized for several
 # low-traffic apps, keep headroom for per-app connection pools.

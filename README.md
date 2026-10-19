@@ -202,7 +202,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 
 ## Versioning & dependency updates
 
-- Container image tags are pinned in role-default `*_version` vars and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
+- Container image tags are pinned in role-internal `*_version` vars (`roles/<role>/vars/main.yml`) and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
 - `ansible-core`/`python`/`ansible-lint` (`.tool-versions`; `ansible-lint` via mise's pipx backend) are tracked the same way, as are the Galaxy collections (`requirements.yml`). Toolchain/CI updates are flagged `review-required`.
 - Releases are cut by release-please from Conventional Commits on `main`; tags are `vX.Y.Z`.
 

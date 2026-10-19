@@ -1,0 +1,14 @@
+---
+
+# --- Image pins (Renovate-tracked) ---
+# Image tags are role-internal constants; Renovate tracks each via its
+# `# renovate:` annotation (see docs/images.md).
+# renovate: datasource=docker depName=ghcr.io/borgmatic-collective/borgmatic
+borgmatic_version: "2.1.7"
+
+# Throwaway sqlite3 container used by backup-sqlite-volume.sh (Online Backup
+# API): one container copies every SQLite volume, no per-volume package install.
+# renovate: datasource=docker depName=keinos/sqlite3
+sqlite_version: "keinos/sqlite3:3.46.0"
+# renovate: datasource=docker depName=ainullcode/borg-ui
+borgui_version: "2.3.9"

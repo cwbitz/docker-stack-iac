@@ -69,18 +69,6 @@ storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('
 storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
 immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
 immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
-
-# ==============================================================================
-# Renovate keeps each tag current via the annotation above its var (renovate.json).
-# ==============================================================================
-
-# ------------------------------------------------------------------------------
-# Shared download clients & indexer
-# ------------------------------------------------------------------------------
-# renovate: datasource=docker depName=ghcr.io/linuxserver/qbittorrent versioning=loose
-qbittorrent_version: "5.2.3_v2.0.14-ls472"
-# renovate: datasource=docker depName=ghcr.io/linuxserver/sabnzbd versioning=regex:^version-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-sabnzbd_version: "version-5.1.0"
 # Defining [misc] local_ranges replaces SABnzbd's RFC1918 auto-detection, so the
 # private ranges are listed explicitly; CGNAT covers mesh VPN clients
 # (NetBird/Tailscale). Clients outside these ranges are treated as external.
@@ -93,57 +81,6 @@ sabnzbd_local_ranges:
   - "100.64.0.0/10"
   - "fc00::/7"
   - "fe80::/10"
-# renovate: datasource=docker depName=ghcr.io/linuxserver/prowlarr versioning=loose
-prowlarr_version: "2.5.2.5491-ls156"
-# renovate: datasource=docker depName=ghcr.io/flaresolverr/flaresolverr
-flaresolverr_version: "v3.5.0"
-
-# ------------------------------------------------------------------------------
-# Video/TV&movies stack
-# ------------------------------------------------------------------------------
-# renovate: datasource=docker depName=ghcr.io/jellyfin/jellyfin
-jellyfin_version: "10.11.11"
-# renovate: datasource=docker depName=ghcr.io/linuxserver/bazarr
-bazarr_version: "1.6.0"
-# renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
-recyclarr_version: "8.7.1"
-# renovate: datasource=docker depName=ghcr.io/cleanuparr/cleanuparr
-cleanuparr_version: "2.10.5"
-# renovate: datasource=docker depName=ghcr.io/seerr-team/seerr
-seerr_version: "v3.4.1"
-# renovate: datasource=docker depName=ghcr.io/linuxserver/radarr
-radarr_version: "6.3.0.10514-ls313"
-# renovate: datasource=docker depName=ghcr.io/linuxserver/sonarr
-sonarr_version: "4.0.19.2979-ls321"
-# renovate: datasource=docker depName=ghcr.io/hotio/whisparr versioning=loose
-whisparr_version: "v3-3.1.0.2116"
-# renovate: datasource=docker depName=mccloud/subgen
-subgen_version: "2026.07.3"
-# renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
-dispatcharr_version: "0.31.0"
-
-# ------------------------------------------------------------------------------
-# Music streaming stack
-# ------------------------------------------------------------------------------
-# renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
-lidarr_version: "3.1.0.4875-ls39"
-# renovate: datasource=docker depName=ghcr.io/navidrome/navidrome
-navidrome_version: "0.63.2"
-# renovate: datasource=docker depName=ghcr.io/jeffvli/feishin
-feishin_version: "1.15.1"
-
-# ------------------------------------------------------------------------------
-# Book servers + bindery instances
-# ------------------------------------------------------------------------------
-# renovate: datasource=docker depName=ghcr.io/vavallee/bindery
-bindery_version: "v1.31.0"
-# renovate: datasource=docker depName=ghcr.io/crocodilestick/calibre-web-automated
-calibre_web_automated_version: "v4.0.6"
-# renovate: datasource=docker depName=ghcr.io/advplyr/audiobookshelf
-audiobookshelf_version: "2.36.0"
-# Regex versioning keeps Renovate on the CPU tag, off the -cuda/-rocm/-sycl variants.
-# renovate: datasource=docker depName=registry.gitlab.com/storyteller-platform/storyteller versioning=regex:^web-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-storyteller_version: "web-v2.14.20"
 # The shared `image_ref` macro routes this through registry_mirror_gitlab when set.
 storyteller_registry: "registry.gitlab.com"
 # Storyteller CUDA tag variant. Empty = auto-select the highest stable variant for
@@ -151,20 +88,6 @@ storyteller_registry: "registry.gitlab.com"
 # → cuda-13.1.0, 12.x/13.0.x → cuda-12.9.0, 11.x → cuda-11.8.0, else CPU. Set
 # explicitly (e.g. "cuda-12.9.0") to override, e.g. for a misjudged driver.
 storyteller_cuda_variant: ""
-
-# ------------------------------------------------------------------------------
-# Photo stack
-# ------------------------------------------------------------------------------
-# renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-immich_server_version: "v3.1.0"
-# Regex versioning keeps Renovate on the CPU tag; the -cuda/-rocm/-openvino suffix is appended in immich_tasks.yml.
-# renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-immich_ml_version: "v3.1.0"
-# renovate: datasource=docker depName=ghcr.io/immich-app/postgres versioning=regex:^(?<major>\d+)-.+$
-immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
-# Immich requires a Redis it can reach; an in-stack valkey serves it.
-# renovate: datasource=docker depName=valkey/valkey
-immich_valkey_version: "9"
 
 # ==============================================================================
 # qBittorrent optionally binds a real LAN address via macvlan_net (off by default).
@@ -181,8 +104,6 @@ qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbitt
 qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
 # WebUI login; password is vault_qbittorrent_admin_password, rendered as WebUI\Password_PBKDF2.
 qbittorrent_webui_username: "admin"
-# Pinned in qBittorrent.conf so the app consumes it as-is; a migration rewrites the file and clears the WebUI credentials.
-qbittorrent_migration_version: 8
 
 # ==============================================================================
 # 4K companion instances (all disabled by default). Each arr app's second,

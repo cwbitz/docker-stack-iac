@@ -1,14 +1,4 @@
 ---
-# Image tags are overridable role-default vars; Renovate tracks each via its
-# `# renovate:` annotation (see docs/images.md).
-# renovate: datasource=docker depName=ghcr.io/borgmatic-collective/borgmatic
-borgmatic_version: "2.1.7"
-
-# Throwaway sqlite3 container used by backup-sqlite-volume.sh (Online Backup
-# API): one container copies every SQLite volume, no per-volume package install.
-# renovate: datasource=docker depName=keinos/sqlite3
-sqlite_version: "keinos/sqlite3:3.46.0"
-
 # Borgmatic scheme switch (per host in host_vars); deploying additionally needs
 # a repository target (see borgmatic_repo_configured). Scheme- not domain-named.
 borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
@@ -32,8 +22,6 @@ borgmatic_repo_configured: >-
 borgui_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
 borgui_oidc_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
 borgui_subdomain: "borgui"
-# renovate: datasource=docker depName=ainullcode/borg-ui
-borgui_version: "2.3.9"
 # borg-ui's dedicated privileged socket proxy reuses the infra socket_proxy pin
 # (socket_proxy_version).
 

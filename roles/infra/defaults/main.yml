@@ -1,4 +1,3 @@
-# roles/infra/defaults/main.yml
 ---
 # Optional-image switches; the core layer (socket_proxy, crowdsec, traefik,
 # authentik) is mandatory (always deployed, no toggle). Optional components
@@ -42,16 +41,6 @@ traefik_acme_ca_servers:
   staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
 
 traefik_acme_env: "production"
-
-# Image tags flow through these role-default vars (overridable per environment);
-# the authoritative set is the Image version baseline table in docs/images.md.
-# renovate: datasource=docker depName=traefik
-traefik_version: "v3.7.10"
-# CrowdSec bouncer is a Traefik plugin. Traefik's plugin loader has a hardcoded
-# 10s download timeout and disables all plugins on failure, so traefik_tasks.yml
-# pre-fetches the pinned archive and installs it as a local plugin.
-# renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
-traefik_crowdsec_plugin_version: "v1.7.1"
 traefik_crowdsec_plugin_module: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
 traefik_crowdsec_plugin_registry: "https://plugins.traefik.io/public"
 traefik_crowdsec_plugin_url: >-
@@ -81,18 +70,9 @@ traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
 # Homarr's Traefik integration uses http://traefik:8081 with it.
 traefik_api_user: "api"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
-
-# CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
-# renovate: datasource=docker depName=crowdsecurity/crowdsec
-crowdsec_version: "v1.7.8"
 # CrowdSec Prometheus /metrics listener. 6060 is not published on the host, so
 # binding 0.0.0.0 in the container does not widen host exposure.
 crowdsec_metrics_listen_addr: "0.0.0.0"
-
-# Authentik IdP. Runs with no Redis (cache/tasks/outposts/WebSocket use its
-# Postgres in the shared database layer, roles/db/).
-# renovate: datasource=docker depName=ghcr.io/goauthentik/server
-authentik_version: "2026.5.6"
 
 # Non-admin user for OIDC app logins (`akadmin` is Authentik-admin only).
 # username/email/password come from the vault (`vault_sso_*`); `groups`/`anchor`
@@ -172,23 +152,7 @@ authentik_oidc_catalog:
     client_id_var: "vault_borgui_oidc_client_id"
     client_secret_var: "vault_borgui_oidc_client_secret"
     redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
-
-# Homarr v2 dashboard on the shared Postgres; boards/integrations live in the DB
-# and are UI-configured, so this role only provisions the container, its DB entry
-# and the encryption key. Its own login => chain-private.
-# renovate: datasource=docker depName=ghcr.io/homarr-labs/homarr
-homarr_version: "v2.5.2"
 homarr_subdomain: "homarr"
-
-# Management panels
-# renovate: datasource=docker depName=fnsys/dockhand
-dockhand_version: "v1.0.42"
-# renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
-arcane_version: "v2.8.0"
-
-# Mesh VPN client agent
-# renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
-netbird_version: "0.77.0"
 
 # Remnawave proxy-management panel (control plane only; proxy NODES are separate
 # servers). Self-contained: dedicated Postgres + Valkey (unix socket) plus the
@@ -206,14 +170,6 @@ remnawave_api_token_expires_days: 3650
 remnawave_initial_user: "admin"
 # Its expiry (ISO-8601 UTC); default: ten years out.
 remnawave_initial_user_expire_at: "{{ '%Y-%m-%dT%H:%M:%S.000Z' | strftime((ansible_date_time.epoch | int) + 315360000) }}"
-# renovate: datasource=docker depName=remnawave/backend
-remnawave_version: "3.4.4"
-# renovate: datasource=docker depName=remnawave/subscription-page
-remnawave_subscription_page_version: "8.0.0"
-# renovate: datasource=docker depName=postgres
-remnawave_db_version: "18.6"
-# renovate: datasource=docker depName=valkey/valkey
-remnawave_valkey_version: "9.1.2-alpine"
 
 # Config Profile pushed to proxy Nodes (VLESS+REALITY, Hysteria2) plus the HY2
 # TLS certificate. The only credentials in it are the REALITY private key and the
@@ -265,5 +221,3 @@ remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
 # Certificate contact address; reuses the ACME contact email.
 remnawave_acme_email: "{{ acme_email }}"
-# renovate: datasource=docker depName=certbot/dns-cloudflare
-remnawave_certbot_version: "v5.8.0"
