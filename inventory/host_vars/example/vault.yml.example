@@ -281,3 +281,14 @@ vault_remnawave_reality_server_name: ""
 # Hysteria2 hostname clients dial and the HY2 TLS certificate subject (Cloudflare
 # DNS-01). Empty = hy2.<domain_name>; not routed through Traefik.
 vault_remnawave_hy2_server_name: ""
+
+# ==============================================================================
+# Secrets the roles write back (fill-if-empty; never rotated)
+# ==============================================================================
+# Every `vault_*` referenced by a role with `| default('', true)` is filled in
+# place when empty: generated credentials (e.g. vault_authentik_secret_key,
+# vault_postgres_password, vault_grafana_admin_password) and values a container
+# returns (e.g. vault_netbird_service_admin_access_token). Do not preset them to
+# an empty string in a real vault unless you mean to provide the value; leaving
+# the key out is equivalent and keeps the vault schema honest.
+# ==============================================================================

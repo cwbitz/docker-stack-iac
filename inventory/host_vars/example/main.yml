@@ -194,3 +194,20 @@ prometheus_admin_api_enabled: true
 # sshd_permit_root_login allows it); the role proves that and rolls back otherwise.
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
+
+# --- Component knobs (defaults shown; override per host) ----------------------
+# These have working defaults (typically the app's own admin login) but are real
+# operator knobs: set them to change the seeded username/identifier or the
+# service wiring for the component's container.
+#   borgui_api_username: "admin"            # borg-ui API automation user
+#   collabora_admin_username: "admin"       # Collabora admin console user
+#   collabora_subdomain: "collabora"        # Collabora route host label
+#   qbittorrent_webui_username: "admin"     # qBittorrent Web UI login
+#   remnawave_admin_username: "admin"       # Remnawave first superadmin
+#   traefik_api_user: "api"                 # Traefik dashboard basic-auth user
+#   apprise_config_key: "apprise"           # ntfy/Apprise config namespace
+#   nextcloud_db_host: "postgres"           # Nextcloud DB host (shared db layer)
+#   nextcloud_cache_host: "valkey"          # Nextcloud Redis/Valkey host
+#   nextcloud_trusted_domains: ""           # extra trusted hostnames (space-sep)
+#   postgres_container: "postgres"          # shared Postgres container name
+#   searxng_engines: ""                     # disabled/LAN engines to force

@@ -337,6 +337,9 @@ lint: vault-init
 	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
+	# Every declared knob must be explicitly classified and the example keys must
+	# all be declared knobs (stdlib-only script).
+	python3 scripts/audit_example_knobs.py
 
 # (internal) Scan every inventory host and (re)write its key into known_hosts (stale
 # entry removed); run by REFRESH=1 and usable standalone.
