@@ -30,7 +30,7 @@ Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted;
 | Variable | Purpose |
 |---|---|
 | `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account (name fixed); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `host_admin_enabled` is set (always given a password) |
+| `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `create_admin_account` is set (always given a password) |
 | `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_acme_email` | ACME/Let's Encrypt contact email (cert expiry notices; not verified) |
 | `vault_app_admin_email` | Email for the first admin of apps that provision one (e.g. `admin@<domain>`) |
@@ -73,7 +73,7 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
 - `containers` — optional component switches (default off; see `containers.yml.example`).
 
-The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `host_admin_enabled` is set; `root` always exists.
+The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
 
 ### Control-node prerequisites
 

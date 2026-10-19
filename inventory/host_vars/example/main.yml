@@ -62,7 +62,7 @@ hwaccel_enabled: false
 
 # Manage the optional human `admin` bootstrap account (always gets a password;
 # its key is additional). false = only the `ansible` service account is created.
-host_admin_enabled: true
+create_admin_account: true
 
 # --- Container engine source & mirrors ----------------------------------------
 # All mirrors/proxies default to EMPTY (direct). Every compose image is routed by

@@ -6,14 +6,14 @@
 #
 # NOTE: the connection user is the probed identity injected via add_host, which
 # shadows the `ansible_user` host var; target account names therefore come from
-# the vault (via host_ssh_identities).
+# the vault (via ssh_identities).
 
 - name: "[Bootstrap] Resolve the probed identity and service account"
   ansible.builtin.set_fact:
     bootstrap_service_user: "ansible"
     bootstrap_service_connected: >-
       {{ (probe_identity | default('')) | lower == 'ansible' }}
-    bootstrap_use_key: "{{ host_ssh_identities.ansible.pubkey | default('', true) | length > 0 }}"
+    bootstrap_use_key: "{{ ssh_identities.ansible.pubkey | default('', true) | length > 0 }}"
 
 - name: "[Bootstrap] Provision the persisted ansible password (no key supplied)"
   ansible.builtin.include_role:
@@ -72,13 +72,13 @@
     recurse: true
   when: not (bootstrap_service_connected | bool)
 
-# Admin identity (opt-in via host_admin_enabled): a HUMAN operator account, so
+# Admin identity (opt-in via create_admin_account): a HUMAN operator account, so
 # it always gets a password (generated when empty); root always exists and is
 # never created.
 - name: "[Bootstrap] Resolve the admin identity settings"
   ansible.builtin.set_fact:
-    bootstrap_admin: "{{ host_ssh_identities.admin }}"
-    bootstrap_admin_defined: "{{ host_admin_enabled | default(false) | bool }}"
+    bootstrap_admin: "{{ ssh_identities.admin }}"
+    bootstrap_admin_defined: "{{ create_admin_account | default(false) | bool }}"
 
 - name: "[Bootstrap] Provision the admin password (enabled, none supplied)"
   ansible.builtin.include_role:
@@ -110,13 +110,13 @@
     - bootstrap_admin.user != bootstrap_service_user
 
 # SSH public keys (per identity, opt-in): authorize each explicitly supplied
-# host_ssh_identities.<id>.pubkey for its account; empty/unset is ignored and
+# ssh_identities.<id>.pubkey for its account; empty/unset is ignored and
 # keys are never generated (paths only, never raw key strings).
 - name: "[Bootstrap] Resolve the explicitly supplied public keys"
   ansible.builtin.set_fact:
     bootstrap_pubkey_specs: >-
       {%- set ns = namespace(specs=[]) -%}
-      {%- for id, ident in host_ssh_identities.items() -%}
+      {%- for id, ident in ssh_identities.items() -%}
       {%-   if (id != 'admin' or (bootstrap_admin_defined | default(false) | bool))
              and (ident.pubkey | default('') | string | trim) | length > 0 -%}
       {%-     set ns.specs = ns.specs + [{'id': id, 'user': ident.user, 'path': ident.pubkey}] -%}
@@ -151,7 +151,7 @@
     that:
       - pubkey_user.pubkey_spec.user in (pubkey_user.ansible_facts.getent_passwd | default({}))
     fail_msg: >-
-      host_ssh_identities.{{ pubkey_user.pubkey_spec.id }}.pubkey is set for
+      ssh_identities.{{ pubkey_user.pubkey_spec.id }}.pubkey is set for
       account '{{ pubkey_user.pubkey_spec.user }}', which is not managed by this
       bootstrap and does not exist on {{ inventory_hostname }}. Only the ansible,
       admin and root accounts are provisioned; clear the pubkey path or create

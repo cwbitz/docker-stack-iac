@@ -33,7 +33,7 @@
         bootstrap_password_configured: >-
           {%- set ns = namespace(found=false) -%}
           {%- for h in groups['docker_hosts'] | default([]) -%}
-          {%-   for ident in (hostvars[h].host_ssh_identities | default({})).values() -%}
+          {%-   for ident in (hostvars[h].ssh_identities | default({})).values() -%}
           {%-     if (ident.password | default('')) | length > 0 -%}
           {%-       set ns.found = true -%}
           {%-     endif -%}
@@ -60,7 +60,7 @@
           installed on the control node. Run `make install` (installs the
           pinned toolchain, collections and control-node dependencies incl.
           sshpass), install it manually, or configure key-only bootstrap
-          credentials (host_ssh_identities.<id>.privkey).
+          credentials (ssh_identities.<id>.privkey).
       when: bootstrap_password_configured | bool
 
     - name: "[Bootstrap] Probe every managed host (ansible then admin then root; password then key)"  # noqa: run-once[task]
@@ -105,15 +105,15 @@
         loop_var: probe_host
         label: "{{ probe_host }}"
       environment:
-        PROBE_ANSIBLE_USER: "{{ hostvars[probe_host].host_ssh_identities.ansible.user }}"
-        PROBE_ANSIBLE_PW: "{{ hostvars[probe_host].host_ssh_identities.ansible.password }}"
-        PROBE_ANSIBLE_KEY: "{{ hostvars[probe_host].host_ssh_identities.ansible.privkey }}"
-        PROBE_ADMIN_USER: "{{ hostvars[probe_host].host_ssh_identities.admin.user }}"
-        PROBE_ADMIN_PW: "{{ hostvars[probe_host].host_ssh_identities.admin.password }}"
-        PROBE_ADMIN_KEY: "{{ hostvars[probe_host].host_ssh_identities.admin.privkey }}"
-        PROBE_ROOT_USER: "{{ hostvars[probe_host].host_ssh_identities.root.user }}"
-        PROBE_ROOT_PW: "{{ hostvars[probe_host].host_ssh_identities.root.password }}"
-        PROBE_ROOT_KEY: "{{ hostvars[probe_host].host_ssh_identities.root.privkey }}"
+        PROBE_ANSIBLE_USER: "{{ hostvars[probe_host].ssh_identities.ansible.user }}"
+        PROBE_ANSIBLE_PW: "{{ hostvars[probe_host].ssh_identities.ansible.password }}"
+        PROBE_ANSIBLE_KEY: "{{ hostvars[probe_host].ssh_identities.ansible.privkey }}"
+        PROBE_ADMIN_USER: "{{ hostvars[probe_host].ssh_identities.admin.user }}"
+        PROBE_ADMIN_PW: "{{ hostvars[probe_host].ssh_identities.admin.password }}"
+        PROBE_ADMIN_KEY: "{{ hostvars[probe_host].ssh_identities.admin.privkey }}"
+        PROBE_ROOT_USER: "{{ hostvars[probe_host].ssh_identities.root.user }}"
+        PROBE_ROOT_PW: "{{ hostvars[probe_host].ssh_identities.root.password }}"
+        PROBE_ROOT_KEY: "{{ hostvars[probe_host].ssh_identities.root.privkey }}"
       changed_when: false
       failed_when: false
       no_log: true
@@ -127,7 +127,7 @@
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
           Tried ansible, then admin, then root (password then key). Set
-          host_ssh_identities.<id>.password / .privkey in the per-host
+          ssh_identities.<id>.password / .privkey in the per-host
           vault, or load the private key into the ssh-agent. See
           inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ probe_result.probe_host }}: bootstrap identity = {{ probe_result.stdout | trim | lower }}"
@@ -142,11 +142,11 @@
         probe_identity: "{{ probe_result.stdout | trim | lower }}"
         bootstrap_conn:
           user: >-
-            {{ (hostvars[probe_result.probe_host].host_ssh_identities | default({}))[(probe_result.stdout | trim | lower)].user }}
+            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].user }}
           password: >-
-            {{ (hostvars[probe_result.probe_host].host_ssh_identities | default({}))[(probe_result.stdout | trim | lower)].password }}
+            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].password }}
           key: >-
-            {{ (hostvars[probe_result.probe_host].host_ssh_identities | default({}))[(probe_result.stdout | trim | lower)].privkey }}
+            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].privkey }}
           common_args: "-o PreferredAuthentications=password,publickey"
           become: "{{ (probe_result.stdout | trim | lower) != 'root' }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"

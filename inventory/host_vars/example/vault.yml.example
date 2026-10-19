@@ -40,7 +40,7 @@
 # per-host setting, so it lives in inventory/host_vars/<hostname>/main.yml.
 
 # --- Connection identities ----------------------------------------------------
-# Three SSH identities, mapped by host_ssh_identities in host_vars/<host>/main.yml.
+# Three SSH identities, mapped by ssh_identities in host_vars/<host>/main.yml.
 # `make host-bootstrap` probes [ansible, admin, root] and uses the first that
 # works. Each identity may set a password AND/OR a private key (SSH tries the
 # password, then the key); the private key path is explicit, never derived from
@@ -53,10 +53,10 @@ vault_host_ansible_ssh_pubkey_file: "CHANGE_ME_ANSIBLE_SSH_PUBKEY_FILE"        #
 vault_host_ansible_ssh_privkey_file: "CHANGE_ME_ANSIBLE_SSH_PRIVATE_KEY_FILE"  # [OPTIONAL] control-node path to the ansible private key
 
 # Preferred bootstrap identity (least privilege). Created only when
-# host_admin_enabled: true (never when user is root); ALWAYS gets a password
+# create_admin_account: true (never when user is root); ALWAYS gets a password
 # (generated when empty) for console login and sudo, plus any configured key.
 vault_host_admin_user: "CHANGE_ME_ADMIN_USER"
-vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml when host_admin_enabled
+vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml when create_admin_account
 vault_host_admin_ssh_pubkey_file: "CHANGE_ME_ADMIN_SSH_PUBKEY_FILE"
 vault_host_admin_ssh_privkey_file: "CHANGE_ME_ADMIN_SSH_PRIVATE_KEY_FILE"
 

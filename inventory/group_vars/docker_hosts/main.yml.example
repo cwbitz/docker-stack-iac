@@ -19,7 +19,7 @@
 
 # --- Bootstrap accounts -------------------------------------------------------
 # Optional `admin` operator account: created by `make host-bootstrap` while true.
-# host_admin_enabled: false
+# create_admin_account: false
 
 # --- Timezone -----------------------------------------------------------------
 # Empty (baseline) resolves each host's IANA timezone; set to pin a group value.
