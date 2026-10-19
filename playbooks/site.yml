@@ -196,6 +196,10 @@
   roles:
     - role: infra
       tags: [infra]
+    # Host-side node_exporter (outside the container stack). Runs BEFORE
+    # observability so the probe/scrape config sees the exporter it installs.
+    - role: monitoring
+      tags: [monitoring]
     - role: observability
       tags: [observability]
 

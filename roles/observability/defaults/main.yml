@@ -35,7 +35,7 @@ observability_enabled: >-
      or (pyroscope_enabled | bool) or (alloy_enabled | bool)
      or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool) }}
 
-# Extra node-exporter targets via Prometheus file_sd (other nodes, e.g. Proxmox),
+# Extra node_exporter targets via Prometheus file_sd (other nodes, e.g. Proxmox),
 # no template edit needed; the local host's own exporter is auto-detected on
 # :9100 and added only when it answers. List of {target: "<ip>:9100", instance: "<name>"}.
 prometheus_extra_node_exporters_endpoint: []
@@ -77,7 +77,7 @@ alloy_otlp_publish: ""
 # Toggle per host via `grafana_dashboards_overrides` (e.g. {traefik: false}); the
 # base defaults below are combined, not replaced.
 grafana_dashboards_default:
-  host-overview: true      # node-exporter host metrics (all instances)
+  host-overview: true      # node_exporter host metrics (all instances)
   netbird-peers: true      # NetBird mesh peers (host metrics)
   all-targets: true     # every Prometheus scrape target (job/instance health)
   traefik: true            # edge proxy: requests, latency, codes

@@ -135,10 +135,17 @@ create_admin_account: true
 #   remnawave_hy2_obfs_enabled: true
 #   remnawave_hy2_obfs_packet_size: "512-1200"
 
-# --- Observability: extra node-exporter targets (Prometheus file_sd) -----------
-# Other nodes whose node-exporter this host's Prometheus scrapes (rendered into
-# prometheus/targets.d/extra.yml). The local host's own exporter is auto-detected
-# on :9100.
+# --- Host monitoring: node_exporter (roles/monitoring) -----------------------
+# Deploys the host-side node_exporter (Debian package, systemd service) and pins
+# its single listen address to this host's LAN address (`ansible_host:9100` — the
+# address the rendered scrape target uses). Opt-in; the central Prometheus runs
+# on this host, so no overlay address is involved and no boot-wait is needed.
+monitoring_enabled: false
+
+# --- Observability: extra node_exporter targets (Prometheus file_sd) -----------
+# Other nodes whose node_exporter this host's Prometheus scrapes (rendered into
+# prometheus/targets.d/extra.yml). The local host's own exporter is deployed by
+# roles/monitoring (monitoring_enabled) and scraped on :9100.
 # prometheus_extra_node_exporters_endpoint:
 #   - target: "<node-ip>:9100"
 #     instance: "<node-name>"

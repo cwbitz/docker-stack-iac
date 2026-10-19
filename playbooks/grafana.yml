@@ -40,7 +40,7 @@
     grafana_correlation_source: "prometheus"
     # One-click jumps from a metric series to logs/traces. `field` is a metric
     # label, `${__value.raw}` its value; `instance` = host identity (local
-    # node-exporter, discovered peers and the Loki `host` label share the name),
+    # node_exporter, discovered peers and the Loki `host` label share the name),
     # `job` = app, also the trace service name once instrumented.
     grafana_correlations:
       - targetUID: loki

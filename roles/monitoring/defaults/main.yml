@@ -1,0 +1,22 @@
+---
+# ==============================================================================
+# Host monitoring (roles/monitoring/defaults/main.yml)
+# ==============================================================================
+# Deploys the host-side node_exporter the central Prometheus scrapes, so the
+# docker host does not depend on another project's cloud-init having installed
+# it. Opt-in per host (`monitoring_enabled: true`); Debian-family only.
+#
+# LISTEN ADDRESS: exactly ONE — the host's LAN address (the inventory
+# `ansible_host`, i.e. the same address the rendered scrape target uses). The
+# Prometheus that scrapes this host runs ON this host, so there is no overlay
+# dependency and no boot-race drop-in is needed: the LAN address exists before
+# the unit starts, unlike a NetBird overlay address.
+#
+# An existing `--collector.textfile.directory` (written by the host supply
+# layer's upgrade-metrics script) is preserved when the args are rewritten.
+
+monitoring_enabled: false
+
+# Component switch (kept separate so a future crowdsec/agent component can be
+# added to this role without touching the opt-in).
+node_exporter_enabled: true

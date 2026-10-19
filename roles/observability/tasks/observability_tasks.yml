@@ -10,7 +10,10 @@
 - name: "[Observability] Probe the host node-exporter on :9100"
   tags: [observability]
   ansible.builtin.uri:
-    url: "http://127.0.0.1:9100/metrics"
+    # Same address as the rendered scrape target (prometheus.yml.j2), so the
+    # probe reflects what Prometheus will actually reach — a host whose exporter
+    # only answers on 127.0.0.1 is not scraped by the central Prometheus either.
+    url: "http://{{ ansible_host }}:9100/metrics"
     status_code: 200
     timeout: 3
   register: node_exporter_probe
@@ -18,7 +21,7 @@
   failed_when: false
   changed_when: false
 
-- name: "[Observability] Record node-exporter availability"
+- name: "[Observability] Record node_exporter availability"
   tags: [observability]
   ansible.builtin.set_fact:
     node_exporter_present: "{{ node_exporter_probe.status | default(0) == 200 }}"

@@ -1,0 +1,112 @@
+---
+# ==============================================================================
+# Host monitoring (roles/monitoring/tasks/main.yml)
+# ==============================================================================
+# Installs node_exporter on the docker host and pins its listen address to the
+# host's LAN address, so the local Prometheus scrapes a single, explicit address
+# (`ansible_host:9100` — the same address the rendered scrape target uses).
+# The args file is rewritten IN PLACE (any existing flags, e.g. the textfile
+# collector directory the host supply layer's upgrade-metrics script sets, are
+# carried over), so the two writers never clobber each other.
+# ==============================================================================
+
+- name: "[Monitoring] Assert a Debian-family host"
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+    fail_msg: >-
+      monitoring is Debian-family only (apt). Set monitoring_enabled: false on
+      unsupported hosts.
+  when: monitoring_enabled | default(false) | bool
+
+- name: "[Monitoring] Install node_exporter"
+  ansible.builtin.apt:
+    name: "{{ pkg_node_exporter }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+
+- name: "[Monitoring] Read the current node_exporter args"
+  ansible.builtin.slurp:
+    src: "{{ node_exporter_conf }}"
+  register: monitoring_node_exporter_conf
+  failed_when: false
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+
+- name: "[Monitoring] Compose the listen argument (keep every existing flag)"
+  ansible.builtin.set_fact:
+    node_exporter_args: >-
+      {{ (((monitoring_node_exporter_conf.content | default('') | b64decode)
+           | regex_findall('(?m)^ARGS="([^"]*)"') | first | default(''))
+          | regex_replace('--web\.listen-address=[^ ]*', '') | trim)
+         ~ ' --web.listen-address=' ~ (ansible_host | default(inventory_hostname))
+         ~ ':' ~ (node_exporter_port | string) }}
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+
+- name: "[Monitoring] Set the single listen address in the args file"
+  ansible.builtin.replace:
+    path: "{{ node_exporter_conf }}"
+    regexp: '(?m)^ARGS=.*$'
+    replace: 'ARGS="{{ node_exporter_args | trim }}"'
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+    - (monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS=')
+  notify: "[Monitoring] Restart node_exporter"
+
+- name: "[Monitoring] Write the args file when the package ships none"
+  ansible.builtin.lineinfile:
+    path: "{{ node_exporter_conf }}"
+    line: 'ARGS="{{ node_exporter_args | trim }}"'
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+    - not ((monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS='))
+  notify: "[Monitoring] Restart node_exporter"
+
+- name: "[Monitoring] Enable and start node_exporter"
+  ansible.builtin.systemd_service:
+    name: "{{ svc_node_exporter }}"
+    enabled: true
+    state: started
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+
+# The listener is the role's real risk (a wrong address silently drops this host
+# from Prometheus), so prove it from the target itself and fail loudly.
+- name: "[Monitoring] Verify the exporter is bound to the pinned address"
+  ansible.builtin.command:
+    argv: [ss, -lnt]
+  register: monitoring_listen
+  changed_when: false
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+    - not ansible_check_mode
+
+- name: "[Monitoring] Fail when the pinned address is not bound"
+  ansible.builtin.assert:
+    that:
+      - monitoring_listen.stdout is search((ansible_host | default(inventory_hostname)) ~ ':' ~ (node_exporter_port | string))
+    fail_msg: >-
+      {{ node_exporter_conf }} pins the listen address to
+      {{ ansible_host | default(inventory_hostname) }}:{{ node_exporter_port }},
+      but that address is not bound (ss -lnt shows:
+      {{ monitoring_listen.stdout_lines | default([]) | select('search', ':9100') | join(', ') | default('nothing on :9100') }}).
+      Check the package's EnvironmentFile/ARGS handling on this host.
+  when:
+    - monitoring_enabled | default(false) | bool
+    - node_exporter_enabled | default(true) | bool
+    - not ansible_check_mode
