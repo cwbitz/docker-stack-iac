@@ -238,3 +238,13 @@
   roles:
     - role: backup
       tags: [backup]
+
+# Phase 9: Host security (opt-in)
+- name: Harden SSH (opt-in)
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: sshd
+      tags: [sshd]
+      when: sshd_hardening_enabled | default(false) | bool

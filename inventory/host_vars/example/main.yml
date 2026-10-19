@@ -186,3 +186,11 @@ prometheus_admin_api_enabled: true
 #   borgui_api_source_dirs: ["/local"]
 #   borgui_api_schedule_enabled: true
 #   borgui_api_cron: "0 3 * * *"
+
+# --- SSH hardening (roles/sshd, tag sshd) --------------------------------------
+# Opt-in: closes password login (PAM keyboard-interactive and empty-password paths
+# too) via a drop-in under /etc/ssh/sshd_config.d/. Safe only once a keyed login
+# survives it (the `ansible` account's key, or root's when
+# sshd_permit_root_login allows it); the role proves that and rolls back otherwise.
+sshd_hardening_enabled: false
+sshd_permit_root_login: "no"

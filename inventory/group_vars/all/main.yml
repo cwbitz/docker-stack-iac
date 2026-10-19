@@ -99,3 +99,11 @@ dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dock
 grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
 nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
 gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
+
+# --- Host security toggles (opt-in per host) ----------------------------------
+# Key-only SSH administration (roles/sshd, tag sshd). OFF by default: it closes
+# password login, so it is only safe once a keyed login survives it.
+sshd_hardening_enabled: false
+# Root-login policy, independent of the toggle: "no" disables root SSH,
+# "prohibit-password" keeps it reachable by public key only.
+sshd_permit_root_login: "no"
