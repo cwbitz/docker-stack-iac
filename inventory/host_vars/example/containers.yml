@@ -1,17 +1,20 @@
 ---
 # ==============================================================================
 # Container configuration — SAFEST BASELINE scaffold
-# (inventory/group_vars/docker_hosts/containers.yml.example)
+# (inventory/host_vars/example/containers.yml)
 # ==============================================================================
-# Copy this to inventory/group_vars/docker_hosts/containers.yml (gitignored local
-# override) and turn on what the host should run. This example is deliberately
-# MINIMAL/SAFE: only the mandatory edge + data-layer containers are enabled and
-# every optional container is OFF — enable each explicitly once you understand
-# its requirements (networks/ports/credentials/storage).
+# `make host-init` copies this to inventory/host_vars/<host>/containers.yml
+# (gitignored, per host). Enable the components the host should run. This example
+# is deliberately MINIMAL/SAFE: every optional container is OFF — enable each
+# explicitly once you understand its requirements (networks/ports/credentials/
+# storage).
+#
+# The MANDATORY containers (edge: socket_proxy/traefik/crowdsec/authentik; data
+# layer: postgres/valkey) are always deployed and are NOT listed here — they have
+# no switch.
 #
 # Keyed by role (infra/observability/db/productivity/hms/dev/backup), matching
 # roles/. Per-container attributes:
-#   required:         bool  mandatory container (always deployed; no switch)
 #   enabled:          bool  deploy this container (optional containers)
 #   oidc_enabled:     bool  also allow Authentik OIDC login (OIDC-capable apps;
 #                           the app's own built-in login always stays available)
@@ -26,21 +29,13 @@
 #                               nextcloud: the cron / imaginary / notify_push /
 #                               whiteboard sidecar containers
 #
-# Override per host in inventory/host_vars/<hostname>/main.yml; a host_vars
-# `containers` dict replaces this one, and missing keys/attributes fall back to
+# Override per host in inventory/host_vars/<hostname>/containers.yml; missing keys/
+# attributes fall back to
 # their defaults (enabled=true, oidc_enabled=false, ...), so partial overrides
 # are fine. NOTE: because a missing key defaults to enabled=true, keep every
 # container you want OFF listed here with `enabled: false`.
 containers:
   infra:
-    socket_proxy:
-      required: true
-    traefik:
-      required: true
-    crowdsec:
-      required: true
-    authentik:
-      required: true
     # Homarr v2: UI/DB-configured dashboard (Postgres-backed).
     homarr:
       enabled: false
@@ -72,10 +67,6 @@ containers:
     amd_gpu_exporter:
       enabled: false
   db:
-    postgres:
-      required: true
-    valkey:
-      required: true
   productivity:
     vaultwarden:
       enabled: false

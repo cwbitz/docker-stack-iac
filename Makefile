@@ -270,6 +270,12 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 	else \
 		echo "vault file exists: $$d/vault.yml"; \
 	fi; \
+	if [ ! -s "$$d/containers.yml" ]; then \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/containers.yml "$$d/containers.yml"; \
+		echo "container config created: $$d/containers.yml"; \
+	else \
+		echo "container config exists: $$d/containers.yml"; \
+	fi; \
 	entry=$$(python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host "$$ip" $(if $(FORCE_IP),--force)); \
 	printf '%s\n' "$$entry"; \
 	effective_host=$$(printf '%s\n' "$$entry" | sed -n 's/^effective ansible_host=//p'); \

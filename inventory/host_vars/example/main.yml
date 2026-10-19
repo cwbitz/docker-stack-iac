@@ -77,7 +77,7 @@ create_admin_account: true
 # registry_mirror_gitlab: "glcr.nju.edu.cn"
 
 # --- Container configuration (per-host override) ------------------------------
-# Containers are configured in group_vars/docker_hosts/containers.yml, keyed by
+# Containers are configured in host_vars/<hostname>/containers.yml, keyed by
 # role then container; each entry holds enabled / oidc_enabled / hwaccel_*. A
 # partial override is fine (missing keys/attributes keep their defaults, e.g.
 # enabled=true). The required containers (socket_proxy, crowdsec, traefik,

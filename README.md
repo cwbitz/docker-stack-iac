@@ -71,7 +71,7 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
-- `containers` — optional component switches (default off; see `containers.yml.example`).
+- `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/containers.yml`).
 
 The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
 
