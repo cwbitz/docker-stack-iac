@@ -24,7 +24,7 @@ ansible_core_allow_untested: false
 # --- SSH connection policy ----------------------------------------------------
 # Steady-state `ansible` account: try a configured password, then the key. There
 # is no hostname-based auto-discovery.
-ansible_ssh_common_args: "-o PreferredAuthentications=password,publickey"
+ansible_ssh_common_args: "-o PreferredAuthentications=publickey,password"
 
 # --- SSH connection identities (project-owned wiring, not operator input) ------
 # Derived per host from that host's own vault values; `ssh_identity` selects
