@@ -68,16 +68,16 @@ services:
     volumes:
       - loki_data:/loki
       - ./loki:/etc/loki:ro
-{% if loki_publish | length > 0 %}
+{% if loki_publish_addr_final | default(loki_publish_addr) | length > 0 %}
     ports:
-      - "{{ loki_publish }}:3100"
+      - "{{ loki_publish_addr_final | default(loki_publish_addr) }}:3100"
 {% endif %}
     networks:
       # `backend_net` is internal, and Docker installs no port-publish (DNAT)
       # rule for a container whose only network is internal — so a published
       # Loki must also join a non-internal network (ingress_net, as the other
       # services do).
-{% if loki_publish | length > 0 %}
+{% if loki_publish_addr_final | default(loki_publish_addr) | length > 0 %}
       - ingress_net
 {% endif %}
       - backend_net
@@ -152,8 +152,19 @@ services:
       - "{{ alloy_otlp_publish }}:4317"
       - "{{ alloy_otlp_publish }}:4318"
 {% endif %}
+{% if alloy_syslog_publish | length > 0 %}
+    ports:
+      - "{{ alloy_syslog_publish }}:5514/udp"
+      - "{{ alloy_syslog_publish }}:5514/tcp"
+{% endif %}
     networks:
+      # A published port needs a NON-internal network: Docker installs no
+      # port-publish (DNAT) rule for a container whose only network is internal
+      # (a published Loki needs ingress_net for the same reason).
       - backend_net
+{% if (alloy_otlp_publish | length > 0) or (alloy_syslog_publish | length > 0) %}
+      - ingress_net
+{% endif %}
 {% endif %}
 
 {% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}

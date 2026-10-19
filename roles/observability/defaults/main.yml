@@ -67,7 +67,17 @@ netbird_targets_dir: "{{ default_app_config_root }}/observability/prometheus/tar
 # Publishing requires Loki on a NON-internal network too (the compose adds
 # ingress_net when this is set): Docker installs no port-publish (DNAT) rule for
 # a container whose only network is `internal: true`.
-loki_publish: ""
+loki_publish_addr: ""
+# Where to publish Loki's HTTP API on the host.
+#   ""                 -> internal only (no host port)
+#   "auto"             -> the host's CURRENT NetBird overlay address, resolved at
+#                         deploy time (a hardcoded overlay address goes stale as
+#                         soon as the peer is re-enrolled)
+#   "<host>:<port>"    -> explicit bind address
+# Nothing else publishes to it; Alloy on the remote nodes pushes to it.
+# Syslog receiver for devices that cannot run Alloy (OpenWrt routers):
+# "" = off, "<host>:<port>" = publish Alloy's syslog listener (5514 udp+tcp).
+alloy_syslog_publish: ""
 
 # Publish the Alloy OTLP receiver beyond the internal backend network (gRPC 4317 +
 # HTTP 4318) for external trace senders: "<host-overlay-ip>". Empty = internal only.
@@ -92,6 +102,11 @@ grafana_dashboards_default:
 grafana_dashboards_overrides: {}
 grafana_dashboards: "{{ grafana_dashboards_default | combine(grafana_dashboards_overrides) }}"
 
+# Metrics -> logs correlation in Grafana (Prometheus `instance` -> Loki
+# `{host="<instance>"}`). Correlations cannot be file-provisioned, so the role
+# creates it through Grafana's API on every run; false leaves Grafana untouched.
+grafana_correlation_enabled: true
+grafana_correlation_label: "Logs"
 
 # Retention windows (adjustable per inventory). Tempo 3.x has no compactor block,
 # so its retention is the built-in default (block_retention 336h).

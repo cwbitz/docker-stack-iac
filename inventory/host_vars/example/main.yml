@@ -157,6 +157,19 @@ netbird_discovery_enabled: true
 # Prometheus admin API (enables `make prune-series`).
 prometheus_admin_api_enabled: true
 
+# --- Observability: publishing receivers beyond the internal network ----------
+# Docker installs no DNAT rule for a container whose only network is internal, so
+# a remote sender needs an explicit host bind. Empty = internal only.
+#   loki_publish_addr: ""        # Loki HTTP API (3100); "auto" = the host's
+#                                # current NetBird overlay address
+#   alloy_syslog_publish: ""     # Alloy syslog receiver (5514 udp+tcp) for
+#                                # devices that cannot run Alloy (OpenWrt)
+#   alloy_otlp_publish: ""       # Alloy OTLP receiver (4317 gRPC + 4318 HTTP)
+# Retention for the log/trace/metric stores.
+#   loki_retention: "720h"
+#   prometheus_retention: "30d"
+#   pyroscope_retention: "720h"
+
 # --- GitLab footprint ---------------------------------------------------------
 # Puma web workers / Sidekiq concurrency: the two biggest GitLab memory knobs. A
 # change triggers a GitLab reconfigure (container restart) on the next deploy.

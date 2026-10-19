@@ -18,7 +18,7 @@ scrape_configs:
           # logs and traces correlate on one identity.
           instance: "{{ inventory_hostname }}"
 {% endif %}
-    # Extra node-exporters from other nodes without editing this file: the static
+    # Extra node_exporters from other nodes without editing this file: the static
     # list (extra.yml) plus discovered NetBird peers (netbird-peers.yml).
     file_sd_configs:
       - files: ["/etc/prometheus/targets.d/extra.yml", "/etc/prometheus/targets.d/netbird-peers.yml"]

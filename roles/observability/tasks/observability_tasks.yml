@@ -3,11 +3,51 @@
 # the Authentik OAuth client credentials belong to the authentik component
 # (rendered only when grafana_oidc_enabled).
 
-# The node-exporter is installed by the host supply layer (e.g. cloud-init), not
-# this project; the local scrape target is added only when it answers on :9100, so
-# an absent exporter is never a permanently down target. Extra exporters on other
-# nodes come in via file_sd (prometheus_extra_node_exporters_endpoint).
-- name: "[Observability] Probe the host node-exporter on :9100"
+# The node_exporter is deployed by roles/monitoring (monitoring_enabled) or left
+# to the host supply layer (e.g. cloud-init); the local scrape target is added
+# only when the exporter answers on the SAME address Prometheus scrapes
+# (ansible_host:9100 — see the probe below), so an absent exporter is never a
+# permanently down target. Extra exporters on other nodes come in via file_sd
+# (prometheus_extra_node_exporters_endpoint).
+# Resolve where Loki is published. "auto" follows the CURRENT overlay address so
+# a re-enrolled peer does not leave a stale bind address behind (which silently
+# makes every remote Alloy push fail).
+- name: "[Observability] Read the overlay address (loki_publish_addr: auto)"
+  tags: [observability]
+  ansible.builtin.command:
+    argv: [ip, -4, -o, addr, show, dev, wt0]
+  register: observability_overlay_addr
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - loki_enabled | bool
+    - loki_publish_addr | default('') == 'auto'
+
+- name: "[Observability] Resolve the Loki publish address"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    loki_publish_addr_final: >-
+      {{ (loki_publish_addr | default('')) if (loki_publish_addr | default('')) != 'auto'
+         else (((observability_overlay_addr.stdout | default('')
+                 | regex_findall('inet ([0-9.]+)/') | first | default('')) ~ ':3100')
+               | regex_replace('^:3100$', '')) }}
+
+- name: "[Observability] Fail when loki_publish_addr=auto has no overlay address"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - (loki_publish_addr_final | default('') | length) > 0
+    fail_msg: >-
+      loki_publish_addr is "auto" but this host has no NetBird overlay address on wt0,
+      so Loki cannot be published for the remote nodes. Bring the agent up
+      (roles/infra, tag netbird) or set loki_publish_addr explicitly.
+  when:
+    - loki_enabled | bool
+    - loki_publish_addr | default('') == 'auto'
+    - not ansible_check_mode
+
+- name: "[Observability] Probe the host node_exporter on :9100"
   tags: [observability]
   ansible.builtin.uri:
     # Same address as the rendered scrape target (prometheus.yml.j2), so the
@@ -226,6 +266,47 @@
   register: alloy_config_applied
   failed_when: false
 
+# Advisory Alloy config check. `alloy validate` EVALUATES the components (it
+# connects to the Docker API for the discovery), so it can only produce a fully
+# authoritative answer with the container's own runtime context; run outside, a
+# failure is reported as a WARNING with the diagnostics rather than failing the
+# deploy. A genuinely bad config still shows up immediately: Alloy crash-loops and
+# the container is restarted on the checksum change below.
+- name: "[Observability] Check the rendered Alloy configuration (advisory)"
+  tags: [observability]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - backend_net
+      - -e
+      - "DOCKER_HOST=tcp://socket_proxy:2375"
+      - -v
+      - "{{ default_app_config_root }}/observability/alloy:/c:ro"
+      - "{{ ('grafana/alloy:' ~ alloy_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}"
+      - validate
+      - /c/config.alloy
+  register: observability_alloy_validate
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - alloy_enabled | bool
+    - not ansible_check_mode
+
+- name: "[Observability] Warn when the Alloy config check reports problems"
+  tags: [observability]
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: `alloy validate` reported problems; if Alloy crash-loops, this is
+      why: {{ (observability_alloy_validate.stdout | default('')) | truncate(500) }}
+  when:
+    - alloy_enabled | bool
+    - not ansible_check_mode
+    - observability_alloy_validate.rc | default(0) != 0
+
 - name: "[Observability] Restart Alloy to apply configuration changes"
   tags: [observability]
   ansible.builtin.command:
@@ -251,7 +332,7 @@
     != (alloy_config_applied.content | default('') | b64decode | trim)
 
 # NetBird peers auto-discovery (deploy-time snapshot): emits a Prometheus file_sd
-# file for the mesh peers, consumed by the node-exporter job (targets.d/*.yml).
+# file for the mesh peers, consumed by the `node-exporter` job (targets.d/*.yml).
 - name: "[Observability] Discover the NetBird peers to scrape"
   tags: [observability]
   when:
@@ -357,3 +438,76 @@
   register: prometheus_reload
   changed_when: false
   failed_when: false
+
+# --- Grafana metrics -> logs correlation --------------------------------------
+# Grafana correlations are NOT file-provisionable (only the HTTP API / UI), so the
+# wiring is (re)created here: without this a rebuilt Grafana volume loses it. The
+# log side must carry `host` == the metric's `instance` label, which is how Alloy
+# is rendered (roles/monitoring + the agent config) and how the discovered
+# Prometheus targets are labelled.
+- name: "[Observability] Read the existing Grafana correlations"
+  tags: [observability]
+  community.docker.docker_container_exec:
+    container: "{{ grafana_container_name | default('grafana') }}"
+    argv:
+      - wget
+      - -qO-
+      - --header
+      - "Authorization: Basic {{ (('admin' ~ ':' ~ vault_grafana_admin_password) | b64encode) }}"
+      - "http://127.0.0.1:3000/api/datasources/correlations"
+  register: observability_grafana_correlations
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - grafana_enabled | bool
+    - grafana_correlation_enabled | default(true) | bool
+
+- name: "[Observability] Create the Prometheus -> Loki correlation (metrics to logs)"
+  tags: [observability]
+  # Grafana's container only ships busybox wget (no --post-file/--method), so the
+  # payload is copied in and posted with `--post-data "$(cat …)"`: command
+  # substitution keeps `${__value.raw}` from being expanded by the shell.
+  ansible.builtin.shell: |
+    set -eu
+    json=$(mktemp)
+    printf '%s\n' {{ payload | quote }} > "$json"
+    docker cp "$json" {{ grafana_container_name | default('grafana') }}:/tmp/netbird-correlation.json
+    rm -f "$json"
+    docker exec {{ grafana_container_name | default('grafana') }} sh -c '
+      wget -qO- --header "Authorization: Basic {{ (('admin' ~ ':' ~ vault_grafana_admin_password) | b64encode) }}" \
+        --header "Content-Type: application/json" \
+        --post-data "$(cat /tmp/netbird-correlation.json)" \
+        http://127.0.0.1:3000/api/datasources/uid/prometheus/correlations'
+  vars:
+    payload: >-
+      {{ {'targetUID': 'loki',
+          'label': grafana_correlation_label | default('Logs'),
+          'description': 'View logs for this host',
+          'type': 'query',
+          'config': {'field': 'instance', 'target': {'expr': '{host="${__value.raw}"}'}}} | to_json }}
+  register: observability_grafana_correlation_create
+  changed_when: "'Correlation created' in (observability_grafana_correlation_create.stdout | default(''))"
+  failed_when: false
+  no_log: true
+  when:
+    - grafana_enabled | bool
+    - grafana_correlation_enabled | default(true) | bool
+    - observability_grafana_correlations.stdout is defined
+    - ('"label":"' ~ (grafana_correlation_label | default('Logs')) ~ '"') not in (observability_grafana_correlations.stdout | default(''))
+
+- name: "[Observability] Assert the metrics -> logs correlation is in place"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - >-
+        (('"label":"' ~ (grafana_correlation_label | default('Logs')) ~ '"') in (observability_grafana_correlations.stdout | default('')))
+        or ('Correlation created' in (observability_grafana_correlation_create.stdout | default('')))
+    fail_msg: >-
+      Grafana has no '{{ grafana_correlation_label | default('Logs') }}' correlation from
+      prometheus to loki, and creating it through the API failed. Check the Grafana
+      admin credentials in vault.yml and that the Loki datasource uid is 'loki'.
+  when:
+    - grafana_enabled | bool
+    - grafana_correlation_enabled | default(true) | bool
+    - not ansible_check_mode
