@@ -12,6 +12,11 @@ remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawav
 # ensured while netbird is enabled; IPv6 forwarding is opt-in per host.
 netbird_manage_sysctl: true
 netbird_ipv6_forwarding: false
+# NetBird DNS management: the agent serves the netbird zone
+# (`<peer>.netbird.selfhosted`) on the host through systemd-resolved over D-Bus,
+# so the socket must be mounted into the container. Needed for scraping peers by
+# name; false on a host whose resolver must not be touched.
+netbird_dns_manage: true
 
 traefik_log_level: "INFO"
 
