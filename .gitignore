@@ -30,9 +30,11 @@ inventory/host_vars/**/vault_*.yml
 
 # Real per-host inventory is local-only: each real host has its own
 # inventory/host_vars/<hostname>/ directory. Only the example/ template folder
-# is committed; every real node directory stays out of git.
+# is committed; every real node directory stays out of git. Keep the negated
+# entry WITHOUT a trailing slash: with one, editor gitignore matchers (VS Code)
+# still dim the folder itself even though git tracks its contents.
 inventory/host_vars/*
-!inventory/host_vars/example/
+!inventory/host_vars/example
 
 # Group-wide overrides are local-only. The committed scaffold is the matching
 # *.example; the real files (copied from the scaffold, holding local values) are
