@@ -2,11 +2,9 @@
 # ==============================================================================
 # Per-host configuration template (inventory/host_vars/example/main.yml)
 # ==============================================================================
-# Copy to inventory/host_vars/<hostname>/main.yml for every managed host (this
-# example/ directory is the only committed content under host_vars/). This is
-# THE single per-host file you maintain: non-secret settings here, secrets in
-# the encrypted vault.yml next to it. The shared SSH wiring lives in the
-# committed inventory/group_vars/all/main.yml.
+# `make host-init` copies this file to inventory/host_vars/<hostname>/main.yml.
+# Every knob is listed with its default (empty = optional). Secrets live in
+# vault.yml; containers are switched in containers.yml in the same directory.
 
 # --- Data identity ------------------------------------------------------------
 # Shared data identity (user + uid/gid) that owns app data; the deployed
@@ -17,35 +15,45 @@ data_pgid: 5000
 
 # --- SSH connection identities ------------------------------------------------
 # The aliases (ansible/admin/root) are wired in the committed
-# inventory/group_vars/all/main.yml; the actual user/password/key paths live in
-# vault.yml (see inventory/host_vars/example/vault.yml.example). `make
-# host-bootstrap` probes [ansible, admin, root] and uses the first that works;
-# normal runs use `ansible`.
+# inventory/group_vars/all/main.yml. The optional human `admin` account name and
+# the key paths are non-secret and live here; passwords stay in vault.yml.
+# `make host-bootstrap` probes [ansible, admin, root] and uses the first that
+# works; `ansible` is a fixed account name.
+host_admin_username: "admin"
+host_ansible_ssh_pubkey_file: ""
+host_ansible_ssh_privkey_file: ""
+host_admin_ssh_pubkey_file: ""
+host_admin_ssh_privkey_file: ""
+host_root_ssh_pubkey_file: ""
+host_root_ssh_privkey_file: ""
 
 # --- Host basics: timezone + storage roots ------------------------------------
-# [OPTIONAL] timezone: empty = resolve the host's IANA timezone once and reuse it
-# (containers do NOT inherit the host timezone). Set to override; when it differs
-# from the host, bootstrap writes it to the host.
+# Empty timezone = resolve the host's IANA timezone once and reuse it (containers
+# do NOT inherit the host timezone). A different value is written to the host.
 timezone: ""
 
-# Storage roots (full paths are derived in the committed
-# inventory/group_vars/all/main.yml from data_path + names).
+# Subdirectories created under data_path.
 data_path: "/mnt/data"
 media_dir: "media"
 downloads_dir: "downloads"
 app_config_dir: "stacks"
 
 # --- Runtime & cloud credentials ----------------------------------------------
-# domain_name is the base domain routed by Traefik (the credentials below resolve
-# from vault.yml).
+# domain_name is the base domain routed by Traefik. The contact emails are
+# non-secret: set them here. The Cloudflare DNS-01 token is a secret and lives
+# only in vault.yml (vault_cloudflare_api_token).
 domain_name: "CHANGE_ME_DOMAIN"
-app_admin_email: "{{ vault_app_admin_email }}"
-acme_email: "{{ vault_acme_email }}"
-cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+app_admin_email: "admin@example.com"
+acme_email: "acme@example.com"
+
+# Non-admin SSO identity for app logins: the username only; its email reuses
+# app_admin_email, the password stays in vault.yml, and the group/anchor shape
+# lives in roles/infra/defaults/main.yml.
+sso_username: "authentik"
 
 # --- LAN & NetBird topology (per host, not secrets) ---------------------------
-# macvlan: the physical LAN subnet/gateway the macvlan containers join. Empty
-# subnet = the macvlan network is not created on this host.
+# The macvlan network: the physical LAN subnet/gateway the macvlan containers
+# join. Empty subnet = the macvlan network is not created on this host.
 docker_network_macvlan_subnet: ""
 docker_network_macvlan_gateway: ""
 
@@ -53,161 +61,129 @@ docker_network_macvlan_gateway: ""
 # (NB_MANAGEMENT_URL) and by Prometheus peer discovery.
 netbird_management_url: ""
 
-# --- Hardware acceleration (global switch) ------------------------------------
-# true enables GPU detection for the GPU-capable apps. hwaccel_backend may be
-# forced per host (auto|nvidia|amd|intel; default auto); per-component overrides
-# live in roles/hms/defaults/main.yml.
+# --- Hardware acceleration -----------------------------------------------------
+# true enables GPU detection for the GPU-capable apps. auto = detect the backend;
+# a component can pin its own backend/device in containers.yml.
 hwaccel_enabled: false
-# hwaccel_backend: auto
+hwaccel_backend: "auto"
 
 # Manage the optional human `admin` bootstrap account (always gets a password;
 # its key is additional). false = only the `ansible` service account is created.
-create_admin_account: true
+create_admin_account: false
 
 # --- Container engine source & mirrors ----------------------------------------
-# All mirrors/proxies default to EMPTY (direct). Every compose image is routed by
-# its registry through the shared image_ref filter: Docker Hub via the daemon
-# registry-mirrors, GHCR via github_proxy, GitLab via registry_mirror_gitlab.
-# [OPTIONAL] Docker Hub registry mirrors (daemon.json "registry-mirrors").
-# docker_registry_mirrors:
-#   - "https://docker.1ms.run"
-# [OPTIONAL] GitHub / GHCR proxy (also prepended to GitHub release/raw URLs).
-# github_proxy: "https://gh-proxy.com/"
-# [OPTIONAL] GitLab Container Registry mirror host (replaces registry.gitlab.com).
-# registry_mirror_gitlab: "glcr.nju.edu.cn"
-
-# --- Container configuration (per-host override) ------------------------------
-# Containers are configured in host_vars/<hostname>/containers.yml, keyed by
-# role then container; each entry holds enabled / oidc_enabled / hwaccel_*. A
-# partial override is fine (missing keys/attributes keep their defaults, e.g.
-# enabled=true). The required containers (socket_proxy, crowdsec, traefik,
-# authentik, postgres, valkey) have no switch. App-level oidc_enabled adds
-# Authentik OIDC login for apps that ALSO have their own built-in login.
-#
-# Example — disable the media stack and backups, and use Authentik OIDC for GitLab:
-# containers:
-#   hms:
-#     jellyfin: {enabled: false}
-#     sonarr: {enabled: false}
-#     radarr: {enabled: false}
-#   dev:
-#     gitlab: {oidc_enabled: true}
-#   backup:
-#     borgmatic: {enabled: false}
-#     borgui: {enabled: true, oidc_enabled: false}
-
-# --- Authentik SSO identity (per-host override) -------------------------------
-# Non-admin user that logs into the OIDC apps (`akadmin` is for Authentik
-# administration only; the baseline lives in roles/infra/defaults/main.yml).
-# Override only when a host needs a different identity shape; an empty username
-# disables the managed SSO user for this host.
-# sso_identity:
-#   username: "{{ vault_sso_username | default('authentik', true) }}"
-#   email: "{{ vault_sso_email | default('', true) }}"
-#   groups:
-#     - "app-users"
-#   anchor: "preferred_username"
-#   password: "{{ vault_sso_password | default('', true) }}"
+# All mirrors default to empty (direct). Docker Hub uses the daemon
+# registry-mirrors; GHCR and GitLab use the proxies below.
+docker_registry_mirrors: []
+# GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
+# "https://gh-proxy.com/".
+github_proxy: ""
+# GitLab Container Registry mirror host (replaces registry.gitlab.com), e.g.
+# "glcr.example.net".
+registry_mirror_gitlab: ""
 
 # --- NetBird mesh agent (router peer) -----------------------------------------
-# The container's /proc/sys is read-only, so the role enables IP forwarding on
-# the host (IPv4 always while netbird is enabled; IPv6 opt-in below).
-# [OPTIONAL] netbird_ipv6_forwarding: persist net.ipv6.conf.all.forwarding=1.
-# [OPTIONAL] netbird_manage_sysctl: false leaves host sysctl to the supply layer.
+# NetBird cannot write /proc/sys itself (read-only in the container), so the role
+# sets the requested forwarding families on the host; false leaves that family
+# untouched (it never disables forwarding). A routing peer needs IPv4.
+netbird_ip_forwarding:
+  v4: true
+  v6: false
 
 # --- Remnawave proxy control plane (per-host override) ------------------------
-# Panel/subscription hostnames are labels under domain_name; override a label
-# when it collides with another service. The HY2 hostname is NOT behind Traefik
-# (real value in the vault: vault_remnawave_hy2_server_name, empty = hy2.<domain>);
-# set it to "" to disable the HY2 inbound. The REALITY camouflage target /
-# serverNames should fit the proxy Nodes' region and the ports must be free on
-# the Node. Defaults (see roles/infra/defaults/main.yml):
-#   remnawave_subdomain: "remnawave"
-#   remnawave_subscription_subdomain: "remnawave-sub"
-#   remnawave_initial_user: "admin"   # subscription user ensured once (empty = none)
-#   remnawave_hy2_server_name: "hy2.{{ domain_name }}"
-#   remnawave_hy2_port: "20000-20100"
-#   remnawave_reality_port: 443
-#   remnawave_reality_server_name: "www.cloudflare.com"   # vault-backed: vault_remnawave_reality_server_name
-#   remnawave_reality_target: "<server_name>:443"
-#   remnawave_reality_short_ids: ["a7c420e2dcc525fe", "d20f11435cf9c6a9", "8046a56e5f9deacf"]
-#   remnawave_acme_email: "{{ acme_email }}"
-#   remnawave_hy2_obfs_enabled: true
-#   remnawave_hy2_obfs_packet_size: "512-1200"
+# The HY2 hostname is NOT behind Traefik: set it explicitly (it must exist in DNS
+# and be covered by the Cloudflare token's zone); empty disables the HY2 inbound.
+# The REALITY camouflage target / serverNames should fit the proxy Nodes' region
+# and the ports must be free on the Node.
+# Initial subscription user, ensured once (empty = none).
+remnawave_initial_username: "admin"
+# Operator-supplied FQDN clients dial; empty = HY2 off.
+remnawave_hy2_server_name: ""
+# Single UDP port or a 20-port listening range clients hop within (a range is
+# advertised to clients as their hop range). Keep it small: Xray binds every port
+# in the range, and a measured wide range fails to bind and aborts startup.
+remnawave_hy2_port: "20000-20019"
+# Must be free on the Node; 443 is preferred.
+remnawave_reality_port: 443
+# Camouflage target and accepted serverNames (one TLS 1.3 + HTTP/2 site).
+remnawave_reality_server_name: "www.cloudflare.com"
+# Number of REALITY shortIds to keep (generated once into the vault).
+remnawave_reality_short_id_count: 3
+# Salamander UDP obfuscation; enabling it also sets bbr congestion.
+remnawave_hy2_obfs_enabled: false
+remnawave_hy2_obfs_packet_size: "512-1200"
 
-# --- Host monitoring: node_exporter (roles/monitoring) -----------------------
-# Deploys the host-side node_exporter (Debian package, systemd service) and pins
-# its single listen address to this host's LAN address (`ansible_host:9100` — the
-# address the rendered scrape target uses). Opt-in; the central Prometheus runs
-# on this host, so no overlay address is involved and no boot-wait is needed.
+# --- Host monitoring: node_exporter -------------------------------------------
+# Deploys the host-side node_exporter (Debian package) and pins it to this host's
+# LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
 monitoring_enabled: false
 
 # --- Observability: extra node_exporter targets (Prometheus file_sd) -----------
 # Other nodes whose node_exporter this host's Prometheus scrapes (rendered into
-# prometheus/targets.d/extra.yml). The local host's own exporter is deployed by
-# roles/monitoring (monitoring_enabled) and scraped on :9100.
-# prometheus_extra_node_exporters_endpoint:
-#   - target: "<node-ip>:9100"
-#     instance: "<node-name>"
-
+# prometheus/targets.d/extra.yml), e.g.
+#   - {target: "192.0.2.10:9100", instance: "node-a"}
+prometheus_extra_node_exporters_endpoint: []
 # Extra CrowdSec LAPI metric targets (the NetBird peers are auto-discovered).
 prometheus_extra_crowdsec_targets: []
 # NetBird peer auto-discovery for Prometheus (reads the management API).
-netbird_discovery_enabled: true
-# Prometheus admin API (enables `make prune-series`).
-prometheus_admin_api_enabled: true
+netbird_peer_auto_discovery_enabled: false
+# Scheduled refresh of the discovered targets, installed as the control-node
+# crontab entry `observability-discovery` (5-field cron expression; set it to ""
+# to remove the entry and disable the scheduled refresh).
+observability_discovery_cron: "*/10 * * * *"
+observability_discovery_cron_log: ".cache/observability-discovery.log"
+# Prometheus admin API (destructive; enables `make prune-series`). OFF by default:
+# deleting series is irreversible, so let retention age them out instead.
+prometheus_admin_api_enabled: false
 
 # --- Observability: publishing receivers beyond the internal network ----------
-# Docker installs no DNAT rule for a container whose only network is internal, so
-# a remote sender needs an explicit host bind. Empty = internal only.
-#   loki_publish_addr: ""        # Loki HTTP API (3100); "auto" = the host's
-#                                # current NetBird overlay address
-#   alloy_syslog_publish: ""     # Alloy syslog receiver (5514 udp+tcp) for
-#                                # devices that cannot run Alloy (OpenWrt)
-#   alloy_otlp_publish: ""       # Alloy OTLP receiver (4317 gRPC + 4318 HTTP)
+# Empty = internal only; set a host bind to reach a receiver from outside.
+loki_publish_addr: ""        # Loki HTTP API (3100); "auto" = the host's NetBird address
+alloy_syslog_publish: ""     # Alloy syslog receiver (5514 udp+tcp), e.g. for OpenWrt
+alloy_otlp_publish: ""       # Alloy OTLP receiver (4317 gRPC + 4318 HTTP)
 # Retention for the log/trace/metric stores.
-#   loki_retention: "720h"
-#   prometheus_retention: "30d"
-#   pyroscope_retention: "720h"
+loki_retention: "720h"
+prometheus_retention: "30d"
+pyroscope_retention: "720h"
 
 # --- GitLab footprint ---------------------------------------------------------
 # Puma web workers / Sidekiq concurrency: the two biggest GitLab memory knobs. A
 # change triggers a GitLab reconfigure (container restart) on the next deploy.
-#   gitlab_puma_workers: 2
-#   gitlab_sidekiq_max_concurrency: 10
+gitlab_puma_workers: 2
+gitlab_sidekiq_max_concurrency: 10
 
 # --- Backup: borg-ui API automation -------------------------------------------
-# Optional (only when containers.backup.borgui.enabled): create the repository +
-# backup plan via the API instead of the UI. Defaults archive the staged dump
-# directory (/local) into a repo under /borgui.
-#   borgui_api_configure: true
-#   borgui_api_repo_name: "my-host"
-#   borgui_api_repo_path: "/borgui/my-host"
-#   borgui_api_source_dirs: ["/local"]
-#   borgui_api_schedule_enabled: true
-#   borgui_api_cron: "0 3 * * *"
+# Only while containers.backup.borgui.enabled: the repository + backup plan are
+# created via the API instead of the UI. The plan archives the staged volume dump
+# (/staging) and the logical DB dumps (/dumps); the repo name/path default to the
+# host name. Schedule: empty = no scheduled run, else a 5-field cron expression.
+borgui_backup_cron: "0 3 * * *"
 
-# --- SSH hardening (roles/sshd, tag sshd) --------------------------------------
-# Opt-in: closes password login (PAM keyboard-interactive and empty-password paths
-# too) via a drop-in under /etc/ssh/sshd_config.d/. Safe only once a keyed login
-# survives it (the `ansible` account's key, or root's when
-# sshd_permit_root_login allows it); the role proves that and rolls back otherwise.
+# --- Backup: host-side borgmatic ----------------------------------------------
+# Host path to the SSH private key for the SSH repository (mounted read-only into
+# the borgmatic container). Non-secret; the repository URLs and passphrase stay
+# in vault.yml.
+borgmatic_ssh_privkey_file: ""
+
+# --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
+# Opt-in key-only SSH. Enable it only once a keyed login works for `ansible` (or
+# root when sshd_permit_root_login allows it); the role verifies and rolls back.
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
 
 # --- Component knobs (defaults shown; override per host) ----------------------
-# These have working defaults (typically the app's own admin login) but are real
-# operator knobs: set them to change the seeded username/identifier or the
-# service wiring for the component's container.
-#   borgui_api_username: "admin"            # borg-ui API automation user
-#   collabora_admin_username: "admin"       # Collabora admin console user
-#   collabora_subdomain: "collabora"        # Collabora route host label
-#   qbittorrent_webui_username: "admin"     # qBittorrent Web UI login
-#   remnawave_admin_username: "admin"       # Remnawave first superadmin
-#   traefik_api_user: "api"                 # Traefik dashboard basic-auth user
-#   apprise_config_key: "apprise"           # ntfy/Apprise config namespace
-#   nextcloud_db_host: "postgres"           # Nextcloud DB host (shared db layer)
-#   nextcloud_cache_host: "valkey"          # Nextcloud Redis/Valkey host
-#   nextcloud_trusted_domains: ""           # extra trusted hostnames (space-sep)
-#   postgres_container: "postgres"          # shared Postgres container name
-#   searxng_engines: ""                     # disabled/LAN engines to force
+# Seeded usernames/identifiers and service wiring for the component containers.
+borgui_api_username: "admin"            # borg-ui API automation user
+collabora_admin_username: "admin"       # Collabora admin console user
+grafana_admin_username: "admin"         # Grafana admin login (first boot)
+netbox_admin_username: "admin"          # NetBox superuser (first boot)
+nextcloud_admin_username: "admin"       # Nextcloud admin (first boot)
+ntfy_admin_username: "admin"            # ntfy login user
+qbittorrent_webui_username: "admin"     # qBittorrent Web UI login
+remnawave_admin_username: "admin"       # Remnawave first superadmin
+traefik_api_username: "admin"           # Traefik internal API basic-auth user
+searxng_engines:                        # SearXNG engines kept enabled
+  - duckduckgo
+  - brave
+  - mojeek
+  - wikipedia

@@ -3,14 +3,9 @@
 # Group-wide overrides for managed host(s)
 # (inventory/group_vars/docker_hosts/main.yml.example)
 # ==============================================================================
-# Copy this to inventory/group_vars/docker_hosts/main.yml (gitignored local
-# override) to change a shared value for the whole docker_hosts group. The
-# committed project-owned baseline lives in inventory/group_vars/all/main.yml and
-# per-host settings in inventory/host_vars/<hostname>/main.yml, so an empty copy is
-# valid. Prefer per-host overrides in inventory/host_vars/<hostname>/main.yml.
-#
-# The SSH connection identities are project-owned wiring, defined once in the
-# committed inventory/group_vars/all/main.yml (from each host's vault values).
+# Copy to inventory/group_vars/docker_hosts/main.yml to change a shared value for
+# the whole group; an empty copy is valid. Prefer per-host overrides in
+# inventory/host_vars/<hostname>/main.yml.
 
 # --- SSH connection policy ----------------------------------------------------
 # Override the committed baseline only when the auth order must differ for this

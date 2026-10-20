@@ -79,8 +79,8 @@
         [ -f "$f" ] || { echo "SKIP: config.php not created yet"; exit 0; }
         cp -a "$f" "$bak"
         before=$(sha256sum "$f" | cut -d' ' -f1)
-        sed -i "s/'dbhost' => '[^']*'/'dbhost' => '{{ nextcloud_db_host }}'/" "$f"
-        sed -i "0,/'host' => '[^']*'/s//'host' => '{{ nextcloud_cache_host }}'/" "$f"
+        sed -i "s/'dbhost' => '[^']*'/'dbhost' => 'postgres'/" "$f"
+        sed -i "0,/'host' => '[^']*'/s//'host' => 'valkey'/" "$f"
         if ! php -l "$f" >/dev/null 2>&1; then
           cp -a "$bak" "$f"
           echo "ERROR: rewrite rejected by php -l, original restored"

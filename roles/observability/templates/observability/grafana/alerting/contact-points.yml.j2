@@ -16,7 +16,7 @@ contactPoints:
         settings:
           url: "http://ntfy:80/grafana_alerts?title=Grafana%20alert&priority=4&tags=grafana"
           httpMethod: POST
-          username: "admin"
+          username: "{{ ntfy_admin_username | default('admin', true) }}"
           password: "{{ vault_ntfy_admin_password | default('', true) }}"
 {% raw %}
           payloadTemplate: '{"topic":"grafana_alerts","title":"Grafana: {{ .CommonLabels.alertname }}","message":"{{ range .Alerts }}{{ .Annotations.summary }}; {{ end }}","priority":4}'

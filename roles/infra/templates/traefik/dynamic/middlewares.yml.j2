@@ -89,7 +89,7 @@ http:
     api-basicauth:
       basicAuth:
         users:
-          - "{{ traefik_api_user }}:{{ traefik_api_password_hash }}"
+          - "{{ traefik_api_username }}:{{ traefik_api_password_hash }}"
 
     # --------------------------------------------------------------------------
     # 5. Middleware Chains

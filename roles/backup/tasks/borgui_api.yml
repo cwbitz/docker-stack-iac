@@ -20,10 +20,9 @@
       - borgui_api_password | default('') | length > 0
       - borgui_api_repo_name | length > 0
       - borgui_api_repo_path | length > 0
-      - (borgui_api_source_dirs | default([])) | length > 0
     fail_msg: >-
-      borgui_api_configure requires borgui_api_base_url, the admin password, a
-      repository name/path and at least one source directory.
+      borg-ui API automation requires borgui_api_base_url, the admin password and
+      a repository name/path.
 
 - name: "[BorgUI-API] Wait for the panel to answer"
   tags: [borgui]
@@ -212,8 +211,8 @@
         - repository_id: "{{ borgui_api_repo_id | int }}"
           enabled: true
           execution_order: 0
-      schedule_enabled: "{{ borgui_api_schedule_enabled | bool }}"
-      cron_expression: "{{ borgui_api_cron | default('') }}"
+      schedule_enabled: "{{ (borgui_backup_cron | default('', true) | trim | length) > 0 }}"
+      cron_expression: "{{ borgui_backup_cron | default('', true) }}"
       timezone: "{{ borgui_api_timezone }}"
     status_code: [200, 201, 202]
   register: borgui_api_plan_created
@@ -275,8 +274,8 @@
         - repository_id: "{{ borgui_api_repo_id | int }}"
           enabled: true
           execution_order: 0
-      schedule_enabled: "{{ borgui_api_schedule_enabled | bool }}"
-      cron_expression: "{{ borgui_api_cron | default('') }}"
+      schedule_enabled: "{{ (borgui_backup_cron | default('', true) | trim | length) > 0 }}"
+      cron_expression: "{{ borgui_backup_cron | default('', true) }}"
       timezone: "{{ borgui_api_timezone }}"
     status_code: [200]
   register: borgui_api_plan_updated

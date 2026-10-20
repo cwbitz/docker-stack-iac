@@ -5,9 +5,6 @@
 postgres_max_connections: 200
 postgres_shared_buffers: "512MB"
 
-# Container names act as stable service names on backend_net (DNS resolution).
-postgres_container: "postgres"
-
 # Postgres consumers: one role + database each on the single instance. The SQL
 # is rendered from this list (initdb/00-create-apps.sql) so first-init and the
 # convergent ensure task never drift; `createdb: true` grants CREATEDB (netbox

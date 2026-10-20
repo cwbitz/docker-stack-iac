@@ -87,4 +87,3 @@
   ansible.builtin.include_tasks: borgui_api.yml
   vars:
     borgui_api_password: "{{ admin_secret }}"
-  when: borgui_api_configure | bool

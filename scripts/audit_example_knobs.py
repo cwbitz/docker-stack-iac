@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 """Audit inventory/host_vars/example/main.yml against the project's knobs.
 
-The example is the redacted template ``make host-init`` copies for a new host.
-Unlike the single-service projects this example is a TYPICAL host, not a full
-defaults mirror (the bulk of the surface derives from the ``containers`` map and
-lives in group_vars), so this audit (run by ``make lint`` / CI) guarantees the
-two directions that keep the classification complete:
+The example is the redacted template ``make host-init`` copies for a new host. It
+is the COMPLETE per-host operator surface: every user knob appears as an ACTIVE
+entry carrying its default value (an empty value is an optional knob), so the
+rendered host file shows the whole surface at a glance. Knobs classified below as
+WIRING / DERIVED / VAULT_BOUND / INTERNAL / TOOLING are deliberately absent — they
+are not per-host input.
 
 * **Coverage** — every variable declared in ``roles/*/defaults/main.yml`` or
   ``inventory/group_vars/*/main.yml`` is explicitly classified below (REQUIRED —
   shown in the example — or WIRING / DERIVED / VAULT_BOUND / INTERNAL / TOOLING).
   A newly declared knob that is not classified fails, so nothing falls through
   silently; promote it to the example when it becomes an operator knob.
+* **Presence** — every REQUIRED knob must be present and ACTIVE, and a commented
+  key is an error: prose belongs in comments that do not look like a key.
 * **Reverse** — every key in the example is either a declared knob or an explicit
   EXTRA (a template value read directly by a play/task), so a typo or a stale key
   fails.
-* **Presence** — every REQUIRED knob must be present in the example (active or
-  commented).
 
 Standard library only (like the other scripts/), so a plain `python3` can run it.
 
@@ -34,89 +35,77 @@ EXAMPLE = "inventory/host_vars/example/main.yml"
 # --- Classification (explicit; keep in sync with the project) ----------------
 # Knobs the example MUST show (the per-host operator surface of a typical host).
 REQUIRED = {
-    "create_admin_account",
-    "borgui_api_configure",
-    "borgui_api_cron",
-    "borgui_api_repo_name",
-    "borgui_api_repo_path",
-    "borgui_api_schedule_enabled",
-    "borgui_api_source_dirs",
-    "docker_registry_mirrors",
-    "github_proxy",
-    "gitlab_puma_workers",
-    "gitlab_sidekiq_max_concurrency",
-    "monitoring_enabled",
-    "netbird_discovery_enabled",
-    "netbird_management_url",
-    "prometheus_admin_api_enabled",
-    "prometheus_extra_crowdsec_targets",
-    "prometheus_extra_node_exporters_endpoint",
-    "registry_mirror_gitlab",
-    "remnawave_acme_email",
-    "remnawave_hy2_obfs_enabled",
-    "remnawave_hy2_obfs_packet_size",
-    "remnawave_hy2_port",
-    "remnawave_hy2_server_name",
-    "remnawave_initial_user",
-    "remnawave_reality_port",
-    "remnawave_reality_server_name",
-    "remnawave_reality_short_ids",
-    "remnawave_reality_target",
-    "remnawave_subdomain",
-    "remnawave_subscription_subdomain",
-    "sso_identity",
-    "sshd_hardening_enabled",
-    "sshd_permit_root_login",
-    "timezone",
-    "collabora_admin_username",
-    "collabora_subdomain",
-    "qbittorrent_webui_username",
-    "remnawave_admin_username",
-    "borgui_api_username",
-    "traefik_api_user",
-    "apprise_config_key",
-    "nextcloud_cache_host",
-    "nextcloud_db_host",
-    "nextcloud_trusted_domains",
-    "postgres_container",
-    "searxng_engines",
+"alloy_otlp_publish",
+"alloy_syslog_publish",
+"borgui_api_username",
+"borgui_backup_cron",
+"collabora_admin_username",
+"create_admin_account",
+"docker_registry_mirrors",
+"github_proxy",
+"gitlab_puma_workers",
+"gitlab_sidekiq_max_concurrency",
+"grafana_admin_username",
+"loki_publish_addr",
+"loki_retention",
+"monitoring_enabled",
+"netbird_ip_forwarding",
+"netbird_management_url",
+"netbird_peer_auto_discovery_enabled",
+"netbox_admin_username",
+"nextcloud_admin_username",
+"ntfy_admin_username",
+"observability_discovery_cron",
+"observability_discovery_cron_log",
+"prometheus_admin_api_enabled",
+"prometheus_extra_crowdsec_targets",
+"prometheus_extra_node_exporters_endpoint",
+"prometheus_retention",
+"pyroscope_retention",
+"qbittorrent_webui_username",
+"registry_mirror_gitlab",
+"remnawave_admin_username",
+"remnawave_hy2_obfs_enabled",
+"remnawave_hy2_obfs_packet_size",
+"remnawave_hy2_port",
+"remnawave_hy2_server_name",
+"remnawave_initial_username",
+"remnawave_reality_port",
+"remnawave_reality_server_name",
+"remnawave_reality_short_id_count",
+"searxng_engines",
+"sshd_hardening_enabled",
+"sshd_permit_root_login",
+"timezone",
+"traefik_api_username",
 }
 
 # Example keys that are not role/group defaults: values a play or task reads
 # directly (documented template knobs).
 EXTRA = {
     "acme_email",
-    "anchor",
     "app_admin_email",
     "app_config_dir",
-    "backup",
-    "borgmatic",
-    "borgui",
-    "cloudflare_api_token",
-    "containers",
+    "borgmatic_ssh_privkey_file",
     "data_path",
     "data_pgid",
     "data_puid",
     "data_user",
-    "dev",
     "docker_network_macvlan_gateway",
     "docker_network_macvlan_subnet",
     "domain_name",
     "downloads_dir",
-    "email",
-    "gitlab",
-    "groups",
-    "hms",
+    "host_admin_ssh_privkey_file",
+    "host_admin_ssh_pubkey_file",
+    "host_admin_username",
+    "host_ansible_ssh_privkey_file",
+    "host_ansible_ssh_pubkey_file",
+    "host_root_ssh_privkey_file",
+    "host_root_ssh_pubkey_file",
     "hwaccel_backend",
     "hwaccel_enabled",
-    "instance",
-    "jellyfin",
-    "macvlan",
     "media_dir",
-    "password",
-    "radarr",
-    "sonarr",
-    "username",
+    "sso_username",
 }
 
 # SSH connection wiring + the control-node core range: not per-host knobs.
@@ -210,6 +199,7 @@ DERIVED = {
 
 # Vault-bound inputs (the role default adds a `| default('', true)` guard).
 VAULT_BOUND = {
+    "apprise_config_key",
     "netbird_api_token",
     "substore_backend_path",
     "traefik_dynamic_routers",
@@ -259,6 +249,8 @@ INTERNAL = {
     "borgui_api_plan_name",
     "borgui_api_repo_compression",
     "borgui_api_repo_encryption",
+    "borgui_api_repo_name",
+    "borgui_api_repo_path",
     "borgui_api_run_after_configure",
     "borgui_api_timezone",
     "borgui_subdomain",
@@ -266,6 +258,7 @@ INTERNAL = {
     "calibre_web_automated_version",
     "cleanuparr_version",
     "collabora_aliasgroups",
+    "collabora_subdomain",
     "collabora_version",
     "crowdsec_metrics_listen_addr",
     "crowdsec_version",
@@ -308,12 +301,10 @@ INTERNAL = {
     "n8n_version",
     "navidrome_version",
     "netbird_discovery_groups",
-    "netbird_dns_manage",
-    "netbird_ipv6_forwarding",
-    "netbird_manage_sysctl",
     "netbird_targets_dir",
     "netbird_version",
     "netbox_version",
+    "nextcloud_trusted_domains",
     "nextcloud_version",
     "nextcloud_whiteboard_enabled",
     "node_exporter_enabled",
@@ -337,6 +328,7 @@ INTERNAL = {
     "radarr_version",
     "recyclarr_version",
     "registry_mirror_ghcr",
+    "remnawave_acme_email",
     "remnawave_api_token_expires_days",
     "remnawave_api_token_name",
     "remnawave_cert_container_dir",
@@ -348,7 +340,9 @@ INTERNAL = {
     "remnawave_initial_user_expire_at",
     "remnawave_profile_name",
     "remnawave_stock_profile_uuid",
+    "remnawave_subdomain",
     "remnawave_subscription_page_version",
+    "remnawave_subscription_subdomain",
     "remnawave_valkey_version",
     "remnawave_version",
     "sabnzbd_local_ranges",
@@ -358,6 +352,7 @@ INTERNAL = {
     "socket_proxy_version",
     "sonarr_version",
     "sqlite_version",
+    "sso_identity",
     "storyteller_cuda_variant",
     "storyteller_registry",
     "storyteller_version",
@@ -428,7 +423,6 @@ def main(argv: list[str]) -> int:
         print(f"ERROR: {example} does not exist", file=sys.stderr)
         return 1
     active, commented = scan(example)
-    present = active | commented
 
     problems: list[str] = []
 
@@ -441,13 +435,19 @@ def main(argv: list[str]) -> int:
                 f"(and the example) or to INTERNAL/DERIVED/WIRING/VAULT_BOUND/TOOLING"
             )
 
-    # Presence: every REQUIRED knob must be in the example.
+    # Presence: every REQUIRED knob must be an ACTIVE entry in the example.
     for key in sorted(REQUIRED):
-        if key not in present:
-            problems.append(f"{key}: REQUIRED knob missing from the example")
+        if key not in active:
+            problems.append(f"{key}: REQUIRED knob missing (or commented) in the example")
+
+    # The example exposes knobs as active entries; prose must not look like a key.
+    for key in sorted(commented):
+        problems.append(
+            f"{key}: commented key in the example — make it active or drop it"
+        )
 
     # Reverse: no undeclared key in the example.
-    for key in sorted(present - set(knobs) - EXTRA):
+    for key in sorted(active - set(knobs) - EXTRA):
         problems.append(f"{key}: present in the example but not a declared knob or EXTRA")
 
     if problems:

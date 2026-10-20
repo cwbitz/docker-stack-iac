@@ -25,6 +25,29 @@
 
 # The destination list carries credentials (bot tokens, device keys), so it is
 # rendered 0600 from the vault. Apprise reads it per request (no restart needed).
+- name: "[Apprise] Provide the config key"
+  tags: [apprise]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_apprise_config_key"
+    admin_secret_command: ["openssl", "rand", "-hex", "12"]
+
+- name: "[Apprise] Set the config key fact"
+  tags: [apprise]
+  ansible.builtin.set_fact:
+    apprise_config_key: "{{ admin_secret | default('', true) }}"
+
+- name: "[Apprise] Fail when the config key is invalid"
+  tags: [apprise]
+  ansible.builtin.assert:
+    that:
+      - apprise_config_key is match('^[A-Za-z0-9._~-]+$')
+    fail_msg: >-
+      The Apprise config key (vault_apprise_config_key) must match
+      ^[A-Za-z0-9._~-]+$; it is generated into vault.yml when empty.
+
 - name: "[Apprise] Render the notification configuration"
   tags: [apprise]
   ansible.builtin.template:

@@ -7,16 +7,13 @@ dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand'
 arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
 remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
-# NetBird's /proc/sys is read-only, so it cannot enable IP forwarding itself;
-# the role sets it on the host (a routing peer needs it). IPv4 is always
-# ensured while netbird is enabled; IPv6 forwarding is opt-in per host.
-netbird_manage_sysctl: true
-netbird_ipv6_forwarding: false
-# NetBird DNS management: the agent serves the netbird zone
-# (`<peer>.netbird.selfhosted`) on the host through systemd-resolved over D-Bus,
-# so the socket must be mounted into the container. Needed for scraping peers by
-# name; false on a host whose resolver must not be touched.
-netbird_dns_manage: true
+# NetBird's /proc/sys is read-only, so it cannot enable IP forwarding itself.
+# The role sets the requested families on the host; `false` leaves that family
+# untouched (never disables it), so v4 and v6 both false = no sysctl management.
+# A routing peer needs IPv4.
+netbird_ip_forwarding:
+  v4: true
+  v6: false
 
 traefik_log_level: "INFO"
 
@@ -73,19 +70,20 @@ traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
 # port is not published on the host). A basic-auth middleware guards it; the
 # vault credential (vault_traefik_api_password) is rendered as a bcrypt digest.
 # Homarr's Traefik integration uses http://traefik:8081 with it.
-traefik_api_user: "api"
+traefik_api_username: "admin"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 # CrowdSec Prometheus /metrics listener. 6060 is not published on the host, so
 # binding 0.0.0.0 in the container does not widen host exposure.
 crowdsec_metrics_listen_addr: "0.0.0.0"
 
 # Non-admin user for OIDC app logins (`akadmin` is Authentik-admin only).
-# username/email/password come from the vault (`vault_sso_*`); `groups`/`anchor`
-# are constants. Created/kept only while username is non-empty; each OIDC app
-# auto-creates it locally on first login, anchored to `anchor`.
+# The username is the non-secret `sso_username` knob, the email reuses the admin
+# contact (`app_admin_email`) and the password is vault-bound (`vault_sso_password`);
+# `groups`/`anchor` are constants. Created/kept only while username is non-empty;
+# each OIDC app auto-creates it locally on first login, anchored to `anchor`.
 sso_identity:
-  username: "{{ vault_sso_username | default('authentik', true) }}"
-  email: "{{ vault_sso_email | default('', true) }}"
+  username: "{{ sso_username | default('authentik', true) }}"
+  email: "{{ app_admin_email }}"
   groups:
     - "app-users"
   anchor: "preferred_username"
@@ -166,13 +164,13 @@ homarr_subdomain: "homarr"
 # registers the first user as superadmin and creates the subscription page's API
 # token once via the panel API, persisting it in vault.yml (labels overridable).
 remnawave_subdomain: "remnawave"
-remnawave_subscription_subdomain: "remnawave-sub"
+remnawave_subscription_subdomain: "remnasub"
 remnawave_admin_username: "admin"
 remnawave_api_token_name: "subscription-page"
 remnawave_api_token_expires_days: 3650
 # Initial subscription user ensured once by the role (never modified, never
 # removed). Empty = create none; the operator can rename it per host.
-remnawave_initial_user: "admin"
+remnawave_initial_username: "admin"
 # Its expiry (ISO-8601 UTC); default: ten years out.
 remnawave_initial_user_expire_at: "{{ '%Y-%m-%dT%H:%M:%S.000Z' | strftime((ansible_date_time.epoch | int) + 315360000) }}"
 
@@ -189,33 +187,29 @@ remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
 # handshake from the camouflage target, so pick a TLS 1.3 + HTTP/2 site that is
 # not blocked for your clients, is geographically close, and avoids the values
 # Xray flags (.ru/.ir/.cn, apple/icloud/microsoft) — else the Node IP risks GFW
-# blocking. The site comes from vault_remnawave_reality_server_name (empty =
-# built-in fallback); target and serverNames both use it.
+# blocking. Operator knob: target and serverNames both use it.
 remnawave_reality_port: 443
-remnawave_reality_server_name: >-
-  {{ (vault_remnawave_reality_server_name | default('', true) | string | trim)
-     or 'www.cloudflare.com' }}
-remnawave_reality_target: "{{ remnawave_reality_server_name }}:443"
-# shortIds are not secret (0-16 hex chars). Three values allow rotating/isolating
-# clients without changing the profile; override per host so ids are not reused
-# across Nodes.
-remnawave_reality_short_ids:
-  - "a7c420e2dcc525fe"
-  - "d20f11435cf9c6a9"
-  - "8046a56e5f9deacf"
+remnawave_reality_server_name: "www.cloudflare.com"
+# REALITY shortIds are part of the public client config (not a secret): generated
+# once into vault_remnawave_reality_short_ids, which is the only stored copy. The
+# knob is how many to keep; existing ids are never removed, so raising it adds ids
+# without breaking enrolled clients.
+remnawave_reality_short_id_count: 3
 # Hysteria2 inbound. remnawave_hy2_port is a single UDP port or a listening range
-# clients hop within; keep it small (tens of ports) — Xray binds every port and a
-# large range can fail to bind and abort startup. HY2 is NOT served by Traefik:
+# clients hop within; keep it small (tens of ports) — Xray binds every port, and a
+# measured wide range fails to bind and aborts startup. A range is also advertised
+# to clients as the hop range (finalmask.quicParams.udpHop -> the link's mport).
+# HY2 is NOT served by Traefik:
 # remnawave_hy2_server_name is the hostname clients dial and the HY2 TLS
 # certificate subject (Cloudflare DNS-01), so it need not be in the Traefik domain.
-# From vault_remnawave_hy2_server_name (empty = hy2.<domain>); set "" to disable it.
-remnawave_hy2_port: "20000-20100"
-remnawave_hy2_server_name: >-
-  {{ (vault_remnawave_hy2_server_name | default('', true) | string | trim)
-     or ('hy2.' ~ domain_name) }}
+# Operator-supplied: there is no implicit hy2.<domain> default, and it must exist
+# in DNS and be covered by the Cloudflare token's zone. Empty = HY2 disabled.
+remnawave_hy2_port: "20000-20019"
+remnawave_hy2_server_name: ""
 remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
-# Salamander UDP obfuscation (Gecko); disable to fall back to plain BBR.
-remnawave_hy2_obfs_enabled: true
+
+# Salamander UDP obfuscation (Gecko); enabling it also sets bbr congestion.
+remnawave_hy2_obfs_enabled: false
 remnawave_hy2_obfs_packet_size: "512-1200"
 # HY2 ACME TLS certificate via Cloudflare DNS-01 (reuses
 # vault_cloudflare_api_token, so the token must cover the HY2 hostname's zone),

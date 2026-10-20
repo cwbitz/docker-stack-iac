@@ -3,37 +3,25 @@
 # Container configuration — SAFEST BASELINE scaffold
 # (inventory/host_vars/example/containers.yml)
 # ==============================================================================
-# `make host-init` copies this to inventory/host_vars/<host>/containers.yml
-# (gitignored, per host). Enable the components the host should run. This example
-# is deliberately MINIMAL/SAFE: every optional container is OFF — enable each
-# explicitly once you understand its requirements (networks/ports/credentials/
-# storage).
+# `make host-init` copies this to inventory/host_vars/<host>/containers.yml.
+# Every optional container is OFF here: enable what the host should run once its
+# requirements (networks/ports/credentials/storage) are met. The mandatory
+# containers (edge: socket_proxy/traefik/crowdsec/authentik; data: postgres/
+# valkey) are always deployed and are not listed.
 #
-# The MANDATORY containers (edge: socket_proxy/traefik/crowdsec/authentik; data
-# layer: postgres/valkey) are always deployed and are NOT listed here — they have
-# no switch.
+# Entries are keyed by role (infra/observability/db/productivity/hms/dev/backup).
+# Per-container attributes:
+#   enabled          deploy this container (a missing key defaults to true)
+#   oidc_enabled     also allow Authentik OIDC login (the app's own login stays)
+#   hwaccel_backend  ""|auto|nvidia|amd|intel|none
+#   hwaccel_device   "" = all devices of the backend
+#   use_macvlan / ingress_ip / macvlan_ip   qBittorrent LAN-address knobs
+# Family toggles (the family switch must be on first): machine_learning_enabled
+# (immich), sandbox_enabled (n8n), cron_enabled / imaginary_enabled /
+# push_enabled / whiteboard_enabled (nextcloud).
 #
-# Keyed by role (infra/observability/db/productivity/hms/dev/backup), matching
-# roles/. Per-container attributes:
-#   enabled:          bool  deploy this container (optional containers)
-#   oidc_enabled:     bool  also allow Authentik OIDC login (OIDC-capable apps;
-#                           the app's own built-in login always stays available)
-#   hwaccel_backend:  "" | auto|nvidia|amd|intel|none   (GPU-capable apps)
-#   hwaccel_device:   "" = all devices of the backend
-#   use_macvlan / ingress_ip / macvlan_ip:   qBittorrent LAN-address knobs
-#
-# Nested toggles for multi-service families (the family's main switch must be on):
-#   machine_learning_enabled:   immich: the immich-machine-learning container
-#   sandbox_enabled:            n8n: the Assistant sandbox (api + runner)
-#   cron_enabled / imaginary_enabled / push_enabled / whiteboard_enabled:
-#                               nextcloud: the cron / imaginary / notify_push /
-#                               whiteboard sidecar containers
-#
-# Override per host in inventory/host_vars/<hostname>/containers.yml; missing keys/
-# attributes fall back to
-# their defaults (enabled=true, oidc_enabled=false, ...), so partial overrides
-# are fine. NOTE: because a missing key defaults to enabled=true, keep every
-# container you want OFF listed here with `enabled: false`.
+# Missing keys/attributes fall back to the defaults, so partial overrides are
+# fine; keep every container you want OFF listed with `enabled: false`.
 containers:
   infra:
     # Homarr v2: UI/DB-configured dashboard (Postgres-backed).

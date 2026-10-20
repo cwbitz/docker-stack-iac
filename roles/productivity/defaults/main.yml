@@ -7,10 +7,6 @@ n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {
 n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
 substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
 nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
-# Database/cache endpoints: Nextcloud reads these from .env only on first
-# install, then persists them in config/config.php (converged by nextcloud_tasks.yml).
-nextcloud_db_host: "postgres"
-nextcloud_cache_host: "valkey"
 
 # Hostnames Nextcloud accepts in the Host header: localhost (image default), the
 # edge FQDN (browsers) and the container name (in-cluster tools, e.g. Homarr).
@@ -26,12 +22,16 @@ nextcloud_whiteboard_enabled: >-
   {{ (containers | default({})).get('productivity', {}).get('nextcloud', {})
      .get('whiteboard_enabled', true) | bool }}
 obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+# Seeded admin usernames (first boot only; passwords are vault-bound).
+nextcloud_admin_username: "admin"
+ntfy_admin_username: "admin"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
 apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
 # Apprise "simple" configuration ID: the rendered destination file is
-# config/<key> and callers POST /notify/<key>.
-apprise_config_key: "apprise"
+# config/<key> and callers POST /notify/<key>. Generated once into the vault
+# (random, so the notify URL is not guessable).
+apprise_config_key: "{{ vault_apprise_config_key | default('', true) }}"
 collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
 
 # Collabora WOPI document server behind Nextcloud's richdocuments app, served at
@@ -44,13 +44,13 @@ collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 # auto-connects to it). Generated once into the vault; Traefik routes it to
 # the backend port, so it is the API/aggregation endpoint of the deployment.
 substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
-# Engines kept from SearXNG's default set (352 ship there; reachable ones are
-# disabled). Only non-Chinese engines reachable here are enabled; the bing family
-# is pointed at the China endpoint by the template. Override per host.
+# Engines kept from SearXNG's default set (352 ship there, most unreachable from
+# this host and shown as "timeout"). A small, reachable set keeps the JSON API
+# fast: DuckDuckGo/Brave for general web results, Wikipedia for facts and Mojeek
+# as an independent fallback. Add `bing` (the template points it at cn.bing.com)
+# when the host's egress blocks the others. Override per host.
 searxng_engines:
-  - bing
-  - bing images
-  - bing news
+  - duckduckgo
+  - brave
   - mojeek
-  - mwmbl
-  - naver
+  - wikipedia

@@ -16,7 +16,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      - CF_DNS_API_TOKEN={{ cloudflare_api_token }}
+      - CF_DNS_API_TOKEN={{ vault_cloudflare_api_token | default('', true) }}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro

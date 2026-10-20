@@ -26,7 +26,7 @@
       No backup scheme is enabled. Enable one in containers.yml
       (backup.<scheme>.enabled). borgmatic also needs a repository target
       (vault_borgmatic_local_repo and/or vault_borgmatic_ssh_repo +
-      vault_borgmatic_ssh_privkey_file); borg-ui is configured in its UI.
+      borgmatic_ssh_privkey_file); borg-ui is configured in its UI.
   when: backup_schemes_enabled | length == 0
 
 # Backend-agnostic staging: produced whenever any backend needs it.

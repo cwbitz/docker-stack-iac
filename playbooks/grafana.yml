@@ -14,7 +14,7 @@
   hosts: docker_hosts
   gather_facts: false
   vars:
-    grafana_api_user: "{{ vault_grafana_admin_user | default('admin') }}"
+    grafana_api_username: "{{ grafana_admin_username }}"
     grafana_api_password: "{{ vault_grafana_admin_password | default('', true) }}"
     # Same convention as the other apps: the privileged automation identity is
     # named `admin`, and its token lives in vault_grafana_service_admin_access_token.
@@ -90,7 +90,7 @@
     - name: "[Grafana] Look up the automation service account"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/serviceaccounts/search?query={{ grafana_sa_name }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         return_content: true
@@ -107,7 +107,7 @@
           name: "{{ grafana_sa_name }}"
           role: "Admin"
           isDisabled: false
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         return_content: true
@@ -133,7 +133,7 @@
         body_format: json
         body:
           name: "{{ grafana_sa_token_name }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         return_content: true
@@ -159,7 +159,7 @@
     - name: "[Grafana] Look up the playlist"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/apis/playlist.grafana.app/v1/namespaces/default/playlists/{{ grafana_playlist_uid }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         status_code: [200, 404]
@@ -180,7 +180,7 @@
             title: "{{ grafana_playlist_name }}"
             interval: "30s"
             items: "{{ grafana_playlist_items }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         status_code: [200, 201]
@@ -191,7 +191,7 @@
     - name: "[Grafana] Look up the existing correlations"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/datasources/uid/{{ grafana_correlation_source }}/correlations"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         return_content: true
@@ -206,7 +206,7 @@
         method: POST
         body_format: json
         body: "{{ item }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         status_code: [200, 201]
@@ -224,7 +224,7 @@
         method: PATCH
         body_format: json
         body: "{{ item }}"
-        url_username: "{{ grafana_api_user }}"
+        url_username: "{{ grafana_api_username }}"
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         status_code: [200]

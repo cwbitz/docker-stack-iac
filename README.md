@@ -23,17 +23,15 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Everything below lives in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`). Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); non-secret values live in `main.yml`. Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
 | Variable | Purpose |
 |---|---|
-| `vault_host_ansible_password` / `vault_host_ansible_ssh_pubkey_file` / `vault_host_ansible_ssh_privkey_file` | Steady-state `ansible` account (name fixed); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `vault_host_admin_user` / `vault_host_admin_password` / `vault_host_admin_ssh_pubkey_file` / `vault_host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `create_admin_account` is set (always given a password) |
-| `vault_host_root_password` / `vault_host_root_ssh_pubkey_file` / `vault_host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
-| `vault_acme_email` | ACME/Let's Encrypt contact email (cert expiry notices; not verified) |
-| `vault_app_admin_email` | Email for the first admin of apps that provision one (e.g. `admin@<domain>`) |
+| `vault_host_ansible_password` / `host_ansible_ssh_pubkey_file` / `host_ansible_ssh_privkey_file` | Steady-state `ansible` account (name fixed); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `host_admin_username` / `vault_host_admin_password` / `host_admin_ssh_pubkey_file` / `host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `create_admin_account` is set (always given a password) |
+| `vault_host_root_password` / `host_root_ssh_pubkey_file` / `host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 | `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
 
@@ -60,7 +58,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` | NetBird mesh join credential (required to join) |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` / `vault_borgmatic_ssh_privkey_file` | Backup repository targets; all empty = backup phase skipped |
+| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` | Backup repository targets; both empty = backup phase skipped (the SSH key path is `borgmatic_ssh_privkey_file` in `main.yml`) |
 
 ### Per-host settings (`inventory/host_vars/<hostname>/main.yml`)
 
@@ -70,7 +68,7 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
-- `domain_name` / `app_admin_email` / `acme_email` / `cloudflare_api_token` — runtime aliases over the vault.
+- `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/containers.yml`).
 
 The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
@@ -120,7 +118,7 @@ make install
 make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
 ```
 
-Record the connection identities in the per-host vault: the `ansible` account (key-first; password generated only when no key is set) and a bootstrap identity (`vault_host_admin_*` preferred, `vault_host_root_*` fallback).
+Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`host_admin_username`, `host_*_ssh_*_file`), passwords in the per-host vault (the `ansible` account is key-first; its password is generated only when no key is set).
 
 ### Step 2 — Scaffold the host, then configure the vault
 

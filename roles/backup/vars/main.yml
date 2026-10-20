@@ -1,5 +1,11 @@
 ---
 
+# borg-ui backup-plan sources: the staged named-volume dump and the logical DB
+# dumps, both mounted read-only into the container (see templates/borgui).
+borgui_api_source_dirs:
+  - "/staging"
+  - "/dumps"
+
 # --- Image pins (Renovate-tracked) ---
 # Image tags are role-internal constants; Renovate tracks each via its
 # `# renovate:` annotation (see docs/images.md).

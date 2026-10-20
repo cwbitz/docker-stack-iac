@@ -19,6 +19,16 @@ volume, not a bind**, so the backup scheme can address it uniformly. `ntfy_data`
 is a plain named volume; `obsidian_data` is a bind-backed named volume (bytes
 stay on the data disk at `data_path/obsidian`).
 
+Both backends consume the same host-side staging output, mounted read-only:
+
+| Container path | Host path | Content |
+|---|---|---|
+| `/staging` | `{{ data_path }}/backups/staging` | staged named-volume tarballs (SQLite `.backup`, quiesced app state, GitLab export) |
+| `/dumps` | `{{ data_path }}/backups/dumps` | per-DB Postgres dumps (for backends without borgmatic's `postgresql_databases` hook) |
+
+They are plain, already-restorable artifacts; the encrypted Borg repositories sit
+next to them (`borgmatic/<host>`, `borgui/<host>`).
+
 ## 2. Consistency model (`dump_modes`)
 
 The canonical, internal per-component map lives at
@@ -143,13 +153,13 @@ Report wall time (full + incremental), deduplicated size and dedup ratio
 
 `roles/backup/tasks/borgui_api.yml` drives the borg-ui REST API (there is no
 Ansible module) to create the repository + backup plan idempotently and
-optionally run it. Enabled per host with `borgui_api_configure: true`; knobs
-(role defaults in `roles/backup/defaults/main.yml`, overridable in
-`host_vars/<host>/main.yml`): `borgui_api_base_url`, `borgui_api_repo_name`,
-`borgui_api_repo_path`, `borgui_api_source_dirs`, `borgui_api_plan_name`,
-`borgui_api_schedule_enabled`, `borgui_api_cron`, `borgui_api_run_after_configure`.
-The repo passphrase is generated into `vault.yml` as
-`vault_borgui_repo_passphrase`.
+optionally run it. It runs whenever the borg-ui scheme is enabled; the plan
+archives the fixed sources `/staging` + `/dumps` (`roles/backup/vars/main.yml`).
+Operator knobs (role defaults, overridable in `host_vars/<host>/main.yml`):
+`borgui_api_base_url`, `borgui_api_repo_name`, `borgui_api_repo_path`,
+`borgui_api_plan_name`, `borgui_backup_cron` (empty = no schedule),
+`borgui_api_run_after_configure`. The repo passphrase is generated into `vault.yml`
+as `vault_borgui_repo_passphrase`.
 
 API notes:
 

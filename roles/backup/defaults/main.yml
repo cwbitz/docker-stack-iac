@@ -13,7 +13,7 @@ borgmatic_repo_configured: >-
   {{
     (vault_borgmatic_local_repo | default('', true)) | length > 0
     or ((vault_borgmatic_ssh_repo | default('', true)) | length > 0
-        and (vault_borgmatic_ssh_privkey_file | default('', true)) | length > 0)
+        and (borgmatic_ssh_privkey_file | default('', true)) | length > 0)
   }}
 
 # borg-ui scheme (optional borgmatic alternative): own repositories/schedules
@@ -25,24 +25,22 @@ borgui_subdomain: "borgui"
 # borg-ui's dedicated privileged socket proxy reuses the infra socket_proxy pin
 # (socket_proxy_version).
 
-# borg-ui API automation (tasks/borgui_api.yml): when borgui_api_configure, logs
-# into the panel with the generated admin credential and idempotently creates a
-# repository + backup plan (only if missing); passphrase is vault_borgui_repo_passphrase.
-# Operator knobs, overridable per host in host_vars/<host>/main.yml.
-borgui_api_configure: false
+# borg-ui API automation (tasks/borgui_api.yml): runs while the borg-ui scheme is
+# enabled, logs into the panel with the generated admin credential and
+# idempotently creates a repository + backup plan (only if missing); passphrase is
+# vault_borgui_repo_passphrase. The plan always archives the staged volume dump
+# (/staging) and the logical DB dumps (/dumps). Operator knobs, overridable per
+# host in host_vars/<host>/main.yml.
 borgui_api_base_url: "https://{{ borgui_subdomain }}.{{ domain_name }}"
 borgui_api_username: "admin"
 borgui_api_repo_name: "{{ inventory_hostname }}"
 borgui_api_repo_path: "/borgui/{{ inventory_hostname }}"
 borgui_api_repo_encryption: "repokey"
 borgui_api_repo_compression: "lz4"
-borgui_api_source_dirs:
-  - "/staging"
-  - "/dumps"
 borgui_api_plan_name: "{{ inventory_hostname }}"
 borgui_api_archive_template: "{plan_name}-{now}"
-borgui_api_schedule_enabled: false
-borgui_api_cron: ""
+# Backup-plan schedule (5-field cron). Empty = no schedule in borg-ui.
+borgui_backup_cron: "0 3 * * *"
 borgui_api_timezone: "{{ timezone | default('UTC') }}"
 borgui_api_run_after_configure: false
 

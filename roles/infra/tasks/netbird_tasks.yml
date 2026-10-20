@@ -16,7 +16,7 @@
     state: present
     reload: true
     sysctl_file: /etc/sysctl.d/99-netbird.conf
-  when: netbird_manage_sysctl
+  when: (netbird_ip_forwarding | default({}, true)).get('v4', true) | bool
 
 - name: "[NetBird] Ensure IPv6 forwarding is enabled on the host"
   tags: [netbird]
@@ -27,7 +27,7 @@
     state: present
     reload: true
     sysctl_file: /etc/sysctl.d/99-netbird.conf
-  when: netbird_manage_sysctl and netbird_ipv6_forwarding
+  when: (netbird_ip_forwarding | default({}, true)).get('v6', false) | bool
 
 - name: "[NetBird] Deploy NetBird agent stack"
   tags: [netbird]
