@@ -32,9 +32,9 @@
         length: 32
 
 # ------------------------------------------------------------------------------
-# Initial superadmin credentials (vault value, else generated+persisted):
-#   username: vault_remnawave_admin_username   (seeded to "admin")
-#   password: vault_remnawave_admin_password   (>=24 chars, upper+lower+digit)
+# Initial superadmin credentials:
+#   username: remnawave_admin_username          (host_vars, non-secret)
+#   password: vault_remnawave_admin_password    (>=24 chars, upper+lower+digit)
 # The FIRST registered user becomes superadmin; a later change only takes effect
 # after a Rescue-CLI reset + fresh registration.
 # ------------------------------------------------------------------------------
@@ -59,20 +59,7 @@
 - name: "[Remnawave] Resolve the superadmin username"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    remnawave_superadmin_username: >-
-      {{ vault_remnawave_admin_username | default('', true)
-         or remnawave_admin_username | default('admin') }}
-
-- name: "[Remnawave] Persist the superadmin username in the encrypted vault"
-  tags: [remnawave]
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: store_secret
-  vars:
-    secret_store_component: "remnawave"
-    secret_store_file: "vault.yml"
-    secret_store_var: "vault_remnawave_admin_username"
-    secret_store_value: "{{ remnawave_superadmin_username }}"
+    remnawave_superadmin_username: "{{ remnawave_admin_username | default('admin') }}"
 
 # ------------------------------------------------------------------------------
 # REALITY X25519 private key and HY2 obfuscation password (vault value, else
@@ -119,6 +106,74 @@
       Hysteria2 is disabled (remnawave_hy2_server_name is empty): the HY2
       inbound is omitted from the Config Profile and no TLS certificate is issued.
   when: not (remnawave_hy2_enabled | bool)
+
+# REALITY shortIds (0-16 hex chars, part of the public client config): generated
+# once into vault_remnawave_reality_short_ids and topped up to the configured
+# count. Existing ids are never removed, so enrolled clients keep working.
+- name: "[Remnawave] Read the vault for the REALITY shortIds"
+  tags: [remnawave]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: read_vault
+  vars:
+    read_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    read_vault_file: "vault.yml"
+    read_vault_var: remnawave_vault_data
+
+- name: "[Remnawave] Validate the REALITY shortId count"
+  tags: [remnawave]
+  ansible.builtin.assert:
+    that:
+      - (remnawave_reality_short_id_count | int) >= 1
+      - (remnawave_reality_short_id_count | int) <= 16
+    fail_msg: "remnawave_reality_short_id_count must be between 1 and 16."
+
+- name: "[Remnawave] Generate the missing REALITY shortIds"
+  tags: [remnawave]
+  ansible.builtin.command:
+    argv: ["openssl", "rand", "-hex", "8"]
+  loop: >-
+    {{ range((remnawave_reality_short_id_count | int)
+             - ((remnawave_vault_data.get('vault_remnawave_reality_short_ids', [])
+                 | default([], true) | length) | int)) | list }}
+  loop_control:
+    label: "shortId"
+  register: remnawave_short_ids_generated
+  changed_when: false
+  no_log: true
+  delegate_to: localhost
+  become: false
+
+- name: "[Remnawave] Set the REALITY shortIds"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    remnawave_short_ids_new: >-
+      {{ remnawave_short_ids_generated.results | default([])
+         | selectattr('stdout', 'defined') | map(attribute='stdout') | map('trim') | list }}
+    remnawave_reality_short_ids: >-
+      {{ (remnawave_vault_data.get('vault_remnawave_reality_short_ids', []) | default([], true))
+         + (remnawave_short_ids_generated.results | default([])
+            | selectattr('stdout', 'defined') | map(attribute='stdout') | map('trim') | list) }}
+
+- name: "[Remnawave] Persist the REALITY shortIds in the vault"
+  tags: [remnawave]
+  when: (remnawave_short_ids_new | default([]) | length) > 0
+  delegate_to: localhost
+  become: false
+  vars:
+    _remnawave_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    _remnawave_vault_merged: >-
+      {{ remnawave_vault_data
+         | combine({'vault_remnawave_reality_short_ids': remnawave_reality_short_ids}) }}
+  block:
+    - name: "[Remnawave] Write the merged vault"
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: write_vault
+      vars:
+        write_vault_dir: "{{ _remnawave_vault_dir }}"
+        write_vault_file: "vault.yml"
+        write_vault_data: "{{ _remnawave_vault_merged }}"
 
 # ------------------------------------------------------------------------------
 # Deploy the panel; the subscription page is added by the re-deploy below once
@@ -282,7 +337,7 @@
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   vars:
-    dns_zone_api_token: "{{ cloudflare_api_token }}"
+    dns_zone_api_token: "{{ vault_cloudflare_api_token | default('', true) }}"
     dns_zone_hostnames:
       - "{{ remnawave_hy2_server_name }}"
     dns_zone_label: "Remnawave HY2"
@@ -495,7 +550,7 @@
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0
 
 # ------------------------------------------------------------------------------
-# Initial subscription user (operator-named, remnawave_initial_user): ensured
+# Initial subscription user (operator-named, remnawave_initial_username): ensured
 # once and never modified or removed, so the operator keeps full control of its
 # traffic limit, expiry and squads in the panel. It joins the panel's first
 # internal squad, so its subscription carries whatever inbounds the operator's
@@ -504,11 +559,11 @@
 # ------------------------------------------------------------------------------
 - name: "[Remnawave] Look up the initial subscription user"
   tags: [remnawave]
-  when: (remnawave_initial_user | default('', true) | length) > 0
+  when: (remnawave_initial_username | default('', true) | length) > 0
   ansible.builtin.uri:
     url: >-
       https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users/by-username/{{
-      remnawave_initial_user | urlencode }}
+      remnawave_initial_username | urlencode }}
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
@@ -520,7 +575,7 @@
 - name: "[Remnawave] Read the internal squads"
   tags: [remnawave]
   when:
-    - (remnawave_initial_user | default('', true) | length) > 0
+    - (remnawave_initial_username | default('', true) | length) > 0
     - remnawave_initial_user_lookup.status == 404
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
@@ -535,7 +590,7 @@
 - name: "[Remnawave] Create the initial subscription user in the first internal squad"
   tags: [remnawave]
   when:
-    - (remnawave_initial_user | default('', true) | length) > 0
+    - (remnawave_initial_username | default('', true) | length) > 0
     - remnawave_initial_user_lookup.status == 404
     - (remnawave_initial_user_squads.json.response.internalSquads | default([]) | length) > 0
   ansible.builtin.uri:
@@ -545,7 +600,7 @@
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     body_format: json
     body:
-      username: "{{ remnawave_initial_user }}"
+      username: "{{ remnawave_initial_username }}"
       status: "ACTIVE"
       expireAt: "{{ remnawave_initial_user_expire_at }}"
       trafficLimitBytes: 0
@@ -559,10 +614,10 @@
 
 - name: "[Remnawave] Report the initial subscription user"
   tags: [remnawave]
-  when: (remnawave_initial_user | default('', true) | length) > 0
+  when: (remnawave_initial_username | default('', true) | length) > 0
   ansible.builtin.debug:
     msg: >-
-      Remnawave subscription user '{{ remnawave_initial_user }}'
+      Remnawave subscription user '{{ remnawave_initial_username }}'
       {{ 'created' if (remnawave_initial_user_created is defined) else 'already present' }}; its
       subscription is https://{{ remnawave_subscription_subdomain }}.{{ domain_name }}/<shortUuid>
       (copy it from the user in the panel).

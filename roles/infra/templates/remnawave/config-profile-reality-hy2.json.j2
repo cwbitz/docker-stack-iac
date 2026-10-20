@@ -1,3 +1,4 @@
+{% set hy2_hop = '-' in (remnawave_hy2_port | default('') | string) %}
 {
   "log": {
     "loglevel": "warning"
@@ -17,7 +18,7 @@
         "security": "reality",
         "realitySettings": {
           "show": false,
-          "target": "{{ remnawave_reality_target }}",
+          "target": "{{ remnawave_reality_server_name }}:443",
           "xver": 0,
           "serverNames": ["{{ remnawave_reality_server_name }}"],
           "privateKey": "{{ remnawave_reality_privkey }}",
@@ -53,9 +54,9 @@
               "keyFile": "{{ remnawave_cert_container_dir }}/privkey.pem"
             }
           ]
-        },
-{% if remnawave_hy2_obfs_enabled | bool %}
+        }{% if remnawave_hy2_obfs_enabled | bool or hy2_hop %},
         "finalmask": {
+{% if remnawave_hy2_obfs_enabled | bool %}
           "udp": [
             {
               "type": "salamander",
@@ -65,14 +66,16 @@
               }
             }
           ],
+{% endif %}
           "quicParams": {
-            "congestion": "bbr"
-          }
-        }
-{% else %}
-        "finalmask": {
-          "quicParams": {
-            "congestion": "bbr"
+{% if remnawave_hy2_obfs_enabled | bool %}
+            "congestion": "bbr"{% if hy2_hop %},{% endif %}
+{% endif %}
+{% if hy2_hop %}
+            "udpHop": {
+              "ports": "{{ remnawave_hy2_port }}"
+            }
+{% endif %}
           }
         }
 {% endif %}
