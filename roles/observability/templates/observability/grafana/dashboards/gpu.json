@@ -4,7 +4,7 @@
   "tags": ["gpu", "hardware"], "title": "GPU", "uid": "gpu",
   "version": 1, "refresh": "30s", "time": { "from": "now-3h", "to": "now" }, "timezone": "browser",
   "panels": [
-    { "id": 1, "type": "stat", "title": "Exporter up", "datasource": "Prometheus", "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+    { "id": 1, "type": "stat", "title": "Exporter up", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
       "targets": [ { "expr": "up{job=~\".*gpu.*\"}", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" } },
     { "id": 2, "type": "timeseries", "title": "GPU utilization", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 9, "x": 6, "y": 0 },

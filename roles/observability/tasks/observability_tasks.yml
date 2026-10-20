@@ -87,7 +87,7 @@
 # `dns:` override; must run before the compose is rendered.
 - name: "[Observability] Resolve the local NetBird overlay IP"
   tags: [observability]
-  when: netbird_discovery_enabled | bool
+  when: netbird_peer_auto_discovery_enabled | bool
   ansible.builtin.command: "ip -4 -o addr show wt0"
   register: netbird_wt0
   changed_when: false
@@ -95,7 +95,7 @@
 
 - name: "[Observability] Record the local NetBird overlay IP"
   tags: [observability]
-  when: netbird_discovery_enabled | bool
+  when: netbird_peer_auto_discovery_enabled | bool
   ansible.builtin.set_fact:
     netbird_local_overlay_ip: >-
       {{ (netbird_wt0.stdout | default('') | regex_findall('inet ([0-9.]+)/') | first)
@@ -331,63 +331,58 @@
     (alloy_config.stat.checksum | default(''))
     != (alloy_config_applied.content | default('') | b64decode | trim)
 
-# NetBird peers auto-discovery (deploy-time snapshot): emits a Prometheus file_sd
-# file for the mesh peers, consumed by the `node-exporter` job (targets.d/*.yml).
-- name: "[Observability] Discover the NetBird peers to scrape"
+# NetBird peer discovery: re-renders the file_sd targets for the mesh peers. Kept
+# in its own task file so `make discovery` can refresh just the targets, with no
+# config rendering and no container restarts.
+- name: "[Observability] Refresh the discovered NetBird peer targets"
   tags: [observability]
+  ansible.builtin.include_tasks: netbird_discovery.yml
+
+# Scheduled refresh of the discovery snapshot: runs `make discovery` on the
+# CONTROL NODE (that is where the API token and the repo live). Prometheus
+# re-reads file_sd, so a newly enrolled peer shows up without a redeploy.
+- name: "[Observability] Validate the discovery cron expression"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - (observability_discovery_cron | default('', true) | trim | length) == 0
+        or (observability_discovery_cron | split | length) == 5
+    fail_msg: >-
+      observability_discovery_cron must be a 5-field cron expression
+      (minute hour day month weekday), or empty to disable the scheduled refresh.
   when:
-    - netbird_discovery_enabled | bool
+    - netbird_peer_auto_discovery_enabled | bool
     - (netbird_api_token | default('', true) | length) > 0
-  block:
-    - name: "[Observability] Query the NetBird management API for peers"
-      ansible.builtin.uri:
-        url: "{{ netbird_management_url }}/api/peers"
-        headers:
-          Accept: application/json
-          Authorization: "Token {{ netbird_api_token }}"
-        validate_certs: true
-        return_content: true
-        status_code: 200
-      register: netbird_peers_api
-      # The management server is intermittently slow/unreachable; retry rather
-      # than fail the whole deploy on a transient timeout.
-      until: netbird_peers_api.status | default(0) == 200
-      retries: 10
-      delay: 5
-      no_log: true
-      changed_when: false
 
-    - name: "[Observability] Resolve the NetBird peers to scrape"
-      ansible.builtin.set_fact:
-        netbird_nodes: >-
-          {%- set ns = namespace(nodes=[]) -%}
-          {%- for p in netbird_peers_api.json | default([]) -%}
-          {%-   set pgroups = p.groups | default([]) | map(attribute='name') | list -%}
-          {%-   set addr = p.dns_label | default('', true) -%}
-          {%-   if ((pgroups | intersect(netbird_discovery_groups)) | length > 0)
-                 and (addr | length > 0)
-                 and (p.name | default('') != inventory_hostname) -%}
-          {%-     set _ = ns.nodes.append({'name': p.name, 'addr': addr}) -%}
-          {%-   endif -%}
-          {%- endfor -%}
-          {{ ns.nodes }}
-      no_log: true
-
-    - name: "[Observability] Render the discovered NetBird scrape targets"
-      ansible.builtin.template:
-        src: "observability/prometheus-targets.d/netbird-peers.yml.j2"
-        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/netbird-peers.yml"
-        owner: "{{ data_user }}"
-        group: "{{ data_user }}"
-        mode: "0644"
-
-    - name: "[Observability] Render the discovered NetBird CrowdSec targets"
-      ansible.builtin.template:
-        src: "observability/prometheus-targets.d/netbird-crowdsec.yml.j2"
-        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/crowdsec-netbird.yml"
-        owner: "{{ data_user }}"
-        group: "{{ data_user }}"
-        mode: "0644"
+- name: "[Observability] Install the discovery refresh cron on the control node"
+  tags: [observability]
+  ansible.builtin.cron:
+    name: "observability-discovery"
+    minute: "{{ _discovery_cron[0] }}"
+    hour: "{{ _discovery_cron[1] }}"
+    day: "{{ _discovery_cron[2] }}"
+    month: "{{ _discovery_cron[3] }}"
+    weekday: "{{ _discovery_cron[4] }}"
+    job: >-
+      cd {{ playbook_dir | dirname }} && make discovery
+      {% if _discovery_cron_log | length > 0 %}>> {{ _discovery_cron_log }} 2>&1{% endif %}
+    state: "{{ 'present' if _discovery_cron_enabled | bool else 'absent' }}"
+  delegate_to: localhost
+  become: false
+  vars:
+    _discovery_cron_log: >-
+      {{ '' if (observability_discovery_cron_log | default('', true) | trim | length) == 0
+         else (observability_discovery_cron_log
+               if (observability_discovery_cron_log | trim).startswith('/')
+               else (lookup('env', 'HOME') ~ '/' ~ (observability_discovery_cron_log | trim))) }}
+    _discovery_cron_enabled: >-
+      {{ (netbird_peer_auto_discovery_enabled | bool)
+         and ((netbird_api_token | default('', true) | length) > 0)
+         and ((observability_discovery_cron | default('', true) | trim | length) > 0) }}
+    _discovery_cron: >-
+      {{ (observability_discovery_cron | default('', true) | trim).split()
+         if ((observability_discovery_cron | default('', true) | trim | length) > 0)
+         else ['*', '*', '*', '*', '*'] }}
 
 # Grafana dashboards: one JSON per monitored object, switched via `grafana_dashboards`;
 # a restart is needed to pick up changes.
@@ -453,7 +448,7 @@
       - wget
       - -qO-
       - --header
-      - "Authorization: Basic {{ (('admin' ~ ':' ~ vault_grafana_admin_password) | b64encode) }}"
+      - "Authorization: Basic {{ ((grafana_admin_username ~ ':' ~ vault_grafana_admin_password) | b64encode) }}"
       - "http://127.0.0.1:3000/api/datasources/correlations"
   register: observability_grafana_correlations
   changed_when: false
@@ -475,7 +470,7 @@
     docker cp "$json" {{ grafana_container_name | default('grafana') }}:/tmp/netbird-correlation.json
     rm -f "$json"
     docker exec {{ grafana_container_name | default('grafana') }} sh -c '
-      wget -qO- --header "Authorization: Basic {{ (('admin' ~ ':' ~ vault_grafana_admin_password) | b64encode) }}" \
+      wget -qO- --header "Authorization: Basic {{ ((grafana_admin_username ~ ':' ~ vault_grafana_admin_password) | b64encode) }}" \
         --header "Content-Type: application/json" \
         --post-data "$(cat /tmp/netbird-correlation.json)" \
         http://127.0.0.1:3000/api/datasources/uid/prometheus/correlations'

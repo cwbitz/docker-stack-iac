@@ -39,7 +39,7 @@ services:
     volumes:
       - prometheus_data:/prometheus
       - ./prometheus:/etc/prometheus:ro
-{% if netbird_discovery_enabled | bool and netbird_local_overlay_ip | default('') | length > 0 %}
+{% if netbird_peer_auto_discovery_enabled | bool and netbird_local_overlay_ip | default('') | length > 0 %}
     # Resolve peer NetBird FQDNs (dns_label) via the embedded DNS on this host's
     # own overlay IP.
     dns:

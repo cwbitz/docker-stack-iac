@@ -17,7 +17,7 @@
       "type": "stat",
       "title": "Targets up / total",
       "datasource": "Prometheus",
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
       "targets": [
         { "expr": "sum(up == 1) or vector(0)", "refId": "A" },
         { "expr": "count(up) or vector(0)", "refId": "B" }
@@ -29,7 +29,7 @@
       "type": "stat",
       "title": "Targets down",
       "datasource": "Prometheus",
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
       "targets": [ { "expr": "sum(up == 0) or vector(0)", "refId": "A" } ],
       "options": {
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
@@ -54,7 +54,7 @@
       "type": "stat",
       "title": "Jobs",
       "datasource": "Prometheus",
-      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
       "targets": [ { "expr": "count(count by(job) (up)) or vector(0)", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
     },
@@ -63,16 +63,33 @@
       "type": "table",
       "title": "Targets by job / instance",
       "datasource": "Prometheus",
-      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 5 },
+      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 6 },
       "targets": [ { "expr": "up", "format": "table", "instant": true, "refId": "A" } ],
-      "fieldConfig": { "defaults": { "custom": { "cellOptions": { "type": "color-text" } } }, "overrides": [] }
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "source": true } } } ],
+      "fieldConfig": {
+        "defaults": { "custom": { "cellOptions": { "type": "color-text" } } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "__name__" },
+            "properties": [ { "id": "displayName", "value": "Status" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "instance" },
+            "properties": [ { "id": "displayName", "value": "Instance" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "job" },
+            "properties": [ { "id": "displayName", "value": "Job" } ]
+          }
+        ]
+      }
     },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Up by job",
       "datasource": "Prometheus",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 19 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
       "targets": [ { "expr": "sum by(job) (up)", "legendFormat": "{{job}}", "refId": "A" } ]
     }
   ]

@@ -1,0 +1,70 @@
+---
+# ==============================================================================
+# NetBird peer discovery (roles/observability/tasks/netbird_discovery.yml)
+# ==============================================================================
+# Queries the NetBird management API and re-renders the Prometheus file_sd
+# targets for the mesh peers (`node-exporter` + `crowdsec-remote`). Self-contained
+# and restart-free, so it also runs on its own via `make discovery`
+# (playbooks/netbird-discovery.yml): Prometheus re-reads file_sd within its
+# refresh interval, so a peer enrolled after the last deploy still shows up
+# without a full redeploy.
+#
+# The gate lives HERE, not on the callers: a `when` on `include_role` is evaluated
+# before the role defaults are loaded, so `netbird_api_token` (a defaults var) is
+# still undefined at that point and the role would always be skipped.
+# ==============================================================================
+
+- name: "[Observability] Discover the NetBird peers to scrape"
+  when:
+    - netbird_peer_auto_discovery_enabled | bool
+    - (netbird_api_token | default('', true) | length) > 0
+  block:
+    - name: "[Observability] Query the NetBird management API for peers"
+      ansible.builtin.uri:
+        url: "{{ netbird_management_url }}/api/peers"
+        headers:
+          Accept: application/json
+          Authorization: "Token {{ netbird_api_token }}"
+        validate_certs: true
+        return_content: true
+        status_code: 200
+      register: netbird_peers_api
+      # The management server is intermittently slow/unreachable; retry rather
+      # than fail the whole run on a transient timeout.
+      until: netbird_peers_api.status | default(0) == 200
+      retries: 10
+      delay: 5
+      no_log: true
+      changed_when: false
+
+    - name: "[Observability] Resolve the NetBird peers to scrape"
+      ansible.builtin.set_fact:
+        netbird_nodes: >-
+          {%- set ns = namespace(nodes=[]) -%}
+          {%- for p in netbird_peers_api.json | default([]) -%}
+          {%-   set pgroups = p.groups | default([]) | map(attribute='name') | list -%}
+          {%-   set addr = p.dns_label | default('', true) -%}
+          {%-   if ((pgroups | intersect(netbird_discovery_groups)) | length > 0)
+                 and (addr | length > 0)
+                 and (p.name | default('') != inventory_hostname) -%}
+          {%-     set _ = ns.nodes.append({'name': p.name, 'addr': addr}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.nodes }}
+      no_log: true
+
+    - name: "[Observability] Render the discovered NetBird scrape targets"
+      ansible.builtin.template:
+        src: "observability/prometheus-targets.d/netbird-peers.yml.j2"
+        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/netbird-peers.yml"
+        owner: "{{ data_user }}"
+        group: "{{ data_user }}"
+        mode: "0644"
+
+    - name: "[Observability] Render the discovered NetBird CrowdSec targets"
+      ansible.builtin.template:
+        src: "observability/prometheus-targets.d/netbird-crowdsec.yml.j2"
+        dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/crowdsec-netbird.yml"
+        owner: "{{ data_user }}"
+        group: "{{ data_user }}"
+        mode: "0644"

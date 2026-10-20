@@ -31,16 +31,33 @@
       "type": "table",
       "title": "Peers",
       "datasource": "Prometheus",
-      "gridPos": { "h": 6, "w": 10, "x": 0, "y": 0 },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 0 },
       "targets": [ { "expr": "up{job=\"node-exporter\",source=\"netbird\"}", "format": "table", "instant": true, "refId": "A" } ],
-      "fieldConfig": { "defaults": { "custom": { "cellOptions": { "type": "color-text" } } }, "overrides": [] }
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "source": true } } } ],
+      "fieldConfig": {
+        "defaults": { "custom": { "cellOptions": { "type": "color-text" } } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "__name__" },
+            "properties": [ { "id": "displayName", "value": "Status" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "instance" },
+            "properties": [ { "id": "displayName", "value": "Instance" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "job" },
+            "properties": [ { "id": "displayName", "value": "Job" } ]
+          }
+        ]
+      }
     },
     {
       "id": 2,
       "type": "stat",
       "title": "Peers up",
       "datasource": "Prometheus",
-      "gridPos": { "h": 6, "w": 4, "x": 10, "y": 0 },
+      "gridPos": { "h": 6, "w": 4, "x": 12, "y": 0 },
       "targets": [ { "expr": "count(up{job=\"node-exporter\",source=\"netbird\"} == 1)", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value" }
     },
@@ -49,7 +66,7 @@
       "type": "stat",
       "title": "Host uptime",
       "datasource": "Prometheus",
-      "gridPos": { "h": 6, "w": 5, "x": 14, "y": 0 },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
       "targets": [ { "expr": "time() - node_boot_time_seconds{instance=~\"$instance\"}", "refId": "A" } ],
       "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }

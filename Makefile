@@ -46,12 +46,12 @@ KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 # Public targets, listed by `make help` in this order; internal helpers
 # (ensure-*, keychain-*) are only invoked by `install`/the agent fallback.
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
-                dry-run deploy list print bench restore \
+                dry-run deploy discovery list print bench restore \
                 help
 
 .PHONY: help install \
         vault-init host-init hostkey-init vault-edit vault-view \
-        dry-run deploy host-bootstrap \
+        dry-run deploy discovery host-bootstrap \
         list print bench restore
 
 # Internal helpers (not listed in `make help`; not part of the public interface).
@@ -337,7 +337,8 @@ lint: vault-init
 	$(ANS_PLAY) --syntax-check playbooks/prune_series.yml
 	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml
+	$(ANS_PLAY) --syntax-check playbooks/netbird-discovery.yml
+	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml playbooks/netbird-discovery.yml
 	# Every declared knob must be explicitly classified and the example keys must
 	# all be declared knobs (stdlib-only script).
 	python3 scripts/audit_example_knobs.py
@@ -378,6 +379,11 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
+
+# Discovery only: re-query the NetBird API and re-render the file_sd targets. No
+# config rendering, no restarts; Prometheus picks the files up within 5m.
+discovery: vault-init agent-fallback ## Re-discover the NetBird peers to scrape (targets only; no restarts)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/netbird-discovery.yml
 
 # Operations
 

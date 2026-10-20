@@ -4,16 +4,16 @@
   "tags": ["alloy", "logs"], "title": "Alloy", "uid": "alloy",
   "version": 1, "refresh": "30s", "time": { "from": "now-3h", "to": "now" }, "timezone": "browser",
   "panels": [
-    { "id": 1, "type": "stat", "title": "Up", "datasource": "Prometheus", "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+    { "id": 1, "type": "stat", "title": "Up", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
       "targets": [ { "expr": "up{job=\"alloy\"}", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" } },
-    { "id": 2, "type": "stat", "title": "Process memory", "datasource": "Prometheus", "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+    { "id": 2, "type": "stat", "title": "Process memory", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 6, "x": 6, "y": 0 },
       "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
       "targets": [ { "expr": "process_resident_memory_bytes{job=\"alloy\"}", "refId": "A" } ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } } },
     { "id": 3, "type": "timeseries", "title": "Component evaluations /s", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [ { "expr": "sum by(component_id) (rate(alloy_component_evaluation_seconds_count{job=\"alloy\"}[5m]))", "legendFormat": "{{component_id}}", "refId": "A" } ] },
-    { "id": 4, "type": "timeseries", "title": "Process CPU", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+    { "id": 4, "type": "timeseries", "title": "Process CPU", "datasource": "Prometheus", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
       "targets": [ { "expr": "rate(process_cpu_seconds_total{job=\"alloy\"}[5m]) * 100", "legendFormat": "cpu", "refId": "A" } ] }
   ]

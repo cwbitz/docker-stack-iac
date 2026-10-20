@@ -33,7 +33,24 @@
       "datasource": "Prometheus",
       "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
       "targets": [ { "expr": "up{job=\"node-exporter\",instance=~\"$instance\"}", "format": "table", "instant": true, "refId": "A" } ],
-      "fieldConfig": { "defaults": { "custom": { "cellOptions": { "type": "color-text" } } }, "overrides": [] }
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "source": true } } } ],
+      "fieldConfig": {
+        "defaults": { "custom": { "cellOptions": { "type": "color-text" } } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "__name__" },
+            "properties": [ { "id": "displayName", "value": "Status" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "instance" },
+            "properties": [ { "id": "displayName", "value": "Instance" } ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "job" },
+            "properties": [ { "id": "displayName", "value": "Job" } ]
+          }
+        ]
+      }
     },
     {
       "id": 2,

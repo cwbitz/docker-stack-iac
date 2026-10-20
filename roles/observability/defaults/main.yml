@@ -14,6 +14,9 @@ alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('allo
 # the same `containers` map entry — an optional dependency is never assumed.
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
+# Grafana admin login (seeded at first boot; the password is vault-bound).
+grafana_admin_username: "admin"
+
 # NVIDIA GPU metrics exporter (utkuozdemir/nvidia_gpu_exporter), scraped by
 # Prometheus at nvidia_gpu_exporter:9835; deployed only when enabled AND
 # hwaccel_enabled AND gpu_detect resolves NVIDIA.
@@ -49,7 +52,7 @@ prometheus_extra_crowdsec_targets: []
 # SERVICE's public interface, NOT the sibling netbird-iac config), reading each
 # peer's overlay IP/FQDN from /api/peers. Token (service-user PAT) and URL are
 # credentials owned by THIS project.
-netbird_discovery_enabled: false
+netbird_peer_auto_discovery_enabled: false
 netbird_management_url: ""
 netbird_api_token: "{{ vault_netbird_service_admin_access_token | default('', true) }}"
 # Only peers in one of these "contract" group names become scrape targets (the
@@ -60,6 +63,14 @@ netbird_discovery_groups: ["endpoint", "home-router"]
 # override below) — no overlay IP is baked into the target list. Targets are
 # regenerated on deploy; Prometheus file_sd re-reads them (default 5m) without a
 # restart.
+# Refresh the snapshot from the CONTROL NODE on a schedule: a peer enrolled after
+# the last deploy only becomes a scrape target once discovery runs again. Value is
+# a standard 5-field cron expression (minute hour day month weekday); an EMPTY
+# value removes the cron entry (no scheduled refresh).
+observability_discovery_cron: "*/10 * * * *"
+# Cron output log (only used while the cron is enabled). A relative path is
+# resolved under the control node's HOME; an absolute path is used as-is.
+observability_discovery_cron_log: ".cache/observability-discovery.log"
 netbird_targets_dir: "{{ default_app_config_root }}/observability/prometheus/targets.d"
 
 # Publish Loki beyond the internal backend network for remote Alloy over the
@@ -87,6 +98,7 @@ alloy_otlp_publish: ""
 # Toggle per host via `grafana_dashboards_overrides` (e.g. {traefik: false}); the
 # base defaults below are combined, not replaced.
 grafana_dashboards_default:
+  overview: true           # entry point: fleet health, gauges, links to the per-service dashboards
   host-overview: true      # node_exporter host metrics (all instances)
   netbird-peers: true      # NetBird mesh peers (host metrics)
   all-targets: true     # every Prometheus scrape target (job/instance health)
