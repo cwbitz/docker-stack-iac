@@ -6,7 +6,9 @@ management API** — the running service's public interface, NOT the sibling
 `netbird-iac` project's config. It never reads that project's vars/vault:
 
 - Inputs: the management API URL is the per-host `netbird_management_url`
-  (`host_vars/<host>/main.yml`), plus this project's vault `vault_netbird_service_admin_access_token`
+  (`host_vars/<host>/main.yml`; full URL with scheme, no trailing slash, e.g.
+  `https://netbird.example.com`), plus this project's vault
+  `vault_netbird_service_admin_access_token`
   (a service-user PAT) for Prometheus discovery, and
   `vault_netbird_setup_key` for this host's own netbird agent. The agent is owned
   here because **this project owns the host** (agent ownership = host ownership).
