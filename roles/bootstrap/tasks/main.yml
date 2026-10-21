@@ -27,12 +27,12 @@
 
 - name: "[Bootstrap] Resolve the probed identity and service account"
   ansible.builtin.set_fact:
-    bootstrap_service_user: "ansible"
+    bootstrap_service_user: "iac"
     bootstrap_service_connected: >-
-      {{ (probe_identity | default('')) | lower == 'ansible' }}
-    bootstrap_use_key: "{{ ssh_identities.ansible.pubkey | default('', true) | length > 0 }}"
+      {{ (probe_identity | default('')) | lower == 'iac' }}
+    bootstrap_use_key: "{{ ssh_identities.iac.pubkey | default('', true) | length > 0 }}"
 
-- name: "[Bootstrap] Provision the persisted ansible password (no key supplied)"
+- name: "[Bootstrap] Provision the persisted iac password (no key supplied)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: dispatch_secrets
@@ -40,23 +40,18 @@
     secrets_component: "bootstrap"
     secrets_vault_file: "vault.yml"
     secrets_list:
-      - var: vault_host_ansible_password
+      - var: vault_host_iac_password
         type: hex
         length: 24
   when: not (bootstrap_use_key | bool)
 
-# Service account: created/repaired only when we did NOT connect as it, so a
-# working ansible login is never disturbed.
-- name: "[Bootstrap] Ensure the ansible service group exists"
+- name: "[Bootstrap] Ensure the iac service group exists"
   ansible.builtin.group:
     name: "{{ bootstrap_service_user }}"
-    gid: "{{ ansible_service_gid }}"
+    gid: "{{ iac_gid }}"
   when: not (bootstrap_service_connected | bool)
 
-# usermod refuses a uid change while the account has running processes (a
-# lingering `systemd --user` counts); the bootstrap connection is a different
-# identity, so terminating the ansible user's sessions here is safe.
-- name: "[Bootstrap] Stop the ansible user's lingering sessions (uid change)"
+- name: "[Bootstrap] Stop the iac user's lingering sessions (uid change)"
   ansible.builtin.command:
     argv:
       - loginctl
@@ -66,21 +61,21 @@
   failed_when: false
   when: not (bootstrap_service_connected | bool)
 
-- name: "[Bootstrap] Ensure the ansible service account exists"
+- name: "[Bootstrap] Ensure the iac service account exists"
   ansible.builtin.user:
     name: "{{ bootstrap_service_user }}"
-    uid: "{{ ansible_service_uid }}"
+    uid: "{{ iac_uid }}"
     group: "{{ bootstrap_service_user }}"
     shell: /bin/bash
     create_home: true
     password: >-
-      {{ (vault_host_ansible_password | password_hash('sha512'))
+      {{ (vault_host_iac_password | password_hash('sha512'))
          if not (bootstrap_use_key | bool) else omit }}
     update_password: on_create
   no_log: true
   when: not (bootstrap_service_connected | bool)
 
-- name: "[Bootstrap] Align the ansible home ownership with its uid/gid"
+- name: "[Bootstrap] Align the iac home ownership with its uid/gid"
   ansible.builtin.file:
     path: "/home/{{ bootstrap_service_user }}"
     state: directory
@@ -164,7 +159,7 @@
     fail_msg: >-
       ssh_identities.{{ pubkey_user.pubkey_spec.id }}.pubkey is set for
       account '{{ pubkey_user.pubkey_spec.user }}', which is not managed by this
-      bootstrap and does not exist on {{ inventory_hostname }}. Only the ansible,
+      bootstrap and does not exist on {{ inventory_hostname }}. Only the iac,
       admin and root accounts are provisioned; clear the pubkey path or create
       the account first.
     quiet: true
@@ -244,7 +239,7 @@
     validate: /usr/sbin/visudo -cf %s
   loop: "{{ bootstrap_sudo_password_users }}"
 
-- name: "[Bootstrap] Register the ansible identity for a connection test"
+- name: "[Bootstrap] Register the iac identity for a connection test"
   ansible.builtin.include_tasks: verify_tasks.yml
 
 - name: "[Bootstrap] Apply the host timezone escape hatch"

@@ -13,7 +13,7 @@ One control node, many hosts, zero repeated setup
 
 ## Overview
 
-- **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `ansible` service account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
+- **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `iac` automation account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
 - **Supported platform**: Debian-family Linux (tested) with Docker Engine + Compose v2 preinstalled. Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
@@ -29,8 +29,8 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 
 | Variable | Purpose |
 |---|---|
-| `vault_host_ansible_password` / `host_ansible_ssh_pubkey_file` / `host_ansible_ssh_privkey_file` | Steady-state `ansible` account (name fixed); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `host_admin_username` / `vault_host_admin_password` / `host_admin_ssh_pubkey_file` / `host_admin_ssh_privkey_file` | Bootstrap identity probed after `ansible`, before `root`; created only when `create_admin_account` is set (always given a password) |
+| `vault_host_iac_password` / `host_iac_ssh_pubkey_file` / `host_iac_ssh_privkey_file` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `host_admin_username` / `vault_host_admin_password` / `host_admin_ssh_pubkey_file` / `host_admin_ssh_privkey_file` | Bootstrap identity probed after `iac`, before `root`; created only when `create_admin_account` is set (always given a password) |
 | `vault_host_root_password` / `host_root_ssh_pubkey_file` / `host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 | `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
@@ -71,7 +71,7 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/containers.yml`).
 
-The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[ansible, admin, root]`, creates/repairs the `ansible` service account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
+The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
 
 ### Control-node prerequisites
 
@@ -79,7 +79,7 @@ The SSH connection identities are wiring, not user input: they are defined once 
 - `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make vault-init` (required when the vault is encrypted).
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
 - Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected. Every SSH-consuming target runs through the shared `scripts/run-with-ssh-agent.sh`, which retries once on a refused-key failure.
-- Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `ansible` key; the `ansible` password is auto-generated if not supplied.
+- Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `iac` key; the `iac` password is auto-generated if not supplied.
 - `docker` (Engine + Compose v2 plugin) on each target host — a prerequisite the preflight only checks, never installs (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
 
 ---
@@ -118,7 +118,7 @@ make install
 make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
 ```
 
-Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`host_admin_username`, `host_*_ssh_*_file`), passwords in the per-host vault (the `ansible` account is key-first; its password is generated only when no key is set).
+Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`host_admin_username`, `host_*_ssh_*_file`), passwords in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
 
 ### Step 2 — Scaffold the host, then configure the vault
 
@@ -160,7 +160,7 @@ The preflight play validates the running ansible-core engine against the support
 | `install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
 | `vault-init` / `host-init` / `vault-edit` / `vault-view` | Generate the vault password, create/edit/view per-host vaults |
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
-| `host-bootstrap` | Bootstrap only: create the `ansible`/`admin` accounts (`playbooks/bootstrap.yml`) |
+| `host-bootstrap` | Bootstrap only: create the `iac`/`admin` accounts (`playbooks/bootstrap.yml`) |
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |

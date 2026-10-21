@@ -78,8 +78,7 @@ KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/n
 
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
-# Hostvars holding the control-node private-key paths.
-SSH_AGENT_KEY_VARS ?= vault_host_ansible_ssh_privkey_file vault_host_admin_ssh_privkey_file vault_host_root_ssh_privkey_file
+SSH_AGENT_KEY_VARS ?= host_iac_ssh_privkey_file host_admin_ssh_privkey_file host_root_ssh_privkey_file
 export SSH_AGENT_ENV
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
 export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
@@ -312,9 +311,7 @@ deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline 
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
-# Bootstrap only (idempotent): create the ansible + configured admin accounts
-# without running the site deploy.
-host-bootstrap: vault-init agent-fallback ## Create the ansible service account (bootstrap.yml); REFRESH=1 refreshes host keys first
+host-bootstrap: vault-init agent-fallback ## Create the iac automation account (bootstrap.yml); REFRESH=1 refreshes host keys first
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml

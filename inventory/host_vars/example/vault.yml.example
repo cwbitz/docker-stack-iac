@@ -23,7 +23,7 @@
 # this file holds only the passwords.
 
 # Steady-state automation account (key-first); the account name is fixed.
-vault_host_ansible_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
+vault_host_iac_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
 
 # Preferred bootstrap identity (least privilege). Created only when
 # create_admin_account: true; ALWAYS gets a password (generated when empty) for

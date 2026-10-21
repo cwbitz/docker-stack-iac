@@ -125,10 +125,7 @@
       loop_control:
         label: "{{ item.key }}"
 
-# The steady-state `ansible` account must be reachable: a configured key, or sshd
-# PasswordAuthentication not `no` (the generated password is then the only path).
-# Fails with guidance if the host was never bootstrapped. Tagged [always].
-- name: "Preflight: verify the ansible account is reachable"
+- name: "Preflight: verify the iac account is reachable"
   hosts: all
   become: true
   gather_facts: false
@@ -144,7 +141,7 @@
       failed_when: false
       check_mode: false
 
-    - name: "[Preflight] Verify the ansible account has a usable login path"
+    - name: "[Preflight] Verify the iac account has a usable login path"
       ansible.builtin.assert:
         that:
           - >-
@@ -155,7 +152,7 @@
           The ansible account on {{ inventory_hostname }} has no usable SSH login:
           no key is configured (ansible_ssh_private_key_file) and the effective
           sshd config disables password authentication. Set
-          host_ansible_ssh_privkey_file in the per-host vault, or allow
+          host_iac_ssh_privkey_file in the per-host vault, or allow
           password auth on the host.
         success_msg: "ansible login path OK on {{ inventory_hostname }}"
 

@@ -44,7 +44,7 @@
           credentials (ssh_identities.<id>.privkey).
       when: bootstrap_password_configured | bool
 
-    - name: "[Bootstrap] Probe every managed host (ansible then admin then root; password then key)"  # noqa: run-once[task]
+    - name: "[Bootstrap] Probe every managed host (iac, admin, root; password then key)"  # noqa: run-once[task]
       run_once: true
       ansible.builtin.shell: |
         set -u
@@ -78,7 +78,7 @@
           fi
           return 1
         }
-        for id in ANSIBLE ADMIN ROOT; do
+        for id in IAC ADMIN ROOT; do
           if try_identity "$id"; then echo "$id"; exit 0; fi
         done
         exit 1
@@ -89,9 +89,9 @@
         loop_var: probe_host
         label: "{{ probe_host }}"
       environment:
-        PROBE_ANSIBLE_USER: "{{ hostvars[probe_host].ssh_identities.ansible.user }}"
-        PROBE_ANSIBLE_PW: "{{ hostvars[probe_host].ssh_identities.ansible.password }}"
-        PROBE_ANSIBLE_KEY: "{{ hostvars[probe_host].ssh_identities.ansible.privkey }}"
+        PROBE_IAC_USER: "{{ hostvars[probe_host].ssh_identities.iac.user }}"
+        PROBE_IAC_PW: "{{ hostvars[probe_host].ssh_identities.iac.password }}"
+        PROBE_IAC_KEY: "{{ hostvars[probe_host].ssh_identities.iac.privkey }}"
         PROBE_ADMIN_USER: "{{ hostvars[probe_host].ssh_identities.admin.user }}"
         PROBE_ADMIN_PW: "{{ hostvars[probe_host].ssh_identities.admin.password }}"
         PROBE_ADMIN_KEY: "{{ hostvars[probe_host].ssh_identities.admin.privkey }}"
@@ -110,7 +110,8 @@
           - (probe_result.stdout | default('none') | trim) != 'none'
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
-          Tried ansible, then admin, then root (password then key). Set
+          Tried iac, then admin, then root
+          (password then key). Set
           ssh_identities.<id>.password / .privkey in the per-host
           vault, or load the private key into the ssh-agent. See
           inventory/host_vars/example/vault.yml.example.
@@ -132,15 +133,13 @@
           key: >-
             {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].privkey }}
           common_args: "-o PreferredAuthentications=password,publickey"
-          become: "{{ (probe_result.stdout | trim | lower) != 'root' }}"
+          become: "{{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].become }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         loop_var: probe_result
         label: "{{ probe_result.probe_host }}"
 
-# Play 2: run the bootstrap role over the injected identity (its play vars shadow
-# the steady-state ansible_* host vars).
-- name: "Bootstrap the ansible service account"
+- name: "Bootstrap the iac automation account"
   hosts: docker_hosts
   gather_facts: false
   tags: [bootstrap]

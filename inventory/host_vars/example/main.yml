@@ -20,8 +20,8 @@ data_pgid: 5000
 # `make host-bootstrap` probes [iac, admin, root] and uses the first that
 # works; `iac` is a fixed account name.
 host_admin_username: "admin"
-host_ansible_ssh_pubkey_file: ""
-host_ansible_ssh_privkey_file: ""
+host_iac_ssh_pubkey_file: ""
+host_iac_ssh_privkey_file: ""
 host_admin_ssh_pubkey_file: ""
 host_admin_ssh_privkey_file: ""
 host_root_ssh_pubkey_file: ""
