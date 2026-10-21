@@ -200,7 +200,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 	ip="$(HOST_IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
 	d="inventory/host_vars/$$host"; mkdir -p "$$d"; \
 	if [ ! -s "$$d/main.yml" ]; then \
-		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/main.yml "$$d/main.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/main.yml "$$d/main.yml"; \
 		echo "host config created: $$d/main.yml"; \
 	else \
 		echo "host config exists: $$d/main.yml"; \
