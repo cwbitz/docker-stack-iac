@@ -1,6 +1,6 @@
 services:
   borgmatic:
-    image: {{ ('ghcr.io/borgmatic-collective/borgmatic:' ~ borgmatic_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/borgmatic-collective/borgmatic:' ~ borgmatic_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: borgmatic
     restart: unless-stopped
     stop_grace_period: 10m
@@ -18,8 +18,8 @@ services:
     volumes:
       - ./config.yaml:/etc/borgmatic.d/config.yaml:ro
       - {{ backup_staging_dir }}:/mnt/source/staging:ro
-{% if vault_borgmatic_local_repo | default('', true) %}
-      - {{ backup_root }}/borgmatic/{{ inventory_hostname }}:{{ vault_borgmatic_local_repo }}
+{% if borgmatic_local_repo | default('', true) %}
+      - {{ backup_root }}/borgmatic/{{ inventory_hostname }}:{{ borgmatic_local_repo }}
 {% endif %}
 {% if borgmatic_ssh_privkey_file | default('', true) %}
       - {{ borgmatic_ssh_privkey_file }}:/root/.ssh/id_ed25519:ro

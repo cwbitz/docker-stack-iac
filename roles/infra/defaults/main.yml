@@ -39,21 +39,7 @@ traefik_crowdsec_plugin_url: >-
 
 traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ traefik_crowdsec_plugin_module }}"
 traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
-# Non-Docker core-infra routers/services (rendered into dynamic/routers.yml);
-# operator-owned data lives in the encrypted vault (`vault_traefik_dynamic_routers`)
-# because router hostnames reveal the internal topology. Each entry:
-#   - name: <id>            router id, <id>-backend service, default Host label
-#     url: <backend-url>    backend URL, e.g. https://192.0.2.10:8006
-#     host: <label>         optional; Host() label, defaults to <id>
-#     middlewares: [..]     optional; defaults to [chain-private@file]
-#     entrypoints: [..]     optional; defaults to [websecure]
-#     servers_transport: .. optional; defaults to selfsigned
-traefik_dynamic_routers: "{{ vault_traefik_dynamic_routers | default([]) }}"
-
-# Internal Traefik API entrypoint: serves api@internal to in-cluster tools (its
-# port is not published on the host). A basic-auth middleware guards it; the
-# vault credential (vault_traefik_api_password) is rendered as a bcrypt digest.
-# Homarr's Traefik integration uses http://traefik:8081 with it.
+traefik_dynamic_routers: []
 traefik_api_username: "admin"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 crowdsec_metrics_listen_addr: "0.0.0.0"

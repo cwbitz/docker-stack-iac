@@ -35,6 +35,8 @@ EXAMPLE = "inventory/host_vars/example/main.yml"
 REQUIRED = {
 "alloy_otlp_publish",
 "alloy_syslog_publish",
+"borgmatic_local_repo",
+"borgmatic_ssh_repo",
 "borgui_api_username",
 "borgui_backup_cron",
 "collabora_admin_username",
@@ -76,10 +78,21 @@ REQUIRED = {
 "sshd_permit_root_login",
 "timezone",
 "traefik_api_username",
+"traefik_dynamic_routers",
 }
 
 EXTRA = {
     "acme_email",
+    "docker_network_backend_subnet",
+    "docker_network_egress_subnet",
+    "docker_network_hms_subnet",
+    "docker_network_ingress_subnet",
+    "docker_registry_mirrors",
+    "github_proxy",
+    "registry_mirror_gitlab",
+    "sshd_hardening_enabled",
+    "sshd_permit_root_login",
+    "timezone",
     "app_admin_email",
     "app_config_dir",
     "borgmatic_ssh_privkey_file",
@@ -201,7 +214,6 @@ VAULT_BOUND = {
     "apprise_config_key",
     "netbird_api_token",
     "substore_backend_path",
-    "traefik_dynamic_routers",
 }
 
 TOOLING = {
@@ -213,7 +225,6 @@ INTERNAL = {
     "alloy_otlp_publish",
     "alloy_syslog_publish",
     "alloy_version",
-    "alpine_version",
     "amd_gpu_exporter_enabled",
     "amd_gpu_exporter_version",
     "iac_gid",
@@ -261,10 +272,6 @@ INTERNAL = {
     "default_app_config_root",
     "dispatcharr_version",
     "docker_daemon_managed",
-    "docker_network_backend_subnet",
-    "docker_network_egress_subnet",
-    "docker_network_hms_subnet",
-    "docker_network_ingress_subnet",
     "dockhand_version",
     "downloads_storage_root",
     "feishin_version",
@@ -323,7 +330,6 @@ INTERNAL = {
     "qbittorrent_version",
     "radarr_version",
     "recyclarr_version",
-    "registry_mirror_ghcr",
     "remnawave_acme_email",
     "remnawave_api_token_expires_days",
     "remnawave_api_token_name",
@@ -345,7 +351,6 @@ INTERNAL = {
     "sabnzbd_version",
     "searxng_version",
     "seerr_version",
-    "socket_proxy_version",
     "sonarr_version",
     "sqlite_version",
     "sso_identity",

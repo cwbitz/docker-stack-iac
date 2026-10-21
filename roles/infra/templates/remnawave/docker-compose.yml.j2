@@ -1,6 +1,6 @@
 services:
   remnawave:
-    image: {{ ('remnawave/backend:' ~ remnawave_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('remnawave/backend:' ~ remnawave_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: remnawave
     hostname: remnawave
     restart: unless-stopped
@@ -36,7 +36,7 @@ services:
         condition: service_healthy
 
   remnawave-db:
-    image: {{ ('postgres:' ~ remnawave_db_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('postgres:' ~ remnawave_db_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: remnawave-db
     hostname: remnawave-db
     restart: unless-stopped
@@ -59,7 +59,7 @@ services:
       retries: 3
 
   remnawave-redis:
-    image: {{ ('valkey/valkey:' ~ remnawave_valkey_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('valkey/valkey:' ~ remnawave_valkey_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: remnawave-redis
     hostname: remnawave-redis
     restart: unless-stopped
@@ -93,7 +93,7 @@ services:
 
 {% if vault_remnawave_api_token | default('', true) | length > 0 %}
   remnawave-subscription-page:
-    image: {{ ('remnawave/subscription-page:' ~ remnawave_subscription_page_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('remnawave/subscription-page:' ~ remnawave_subscription_page_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: remnawave-subscription-page
     hostname: remnawave-subscription-page
     restart: unless-stopped

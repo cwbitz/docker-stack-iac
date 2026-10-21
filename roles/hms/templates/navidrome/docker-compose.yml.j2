@@ -1,6 +1,6 @@
 services:
   navidrome:
-    image: {{ ('ghcr.io/navidrome/navidrome:' ~ navidrome_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/navidrome/navidrome:' ~ navidrome_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: navidrome
     restart: unless-stopped
     security_opt:

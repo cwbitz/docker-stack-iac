@@ -75,6 +75,11 @@ create_admin_account: false
 # All mirrors default to empty (direct). Docker Hub uses the daemon
 # registry-mirrors; GHCR and GitLab use the proxies below.
 docker_registry_mirrors: []
+# Docker bridge network subnets; change these when they overlap the LAN or a VPN.
+docker_network_ingress_subnet: "172.20.0.0/16"
+docker_network_backend_subnet: "172.21.0.0/16"
+docker_network_hms_subnet: "172.22.0.0/16"
+docker_network_egress_subnet: "172.23.0.0/16"
 # GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
 # "https://gh-proxy.com/".
 github_proxy: ""
@@ -152,12 +157,19 @@ pyroscope_retention: "720h"
 gitlab_puma_workers: 2
 gitlab_sidekiq_max_concurrency: 10
 
+# Traefik routers for non-Docker services (name + url; optional host/middlewares).
+traefik_dynamic_routers: []
+
 # --- Backup: borg-ui API automation -------------------------------------------
 # Only while containers.backup.borgui.enabled: the repository + backup plan are
 # created via the API instead of the UI. The plan archives the staged volume dump
 # (/staging) and the logical DB dumps (/dumps); the repo name/path default to the
 # host name. Schedule: empty = no scheduled run, else a 5-field cron expression.
 borgui_backup_cron: "0 3 * * *"
+
+# --- Backup: repositories (non-secret; passphrase in vault.yml) ---------------
+borgmatic_local_repo: ""
+borgmatic_ssh_repo: ""
 
 # --- Backup: host-side borgmatic ----------------------------------------------
 # Host path to the SSH private key for the SSH repository (mounted read-only into

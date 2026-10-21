@@ -42,16 +42,7 @@ vault_host_root_password: "CHANGE_ME_ROOT_PASSWORD"
 vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 
 # ------------------------------------------------------------------------------
-# 3. Core Infrastructure Topology
-#    Traefik routers for non-Docker services: name + url, plus optional
-#    host/middlewares/entrypoints/servers_transport. Empty = none.
-# ------------------------------------------------------------------------------
-vault_traefik_dynamic_routers:
-  - name: "CHANGE_ME_ROUTER_NAME"
-    url: "https://CHANGE_ME_ROUTER_IP"
-
-# ------------------------------------------------------------------------------
-# 4. Per-Host App Credentials (generated once when left empty)
+# 3. Per-Host App Credentials (generated once when left empty)
 #    An empty value is generated once into the same key, then reused; a value you
 #    set wins. WebUI passwords are user-managed: after changing one in the UI,
 #    backfill it here.
@@ -83,18 +74,6 @@ vault_arcane_oidc_client_secret: ""
 # provisioning runs only while the username resolves. The password is generated
 # once into `vault_sso_password` when empty (then changed in the UI).
 vault_sso_password: ""
-
-# Borgmatic repository targets (all empty = backup disabled; the phase is skipped
-# until at least one target is configured).
-# Local repo: container-side path inside the borgmatic container, backed by the
-# bind at {{ data_path }}/backups (e.g. /mnt/borg).
-vault_borgmatic_local_repo: "CHANGE_ME_BORGMATIC_LOCAL_REPO"
-# Host path to the SSH private key for the remote repo (mounted read-only at
-# /root/.ssh/id_ed25519 in the borgmatic container) is non-secret and lives in
-# host_vars/<host>/main.yml as `borgmatic_ssh_privkey_file`.
-# SSH remote repo: only enabled when BOTH it and that key path are non-empty
-# (e.g. ssh://user@host:22/./repo).
-vault_borgmatic_ssh_repo: "CHANGE_ME_BORGMATIC_SSH_REPO"
 
 # Borg repository encryption passphrase (the archive key material). Empty =
 # generated once into this key. KEEP IT with the vault: without it the repository's

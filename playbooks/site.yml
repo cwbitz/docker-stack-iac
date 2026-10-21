@@ -176,6 +176,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: infra
       tags: [infra]
@@ -188,6 +190,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: productivity
       tags: [productivity]
@@ -204,6 +208,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: hms
       tags: [hms]
@@ -212,6 +218,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: backup
       tags: [backup]

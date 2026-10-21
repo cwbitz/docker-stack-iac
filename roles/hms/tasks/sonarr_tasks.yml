@@ -41,4 +41,4 @@
     servarr_container: "sonarr"
     servarr_volume: "sonarr_config"
     servarr_tag: "sonarr"
-    servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/sonarr:{{ sonarr_version }}"
+    servarr_image: "{{ ('ghcr.io/linuxserver/sonarr:' ~ sonarr_version) | image_ref(github_proxy, registry_mirror_gitlab) }}"

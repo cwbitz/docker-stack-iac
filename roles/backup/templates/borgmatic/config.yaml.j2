@@ -7,12 +7,12 @@ source_directories:
   - /mnt/source/staging
 
 repositories:
-{% if vault_borgmatic_local_repo | default('', true) %}
-  - path: {{ vault_borgmatic_local_repo }}
+{% if borgmatic_local_repo | default('', true) %}
+  - path: {{ borgmatic_local_repo }}
     label: local
 {% endif %}
-{% if vault_borgmatic_ssh_repo | default('', true) and borgmatic_ssh_privkey_file | default('', true) %}
-  - path: {{ vault_borgmatic_ssh_repo }}
+{% if borgmatic_ssh_repo | default('', true) and borgmatic_ssh_privkey_file | default('', true) %}
+  - path: {{ borgmatic_ssh_repo }}
     label: remote-ssh
 {% endif %}
 

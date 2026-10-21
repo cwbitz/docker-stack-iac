@@ -1,6 +1,6 @@
 services:
   cleanuparr:
-    image: {{ ('ghcr.io/cleanuparr/cleanuparr:' ~ cleanuparr_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/cleanuparr/cleanuparr:' ~ cleanuparr_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: cleanuparr
     restart: unless-stopped
     security_opt:

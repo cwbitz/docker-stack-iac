@@ -23,7 +23,7 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); non-secret values live in `main.yml`. Real IPs/hostnames are referenced only via `{{ vault_* }}`. All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
@@ -33,7 +33,6 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 | `host_admin_username` / `vault_host_admin_password` / `host_admin_ssh_pubkey_file` / `host_admin_ssh_privkey_file` | Bootstrap identity probed after `iac`, before `root`; created only when `create_admin_account` is set (always given a password) |
 | `vault_host_root_password` / `host_root_ssh_pubkey_file` / `host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
-| `vault_traefik_dynamic_routers` | Non-Docker core-infra Traefik routers (list; internal hostnames + literal backend URLs) |
 
 Non-secret per-host settings (data identity, base domain, LAN/NetBird topology, component switches, ...) live in `inventory/host_vars/<hostname>/main.yml` — see *Per-host settings* below.
 
@@ -58,7 +57,6 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` | NetBird mesh join credential (required to join) |
-| `vault_borgmatic_local_repo` / `vault_borgmatic_ssh_repo` | Backup repository targets; both empty = backup phase skipped (the SSH key path is `borgmatic_ssh_privkey_file` in `main.yml`) |
 
 ### Per-host settings (`inventory/host_vars/<hostname>/main.yml`)
 
@@ -69,6 +67,8 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
+- `traefik_dynamic_routers` — non-Docker core-infra routers (list of `name`/`url` + optional `host`/`middlewares`/`entrypoints`/`servers_transport`); empty = none.
+- `borgmatic_local_repo` / `borgmatic_ssh_repo` / `borgmatic_ssh_privkey_file` — backup repository targets (both repos empty = backup phase skipped; the passphrase stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/containers.yml`).
 
 The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.

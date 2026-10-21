@@ -20,7 +20,7 @@
     owner: root
     group: root
     mode: "0750"
-  when: (vault_borgmatic_local_repo | default('', true)) | length > 0
+  when: (borgmatic_local_repo | default('', true)) | length > 0
 
 - name: "[Borgmatic] Load the canonical dump-mode map"
   tags: [borgmatic]

@@ -40,50 +40,8 @@ media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
 downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
 default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
 
-# --- Global Docker bridge network subnets -------------------------------------
-docker_network_ingress_subnet: "172.20.0.0/16"
-docker_network_backend_subnet: "172.21.0.0/16"
-docker_network_hms_subnet: "172.22.0.0/16"
-docker_network_egress_subnet: "172.23.0.0/16"
-
-# --- Container timezone -------------------------------------------------------
-# Empty = resolve the host's IANA timezone once and reuse it (containers do NOT
-# inherit the host timezone).
-timezone: ""
-
-# --- Container registry mirrors & proxy (all default EMPTY = direct) ----------
-# Every compose image is routed by its registry through the shared image_ref
-# filter: ghcr.io via registry_mirror_ghcr, registry.gitlab.com via
-# registry_mirror_gitlab, Docker Hub via these daemon registry-mirrors.
-docker_registry_mirrors: []
-github_proxy: ""
-registry_mirror_ghcr: >-
-  {{ (github_proxy | regex_replace('^https?://', '') ~ 'docker/')
-     if (github_proxy | length > 0) else '' }}
-registry_mirror_gitlab: ""
-
-# --- Shared image pins (consumed by more than one role) -----------------------
-# Throwaway Alpine image for named-volume ownership init and staging.
-# renovate: datasource=docker depName=alpine
-alpine_version: "3.24"
-
-# Read-only Docker socket proxy image, shared by roles/infra and roles/backup.
-# renovate: datasource=docker depName=ghcr.io/tecnativa/docker-socket-proxy
-socket_proxy_version: "v0.5.0"
-
-# --- Derived app-level OIDC toggles (from the containers map) -----------------
-# Host-scoped on purpose: the catalogs resolve them by name (lookup('vars', ...))
-# for apps owned by other roles and plays.
 arcane_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
 dockhand_oidc_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
 grafana_oidc_enabled: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
 nextcloud_oidc_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
 gitlab_oidc_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
-
-# --- Host security toggles (opt-in per host) ----------------------------------
-# Key-only SSH administration (roles/sshd, tag sshd). OFF by default: it closes
-# password login, so it is only safe once a keyed login survives it.
-sshd_hardening_enabled: false
-# Root-login policy, independent of the toggle: "no" disables root SSH,
-# "prohibit-password" keeps it reachable by public key only.
-sshd_permit_root_login: "no"

@@ -1,11 +1,13 @@
 ---
 borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
 borgmatic_loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
+borgmatic_local_repo: ""
+borgmatic_ssh_repo: ""
 
 borgmatic_repo_configured: >-
   {{
-    (vault_borgmatic_local_repo | default('', true)) | length > 0
-    or ((vault_borgmatic_ssh_repo | default('', true)) | length > 0
+    (borgmatic_local_repo | default('', true)) | length > 0
+    or ((borgmatic_ssh_repo | default('', true)) | length > 0
         and (borgmatic_ssh_privkey_file | default('', true)) | length > 0)
   }}
 

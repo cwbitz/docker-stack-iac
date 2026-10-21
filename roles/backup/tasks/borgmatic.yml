@@ -3,8 +3,8 @@
   tags: [borgmatic]
   ansible.builtin.debug:
     msg: >-
-      No borgmatic repository is configured. Set vault_borgmatic_local_repo
-      (local repo, e.g. /mnt/borg) and/or vault_borgmatic_ssh_repo +
+      No borgmatic repository is configured. Set borgmatic_local_repo
+      (local repo, e.g. /mnt/borg) and/or borgmatic_ssh_repo +
       borgmatic_ssh_privkey_file (SSH remote). Stack, staging and
       timer are skipped until then.
   when: not (borgmatic_repo_configured | bool)

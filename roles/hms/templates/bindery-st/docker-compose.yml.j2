@@ -1,6 +1,6 @@
 services:
   bindery-st:
-    image: {{ ('ghcr.io/vavallee/bindery:' ~ bindery_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/vavallee/bindery:' ~ bindery_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: bindery-st
     restart: unless-stopped
     user: "{{ data_puid }}:{{ data_pgid }}"

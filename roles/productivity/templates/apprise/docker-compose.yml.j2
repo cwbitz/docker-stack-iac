@@ -1,6 +1,6 @@
 services:
   apprise:
-    image: {{ ('caronc/apprise:' ~ apprise_version) | image_ref(registry_mirror_ghcr, registry_mirror_gitlab) }}
+    image: {{ ('caronc/apprise:' ~ apprise_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
     container_name: apprise
     restart: unless-stopped
     user: "{{ data_puid }}:{{ data_pgid }}"
