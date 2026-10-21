@@ -266,10 +266,7 @@ vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; defaul
 		else cat "$$p"; fi; \
 	done
 
-# Server
-
-# (internal) Syntax check + ansible-lint (invoked by CI).
-lint: vault-init
+lint: vault-init validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/site.yml
 	$(ANS_PLAY) --syntax-check playbooks/bootstrap.yml
 	$(ANS_PLAY) --syntax-check playbooks/ssh_agent_load.yml
@@ -300,12 +297,12 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 	done; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
+dry-run: vault-init validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first
+deploy: vault-init validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
@@ -347,3 +344,8 @@ prune-series: vault-init agent-fallback ## Drop every Prometheus series of INSTA
 .PHONY: grafana
 grafana: vault-init agent-fallback ## Ensure the Grafana automation SA+token, kiosk playlist, and correlations (API-driven)
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/grafana.yml
+
+.PHONY: validate-knobs
+validate-knobs: vault-init
+	@test -f $(INV) || { echo "validate-knobs: $(INV) missing, skipped"; exit 0; }
+	$(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml

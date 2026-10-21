@@ -1,0 +1,119 @@
+---
+operator_knob_schema:
+  host_admin_username: "host_admin_username is not defined or host_admin_username is string"
+  host_iac_ssh_pubkey_file: "host_iac_ssh_pubkey_file is not defined or host_iac_ssh_pubkey_file is string"
+  host_iac_ssh_privkey_file: "host_iac_ssh_privkey_file is not defined or host_iac_ssh_privkey_file is string"
+  host_admin_ssh_pubkey_file: "host_admin_ssh_pubkey_file is not defined or host_admin_ssh_pubkey_file is string"
+  host_admin_ssh_privkey_file: "host_admin_ssh_privkey_file is not defined or host_admin_ssh_privkey_file is string"
+  host_root_ssh_pubkey_file: "host_root_ssh_pubkey_file is not defined or host_root_ssh_pubkey_file is string"
+  host_root_ssh_privkey_file: "host_root_ssh_privkey_file is not defined or host_root_ssh_privkey_file is string"
+  data_user: >-
+    (data_user is not defined or data_user is string) and (data_user is defined) and ((data_user | default('', true) | string | trim | length) >
+    0)
+  data_puid: "data_puid is not defined or ((data_puid is number) and not (data_puid is boolean))"
+  data_pgid: "data_pgid is not defined or ((data_pgid is number) and not (data_pgid is boolean))"
+  timezone: "timezone is not defined or timezone is string or timezone is number"
+  data_path: >-
+    (data_path is not defined or data_path is string) and (data_path is defined) and ((data_path | default('', true) | string | trim | length) >
+    0)
+  media_dir: "media_dir is not defined or media_dir is string"
+  downloads_dir: "downloads_dir is not defined or downloads_dir is string"
+  app_config_dir: "app_config_dir is not defined or app_config_dir is string"
+  hwaccel_enabled: "hwaccel_enabled is not defined or hwaccel_enabled is boolean"
+  hwaccel_backend: "hwaccel_backend is not defined or hwaccel_backend is string"
+  create_admin_account: "create_admin_account is not defined or create_admin_account is boolean"
+  docker_network_ingress_subnet: >-
+    docker_network_ingress_subnet is not defined or (docker_network_ingress_subnet is string and
+    docker_network_ingress_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_network_backend_subnet: >-
+    docker_network_backend_subnet is not defined or (docker_network_backend_subnet is string and
+    docker_network_backend_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_network_hms_subnet: >-
+    docker_network_hms_subnet is not defined or (docker_network_hms_subnet is string and
+    docker_network_hms_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_network_egress_subnet: >-
+    docker_network_egress_subnet is not defined or (docker_network_egress_subnet is string and
+    docker_network_egress_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_registry_mirrors: >-
+    docker_registry_mirrors is not defined or ((docker_registry_mirrors is sequence) and not (docker_registry_mirrors is string) and not
+    (docker_registry_mirrors is mapping))
+  github_proxy: "github_proxy is not defined or github_proxy is string or github_proxy is number"
+  registry_mirror_gitlab: "registry_mirror_gitlab is not defined or registry_mirror_gitlab is string or registry_mirror_gitlab is number"
+  sshd_hardening_enabled: "sshd_hardening_enabled is not defined or sshd_hardening_enabled is boolean"
+  sshd_permit_root_login: >-
+    sshd_permit_root_login is not defined or (sshd_permit_root_login | string) in ["yes", "no", "prohibit-password", "without-password"]
+  monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
+  prometheus_extra_node_exporters_endpoint: >-
+    prometheus_extra_node_exporters_endpoint is not defined or ((prometheus_extra_node_exporters_endpoint is sequence) and not
+    (prometheus_extra_node_exporters_endpoint is string) and not (prometheus_extra_node_exporters_endpoint is mapping))
+  prometheus_extra_crowdsec_targets: >-
+    prometheus_extra_crowdsec_targets is not defined or ((prometheus_extra_crowdsec_targets is sequence) and not
+    (prometheus_extra_crowdsec_targets is string) and not (prometheus_extra_crowdsec_targets is mapping))
+  netbird_peer_auto_discovery_enabled: "netbird_peer_auto_discovery_enabled is not defined or netbird_peer_auto_discovery_enabled is boolean"
+  observability_discovery_cron: >-
+    (observability_discovery_cron | default('', true) | string | trim) == '' or (observability_discovery_cron | string) is
+    match('^\s*\S+\s+\S+\s+\S+\s+\S+\s+\S+\s*$')
+  observability_discovery_cron_log: "observability_discovery_cron_log is not defined or observability_discovery_cron_log is string"
+  prometheus_admin_api_enabled: "prometheus_admin_api_enabled is not defined or prometheus_admin_api_enabled is boolean"
+  loki_publish_addr: "loki_publish_addr is not defined or loki_publish_addr is string or loki_publish_addr is number"
+  alloy_syslog_publish: "alloy_syslog_publish is not defined or alloy_syslog_publish is string or alloy_syslog_publish is number"
+  alloy_otlp_publish: "alloy_otlp_publish is not defined or alloy_otlp_publish is string or alloy_otlp_publish is number"
+  loki_retention: "loki_retention is not defined or loki_retention is string"
+  prometheus_retention: "prometheus_retention is not defined or prometheus_retention is string"
+  pyroscope_retention: "pyroscope_retention is not defined or pyroscope_retention is string"
+  borgmatic_local_repo: "borgmatic_local_repo is not defined or borgmatic_local_repo is string or borgmatic_local_repo is number"
+  borgmatic_ssh_repo: >-
+    (borgmatic_ssh_repo | default('', true) | string | trim) == '' or (borgmatic_ssh_repo | string) is match('^(ssh|https?)://[^\s]+$')
+  borgmatic_ssh_privkey_file: "borgmatic_ssh_privkey_file is not defined or borgmatic_ssh_privkey_file is string"
+  docker_network_macvlan_subnet: >-
+    (docker_network_macvlan_subnet | default('', true) | string | trim) == '' or (docker_network_macvlan_subnet | string) is
+    match('^[0-9a-fA-F:.]+/[0-9]{1,3}$')
+  docker_network_macvlan_gateway: >-
+    docker_network_macvlan_gateway is not defined or docker_network_macvlan_gateway is string or docker_network_macvlan_gateway is number
+  netbird_management_url: >-
+    (netbird_management_url | default('', true) | string | trim) == '' or (netbird_management_url | string) is match('^https?://[^\s]+$')
+  traefik_dynamic_routers: >-
+    traefik_dynamic_routers is not defined or ((traefik_dynamic_routers is sequence) and not (traefik_dynamic_routers is string) and not
+    (traefik_dynamic_routers is mapping))
+  netbird_ip_forwarding: "netbird_ip_forwarding is not defined or netbird_ip_forwarding is mapping"
+  domain_name: >-
+    (domain_name is not defined or domain_name is string) and (domain_name is defined) and ((domain_name | default('', true) | string | trim |
+    length) > 0)
+  app_admin_email: >-
+    (app_admin_email | default('', true) | string | trim) == '' or (app_admin_email | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
+  acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
+  sso_username: "sso_username is not defined or sso_username is string"
+  remnawave_initial_username: "remnawave_initial_username is not defined or remnawave_initial_username is string"
+  remnawave_hy2_server_name: "remnawave_hy2_server_name is not defined or remnawave_hy2_server_name is string or remnawave_hy2_server_name is number"
+  remnawave_hy2_port: >-
+    (remnawave_hy2_port | default('', true) | string | trim) == '' or (((remnawave_hy2_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
+    ((remnawave_hy2_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and ((remnawave_hy2_port | string | regex_replace('^[0-9]+-', '')
+    | int) <= 65535))
+  remnawave_reality_port: >-
+    (remnawave_reality_port | default('', true) | string | trim) == '' or (((remnawave_reality_port | string) is match('^[0-9]+(-[0-9]+)?$'))
+    and ((remnawave_reality_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and ((remnawave_reality_port | string |
+    regex_replace('^[0-9]+-', '') | int) <= 65535))
+  remnawave_reality_server_name: "remnawave_reality_server_name is not defined or remnawave_reality_server_name is string"
+  remnawave_reality_short_id_count: >-
+    remnawave_reality_short_id_count is not defined or ((remnawave_reality_short_id_count is number) and not (remnawave_reality_short_id_count
+    is boolean))
+  remnawave_hy2_obfs_enabled: "remnawave_hy2_obfs_enabled is not defined or remnawave_hy2_obfs_enabled is boolean"
+  remnawave_hy2_obfs_packet_size: "remnawave_hy2_obfs_packet_size is not defined or remnawave_hy2_obfs_packet_size is string"
+  borgui_backup_cron: >-
+    (borgui_backup_cron | default('', true) | string | trim) == '' or (borgui_backup_cron | string) is
+    match('^\s*\S+\s+\S+\s+\S+\s+\S+\s+\S+\s*$')
+  gitlab_puma_workers: "gitlab_puma_workers is not defined or ((gitlab_puma_workers is number) and not (gitlab_puma_workers is boolean))"
+  gitlab_sidekiq_max_concurrency: >-
+    gitlab_sidekiq_max_concurrency is not defined or ((gitlab_sidekiq_max_concurrency is number) and not (gitlab_sidekiq_max_concurrency is
+    boolean))
+  borgui_api_username: "borgui_api_username is not defined or borgui_api_username is string"
+  collabora_admin_username: "collabora_admin_username is not defined or collabora_admin_username is string"
+  grafana_admin_username: "grafana_admin_username is not defined or grafana_admin_username is string"
+  netbox_admin_username: "netbox_admin_username is not defined or netbox_admin_username is string"
+  nextcloud_admin_username: "nextcloud_admin_username is not defined or nextcloud_admin_username is string"
+  ntfy_admin_username: "ntfy_admin_username is not defined or ntfy_admin_username is string"
+  qbittorrent_webui_username: "qbittorrent_webui_username is not defined or qbittorrent_webui_username is string"
+  remnawave_admin_username: "remnawave_admin_username is not defined or remnawave_admin_username is string"
+  traefik_api_username: "traefik_api_username is not defined or traefik_api_username is string"
+  searxng_engines: >-
+    searxng_engines is not defined or ((searxng_engines is sequence) and not (searxng_engines is string) and not (searxng_engines is mapping))

@@ -1,0 +1,48 @@
+---
+- name: Validate operator knobs
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load the operator knob schema
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../inventory/knob_schema.yml"
+
+    - name: Assert the schema covers every example knob
+      ansible.builtin.assert:
+        that:
+          - operator_knob_schema.keys() | sort == (lookup('file', playbook_dir ~ '/../inventory/host_vars/example/main.yml') | from_yaml).keys() | sort
+        fail_msg: "inventory/knob_schema.yml is out of sync with inventory/host_vars/example/main.yml"
+        quiet: true
+
+    - name: Validate every operator knob
+      ansible.builtin.assert:
+        that:
+          - "{{ item.value }}"
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid {{ item.key }} =
+          {{ vars[item.key] | default('<unset>') | to_json }}
+        quiet: true
+      loop: "{{ operator_knob_schema | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate NetBird forwarding flags
+      ansible.builtin.assert:
+        that:
+          - netbird_ip_forwarding.v4 | default(false) is boolean
+          - netbird_ip_forwarding.v6 | default(false) is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid netbird_ip_forwarding"
+        quiet: true
+
+    - name: Validate target lists contain mappings
+      ansible.builtin.assert:
+        that:
+          - item.value | select('mapping') | list | length == item.value | length
+        fail_msg: "{{ inventory_hostname }}: {{ item.key }} entries must be mappings"
+        quiet: true
+      loop: >-
+        {{ {'traefik_dynamic_routers': traefik_dynamic_routers | default([]),
+            'prometheus_extra_node_exporters_endpoint': prometheus_extra_node_exporters_endpoint | default([]),
+            'prometheus_extra_crowdsec_targets': prometheus_extra_crowdsec_targets | default([])} | dict2items }}
+      loop_control:
+        label: "{{ item.key }}"
