@@ -1,8 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy AudioBookShelf
-# ==============================================================================
-
 - name: "[AudioBookShelf] Deploy AudioBookShelf stack"
   tags: [audiobookshelf]
   ansible.builtin.include_role:

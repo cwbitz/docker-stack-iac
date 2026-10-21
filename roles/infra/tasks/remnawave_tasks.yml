@@ -1,14 +1,4 @@
 ---
-# Panel manages users/subscriptions and pushes config to proxy NODES (separate
-# servers, not deployed here). Self-contained: dedicated Postgres + Valkey (unix
-# socket) in the same project plus the bundled subscription page. Secrets go to
-# vault.yml; the first superadmin is registered via the API, and the
-# subscription-page API token is created once via the API and persisted.
-
-# ------------------------------------------------------------------------------
-# Per-host secrets (idempotent): app secret, dedicated DB password, metrics
-# password and the required webhook signing secret.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Provision per-host secrets in the encrypted vault"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -31,13 +21,6 @@
         type: "hex"
         length: 32
 
-# ------------------------------------------------------------------------------
-# Initial superadmin credentials:
-#   username: remnawave_admin_username          (host_vars, non-secret)
-#   password: vault_remnawave_admin_password    (>=24 chars, upper+lower+digit)
-# The FIRST registered user becomes superadmin; a later change only takes effect
-# after a Rescue-CLI reset + fresh registration.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Provide the initial superadmin password"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -61,11 +44,6 @@
   ansible.builtin.set_fact:
     remnawave_superadmin_username: "{{ remnawave_admin_username | default('admin') }}"
 
-# ------------------------------------------------------------------------------
-# REALITY X25519 private key and HY2 obfuscation password (vault value, else
-# generated+persisted). The X25519 key is raw 32 bytes base64url-encoded via
-# openssl, matching `xray x25519` (same public keys).
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Provide the REALITY private key"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -107,9 +85,6 @@
       inbound is omitted from the Config Profile and no TLS certificate is issued.
   when: not (remnawave_hy2_enabled | bool)
 
-# REALITY shortIds (0-16 hex chars, part of the public client config): generated
-# once into vault_remnawave_reality_short_ids and topped up to the configured
-# count. Existing ids are never removed, so enrolled clients keep working.
 - name: "[Remnawave] Read the vault for the REALITY shortIds"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -175,10 +150,6 @@
         write_vault_file: "vault.yml"
         write_vault_data: "{{ _remnawave_vault_merged }}"
 
-# ------------------------------------------------------------------------------
-# Deploy the panel; the subscription page is added by the re-deploy below once
-# its API token exists (the template omits the service while empty).
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Deploy Remnawave stack"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -194,10 +165,6 @@
         dest: "sub-page.env"
         mode: "0600"
 
-# ------------------------------------------------------------------------------
-# API token bootstrap: only while not yet persisted (the panel issues the JWT);
-# it is fetched over the API, stored in vault.yml and reused afterwards.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
   ansible.builtin.set_fact:
@@ -270,8 +237,6 @@
         method: POST
         headers:
           Authorization: "Bearer {{ remnawave_access_token }}"
-          # Admin-JWT requests are rejected (403) unless they identify as a
-          # browser client; the API-tokens endpoint is admin-JWT-only.
           X-Remnawave-Client-Type: "browser"
         body_format: json
         body: >-
@@ -314,12 +279,6 @@
         mode: "0600"
   when: remnawave_needs_bootstrap | bool
 
-# ------------------------------------------------------------------------------
-# HY2 TLS certificate: issued/renewed via the Cloudflare DNS-01 challenge
-# (reusing vault_cloudflare_api_token) into remnawave_cert_root, which the
-# panel mounts read-only and pushes to Nodes. A host systemd timer renews it.
-# Skipped entirely when remnawave_hy2_enabled is false.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Ensure the certificate directories exist"
   tags: [remnawave]
   ansible.builtin.file:
@@ -374,8 +333,6 @@
     argv: ["/usr/local/bin/remnawave-cert.sh"]
   register: remnawave_cert_run
   changed_when: false
-  # certbot queries the ACME directory even with --keep-until-expiring, so a
-  # transient read timeout to Let's Encrypt must not fail the whole run.
   until: remnawave_cert_run.rc | default(1) == 0
   retries: 5
   delay: 15
@@ -426,11 +383,6 @@
         daemon_reload: true
       when: remnawave_cert_timer_unit.stat.exists
 
-# ------------------------------------------------------------------------------
-# Config Profile upsert (idempotent) via the panel API with the persisted token.
-# The GET response and pushed body contain the REALITY private key, so the tasks
-# are no_log.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Render the managed Config Profile config"
   tags: [remnawave]
   ansible.builtin.set_fact:
@@ -501,12 +453,6 @@
     - (remnawave_profile_current | to_nice_json)
       != (remnawave_profile_config | to_nice_json)
 
-# ------------------------------------------------------------------------------
-# Stock "Default-Profile" cleanup: remove the reserved default profile
-# (remnawave_stock_profile_uuid) so the panel converges to the single managed
-# profile. Refuses to delete while a proxy Node references it (point the Node at
-# remnawave_profile_name first).
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] List the proxy Nodes"
   tags: [remnawave]
   ansible.builtin.uri:
@@ -549,14 +495,6 @@
     - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0
 
-# ------------------------------------------------------------------------------
-# Initial subscription user (operator-named, remnawave_initial_username): ensured
-# once and never modified or removed, so the operator keeps full control of its
-# traffic limit, expiry and squads in the panel. It joins the panel's first
-# internal squad, so its subscription carries whatever inbounds the operator's
-# proxy Nodes expose. Empty knob = create none. Panel API calls authenticate with
-# the API token: an admin JWT is rejected (403) outside the browser flow.
-# ------------------------------------------------------------------------------
 - name: "[Remnawave] Look up the initial subscription user"
   tags: [remnawave]
   when: (remnawave_initial_username | default('', true) | length) > 0

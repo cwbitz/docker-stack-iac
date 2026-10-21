@@ -1,8 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy FlareSolverr
-# ==============================================================================
-
 - name: "[FlareSolverr] Deploy FlareSolverr stack"
   tags: [flaresolverr]
   ansible.builtin.include_role:

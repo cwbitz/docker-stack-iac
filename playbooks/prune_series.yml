@@ -1,17 +1,4 @@
 ---
-# ==============================================================================
-# Prune all Prometheus series belonging to one instance.
-#
-#   make prune-series INSTANCE=<instance>
-#
-# Deletes every series with `instance="<name>"` via the Prometheus admin API and
-# cleans tombstones, so a deleted object disappears from Grafana queries and
-# template-variable dropdowns at once rather than lingering until retention.
-#
-# Requires prometheus_admin_api_enabled: true (off by default, host_vars); reaches
-# the container's localhost:9090 instead of the chain-sso outward route.
-# ==============================================================================
-
 - name: Prune one instance's Prometheus series
   hosts: docker_hosts
   gather_facts: false

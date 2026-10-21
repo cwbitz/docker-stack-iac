@@ -1,9 +1,6 @@
 ---
-
-# --- Image pins (Renovate-tracked) ---
-# Shared database layer (Postgres + Valkey) for every database/broker-consuming
-# app; attach backend_net only (internal, no egress), reach it by container name.
 # renovate: datasource=docker depName=postgres
 postgres_version: "18.6"
+
 # renovate: datasource=docker depName=valkey/valkey
 valkey_version: "9.1.1"

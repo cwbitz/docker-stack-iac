@@ -1,41 +1,39 @@
 ---
-
-# --- Image pins (Renovate-tracked) ---
-
-# Image tags are role-internal constants; Renovate tracks each via the
-# # renovate: annotation above it.
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
 vaultwarden_version: "1.37.1"
-# n8n Assistant sandbox images (certs/api/runner-dind) share one release; tags have no "v" prefix.
-# renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
-n8n_sandbox_version: "1.4.0"
-# renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
-n8n_version: "2.35.3"
-# renovate: datasource=docker depName=xream/sub-store
-substore_version: "2.36.38"
-# renovate: datasource=docker depName=nextcloud
-nextcloud_version: "34.0.3-apache"
-# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
-imaginary_version: "20260817_082005"
-# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
-notify_push_version: "v1.4.0"
-# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
-whiteboard_version: "v2.0.0"
-
-# Collabora Online (CODE) versioned release tags (loose versioning).
-# renovate: datasource=docker depName=collabora/code versioning=loose
-collabora_version: "26.04.5.1"
-
-# CouchDB backing the Obsidian Self-hosted LiveSync plugin.
-# renovate: datasource=docker depName=couchdb
-obsidian_version: "3.5.2"
 
 # renovate: datasource=docker depName=binwiederhier/ntfy
 ntfy_version: "v2.28.0"
 
+# renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
+n8n_version: "2.35.3"
+
+# renovate: datasource=docker depName=searxng/searxng versioning=loose
+searxng_version: "2026.9.20-2e624bed4"
+
+# renovate: datasource=docker depName=nextcloud
+nextcloud_version: "34.0.3-apache"
+
+# renovate: datasource=docker depName=collabora/code versioning=loose
+collabora_version: "26.04.5.1"
+
+# renovate: datasource=docker depName=couchdb
+obsidian_version: "3.5.2"
+
+# renovate: datasource=docker depName=xream/sub-store
+substore_version: "2.36.38"
+
 # renovate: datasource=docker depName=caronc/apprise
 apprise_version: "2.0.1"
 
-# SearXNG metasearch (n8n Assistant web-search backend); build-tag versioning YYYY.M.D-<sha>.
-# renovate: datasource=docker depName=searxng/searxng versioning=loose
-searxng_version: "2026.9.20-2e624bed4"
+# renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
+n8n_sandbox_version: "1.4.0"
+
+# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
+imaginary_version: "20260817_082005"
+
+# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
+notify_push_version: "v1.4.0"
+
+# renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
+whiteboard_version: "v2.0.0"

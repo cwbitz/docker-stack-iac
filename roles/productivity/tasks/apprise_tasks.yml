@@ -1,15 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Apprise API (roles/productivity/tasks/apprise_tasks.yml)
-# ==============================================================================
-# Notification fan-out gateway: POST /notify/<key> dispatches to every
-# destination in that configuration (150+ providers: ntfy, Gotify, DingTalk,
-# WeCom, Lark, mail, Telegram, ...). It is NOT a push server (no subscriptions, no
-# mobile client), so it complements ntfy. The destination list is the operator-owned
-# vault value vault_apprise_config rendered to the config file; the stateful
-# "simple" mode maps the ID straight to that file. Attaches backend_net (senders
-# POST to http://apprise:8000) and ingress_net (Traefik route).
-
 - name: "[Apprise] Ensure the stack and state directories exist"
   tags: [apprise]
   ansible.builtin.file:
@@ -23,8 +12,6 @@
     - config
     - attach
 
-# The destination list carries credentials (bot tokens, device keys), so it is
-# rendered 0600 from the vault. Apprise reads it per request (no restart needed).
 - name: "[Apprise] Provide the config key"
   tags: [apprise]
   ansible.builtin.include_role:

@@ -1,9 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Seerr
-# ==============================================================================
-# Consumes the shared Postgres (roles/db/, vault.yml).
-
 - name: "[Seerr] Provision per-host secrets in the encrypted vault"
   tags: [seerr]
   ansible.builtin.include_role:

@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Radarr
-# ==============================================================================
-# hms_net + ingress_net. The API key (vault.yml) is injected via RADARR__AUTH__APIKEY
-# (overrides config.xml; UI field read-only) and pre-shared with recyclarr's recyclarr.yml.
-
 - name: "[Radarr] Ensure movies media/downloads subfolders exist"
   tags: [radarr]
   ansible.builtin.file:

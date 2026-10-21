@@ -1,8 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Calibre-Web-Automated
-# ==============================================================================
-
 - name: "[Calibre-Web-Automated] Deploy Calibre-Web-Automated stack"
   tags: [calibre_web_automated]
   ansible.builtin.include_role:

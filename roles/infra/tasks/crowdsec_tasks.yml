@@ -1,11 +1,4 @@
 ---
-
-# ------------------------------------------------------------------------------
-# Per-host CrowdSec bouncer API key persisted in the encrypted per-host vault
-# (inventory/host_vars/<hostname>/vault.yml). It auto-registers the "traefik"
-# bouncer in the LAPI (BOUNCER_KEY_traefik) and is consumed by the Traefik
-# bouncer plugin (rendered by traefik_tasks.yml, which runs after this task).
-# ------------------------------------------------------------------------------
 - name: "[CrowdSec] Provision bouncer API key in the encrypted per-host vault"
   tags: [crowdsec]
   ansible.builtin.include_role:

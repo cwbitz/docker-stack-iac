@@ -1,48 +1,39 @@
 ---
-
-# --- Image pins (Renovate-tracked) ---
-
-# Image tags flow through these role-internal vars; the authoritative set is the
-# Image version baseline table in docs/images.md.
-# renovate: datasource=docker depName=traefik
-traefik_version: "v3.7.10"
-# CrowdSec bouncer is a Traefik plugin. Traefik's plugin loader has a hardcoded
-# 10s download timeout and disables all plugins on failure, so traefik_tasks.yml
-# pre-fetches the pinned archive and installs it as a local plugin.
-# renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
-traefik_crowdsec_plugin_version: "v1.7.1"
-
-# CrowdSec security engine (LAPI); the bouncer is the Traefik plugin above.
-# renovate: datasource=docker depName=crowdsecurity/crowdsec
-crowdsec_version: "v1.7.8"
-
-# Authentik IdP. Runs with no Redis (cache/tasks/outposts/WebSocket use its
-# Postgres in the shared database layer, roles/db/).
-# renovate: datasource=docker depName=ghcr.io/goauthentik/server
-authentik_version: "2026.5.6"
-
-# Homarr v2 dashboard on the shared Postgres; boards/integrations live in the DB
-# and are UI-configured, so this role only provisions the container, its DB entry
-# and the encryption key. Its own login => chain-private.
 # renovate: datasource=docker depName=ghcr.io/homarr-labs/homarr
 homarr_version: "v2.5.2"
 
-# Management panels
 # renovate: datasource=docker depName=fnsys/dockhand
 dockhand_version: "v1.0.42"
+
 # renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
 arcane_version: "v2.8.0"
 
-# Mesh VPN client agent
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
 netbird_version: "0.77.0"
+
 # renovate: datasource=docker depName=remnawave/backend
 remnawave_version: "3.4.4"
+
+# renovate: datasource=docker depName=traefik
+traefik_version: "v3.7.10"
+
+# renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
+traefik_crowdsec_plugin_version: "v1.7.1"
+
+# renovate: datasource=docker depName=crowdsecurity/crowdsec
+crowdsec_version: "v1.7.8"
+
+# renovate: datasource=docker depName=ghcr.io/goauthentik/server
+authentik_version: "2026.5.6"
+
 # renovate: datasource=docker depName=remnawave/subscription-page
 remnawave_subscription_page_version: "8.0.0"
+
 # renovate: datasource=docker depName=postgres
 remnawave_db_version: "18.6"
+
 # renovate: datasource=docker depName=valkey/valkey
 remnawave_valkey_version: "9.1.2-alpine"
+
 # renovate: datasource=docker depName=certbot/dns-cloudflare
 remnawave_certbot_version: "v5.8.0"

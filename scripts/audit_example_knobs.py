@@ -32,8 +32,6 @@ import sys
 
 EXAMPLE = "inventory/host_vars/example/main.yml"
 
-# --- Classification (explicit; keep in sync with the project) ----------------
-# Knobs the example MUST show (the per-host operator surface of a typical host).
 REQUIRED = {
 "alloy_otlp_publish",
 "alloy_syslog_publish",
@@ -80,8 +78,6 @@ REQUIRED = {
 "traefik_api_username",
 }
 
-# Example keys that are not role/group defaults: values a play or task reads
-# directly (documented template knobs).
 EXTRA = {
     "acme_email",
     "app_admin_email",
@@ -108,7 +104,6 @@ EXTRA = {
     "sso_username",
 }
 
-# SSH connection wiring + the control-node core range: not per-host knobs.
 WIRING = {
     "ansible_core_allow_untested",
     "ansible_core_max_version",
@@ -121,7 +116,6 @@ WIRING = {
     "ssh_identity",
 }
 
-# Derived from the ``containers`` map at run time (one source of truth).
 DERIVED = {
     "alloy_enabled",
     "apprise_enabled",
@@ -197,7 +191,6 @@ DERIVED = {
     "whisparr_enabled",
 }
 
-# Vault-bound inputs (the role default adds a `| default('', true)` guard).
 VAULT_BOUND = {
     "apprise_config_key",
     "netbird_api_token",
@@ -205,14 +198,11 @@ VAULT_BOUND = {
     "traefik_dynamic_routers",
 }
 
-# Control-node tooling (the ansible-vault password path), never a knob.
 TOOLING = {
     "helper_ansible_vault_bin",
     "helper_vault_password_file",
 }
 
-# Role-internal constants and fixed per-container plumbing (ports, paths,
-# image tags, usernames) that are not part of the per-host surface.
 INTERNAL = {
     "alloy_otlp_publish",
     "alloy_syslog_publish",
@@ -426,7 +416,6 @@ def main(argv: list[str]) -> int:
 
     problems: list[str] = []
 
-    # Coverage: every declared knob must be explicitly classified.
     knobs = declared_knobs(root)
     for key, source in sorted(knobs.items()):
         if key not in CLASSIFIED:
@@ -435,18 +424,15 @@ def main(argv: list[str]) -> int:
                 f"(and the example) or to INTERNAL/DERIVED/WIRING/VAULT_BOUND/TOOLING"
             )
 
-    # Presence: every REQUIRED knob must be an ACTIVE entry in the example.
     for key in sorted(REQUIRED):
         if key not in active:
             problems.append(f"{key}: REQUIRED knob missing (or commented) in the example")
 
-    # The example exposes knobs as active entries; prose must not look like a key.
     for key in sorted(commented):
         problems.append(
             f"{key}: commented key in the example — make it active or drop it"
         )
 
-    # Reverse: no undeclared key in the example.
     for key in sorted(active - set(knobs) - EXTRA):
         problems.append(f"{key}: present in the example but not a declared knob or EXTRA")
 

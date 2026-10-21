@@ -1,25 +1,10 @@
 ---
-# ==============================================================================
-# GPU benchmark of the hardware-accelerated containers (playbooks/gpu_bench.yml)
-# ==============================================================================
-# Opt-in validation run (NOT part of the deploy): exercises each accelerated
-# container's representative GPU workload. Numbers are per-image (NVENC vs matmul
-# vs whisper) and not comparable; runs serially because a single GPU is shared.
-#
-# A deployed container whose GPU path fails (no CUDA device, NVENC unavailable,
-# missing model) FAILS the run; a simply-undeployed one is skipped. Override with
-# -e gpu_bench_allow_failures=true to report without failing.
-# ==============================================================================
-
 - name: Benchmark the GPU paths of the hardware-accelerated containers
   hosts: docker_hosts
   become: true
   gather_facts: false
   vars:
-    # FP16 matmul size; empty = auto-scale from host RAM (>=8GB -> 4096, >=2GB ->
-    # 2048, else 1024). Override with -e gpu_bench_matmul_n=4096.
     gpu_bench_matmul_n: ""
-    # When true, a failed GPU path is reported but does not fail the run.
     gpu_bench_allow_failures: false
   tasks:
     - name: "[GPUBench] Read the host available memory"
@@ -36,9 +21,6 @@
              else (4096 if (gpu_bench_mem_mb.stdout | int) >= 8192
                    else (2048 if (gpu_bench_mem_mb.stdout | int) >= 2048 else 1024)) }}
 
-    # Each task prints exactly one machine-readable line:
-    #   GPUBENCH=OK:<component>:<metric> | GPUBENCH=FAIL:<component>:<reason> |
-    #   GPUBENCH=SKIP:<component>:<reason>
     - name: "[GPUBench] jellyfin: NVENC HEVC 1080p60 encode (1200 frames)"
       tags: [gpu_bench]
       ansible.builtin.shell: |

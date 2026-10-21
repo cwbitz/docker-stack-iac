@@ -1,11 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Sonarr 4K companion
-# ==============================================================================
-# Optional second Sonarr for 4K (arr_4k_instances.sonarr); mounts ONLY the 4K
-# subfolders, so isolation is enforced at the mount level. Creates the subfolders
-# and provisions a key pre-shared with recyclarr (sonarr-4k section).
-
 - name: "[Sonarr4k] Ensure 4K media/downloads subfolders exist"
   tags: [sonarr, sonarr_4k]
   ansible.builtin.file:

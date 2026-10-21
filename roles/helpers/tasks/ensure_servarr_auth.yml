@@ -1,32 +1,4 @@
 ---
-# ==============================================================================
-# Require a Servarr app's own Forms login (roles/helpers/tasks/ensure_servarr_auth.yml)
-# ==============================================================================
-# Sets <AuthenticationMethod>Forms</AuthenticationMethod> and
-# <AuthenticationRequired>Enabled</AuthenticationRequired>, so the app enforces its
-# own login on every request.
-#
-# Enforced only once the app is configured (an AuthenticationMethod other than None
-# is present): a fresh Servarr boots with None (auth disabled) and its first-run
-# wizard creates the admin user, so forcing Forms earlier shows a login page with no
-# account. While unconfigured it is left open for the wizard; the Forms login is
-# applied on a later run.
-#
-# Enabled, not DisabledForLocalAddresses: the app sits behind Traefik, so every
-# request arrives from a PRIVATE Docker address, which DisabledForLocalAddresses
-# treats as local and skips auth for — no session is required and logging out has
-# no effect. Enabled requires auth regardless of source address.
-#
-# config.xml is rewritten on shutdown, so the edit runs while the container is
-# stopped, via a throwaway run of the same image.
-#
-# Params (include vars):
-#   servarr_container   running container name (e.g. sonarr)
-#   servarr_volume      named config volume (e.g. sonarr_config)
-#   servarr_image       image ref for the throwaway edit run
-#   servarr_tag         tag for these tasks (defaults to servarr_container)
-# ==============================================================================
-
 - name: "[Servarr] Read the current authentication config ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.command:
@@ -47,10 +19,8 @@
   retries: 12
   delay: 5
   until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
-  # Read-only probe: also run under --check, else the dependent guards see a skipped result.
   check_mode: false
 
-# Non-None AuthenticationMethod = past the first-run wizard; None/absent = unconfigured.
 - name: "[Servarr] Decide whether the app is already configured ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.set_fact:

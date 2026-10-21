@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Lidarr
-# ==============================================================================
-# hms_net + ingress_net. Creates the music media/downloads subfolders (Navidrome
-# scans media/music read-only).
-
 - name: "[Lidarr] Ensure music media/downloads subfolders exist"
   tags: [lidarr]
   ansible.builtin.file:
@@ -36,7 +30,6 @@
     servarr_tag: "lidarr"
     servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/linuxserver/lidarr:{{ lidarr_version }}"
 
-# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Lidarr] Adopt the API key into the vault"
   tags: [lidarr]
   ansible.builtin.include_role:

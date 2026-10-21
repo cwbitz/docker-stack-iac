@@ -1,27 +1,20 @@
 ---
-
-# 1. Base Security & Docker Socket Gateway
 - name: "[Infra] Deploy Socket Proxy"
   ansible.builtin.include_tasks: socket_proxy_tasks.yml
   tags: [socket_proxy]
 
-# 2. Intrusion Prevention (LAPI + bouncer key provisioned before Traefik's
-#    plugin renders, since the plugin consumes both at startup)
 - name: "[Infra] Deploy CrowdSec Security & LAPI"
   ansible.builtin.include_tasks: crowdsec_tasks.yml
   tags: [crowdsec]
 
-# 3. Edge Reverse Proxy
 - name: "[Infra] Deploy Traefik Proxy"
   ansible.builtin.include_tasks: traefik_tasks.yml
   tags: [traefik]
 
-# 4. Identity Provider & SSO Authentication
 - name: "[Infra] Deploy Authentik IdP"
   ansible.builtin.include_tasks: authentik_tasks.yml
   tags: [authentik]
 
-# 5. Dashboards & Management Panels (optional)
 - name: "[Infra] Deploy Homarr Dashboard"
   ansible.builtin.include_tasks: homarr_tasks.yml
   tags: [homarr]
@@ -64,7 +57,6 @@
   tags: [arcane]
   when: not arcane_enabled
 
-# 6. Mesh VPN Agent (host joins the NetBird mesh) (optional)
 - name: "[Infra] Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
@@ -79,7 +71,6 @@
   tags: [netbird]
   when: not netbird_enabled
 
-# 7. Proxy Management Panel (control plane) (optional)
 - name: "[Infra] Deploy Remnawave Panel"
   ansible.builtin.include_tasks: remnawave_tasks.yml
   tags: [remnawave]

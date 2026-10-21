@@ -17,7 +17,7 @@
 # 1. System Access & Privilege Elevation
 # ------------------------------------------------------------------------------
 # --- Connection identities ----------------------------------------------------
-# `make host-bootstrap` probes [ansible, admin, root] and uses the first that
+# `make host-bootstrap` probes [iac, admin, root] and uses the first that
 # works. Account names and key paths are non-secret and live in
 # host_vars/<host>/main.yml (host_admin_username, host_<id>_ssh_{pub,priv}key_file);
 # this file holds only the passwords.

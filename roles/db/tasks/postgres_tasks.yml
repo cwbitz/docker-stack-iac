@@ -1,7 +1,4 @@
 ---
-# Single Postgres instance shared by every DB-consuming app; rendered under
-# <default_app_config_root>/postgres (read-only conf mount, one-shot initdb/ SQL).
-
 - name: "[DB-Postgres] Deploy shared Postgres stack"
   tags: [postgres]
   ansible.builtin.include_role:
@@ -22,9 +19,6 @@
         dest: "initdb/00-create-apps.sql"
         mode: "0600"
 
-# Convergent role/database provisioning: the rendered SQL is idempotent
-# (DO-guarded roles + \gexec create-if-missing databases), piped into psql on
-# every run to converge pre-existing volumes.
 - name: "[DB-Postgres] Wait for Postgres to accept connections"
   tags: [postgres]
   ansible.builtin.command: "docker exec postgres pg_isready -U postgres -d postgres"

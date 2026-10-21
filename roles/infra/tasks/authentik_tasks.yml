@@ -1,11 +1,4 @@
 ---
-
-# ------------------------------------------------------------------------------
-# Per-host Authentik secrets persisted in the encrypted per-host vault
-# (inventory/host_vars/<hostname>/vault.yml) and rendered into the stack's 0600
-# .env at deploy time. The database password is not provisioned here:
-# Authentik's Postgres lives in the shared database layer (roles/db/).
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Provision per-host secrets in the encrypted vault"
   tags: [authentik]
   ansible.builtin.include_role:
@@ -21,8 +14,6 @@
       - var: "vault_authentik_bootstrap_token"
         type: "hex"
         length: 32
-      # App-level OIDC client credentials (one pair per OIDC-capable app); kept
-      # here so they exist before the providers below and their consuming apps.
       - var: "vault_arcane_oidc_client_id"
         type: "base64"
         length: 16
@@ -54,11 +45,6 @@
         type: "base64"
         length: 32
 
-# ------------------------------------------------------------------------------
-# Initial akadmin password: user-provided (vault_authentik_admin_password) or
-# generated and persisted (0600) if empty. Authentik applies it only on a fresh
-# database's first start, so a later change is ignored.
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Provide the initial akadmin password"
   tags: [authentik]
   ansible.builtin.include_role:
@@ -88,12 +74,6 @@
         dest: ".env"
         mode: "0600"
 
-# ------------------------------------------------------------------------------
-# SSO forward-auth apps (idempotent, via the Authentik API): ensure a
-# forward-auth provider + application per active entry and bind them to the
-# embedded outpost so Traefik's auth-authentik@file middleware accepts them.
-# Uses the bootstrap token via the auth.<domain> router (chain-private).
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Select the enabled forward-auth apps"
   tags: [authentik]
   ansible.builtin.set_fact:
@@ -106,8 +86,6 @@
             | selectattr('container', 'defined')
             | rejectattr('container', 'in', authentik_sso_disabled_names) | list) }}
   vars:
-    # A container is enabled unless it explicitly sets `enabled: false` (a host's
-    # `containers` map replaces the group one, so an absent key means enabled).
     authentik_sso_disabled_names: >-
       {{ (containers | default({})) | dict2items | map(attribute='value') | map('dict2items')
          | flatten(levels=1)
@@ -136,8 +114,6 @@
   delay: 5
   when: authentik_sso_active | length > 0
 
-# Remove forward-auth apps/providers that are no longer active (oidc_enabled
-# false or container disabled), so disabling an app leaves no stale entry.
 - name: "[Authentik] List forward-auth providers to prune"
   tags: [authentik]
   ansible.builtin.uri:
@@ -337,12 +313,6 @@
          | length) > 0)
   when: authentik_sso_active | length > 0
 
-# ------------------------------------------------------------------------------
-# App-level OIDC (OAuth2) providers: for each catalog app whose
-# <oidc_enabled_var> is true, ensure an OAuth2 provider + application, reusing
-# the vault client credentials. The slug is the issuer path:
-# https://auth.<domain>/application/o/<slug>/.
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Select the apps that use app-level OIDC"
   tags: [authentik]
   ansible.builtin.set_fact:
@@ -408,8 +378,6 @@
       invalidation_flow: "{{ authentik_invalidation_flow }}"
       client_type: "{{ authentik_oidc_catalog[item].client_type | default('confidential') }}"
       issuer_mode: "{{ authentik_oidc_catalog[item].issuer_mode | default('per_provider') }}"
-      # Authentik rejects /authorize without authorization_code (the model
-      # default is an empty list).
       grant_types:
         - "authorization_code"
         - "refresh_token"
@@ -460,8 +428,6 @@
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
 
-# The model default for grant_types is empty, which fails /authorize with
-# invalid_request; ensure authorization_code is present.
 - name: "[Authentik] Ensure catalog OAuth2 providers allow authorization_code"
   tags: [authentik]
   vars:
@@ -560,8 +526,6 @@
           | first).pk | string)
         != (oidc_app.json.provider | default('') | string)
 
-# Remove app-level OIDC applications/providers whose oidc_enabled is false, so
-# disabling OIDC leaves no stale Authentik entry.
 - name: "[Authentik] List OAuth2 providers to prune"
   tags: [authentik]
   ansible.builtin.uri:
@@ -606,11 +570,6 @@
     label: "{{ item.name }}"
   when: authentik_oidc_stale | default([]) | length > 0
 
-# ------------------------------------------------------------------------------
-# Non-admin SSO user for the OIDC apps (akadmin is Authentik-admin only),
-# anchored by preferred_username. Created/kept only while sso_identity.username
-# is set; builtin (non-OIDC) apps don't use it.
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Resolve the SSO normal user settings"
   tags: [authentik]
   ansible.builtin.set_fact:
@@ -702,8 +661,6 @@
       is_active: true
       type: "internal"
       password: "{{ admin_secret }}"
-      # Marker so the cleanup task can find this project's SSO users and never
-      # touch administrative/unrelated accounts.
       attributes:
         iac_sso: true
       groups: >-
@@ -716,8 +673,6 @@
     - authentik_sso_username | length > 0
     - (authentik_sso_user_lookup.json.results | default([]) | length) == 0
 
-# The users API honours `password` only inside blueprints, so set it explicitly
-# right after creation (existing users are untouched).
 - name: "[Authentik] Set the SSO normal user password"
   tags: [authentik]
   ansible.builtin.uri:
@@ -762,11 +717,6 @@
     - authentik_sso_username | length > 0
     - (authentik_sso_user_lookup.json.results | default([]) | length) > 0
 
-# ------------------------------------------------------------------------------
-# Restrict every application (OIDC and forward-auth alike) to the non-admin SSO
-# group, so akadmin cannot authorize into any app. Providers are protocol
-# definitions and are never deleted; access is enforced by an Application binding.
-# ------------------------------------------------------------------------------
 - name: "[Authentik] Collect the SSO group ids"
   tags: [authentik]
   ansible.builtin.set_fact:
@@ -827,12 +777,6 @@
     - authentik_sso_group_pks | length > 0
     - (app_binding.json.results | default([]) | length) == 0
 
-# ------------------------------------------------------------------------------
-# Remove orphaned SSO accounts: project-created users marked `iac_sso` that are
-# no longer `sso_identity.username` (e.g. after a rename). The marker scopes the
-# delete, so admin/unrelated users are never touched. App-local accounts an app
-# auto-created are app-specific and not removed here.
-# ------------------------------------------------------------------------------
 - name: "[Authentik] List users to find orphaned SSO accounts"
   tags: [authentik]
   ansible.builtin.uri:

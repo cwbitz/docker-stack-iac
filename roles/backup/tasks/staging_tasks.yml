@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Backup staging + scheduling (roles/backup/tasks/staging_tasks.yml)
-# ==============================================================================
-# Backend-agnostic staging: host scripts produce every backup artifact (volume
-# tarballs in {{ backup_staging_dir }}, SQLite `.backup` copies, GitLab native
-# backup, per-DB Postgres dumps in {{ backup_dumps_dir }}) and a daily timer
-# triggers the borgmatic run. Dump actions come from the canonical dump_modes map.
-
 - name: "[Staging] Load the canonical dump-mode map"
   tags: [staging]
   ansible.builtin.include_role:

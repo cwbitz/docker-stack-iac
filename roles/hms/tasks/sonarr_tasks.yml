@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Sonarr
-# ==============================================================================
-# hms_net + ingress_net. The API key (vault.yml) is injected via SONARR__AUTH__APIKEY
-# (overrides config.xml; UI field read-only) and pre-shared with recyclarr's recyclarr.yml.
-
 - name: "[Sonarr] Ensure tvshows media/downloads subfolders exist"
   tags: [sonarr]
   ansible.builtin.file:

@@ -12,9 +12,6 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      # Mint a GitHub App token so release PRs opened by release-please trigger
-      # the regular CI (a PR opened with the default GITHUB_TOKEN does not).
-      # Requires the repo secrets RELEASE_APP_ID + RELEASE_APP_PRIVATE_KEY.
       - name: Mint an installation token
         id: app-token
         uses: actions/create-github-app-token@v1

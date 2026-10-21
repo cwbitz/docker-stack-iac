@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Dispatcharr
-# ==============================================================================
-# IPTV/stream backend; the AIO image bundles its own Postgres/Redis and stores
-# state in /data, with a Traefik UI on hms_net + ingress_net. Sources are imported
-# in the web UI after first boot; it can feed Jellyfin live TV via HDHomeRun
-# emulation.
-
 - name: "[Dispatcharr] Deploy Dispatcharr stack"
   tags: [dispatcharr]
   ansible.builtin.include_role:

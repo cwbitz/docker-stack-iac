@@ -1,7 +1,4 @@
 ---
-# Keys managed in /etc/docker/daemon.json. The role MERGES these over the
-# existing file (managed keys win, others preserved), so operator-managed
-# entries (`runtimes.*` etc.) survive a deploy.
 docker_daemon_managed: >-
   {{
     (

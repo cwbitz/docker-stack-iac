@@ -1,13 +1,4 @@
 ---
-
-# ------------------------------------------------------------------------------
-# CrowdSec bouncer plugin, installed as a LOCAL plugin: Traefik's remote-plugin
-# loader has a hardcoded 10s download timeout and disables all plugins on
-# failure, which rejects every auth-crowdsec@file router and takes the edge down.
-# The pinned archive is pre-fetched into plugins-local/src/<module> (mounted at
-# /plugins-local). The marker file records module@version and skips the fetch
-# until the pinned version changes.
-# ------------------------------------------------------------------------------
 - name: "[Traefik] Ensure the local-plugin directories exist"
   tags: [traefik]
   ansible.builtin.file:
@@ -100,8 +91,6 @@
         type: "base64"
         length: 18
 
-# Traefik basicAuth needs a bcrypt digest (not plaintext), cached so the random
-# salt cannot churn the middleware; delete the cache after changing the password.
 - name: "[Traefik] Derive and cache the internal API basic-auth digest"
   tags: [traefik]
   ansible.builtin.include_role:
@@ -138,16 +127,10 @@
       - src: "traefik/dynamic/tls.yml.j2"
         dest: "dynamic/tls.yml"
         mode: "0644"
-      # CrowdSec bouncer LAPI key from the per-host vault; crowdsec_tasks runs
-      # first in main.yml, so it is always defined here. Mounted ro.
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
 
-# traefik.yml is bind-mounted and read only at startup, while deploy_compose_stack
-# recreates the container only when the compose file changes — so a traefik.yml
-# edit would silently not converge. Restart whenever the rendered checksum differs
-# from the recorded one (a missing marker counts as different).
 - name: "[Traefik] Read the rendered static configuration checksum"
   tags: [traefik]
   ansible.builtin.stat:

@@ -1,13 +1,4 @@
 ---
-# ==============================================================================
-# Shared helper: load the canonical dump-mode map
-# (roles/helpers/tasks/dump_modes.yml)
-# ==============================================================================
-# Loads roles/helpers/vars/dump_modes.yml into the host vars so a backup backend
-# (borgmatic or borg-ui) renders its dump actions from the single source of truth.
-# No parameters; call via include_role tasks_from=dump_modes. Tags are inherited
-# from the calling task.
-
 - name: "[DumpModes] Load the canonical dump-mode map"
   ansible.builtin.include_vars:
     file: "{{ role_path }}/vars/dump_modes.yml"

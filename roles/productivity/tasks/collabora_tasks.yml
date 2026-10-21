@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Collabora Online (roles/productivity/tasks/collabora_tasks.yml)
-# ==============================================================================
-# WOPI document server behind Nextcloud's richdocuments app. Served at
-# https://<subdomain>.<domain> (Traefik terminates TLS; container speaks plain
-# HTTP on 9980) and reached internally at http://collabora:9980. Stateless, with
-# the Nextcloud wiring gated on nextcloud_enabled so it stays self-contained.
-
 - name: "[Collabora] Provide the admin console password"
   tags: [collabora]
   ansible.builtin.include_role:
@@ -33,18 +25,12 @@
   ansible.builtin.set_fact:
     collabora_active: "{{ collabora_enabled | bool and nextcloud_enabled | bool }}"
 
-# ------------------------------------------------------------------------------
-# Nextcloud wiring (richdocuments). The app comes from the app store, so the app
-# list is read first and install runs only when absent; like every occ setting
-# here, a value is read before it is written so a converged run reports no change.
-# ------------------------------------------------------------------------------
 - name: "[Collabora] Set the richdocuments wiring facts"
   tags: [collabora]
   ansible.builtin.set_fact:
     collabora_richdocuments_settings:
       wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
       public_wopi_url: "https://{{ collabora_subdomain }}.{{ domain_name }}"
-      # WOPI callers allowed: the ingress/backend/egress bridge subnets (Nextcloud itself).
       wopi_allowlist: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }},{{ docker_network_egress_subnet }}"
   when: collabora_active | bool
 
@@ -140,8 +126,6 @@
     collabora_active | bool
     and (item.stdout | default('') | trim) != item.item.value
 
-# Nextcloud refuses to fetch from a private address unless this is enabled, and
-# the connector's internal URL (http://collabora:9980) is private.
 - name: "[Collabora] Read the allow_local_remote_servers setting"
   tags: [collabora]
   community.docker.docker_container_exec:
@@ -178,9 +162,6 @@
     collabora_active | bool
     and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
 
-# richdocuments only READS a cached WOPI discovery; this command fetches
-# /hosting/discovery + /hosting/capabilities from the document server to populate
-# it. Without it the token endpoint 500s and the editor hangs at "Loading ...".
 - name: "[Collabora] Fetch the WOPI discovery and apply the connector config"
   tags: [collabora]
   community.docker.docker_container_exec:

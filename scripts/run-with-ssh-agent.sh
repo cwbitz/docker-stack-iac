@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-#
-# run-with-ssh-agent.sh — shared by every IaC project. DO NOT fork unless the
-# interface itself must change.
-#
-# Run a command; if OpenSSH refused a private key, start the Keychain ssh-agent,
-# load the configured keys, and retry ONCE.
-#
-# Output policy ("silent retry, show only on failure"): the first attempt is
-# buffered and replayed only on success or a non-refused-key failure; on a
-# refused-key failure it is discarded and the retry run (streamed), with the first
-# attempt's log shown only if the retry also fails.
-#
-# Environment (identical names in every project):
-#   SSH_AGENT_ENV            file exporting SSH_AUTH_SOCK of the prepared agent
-#   SSH_AGENT_KEYCHAIN_BIN   Keychain binary
-#   SSH_AGENT_ANS_PLAY       ansible-playbook binary
-#   SSH_AGENT_INVENTORY      inventory path
-#   SSH_AGENT_LOAD_PLAYBOOK  playbook that loads the vault keys into the agent
-#
-# Usage: run-with-ssh-agent.sh <command> [args...]
 
 if [ -n "${SSH_AGENT_ENV:-}" ] && [ -f "$SSH_AGENT_ENV" ]; then
   # shellcheck disable=SC1090

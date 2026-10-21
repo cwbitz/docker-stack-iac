@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Obsidian Self-hosted LiveSync (roles/productivity/tasks/obsidian_tasks.yml)
-# ==============================================================================
-# CouchDB backend for Obsidian Self-hosted LiveSync. Data is bind-mounted under
-# {{ data_path }}/obsidian and the container runs as the image's couchdb uid
-# (5984). ingress_net only; the route is chain-public (mobile Obsidian clients
-# connect directly) and CouchDB enforces its own admin auth (require_valid_user).
-
 - name: "[Obsidian] Ensure data directory exists"
   tags: [obsidian]
   ansible.builtin.file:
@@ -45,8 +37,6 @@
         dest: "local.ini"
         mode: "0644"
 
-# local.ini is bind-mounted and CouchDB reads config only at startup, so restart
-# whenever the rendered checksum differs from the last applied one.
 - name: "[Obsidian] Read the rendered config checksum"
   tags: [obsidian]
   ansible.builtin.stat:

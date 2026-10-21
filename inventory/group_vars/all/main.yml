@@ -1,22 +1,4 @@
 ---
-# ==============================================================================
-# Project-owned baseline for EVERY managed host
-# (inventory/group_vars/all/main.yml)
-# ==============================================================================
-# Committed, project-owned values that are not operator input: the supported
-# engine range, the SSH connection policy and identity wiring, the derived
-# storage paths, the global Docker bridge subnets, the shared image pins, and the
-# derived app-level OIDC toggles. Keeping them here means the operator-facing
-# files (inventory/hosts.yml, inventory/host_vars/<hostname>/) carry only real
-# topology and per-host settings.
-#
-# Overrides are per group (inventory/group_vars/docker_hosts/, local-only) or per
-# host (inventory/host_vars/<hostname>/main.yml), both of which outrank this file.
-# ==============================================================================
-
-# --- Supported ansible-core engine range (any install method) -----------------
-# The preflight asserts the running engine is within [min, max) and fails fast;
-# set ansible_core_allow_untested=true to bypass for an untested newer engine.
 ansible_core_min_version: "2.19.0"
 ansible_core_max_version: "2.20.0"
 ansible_core_allow_untested: false
@@ -53,9 +35,6 @@ ansible_user: "{{ ssh_identity.user }}"
 ansible_password: "{{ ssh_identity.password }}"
 ansible_ssh_private_key_file: "{{ ssh_identity.privkey }}"
 
-# --- Derived storage paths ----------------------------------------------------
-# data_path / data_user / media_dir / downloads_dir / app_config_dir are per host
-# in inventory/host_vars/<hostname>/main.yml.
 media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
 downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
 default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"

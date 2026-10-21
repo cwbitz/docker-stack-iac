@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Web UI endpoint list (playbooks/list.yml)
-# ==============================================================================
-# Extracts the Traefik `Host(...)` rule + `container_name` of every UI-exposed
-# service from each rendered compose stack and writes a flat, role-grouped table
-# of URLs and login usernames to .cache/endpoints.txt (`make list` prints it).
-# Passwords are never printed; vault credentials are looked up in vault.yml.
-
 - name: List deployed web UI endpoints
   hosts: all
   become: true
@@ -16,9 +8,6 @@
     list_output_dir: "{{ playbook_dir }}/../.cache"
     list_output_file: "{{ playbook_dir }}/../.cache/endpoints.txt"
     list_vault_path: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
-    # Role display order and per-container login metadata (first-login path,
-    # username, remark): the map carries only what the compose files do not - a
-    # non-root first-login path and the login username (URLs come from the stacks).
     list_role_order:
       - infra
       - observability
@@ -248,7 +237,6 @@
         user: admin
         note: "borg-ui panel; own scheduler"
   tasks:
-    # One host round-trip: base64 each stack's compose file behind a marker.
     - name: "[list] Read rendered compose stacks in one pass"  # noqa: risky-shell-pipe
       ansible.builtin.shell: >-
         find {{ default_app_config_root | quote }} -mindepth 2 -maxdepth 2 -name docker-compose.yml
@@ -281,8 +269,6 @@
           {{ ns.entries | unique(attribute='container') | list }}
       no_log: true
 
-    # Gate on deployment state: teardown removes the project but leaves the
-    # rendered compose file, so only endpoints whose container is running are shown.
     - name: "[list] List running containers"
       ansible.builtin.command: docker ps --format json
       register: list_running

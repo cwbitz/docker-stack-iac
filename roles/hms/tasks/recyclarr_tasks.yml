@@ -1,8 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Recyclarr
-# ==============================================================================
-
 - name: "[Recyclarr] Deploy Recyclarr stack"
   tags: [recyclarr]
   ansible.builtin.include_role:

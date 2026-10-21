@@ -1,9 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Whisparr
-# ==============================================================================
-# hms_net + ingress_net. Creates the nsfw media/downloads subfolders.
-
 - name: "[Whisparr] Ensure nsfw media/downloads subfolders exist"
   tags: [whisparr]
   ansible.builtin.file:
@@ -35,7 +30,6 @@
     servarr_tag: "whisparr"
     servarr_image: "{{ registry_mirror_ghcr }}ghcr.io/hotio/whisparr:{{ whisparr_version }}"
 
-# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Whisparr] Adopt the API key into the vault"
   tags: [whisparr]
   ansible.builtin.include_role:

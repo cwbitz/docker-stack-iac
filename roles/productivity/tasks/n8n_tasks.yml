@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy n8n (roles/productivity/tasks/n8n_tasks.yml)
-# ==============================================================================
-# Workflow automation sharing the Postgres + Valkey backends (roles/db/). Attaches
-# backend_net (db/valkey), ingress_net (webhook/UI via Traefik) and egress_net
-# (webhooks/credentials need outbound). Task runners run in-process (external
-# sidecar runners need docker-socket access and are not used).
-
 - name: "[n8n] Provision per-host secrets in the encrypted vault"
   tags: [n8n]
   ansible.builtin.include_role:
@@ -19,7 +11,6 @@
       - var: "vault_n8n_encryption_key"
         type: "base64"
         length: 48
-      # n8n Assistant sandbox secrets (sandbox-api <-> runner authentication).
       - var: "vault_n8n_sandbox_api_key"
         type: "hex"
         length: 32
@@ -30,9 +21,6 @@
         type: "hex"
         length: 32
 
-# mTLS material is generated once into the n8n_sandbox_tls volume BEFORE the stack
-# deploys (mounted read-only); a marker keeps it idempotent so re-deploys never
-# regenerate certs or churn the sandbox-api/runner containers.
 - name: "[n8n] Check whether the sandbox mTLS material exists"
   tags: [n8n]
   ansible.builtin.command:

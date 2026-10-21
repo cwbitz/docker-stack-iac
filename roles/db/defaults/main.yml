@@ -1,14 +1,7 @@
 ---
-# Tuned via the read-only rendered postgresql.conf, selected with
-# `-c config_file=/etc/postgresql/postgresql.conf`; sized for several
-# low-traffic apps, keep headroom for per-app connection pools.
 postgres_max_connections: 200
 postgres_shared_buffers: "512MB"
 
-# Postgres consumers: one role + database each on the single instance. The SQL
-# is rendered from this list (initdb/00-create-apps.sql) so first-init and the
-# convergent ensure task never drift; `createdb: true` grants CREATEDB (netbox
-# installs its own extensions). Credentials: vault_postgres_<name>_password.
 postgres_apps:
   - name: "authentik"
   - name: "netbox"

@@ -1,17 +1,4 @@
 ---
-# ==============================================================================
-# borg-ui API configuration (roles/backup/tasks/borgui_api.yml)
-# ==============================================================================
-# Drives the borg-ui REST API so repository + backup-plan setup is repeatable
-# (no Ansible module exists). Idempotent: a repository/plan is created only when
-# one with the same name does not already exist.
-#
-# Params (include vars):
-#   borgui_api_password   admin password (the resolved admin_secret)
-#
-# borgui_api_* knobs come from roles/backup/defaults/main.yml (overridable per
-# host); the repository passphrase is vault_borgui_repo_passphrase.
-
 - name: "[BorgUI-API] Validate the API configuration"
   tags: [borgui]
   ansible.builtin.assert:
@@ -48,7 +35,6 @@
     status_code: 200
   register: borgui_api_login
   no_log: true
-  # Read-only login: run under --check too, else downstream GET lookups can't resolve; mutations stay skipped.
   check_mode: false
 
 - name: "[BorgUI-API] Fail when TOTP or a password change is pending"
@@ -67,7 +53,6 @@
     borgui_api_token: "{{ borgui_api_login.json.access_token }}"
   no_log: true
 
-# Repository
 - name: "[BorgUI-API] List repositories"
   tags: [borgui]
   ansible.builtin.uri:
@@ -142,8 +127,6 @@
       - borgui_api_repo_id | int > 0
     fail_msg: "borg-ui repository '{{ borgui_api_repo_name }}' could not be created or found."
 
-# Converge the stored repo path to its container-side mount (a project decision
-# that may change).
 - name: "[BorgUI-API] Read the repository"
   tags: [borgui]
   ansible.builtin.uri:
@@ -172,7 +155,6 @@
   register: borgui_api_repo_updated
   no_log: true
 
-# Backup plan
 - name: "[BorgUI-API] List backup plans"
   tags: [borgui]
   ansible.builtin.uri:
@@ -254,8 +236,6 @@
       - borgui_api_plan_id | int > 0
     fail_msg: "borg-ui backup plan '{{ borgui_api_plan_name }}' could not be created or found."
 
-# Converge an existing plan's sources/schedule: create only runs when the plan is
-# missing, so a source-list change would otherwise never apply.
 - name: "[BorgUI-API] Reconcile the plan settings"
   tags: [borgui]
   ansible.builtin.uri:

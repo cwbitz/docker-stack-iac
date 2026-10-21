@@ -2,8 +2,9 @@
 # Dynamic Routers for Non-Docker Core Infrastructure
 # Managed by Ansible - Do NOT edit directly on target host
 # ==============================================================================
-# Rendered from the operator-owned `vault_traefik_dynamic_routers` list (kept in
-# the vault because router hostnames reveal internal topology). Each entry: name
+# Rendered from the operator-owned `traefik_dynamic_routers` list in
+# inventory/host_vars/<host>/main.yml (local-only, so real hostnames never reach
+# this committed template). Each entry: name
 # (router id, <name>-backend service, default Host label), url, optional host /
 # middlewares / entrypoints / servers_transport. Empty renders a comment-only
 # file: Traefik rejects an empty routers/services map as a standalone element.

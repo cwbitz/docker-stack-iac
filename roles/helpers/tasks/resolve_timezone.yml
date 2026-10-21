@@ -1,18 +1,4 @@
 ---
-# ==============================================================================
-# Shared timezone resolution helper
-# (roles/helpers/tasks/resolve_timezone.yml)
-#
-# Resolves the effective container timezone for this host. The operator-facing
-# variable `timezone` (group default "" = inherit) wins when set; when empty, the
-# host's IANA timezone is detected once (detect_host_timezone) and stored back into
-# `timezone` (set_fact outranks group/host vars for the rest of the run). Containers
-# do NOT inherit the host timezone (images default to UTC), so the value must be
-# rendered explicitly into each stack's TZ.
-#
-# Called by the compose deployer before rendering; safe to call repeatedly.
-# ==============================================================================
-
 - name: "[Timezone] Detect the host timezone"
   tags: [timezone]
   ansible.builtin.include_tasks: detect_host_timezone.yml

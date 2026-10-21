@@ -1,50 +1,29 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# ==============================================================================
-# docker-stack-iac convenience wrapper
-# ==============================================================================
-
-# Ansible Vault password file (outside the repo), exported under Ansible's env-var name.
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
-# Fixed repo-layout paths (not operator knobs); non-mainstream cases can call ansible directly.
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
 
-# Operator hint for a vault file that cannot be decrypted (password missing or wrong).
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
-# Per-host vault target: HOST=<hostname> overrides, else the single managed host is
-# auto-detected (resolved at recipe time, after vault-init has run).
 HOST ?=
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
 HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
-# Management address written by host-init; empty writes the CHANGE_ME_HOST_IP
-# placeholder the site preflight rejects.
 HOST_IP ?=
 
-# Operator knobs for the scaffolding target; an environment-inherited value is
-# flagged because make lets env win over the file default silently.
 $(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
-# Vault filename for vault-view / vault-edit (empty => vault.yml)
 FILE ?=
 
-# Focused-deploy tag(s) for deploy / dry-run (comma-separated)
 TAGS ?=
 
-# Refresh SSH host keys before connecting (REFRESH=1), e.g. after a host rebuild;
-# hostkey-init scans every inventory host and (re)writes its key into known_hosts.
-# deploy/dry-run/host-bootstrap call it when set.
 REFRESH ?=
-# known_hosts file to write (control node). Defaults to OpenSSH's user file.
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
-# Public targets, listed by `make help` in this order; internal helpers
-# (ensure-*, keychain-*) are only invoked by `install`/the agent fallback.
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
                 dry-run deploy discovery list print bench restore \
                 help
@@ -54,7 +33,6 @@ HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-e
         dry-run deploy discovery host-bootstrap \
         list print bench restore
 
-# Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections \
         agent-needed agent-fallback agent-ensure agent-load agent-check lint
@@ -67,14 +45,8 @@ help: ## Show this help
 		$(MAKEFILE_LIST)
 	@printf '\n'
 
-# Setup
-
-# `install` is the single control-node dependency entry point and fails loudly
-# otherwise; the helpers below are internal (not in the public .PHONY set).
 SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
-# (internal) Ensure sshpass: passwordless sudo => apt-get, else a rootless extract
-# into SSHPASS_BIN; abort when neither works.
 ensure-sshpass:
 	@set -e; \
 	if command -v sshpass >/dev/null 2>&1 || [ -x "$(SSHPASS_BIN)" ]; then \
@@ -95,9 +67,6 @@ ensure-sshpass:
 	echo "Install it manually, or use key-only bootstrap credentials (no sshpass needed)."; \
 	exit 1
 
-# Keychain 3 (pinned zipapp) is the ssh-agent fallback, needed only when a key's
-# permissions OpenSSH refuses (e.g. WSL /mnt/c, mode 0777); a failed download aborts
-# so the operator can place the asset manually.
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
 KEYCHAIN_SHA256  := $(shell awk '!/^#/ && NF {print $$2; exit}' $(KEYCHAIN_PIN) | sed 's/^sha256://')
@@ -105,14 +74,8 @@ KEYCHAIN_URL     ?= https://github.com/danielrobbins/keychain/releases/download/
 KEYCHAIN_BIN     ?= $(HOME)/.local/bin/keychain
 KEYCHAIN_CACHE   ?= $(HOME)/.cache/docker-stack-iac
 KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
-# Start/reuse the Keychain agent in the current shell; --eval prints the
-# SSH_AUTH_SOCK/SSH_AGENT_PID exports (banner to stderr).
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
 
-# ------------------------------------------------ shared ssh-agent runner ----
-# scripts/run-with-ssh-agent.sh is driven by the SSH_AGENT_* env vars, so only the
-# per-project values below differ. The agent is prepared only when a configured
-# key's permissions OpenSSH refuses (e.g. WSL /mnt/c); the runner retries once.
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
 # Hostvars holding the control-node private-key paths.
@@ -123,12 +86,8 @@ export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
 export SSH_AGENT_INVENTORY     := $(INV)
 export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
 
-# (shared) Probe: exit 0 when a configured private key has unsafe permissions
-# (group/other bits) that OpenSSH would refuse.
 SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | SSH_AGENT_KEY_VARS="$(SSH_AGENT_KEY_VARS)" python3 -c "import json,os,sys; names=os.environ['SSH_AGENT_KEY_VARS'].split(); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in names if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
 
-# (shared) Canned recipe: prepare the Keychain ssh-agent (reuse a loaded agent, else
-# start Keychain and load keys). SSH_AGENT_FORCE=1 skips the probe; writes SSH_AGENT_ENV.
 define SSH_AGENT_PREPARE
 	@set -e; \
 	mkdir -p "$$(dirname "$(SSH_AGENT_ENV)")"; \
@@ -146,7 +105,6 @@ define SSH_AGENT_PREPARE
 	$(ANS_PLAY) -i $(INV) $(SSH_AGENT_LOAD_PLAYBOOK)
 endef
 
-# (internal) download the pinned Keychain asset into the fixed cache path
 keychain-fetch:
 	@set -e; \
 	if [ -f "$(KEYCHAIN_ASSET)" ] \
@@ -163,12 +121,10 @@ keychain-fetch:
 	fi; \
 	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
 
-# (internal) verify the pinned Keychain asset SHA256 (no install)
 verify-keychain-pin: keychain-fetch
 	@printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -
 	@echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
 
-# (internal) ensure Keychain 3 is installed at the pinned version
 ensure-keychain: verify-keychain-pin
 	@set -e; \
 	if [ -f "$(KEYCHAIN_BIN)" ] \
@@ -180,8 +136,6 @@ ensure-keychain: verify-keychain-pin
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
-# Install the pinned toolchain (mise/asdf), the requirements.yml collections, and
-# control-node CLI dependencies.
 install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collections, and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
@@ -197,32 +151,23 @@ install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collect
 	fi
 	@$(MAKE) --no-print-directory ensure-ansible-collections
 
-# Internal. Install/refresh the pinned collections into the project-local
-# `collections/` dir (ansible.cfg's collections_path REPLACES the global tree).
-# ansible-galaxy is version-aware: it no-ops when the pins are present.
 ensure-ansible-collections:
 	@ansible-galaxy collection install -r requirements.yml
 
-# (internal) Diagnostic probe: exit 0 when a configured private key would be refused
-# by OpenSSH.
 agent-needed: vault-init
 	@$(SSH_AGENT_PROBE)
 
-# (internal) Prepare the Keychain ssh-agent, probe-gated (Ansible targets).
 agent-fallback: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 
-# (internal) Prepare the Keychain ssh-agent unconditionally (SSH_AGENT_FORCE=1).
 agent-ensure: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 agent-ensure: SSH_AGENT_FORCE := 1
 
-# (internal) Load the connection keys into the Keychain ssh-agent
 agent-load: vault-init ensure-keychain
 	@$(KEYCHAIN_AGENT); \
 	$(ANS_PLAY) playbooks/ssh_agent_load.yml
 
-# (internal) Ensure the Keychain agent has identities loaded
 agent-check: ensure-keychain
 	@$(KEYCHAIN_AGENT); \
 	if ssh-add -l >/dev/null 2>&1; then \
@@ -232,8 +177,6 @@ agent-check: ensure-keychain
 		echo "Load the connection keys with: make agent-load"; \
 		exit 1; \
 	fi
-
-# Vault
 
 vault-init: ## One-time: generate the vault password (idempotent)
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
@@ -339,12 +282,8 @@ lint: vault-init
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
 	$(ANS_PLAY) --syntax-check playbooks/netbird-discovery.yml
 	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml playbooks/netbird-discovery.yml
-	# Every declared knob must be explicitly classified and the example keys must
-	# all be declared knobs (stdlib-only script).
 	python3 scripts/audit_example_knobs.py
 
-# (internal) Scan every inventory host and (re)write its key into known_hosts (stale
-# entry removed); run by REFRESH=1 and usable standalone.
 .PHONY: hostkey-init
 hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts
 	@set -e; \
@@ -380,12 +319,8 @@ host-bootstrap: vault-init agent-fallback ## Create the ansible service account 
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
-# Discovery only: re-query the NetBird API and re-render the file_sd targets. No
-# config rendering, no restarts; Prometheus picks the files up within 5m.
 discovery: vault-init agent-fallback ## Re-discover the NetBird peers to scrape (targets only; no restarts)
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/netbird-discovery.yml
-
-# Operations
 
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \

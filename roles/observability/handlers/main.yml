@@ -1,6 +1,4 @@
 ---
-# Grafana reads its provisioning config (the dashboards provider) at startup, so
-# a dashboard/provider change needs a restart to take effect.
 - name: "[Observability] Restart Grafana"
   ansible.builtin.command: docker restart grafana
   changed_when: true

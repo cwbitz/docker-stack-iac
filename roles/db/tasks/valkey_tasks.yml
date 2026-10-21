@@ -1,8 +1,4 @@
 ---
-# Single Valkey broker shared by every broker-consuming app; rendered under
-# <default_app_config_root>/valkey with requirepass from the vault in a
-# read-only 0600 conf.
-
 - name: "[DB-Valkey] Deploy shared Valkey stack"
   tags: [valkey]
   ansible.builtin.include_role:

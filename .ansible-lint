@@ -1,8 +1,4 @@
 ---
-# Run offline: do not install requirements.yml or create ansible-lint's
-# project-local `.ansible/` isolated dependency cache. Collections are installed
-# project-locally into ./collections by `make install` and resolved via
-# ansible.cfg's collections_path, so no lint-time install is needed.
 offline: true
 exclude_paths:
   - collections/
@@ -10,13 +6,5 @@ exclude_paths:
   - .cache/
 
 # ansible-lint configuration.
-#
-# var-naming[no-role-prefix] is disabled project-wide: variables are named after
-# the app/resource they belong to (qbittorrent_enabled, nextcloud_*, remnawave_*)
-# rather than after the role, so every app's variables share one namespace and a
-# role prefix would be redundant. This also covers the shared `helpers` role,
-# whose parameters are caller-named by design (secrets_*, infra_stack_*,
-# gpu_detect_*, admin_secret_*) because one task file is reused by many roles.
-# All other var-naming checks stay enabled.
 skip_list:
   - var-naming[no-role-prefix]

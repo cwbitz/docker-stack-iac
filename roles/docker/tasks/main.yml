@@ -1,8 +1,4 @@
 ---
-# Role: docker - Configure a pre-installed Docker Engine & global networks.
-# Docker Engine + the Compose v2 plugin are a host prerequisite (verified by the
-# site.yml preflight); this role never installs them.
-
 - name: "[Docker] Read the existing daemon.json"
   ansible.builtin.slurp:
     src: /etc/docker/daemon.json

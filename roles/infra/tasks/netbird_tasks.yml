@@ -1,12 +1,4 @@
 ---
-# NetBird mesh VPN CLIENT agent (not the self-hosted server). Runs host-network
-# with NET_ADMIN/SYS_ADMIN/SYS_RESOURCE so the host joins the mesh and routes
-# traffic. No shared DB.
-#
-# Manual secrets (not generatable): vault_netbird_setup_key (required to join)
-# and netbird_management_url in host_vars/<host>/main.yml (empty = NetBird
-# Cloud). Both default to '' so an unfilled vault does not break the deploy.
-
 - name: "[NetBird] Ensure IPv4 forwarding is enabled on the host"
   tags: [netbird]
   ansible.posix.sysctl:

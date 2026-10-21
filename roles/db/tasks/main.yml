@@ -1,10 +1,4 @@
 ---
-# Role: db - Shared Postgres & Valkey database layer.
-# Each app gets a dedicated role + database from idempotent data-driven SQL that
-# runs on first init (/docker-entrypoint-initdb.d) AND on every deploy
-# (convergent ensure task), so pre-existing volumes converge too; credentials
-# live in vault.yml. The stacks attach backend_net only (internal, no egress).
-
 - name: "[DB] Provision per-host secrets in the encrypted vault"
   tags: [db]
   ansible.builtin.include_role:

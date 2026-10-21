@@ -1,8 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Bazarr
-# ==============================================================================
-
 - name: "[Bazarr] Deploy Bazarr stack"
   tags: [bazarr]
   ansible.builtin.include_role:
@@ -11,7 +7,6 @@
   vars:
     infra_stack_name: "bazarr"
 
-# The UI generates its own API key; adopt it into the vault for the dashboard/integrations.
 - name: "[Bazarr] Adopt the API key into the vault"
   tags: [bazarr]
   ansible.builtin.include_role:

@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Vaultwarden (roles/productivity/tasks/vaultwarden_tasks.yml)
-# ==============================================================================
-# Password manager sharing the Postgres backend (roles/db/, vault.yml). Attaches
-# backend_net (db), ingress_net (Traefik) and egress_net (backend_net has no egress).
-
 - name: "[Vaultwarden] Provide the admin panel password"
   tags: [vaultwarden]
   ansible.builtin.include_role:
@@ -23,8 +17,6 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-# Derive ADMIN_TOKEN as an Argon2id PHC hash of the plaintext admin password via
-# hash_password; cached at .admin.hash so the rendered .env stays stable.
 - name: "[Vaultwarden] Derive and cache the admin token hash from the admin password"
   tags: [vaultwarden]
   ansible.builtin.include_role:

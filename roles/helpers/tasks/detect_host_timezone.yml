@@ -1,17 +1,4 @@
 ---
-# ==============================================================================
-# Shared host timezone detection helper
-# (roles/helpers/tasks/detect_host_timezone.yml)
-#
-# Reads the host's IANA timezone into the fact `host_timezone`. Detection order,
-# using only coreutils/busybox tools:
-#   1. systemd: `timedatectl show --property=Timezone --value`
-#   2. Debian-style: /etc/timezone
-#   3. `/etc/localtime` symlink target (readlink, then readlink -f)
-# Debian-family hosts are the tested platform; the fallbacks only avoid a hard
-# failure elsewhere. UTC when nothing is readable.
-# ==============================================================================
-
 - name: "[Timezone] Read the host IANA timezone"
   tags: [timezone]
   ansible.builtin.shell: |

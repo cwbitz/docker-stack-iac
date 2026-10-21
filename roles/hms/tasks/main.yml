@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Role: hms
-# ==============================================================================
-# Apps run on hms_net + ingress_net (Traefik UIs); linuxserver apps use named
-# volumes as data_puid/data_pgid. sonarr/radarr API keys are pre-shared with
-# recyclarr; seerr uses the shared Postgres. Disabling an app tears down its
-# compose project (volumes kept).
-
 - name: "[HMS] Derive enabled 4K instances"
   ansible.builtin.set_fact:
     arr_4k_enabled: "{{ arr_4k_instances | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"

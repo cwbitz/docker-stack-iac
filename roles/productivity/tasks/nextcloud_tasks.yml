@@ -1,15 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Nextcloud (roles/productivity/tasks/nextcloud_tasks.yml)
-# ==============================================================================
-# Official nextcloud (apache) image sharing the Postgres + Valkey backends
-# (roles/db/, vault.yml). Five services: nextcloud (web), nextcloud-cron
-# (/cron.sh background jobs), nextcloud-imaginary (previews, wired via occ
-# preview_imaginary_url/enabledPreviewProviders and never exposed outside
-# backend_net), nextcloud-push (instant file-change push) and nextcloud-whiteboard
-# (real-time collaboration). /push and /whiteboard are routed with chain-public
-# (JWT-authenticated, not chain-private) so clients connect directly.
-
 - name: "[Nextcloud] Provision per-host secrets in the encrypted vault"
   tags: [nextcloud]
   ansible.builtin.include_role:
@@ -61,10 +50,6 @@
         dest: "entrypoint-wrapper.sh"
         mode: "0700"
 
-# Nextcloud reads POSTGRES_HOST/REDIS_HOST from .env only on first install and
-# persists them in config/config.php; a renamed shared container leaves a stale
-# name that occ cannot repair (occ itself needs the DB). Converge the two keys
-# before any occ task, guarded by a php -l check that restores on failure.
 - name: "[Nextcloud] Converge the persisted database + cache endpoints"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -91,9 +76,6 @@
   register: nextcloud_db_converge
   changed_when: "'CHANGED' in nextcloud_db_converge.stdout"
 
-# First boot runs occ maintenance:install (admin creds from .env) which takes a
-# minute, hence the retries. occ config:set always rewrites and reports no
-# change, so every setting is read first and written only when it differs.
 - name: "[Nextcloud] Read the background jobs mode"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -130,9 +112,6 @@
   retries: 30
   delay: 10
 
-# Nextcloud trusts X-Forwarded-For only from a trusted reverse proxy; trust the
-# Docker bridge subnets (Traefik + the push/whiteboard sidecars) so client IPs
-# and the notify_push self-test work.
 - name: "[Nextcloud] Read the trusted reverse proxies"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -172,8 +151,6 @@
   retries: 30
   delay: 10
 
-# The image consumes NEXTCLOUD_TRUSTED_DOMAINS only at first install, so an
-# existing instance never picks up a changed list; converge the live config.
 - name: "[Nextcloud] Read the trusted domains"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -249,10 +226,6 @@
   retries: 30
   delay: 10
 
-# notify_push/whiteboard PHP apps are GitHub release assets (the app store
-# redirects there), fetched via github_proxy (empty = direct); the tarball version
-# matches the container image version, and download/extract is skipped when that
-# version is already installed.
 - name: "[Nextcloud] Check the installed notify_push app version"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -343,8 +316,6 @@
   changed_when: "'already' not in nextcloud_occ_app_enable_push.stdout"
   when: nextcloud_push_enabled
 
-# notify_push:setup stores the shared JWT secret in the Nextcloud DB; the push
-# server reads it back via DATABASE_URL, so no per-host secret is needed here.
 - name: "[Nextcloud] Read the notify_push endpoint"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -513,8 +484,6 @@
   retries: 30
   delay: 10
 
-# whiteboard stores this key as sensitive typed app config, so occ needs an
-# explicit --type=string and non-interactive mode, else the value is not persisted.
 - name: "[Nextcloud] Read the whiteboard JWT secret"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -556,8 +525,6 @@
   delay: 10
   when: nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
-# Daily maintenance-heavy background jobs run inside this window instead of at
-# peak usage (1 = 01:00 UTC).
 - name: "[Nextcloud] Read the maintenance window start"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -590,8 +557,6 @@
   changed_when: nextcloud_occ_maintenance_window.rc == 0
   when: (nextcloud_cfg_maintenance_window.stdout | trim) != '1'
 
-# The OIDC discovery/token endpoints sit on a private Docker alias, which
-# Nextcloud's HTTP client rejects as an SSRF guard; allow private remote servers.
 - name: "[Nextcloud] Read allow_local_remote_servers"
   tags: [nextcloud]
   community.docker.docker_container_exec:
@@ -701,11 +666,6 @@
   retries: 30
   delay: 10
 
-# ------------------------------------------------------------------------------
-# App-level OIDC via the user_oidc app (route: chain-private@file), enabled only
-# when nextcloud_oidc_enabled (the local login stays available alongside it). The
-# Authentik provider + application are provisioned by authentik_tasks.yml.
-# ------------------------------------------------------------------------------
 - name: "[Nextcloud] Check the user_oidc app is enabled"
   tags: [nextcloud]
   community.docker.docker_container_exec:

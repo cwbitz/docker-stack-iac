@@ -1,15 +1,4 @@
 ---
-# ==============================================================================
-# Helper: adopt an app-generated API key into the encrypted vault
-# ==============================================================================
-# Some apps (the Servarr apps, Bazarr, SABnzbd) generate their own API key on first
-# start and keep it only in their own config file. This reads the key out of the
-# running container and persists it into the per-host encrypted vault for reuse by
-# integrations. No-op when the vault var is already set, or the app has not
-# generated a key yet.
-# Params: adopt_api_key_var, adopt_api_key_container, adopt_api_key_command
-#         (a shell snippet printing the key), adopt_api_key_tag (component tag).
-
 - name: "[APIKey] Read the app-generated key ({{ adopt_api_key_var }})"
   tags: "{{ adopt_api_key_tag | default('api_key') }}"
   community.docker.docker_container_exec:

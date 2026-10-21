@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Navidrome
-# ==============================================================================
-# Subsonic-compatible music server; scans media/music read-only. The /data volume
-# holds its DB + cache; the library subfolder is created here.
-
 - name: "[Navidrome] Ensure music library subfolder exists"
   tags: [navidrome]
   ansible.builtin.file:

@@ -1,13 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy GitLab CE (roles/dev/tasks/gitlab_tasks.yml)
-# ==============================================================================
-# Self-hosted Git, keeping the bundled Postgres/Redis inside the container
-# (omnibus: external DBs are unsupported by the image). gitlab.rb is rendered;
-# egress for clone/push; Git over SSH is not exposed (HTTPS-only, Traefik edge
-# only). /etc/gitlab is bind-mounted as a directory so gitlab-secrets.json
-# survives recreation, and the backup staging script tars it with gitlab-backup.
-
 - name: "[GitLab] Deploy GitLab CE stack"
   tags: [gitlab]
   ansible.builtin.include_role:
@@ -16,18 +7,12 @@
   vars:
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
-      # GitLab's reconfigure owns /etc/gitlab (root:root 0775); only ensure it exists.
       - path: "etc"
     infra_stack_files:
       - src: "gitlab/gitlab.rb.j2"
         dest: "etc/gitlab.rb"
         mode: "0600"
 
-# The omnibus image runs `gitlab-ctl reconfigure` only on container start and
-# deploy_compose_stack does not recreate the container for a bind-mounted config
-# change, so restart when the rendered gitlab.rb checksum changes (recorded in a
-# marker); on first install no marker exists and the fresh container already uses
-# the new config.
 - name: "[GitLab] Read the rendered configuration checksum"
   tags: [gitlab]
   ansible.builtin.stat:

@@ -1,9 +1,4 @@
 ---
-
-# ------------------------------------------------------------------------------
-# Per-host secrets (unique ENCRYPTION_KEY + JWT_SECRET) persisted in the
-# encrypted per-host vault: inventory/host_vars/<hostname>/vault.yml
-# ------------------------------------------------------------------------------
 - name: "[Arcane] Provision per-host secrets in the encrypted vault"
   tags: [arcane]
   ansible.builtin.include_role:

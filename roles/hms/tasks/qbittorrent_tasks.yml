@@ -1,15 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy qBittorrent
-# ==============================================================================
-# Runs on hms_net + ingress_net (+ optional macvlan_net). WebUI password is
-# vault_qbittorrent_admin_password, rendered as WebUI\Password_PBKDF2.
-#
-# The config is seeded INTO the named volume, not bind-mounted: qBittorrent
-# rewrites qBittorrent.conf via a qBittorrent_new.conf rename on shutdown, which
-# cannot replace a single bind-mounted file. Re-seeded only when the rendered
-# config's checksum (marker) changes.
-
 - name: "[qBittorrent] Provide the WebUI admin password"
   tags: [qbittorrent]
   ansible.builtin.include_role:

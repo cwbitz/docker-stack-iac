@@ -1,13 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Bindery for Audiobookshelf
-# ==============================================================================
-# Bindery instance handing audiobooks to ABS (strict one-to-one: one bindery ==
-# one tool) via external drop mode: finished audiobooks land in the downloads dir
-# (ABS library/watch) and BINDERY_LIBRARY_DIR points at ABS's library for
-# scan-reconciliation. import.mode/drop_folder are SQLite/web-UI settings set after
-# first boot — this stack only provides mounts/env.
-
 - name: "[BinderyAbs] Ensure the config volume exists"
   tags: [bindery_abs]
   community.docker.docker_volume:

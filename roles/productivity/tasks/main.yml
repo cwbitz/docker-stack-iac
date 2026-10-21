@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Role: productivity - Self-hosted productivity applications
-# ==============================================================================
-# Deploys the productivity app stacks (tag: productivity).
-# DB consumers (vaultwarden/n8n/nextcloud) share roles/db/ on backend_net;
-# obsidian/ntfy are self-contained; dev tooling lives in roles/dev/.
-# Each optional app's compose project is removed (volumes kept) when disabled.
-
 - name: "[Productivity] Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
@@ -48,8 +40,6 @@
     infra_stack_name: "searxng"
   tags: [searxng]
   when: not searxng_enabled
-
-# NetBird (mesh VPN agent) lives in roles/infra/ — see infra main.yml.
 
 - name: "[Productivity] Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml

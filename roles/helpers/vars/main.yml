@@ -1,31 +1,11 @@
 ---
-# ==============================================================================
-# Shared helpers role internal constants (roles/helpers/vars/main.yml)
-# ==============================================================================
-# Values the helper library owns; kept out of defaults/main.yml so inventory
-# cannot override them (they describe the CONTROL NODE's toolchain, not the
-# managed host).
+hash_password_version: "4.39.28"
 
-# Password file passed explicitly to ansible-vault. The helper runs ansible-vault
-# as a subprocess whose working directory does not discover ansible.cfg, so the
-# vault_password_file setting there is not picked up automatically. Prefers the
-# exported ANSIBLE_VAULT_PASSWORD_FILE, else the canonical per-project path.
 helper_vault_password_file: >-
   {{ lookup('ansible.builtin.env', 'ANSIBLE_VAULT_PASSWORD_FILE')
      | default(lookup('ansible.builtin.env', 'HOME') ~ '/.config/projects/docker-stack-iac/ansible_vault_password', true) }}
 
-# Absolute `ansible-vault` of the running ansible-core. The vault helpers must not
-# depend on PATH: the module environment is not necessarily the interactive one (a
-# delegated local task can inherit an escalated environment whose sudo
-# `secure_path` excludes the control node's toolchain directory, where a bare
-# `ansible-vault` then fails with ENOENT). Deriving it from the interpreter that
-# is already running is layout-independent.
 helper_ansible_vault_bin: "{{ (ansible_playbook_python | dirname) ~ '/ansible-vault' }}"
 
-# Throwaway hashing-tool image for the shared hash_password helper. Authelia
-# ships both the Argon2id and bcrypt hashers, so Vaultwarden's ADMIN_TOKEN and
-# ntfy's admin hash are derived from ONE pinned image with no package-manager
-# download.
 # renovate: datasource=docker depName=authelia/authelia
 hash_password_image: "authelia/authelia"
-hash_password_version: "4.39.28"

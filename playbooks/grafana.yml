@@ -1,28 +1,14 @@
 ---
-# ==============================================================================
-# Grafana API setup: admin service account + token, a kiosk playlist, and
-# datasource correlations.
-#
-#   make grafana
-#
-# Grafana has NO file provisioning for these, so they are ensured via the HTTP API
-# (admin basic auth from the per-host vault). Idempotent: objects are converged and
-# the issued service-account token is persisted to vault.yml when missing.
-# ==============================================================================
-
 - name: Grafana API setup
   hosts: docker_hosts
   gather_facts: false
   vars:
     grafana_api_username: "{{ grafana_admin_username }}"
     grafana_api_password: "{{ vault_grafana_admin_password | default('', true) }}"
-    # Same convention as the other apps: the privileged automation identity is
-    # named `admin`, and its token lives in vault_grafana_service_admin_access_token.
     grafana_sa_name: "admin"
     grafana_sa_token_name: "admin"
     grafana_playlist_uid: "observability"
     grafana_playlist_name: "Observability"
-    # Dashboards (by uid) rotated by the kiosk playlist.
     grafana_playlist_dashboards:
       - host-overview
       - netbird-peers
@@ -36,12 +22,7 @@
       - grafana
       - alloy
       - gpu
-    # Source datasource for every correlation below.
     grafana_correlation_source: "prometheus"
-    # One-click jumps from a metric series to logs/traces. `field` is a metric
-    # label, `${__value.raw}` its value; `instance` = host identity (local
-    # node_exporter, discovered peers and the Loki `host` label share the name),
-    # `job` = app, also the trace service name once instrumented.
     grafana_correlations:
       - targetUID: loki
         label: Logs
@@ -86,7 +67,6 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    # Service account + token
     - name: "[Grafana] Look up the automation service account"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/serviceaccounts/search?query={{ grafana_sa_name }}"
@@ -155,7 +135,6 @@
         - grafana_sa_token.json is defined
         - (grafana_sa_token.json.key | default('', true)) | length > 0
 
-    # Playlist (full-screen rotation / kiosk "play" of the provisioned dashboards)
     - name: "[Grafana] Look up the playlist"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/apis/playlist.grafana.app/v1/namespaces/default/playlists/{{ grafana_playlist_uid }}"
@@ -187,7 +166,6 @@
       register: grafana_playlist_create
       when: grafana_playlist_get.status == 404
 
-    # Correlations (metric -> logs / traces one-click jump)
     - name: "[Grafana] Look up the existing correlations"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/datasources/uid/{{ grafana_correlation_source }}/correlations"

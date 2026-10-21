@@ -1,25 +1,8 @@
 ---
-# ==============================================================================
-# Image tags are role-default vars (overridable per inventory without editing
-# templates); defaults mirror the docs/images.md image table.
-# ==============================================================================
-
-# ==============================================================================
-# Every hms app is optional, enabled per host in host_vars/<alias>/main.yml, and
-# never a hard-dependency of another app (see AGENTS.md).
-# ==============================================================================
-
-# ------------------------------------------------------------------------------
-# Shared download clients & indexer
-# ------------------------------------------------------------------------------
 qbittorrent_enabled: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
 sabnzbd_enabled: "{{ (containers | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
 prowlarr_enabled: "{{ (containers | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
 flaresolverr_enabled: "{{ (containers | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
-
-# ------------------------------------------------------------------------------
-# Video/TV&movies stack
-# ------------------------------------------------------------------------------
 jellyfin_enabled: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
 bazarr_enabled: "{{ (containers | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
 recyclarr_enabled: "{{ (containers | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
@@ -30,37 +13,17 @@ sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).
 whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
 subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
 dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
-
-# ------------------------------------------------------------------------------
-# Music streaming stack
-# ------------------------------------------------------------------------------
 lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
 navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
 feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
-
-# ------------------------------------------------------------------------------
-# Book servers + their per-tool bindery instances
-# ------------------------------------------------------------------------------
 bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
 calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
 bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
 audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
 bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
 storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
-
-# ------------------------------------------------------------------------------
-# Photo stack
-# ------------------------------------------------------------------------------
 immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
-# immich-server + redis + postgres always come with immich_enabled; ML is the only optional part.
 immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
-
-# ==============================================================================
-# Per-component hardware acceleration. Empty backend inherits the host-level
-# `hwaccel_backend`; empty device = all devices of the chosen backend. Override
-# on multi-GPU hosts by stable id (NVIDIA UUID/index, /dev/dri render node, PCI
-# address). See roles/helpers/tasks/gpu_detect.yml.
-# ==============================================================================
 jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
 jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
 subgen_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
@@ -69,9 +32,7 @@ storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('
 storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
 immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
 immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
-# Defining [misc] local_ranges replaces SABnzbd's RFC1918 auto-detection, so the
-# private ranges are listed explicitly; CGNAT covers mesh VPN clients
-# (NetBird/Tailscale). Clients outside these ranges are treated as external.
+
 sabnzbd_local_ranges:
   - "10.0.0.0/8"
   - "172.16.0.0/12"
@@ -81,38 +42,14 @@ sabnzbd_local_ranges:
   - "100.64.0.0/10"
   - "fc00::/7"
   - "fe80::/10"
-# The shared `image_ref` macro routes this through registry_mirror_gitlab when set.
+
 storyteller_registry: "registry.gitlab.com"
-# Storyteller CUDA tag variant. Empty = auto-select the highest stable variant for
-# the host CUDA driver version (nvidia-smi, when hwaccel_enabled + NVIDIA): 13.1+
-# → cuda-13.1.0, 12.x/13.0.x → cuda-12.9.0, 11.x → cuda-11.8.0, else CPU. Set
-# explicitly (e.g. "cuda-12.9.0") to override, e.g. for a misjudged driver.
 storyteller_cuda_variant: ""
-
-# ==============================================================================
-# qBittorrent optionally binds a real LAN address via macvlan_net (off by default).
-# ==============================================================================
 qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
-
-# With macvlan the WebUI would otherwise be reachable in clear-text on the LAN,
-# bypassing the Traefik edge; bind it to this static ingress_net address
-# (WebUI\Address) to keep it Traefik-only. Must be unused in the ingress_net subnet.
 qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
-# Optional static LAN address for the macvlan attachment. Empty = Docker picks one
-# from the macvlan subnet (may collide with statically-assigned LAN devices), so
-# set `containers.hms.qbittorrent.macvlan_ip` to an address outside the DHCP pool.
 qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
-# WebUI login; password is vault_qbittorrent_admin_password, rendered as WebUI\Password_PBKDF2.
 qbittorrent_webui_username: "admin"
 
-# ==============================================================================
-# 4K companion instances (all disabled by default). Each arr app's second,
-# isolated instance mounts ONLY the 4K subfolder of the media/downloads roots
-# (<root>/4k), so it cannot scan/import the 1080p library even if its UI root
-# folder is misconfigured. The playbook creates the subfolders. Enabling an entry
-# deploys compose project `<key>-4k` with volume `<key>_4k_config` and its
-# recyclarr section.
-# ==============================================================================
 arr_4k_instances:
   sonarr:
     enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
@@ -129,14 +66,6 @@ arr_4k_instances:
     media_subdir: "4k"
     downloads_subdir: "4k"
 
-# ==============================================================================
-# Bindery per-tool instances (throwaway volume-init image = the global
-# `alpine_version`). Strict one-to-one: one instance == one import.drop_folder ==
-# one external tool. library_dir (mounted from the tool's media library) is where
-# Bindery scans for scan-reconciliation; bindery-cwa also mounts the CWA ingest
-# dir (cwa.ingest_path target). import.mode/drop_folder/cwa.ingest_path/
-# drop_pair_gating are SQLite/web-UI settings set after first boot (see docs/components/hms.md).
-# ==============================================================================
 bindery_instances:
   cwa:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"

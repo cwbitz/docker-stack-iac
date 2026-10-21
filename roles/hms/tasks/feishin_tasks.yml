@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Feishin
-# ==============================================================================
-# Stateless music-player web client (no volume); config via SERVER_* env vars,
-# pre-wired to navidrome when enabled.
-
 - name: "[Feishin] Deploy Feishin stack"
   tags: [feishin]
   ansible.builtin.include_role:

@@ -1,11 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Storyteller
-# ==============================================================================
-# Book readaloud alignment; hms_net + ingress_net.
-# GPU image variant + mounts come from gpu_detect via hwaccel_enabled; for NVIDIA
-# the CUDA tag is auto-selected from the host driver (override: storyteller_cuda_variant).
-
 - name: "[Storyteller] Detect host GPU for hardware-accelerated alignment"
   tags: [storyteller, gpu_detect]
   ansible.builtin.include_role:

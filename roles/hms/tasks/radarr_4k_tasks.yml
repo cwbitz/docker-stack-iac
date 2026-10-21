@@ -1,11 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Radarr 4K companion
-# ==============================================================================
-# Optional second Radarr for 4K (arr_4k_instances.radarr); mounts ONLY the 4K
-# subfolders, so isolation is enforced at the mount level. Creates the subfolders
-# and provisions a key pre-shared with recyclarr (radarr-4k section).
-
 - name: "[Radarr4k] Ensure 4K media/downloads subfolders exist"
   tags: [radarr, radarr_4k]
   ansible.builtin.file:

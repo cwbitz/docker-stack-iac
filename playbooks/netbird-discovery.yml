@@ -1,21 +1,4 @@
 ---
-# ==============================================================================
-# NetBird peer discovery only (playbooks/netbird-discovery.yml)
-# ==============================================================================
-#   make discovery
-#
-# Re-queries the NetBird management API and re-renders the Prometheus file_sd
-# targets (node_exporter + CrowdSec LAPI) for the mesh peers. Nothing else is
-# rendered and no container is restarted: Prometheus re-reads file_sd within its
-# refresh interval (5m by default), so a peer that enrolled after the last deploy
-# becomes a scrape target without a full redeploy.
-#
-# Gate: netbird_peer_auto_discovery_enabled (per host) + the NetBird service-user PAT in the
-# host's vault. The discovery tasks live in
-# roles/observability/tasks/netbird_discovery.yml and are shared with the full
-# observability deploy.
-# ==============================================================================
-
 - name: Refresh the discovered NetBird peer targets
   hosts: docker_hosts
   become: true

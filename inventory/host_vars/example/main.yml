@@ -14,11 +14,11 @@ data_puid: 5000
 data_pgid: 5000
 
 # --- SSH connection identities ------------------------------------------------
-# The aliases (ansible/admin/root) are wired in the committed
+# The aliases (iac/admin/root) are wired in the committed
 # inventory/group_vars/all/main.yml. The optional human `admin` account name and
 # the key paths are non-secret and live here; passwords stay in vault.yml.
-# `make host-bootstrap` probes [ansible, admin, root] and uses the first that
-# works; `ansible` is a fixed account name.
+# `make host-bootstrap` probes [iac, admin, root] and uses the first that
+# works; `iac` is a fixed account name.
 host_admin_username: "admin"
 host_ansible_ssh_pubkey_file: ""
 host_ansible_ssh_privkey_file: ""
@@ -68,7 +68,7 @@ hwaccel_enabled: false
 hwaccel_backend: "auto"
 
 # Manage the optional human `admin` bootstrap account (always gets a password;
-# its key is additional). false = only the `ansible` service account is created.
+# its key is additional). false = only the `iac` automation account is created.
 create_admin_account: false
 
 # --- Container engine source & mirrors ----------------------------------------
@@ -166,7 +166,7 @@ borgui_backup_cron: "0 3 * * *"
 borgmatic_ssh_privkey_file: ""
 
 # --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
-# Opt-in key-only SSH. Enable it only once a keyed login works for `ansible` (or
+# Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
 # root when sshd_permit_root_login allows it); the role verifies and rolls back.
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"

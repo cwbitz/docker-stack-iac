@@ -1,5 +1,4 @@
 ---
-
 - name: "[SocketProxy] Deploy Socket Proxy stack"
   tags: [socket_proxy]
   ansible.builtin.include_role:

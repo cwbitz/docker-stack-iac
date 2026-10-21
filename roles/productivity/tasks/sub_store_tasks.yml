@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Sub-Store (roles/productivity/tasks/sub_store_tasks.yml)
-# ==============================================================================
-# Subscription aggregation tool (file-based, no shared DB). Attaches ingress_net
-# (Traefik) only; outbound egress for fetching subscriptions.
-
 - name: "[SubStore] Provide the backend path"
   tags: [sub_store]
   ansible.builtin.include_role:

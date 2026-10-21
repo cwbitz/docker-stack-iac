@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Scheme: Borgmatic backups (roles/backup/tasks/borgmatic.yml)
-# ==============================================================================
-# Owns the borgmatic stack + repository; archives the shared staging + per-DB
-# dumps into an encrypted Borg repository (local and/or SSH remote, vault-driven).
-# Staging itself is backend-agnostic (main.yml). No repository target -> skipped;
-# disabled -> torn down.
-
 - name: "[Borgmatic] No repository configured"
   tags: [borgmatic]
   ansible.builtin.debug:

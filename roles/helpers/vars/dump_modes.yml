@@ -1,37 +1,5 @@
 ---
-# ==============================================================================
-# Canonical per-component dump-mode map (roles/helpers/vars/dump_modes.yml)
-# ==============================================================================
-# INTERNAL ONLY - never exposed in the operator-facing `containers` map and never
-# overridden per host. The single source of truth for how each component's state
-# becomes a crash-consistent artifact before archiving; both backup backends
-# (borgmatic and borg-ui) render their actions from it.
-#
-# Per component:
-#   db:     native | hook | api | quiesce | none
-#   cache:  snapshot | quiesce | none
-#   container: container_name (required for quiesce/native; used to stop/exec)
-#   volume:    named volume holding the state (required for api/quiesce)
-#   conn:      connection details for db: hook (hostname/username/password_var/
-#              database/format); each hook entry renders a borgmatic
-#              postgresql_databases item (or a borg-ui generated pg_dump script).
-#
-# Mode semantics:
-#   native   app's own consistent backup command (e.g. gitlab-backup create)
-#   hook     database-native logical dump via a client (pg_dump) over the network
-#   api      engine's online/consistent export API (SQLite Online Backup API,
-#            i.e. sqlite3 ".backup"); safe on a live database file
-#   quiesce  stop the container, copy its (now static) state, start it again
-#   snapshot engine point-in-time snapshot (e.g. Redis/Valkey BGSAVE)
-#   none     not backed up (regenerable, cache-only, or no persistence)
-#
-# Only data-bearing components appear; bind-mounted user data
-# (media/downloads/nextcloud) is not listed.
 dump_modes:
-  # --- infra -----------------------------------------------------------------
-  # Apps on the shared Postgres carry db: hook but NO conn: the single `postgres`
-  # dump (database: all) below covers them. Only distinct database servers
-  # (postgres, immich, remnawave) define conn.
   authentik: {db: hook}
   dockhand: {db: api, container: dockhand, volume: dockhand_data}
   arcane: {db: api, container: arcane, volume: arcane_data}
@@ -42,14 +10,8 @@ dump_modes:
     conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
   remnawave_redis: {cache: none}
 
-  # --- observability ---------------------------------------------------------
   grafana: {db: api, container: grafana, volume: grafana_data}
 
-  # --- db --------------------------------------------------------------------
-  # Shared Postgres: per-DB custom dumps (one per app database) so a single database
-  # can be restored by name; enumerated from the db role's postgres_apps. Cluster
-  # globals (roles/passwords) are reproduced by that role's SQL, and the host dump
-  # script also writes a globals-only file for pure DR.
   postgres:
     db: hook
     conn:
@@ -60,7 +22,6 @@ dump_modes:
       databases: [authentik, netbox, n8n, nextcloud, seerr, vaultwarden, infisical, homarr]
   valkey: {cache: none}
 
-  # --- productivity ----------------------------------------------------------
   vaultwarden: {db: hook}
   n8n: {db: hook, cache: none}
   nextcloud: {db: hook, cache: none, volume: nextcloud_app}
@@ -68,37 +29,24 @@ dump_modes:
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
 
-# Named docker volumes that carry application state and are staged (tarred or,
-# for `api` mode, copied through the SQLite Online Backup API) into the shared
-# staging dir. Ordered by the canonical role list (infra → observability → db →
-# productivity → dev → hms → backup). Postgres data volumes are excluded (their
-# databases are dumped per-DB), as are regenerable/self-state volumes and
-# bind-mounted user data. Kept here (not in a role default) so any backend or the
-# restore playbook can read the same canonical list.
 backup_named_volumes:
-  # infra
   - arcane_data
   - dockhand_data
   - netbird_config
-  # observability
   - grafana_data
-  # productivity
   - vaultwarden_data
   - substore_data
   - n8n_data
   - nextcloud_app
   - ntfy_data
   - obsidian_data
-  # dev
   - netbox_media
   - netbox_reports
   - netbox_scripts
   - infisical_redis_data
-  # hms - shared download clients & indexer
   - qbittorrent_config
   - sabnzbd_config
   - prowlarr_config
-  # hms - video/TV&movies stack
   - jellyfin_config
   - bazarr_config
   - cleanuparr_data
@@ -110,10 +58,8 @@ backup_named_volumes:
   - whisparr_config
   - subgen_data
   - dispatcharr_data
-  # hms - music streaming stack
   - lidarr_config
   - navidrome_data
-  # hms - book servers + bindery instances
   - bindery_cwa_data
   - bindery_abs_data
   - bindery_st_data
@@ -122,5 +68,4 @@ backup_named_volumes:
   - audiobookshelf_config
   - audiobookshelf_metadata
   - storyteller_data
-  # backup
   - borgui_data

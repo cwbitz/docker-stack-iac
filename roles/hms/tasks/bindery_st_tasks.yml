@@ -1,13 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Bindery for Storyteller
-# ==============================================================================
-# Bindery instance handing paired ebook+audiobook to Storyteller (strict
-# one-to-one) via external drop mode; import.drop_pair_gating lands both in
-# Storyteller's watch folder and BINDERY_LIBRARY_DIR points at its library for
-# scan-reconciliation. import.mode/drop_folder/drop_pair_gating are SQLite/web-UI
-# settings set after first boot (drop_pair_gating has no UI: PUT /api/v1/setting/import.drop_pair_gating).
-
 - name: "[BinderySt] Ensure the config volume exists"
   tags: [bindery_st]
   community.docker.docker_volume:

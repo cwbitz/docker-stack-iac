@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy borg-ui backup panel (roles/backup/tasks/borgui_tasks.yml)
-# ==============================================================================
-# Alternative backup backend to the host-side borgmatic scheme, deployed opt-in.
-# Own SQLite state under DATA_DIR (/data); its Docker hook scripts stop/inspect
-# containers, so it ships a DEDICATED privileged socket proxy (EXEC/POST/START/
-# STOP), never the read-only socket_proxy. chain-private route (own login).
-
 - name: "[BorgUI] Provision per-host secrets in the encrypted vault"
   tags: [borgui]
   ansible.builtin.include_role:
@@ -19,7 +11,6 @@
       - var: "vault_borgui_secret_key"
         type: "base64"
         length: 48
-      # Passphrase for the repository the API automation creates (repokey).
       - var: "vault_borgui_repo_passphrase"
         type: "base64"
         length: 36

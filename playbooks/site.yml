@@ -1,11 +1,4 @@
 ---
-# ==============================================================================
-# Master Infrastructure Deployment Playbook (site.yml)
-# ==============================================================================
-
-# Control-node preflight (this project is always driven from the control node;
-# there is no on-box execution mode): validates the running ansible-core against
-# the supported range, failing fast with install hints. Tagged [always].
 - name: "Preflight: validate the ansible-core engine"
   hosts: all
   connection: local
@@ -64,9 +57,6 @@
          or preflight_ansible_core_version is version(ansible_core_min_version, '<')
          or preflight_ansible_core_version is version(ansible_core_max_version, '>='))
 
-# Validates every managed host's ansible_host before any connection is attempted,
-# as a localhost play, so an unfilled CHANGE_ME_HOST_IP fails with the `make
-# host-init` fix instead of an opaque SSH error. Tagged [always].
 - name: "Preflight: verify the managed hosts are configured"
   hosts: localhost
   connection: local
@@ -169,7 +159,6 @@
           password auth on the host.
         success_msg: "ansible login path OK on {{ inventory_hostname }}"
 
-# Phase 2: Container Engine & Base Networks Deployment
 - name: Install Docker Engine and setup global bridge networks
   hosts: all
   become: true
@@ -178,8 +167,6 @@
     - role: docker
       tags: [docker]
 
-# Phase 3: Shared Database Layer (Postgres + Valkey) - before infra so Authentik
-# et al. can connect on their first start.
 - name: Deploy shared database layer
   hosts: all
   become: true
@@ -188,7 +175,6 @@
     - role: db
       tags: [db]
 
-# Phase 4: Container Infrastructure & Observability Stacks
 - name: Deploy container infrastructure stacks
   hosts: all
   become: true
@@ -196,14 +182,11 @@
   roles:
     - role: infra
       tags: [infra]
-    # Host-side node_exporter (outside the container stack). Runs BEFORE
-    # observability so the probe/scrape config sees the exporter it installs.
     - role: monitoring
       tags: [monitoring]
     - role: observability
       tags: [observability]
 
-# Phase 5: Productivity Stacks (DB consumers, office, sync)
 - name: Deploy productivity stacks
   hosts: all
   become: true
@@ -212,7 +195,6 @@
     - role: productivity
       tags: [productivity]
 
-# Phase 6: Developer Tooling Stacks (netbox, gitlab, infisical)
 - name: Deploy developer tooling stacks
   hosts: all
   become: true
@@ -221,7 +203,6 @@
     - role: dev
       tags: [dev]
 
-# Phase 7: HMS Stacks (media apps)
 - name: Deploy HMS media stacks
   hosts: all
   become: true
@@ -230,7 +211,6 @@
     - role: hms
       tags: [hms]
 
-# Phase 8: Host-Level Backups (borgmatic)
 - name: Deploy host-level backups
   hosts: all
   become: true
@@ -239,7 +219,6 @@
     - role: backup
       tags: [backup]
 
-# Phase 9: Host security (opt-in)
 - name: Harden SSH (opt-in)
   hosts: all
   become: true

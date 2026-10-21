@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Bindery for Calibre-Web-Automated
-# ==============================================================================
-# Bindery instance handing ebooks to CWA (strict one-to-one: one bindery == one
-# tool). cwa.ingest_path copies finished ebooks into CWA's auto-ingest dir; it is
-# a SQLite/web-UI setting configured after first boot — this stack only provides
-# the mounts and env (subfolders created here).
-
 - name: "[BinderyCwa] Ensure the config volume exists"
   tags: [bindery_cwa]
   community.docker.docker_volume:

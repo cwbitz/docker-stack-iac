@@ -1,19 +1,4 @@
 ---
-# ==============================================================================
-# Load the control-node private keys into the running SSH agent
-# (playbooks/ssh_agent_load.yml)
-# ==============================================================================
-# The agent is key-based (the target's authorized_keys decides which key is
-# accepted): loads the vault-recorded private key paths
-# (vault_{ansible,admin,root}_ssh_privkey_file) so the operator need not remember
-# them.
-#
-# Run via `make agent-load`, or by the agent fallback deploy/dry-run/host-bootstrap
-# use only when a configured key has unsafe permissions. Keys OpenSSH rejects on
-# permissions (e.g. WSL /mnt/c, mode 0777) are loaded via stdin (`ssh-add - < key`),
-# which skips the check - why loading lives here, not in Keychain.
-# ==============================================================================
-
 - name: "Load the control-node private keys into the running SSH agent"
   hosts: localhost
   gather_facts: false

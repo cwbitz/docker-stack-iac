@@ -1,9 +1,4 @@
 ---
-# Homarr v2 dashboard (ghcr.io/homarr-labs/homarr). Board layout and integrations
-# live in its database, not YAML, so this role provisions only the container, its
-# shared-Postgres database/role (db role's postgres_apps) and the encryption key;
-# boards/integrations/optional OIDC are UI-configured. Own login => chain-private.
-
 - name: "[Homarr] Provision the encryption key in the encrypted vault"
   tags: [homarr]
   ansible.builtin.include_role:
@@ -13,7 +8,6 @@
     secrets_component: "homarr"
     secrets_vault_file: "vault.yml"
     secrets_list:
-      # Homarr requires exactly 64 hex characters, i.e. 32 bytes of entropy.
       - var: "vault_homarr_secret_encryption_key"
         type: "hex"
         length: 32

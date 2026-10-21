@@ -1,17 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy ntfy (roles/productivity/tasks/ntfy_tasks.yml)
-# ==============================================================================
-# SQLite-backed push-notification server. Attaches backend_net (app-to-app RPC:
-# the Grafana contact point publishes to http://ntfy:80) and ingress_net
-# (Traefik route + ntfy.sh relay egress). The route is chain-private (LAN/NetBird
-# only) and ntfy enforces its own login. The admin user is provisioned
-# declaratively in server.yml with a bcrypt hash derived once from the persisted
-# admin password and cached at .admin.hash so the rendered config stays stable.
-
-# Fixed-name ntfy_data volume (so the backup scheme can address it uniformly).
-# Docker seeds a fresh volume root-owned, so chown it to the non-root runtime
-# identity the container runs as.
 - name: "[ntfy] Ensure the data volume exists"
   tags: [ntfy]
   community.docker.docker_volume:
@@ -49,8 +36,6 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-# ntfy reads auth-users at startup; the bcrypt hash is cached at .admin.hash for
-# a stable rendered config across redeploys.
 - name: "[ntfy] Derive and cache the admin bcrypt hash"
   tags: [ntfy]
   ansible.builtin.include_role:
@@ -84,9 +69,6 @@
         dest: "server.yml"
         mode: "0644"
 
-# server.yml is bind-mounted and read at startup, so a change to it (admin hash,
-# upstream token) does not recreate the container; restart ntfy when the rendered
-# checksum differs from the recorded one (a missing marker counts as different).
 - name: "[ntfy] Read the rendered server config checksum"
   tags: [ntfy]
   ansible.builtin.stat:

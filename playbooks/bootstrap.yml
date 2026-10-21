@@ -1,23 +1,4 @@
 ---
-# ==============================================================================
-# Bootstrap playbook (playbooks/bootstrap.yml)
-# ==============================================================================
-# Creates the steady-state `ansible` service account and, when configured, the
-# `admin` account. Run once per host before the first site.yml deploy, and again
-# whenever the connection identities change. Idempotent and safe to re-run.
-#
-#   make host-bootstrap            # all docker_hosts
-#   make host-bootstrap HOST=...   # not supported; use -e or --limit
-#
-# Credential order is FIXED: ansible (self-heal), admin (least privilege), root;
-# each tries password then key. A successful `ansible` probe leaves its account
-# untouched (only mirrors + configured public keys reconciled), otherwise it is
-# (re)created; no working credential fails with guidance. sshd is never touched,
-# so existing access survives a failure.
-# ==============================================================================
-
-# Play 1 (control node): probe each managed host and inject the chosen identity
-# (passwords via env, never argv).
 - name: "Bootstrap: probe and select the connection identity"
   hosts: all
   connection: local
@@ -168,18 +149,12 @@
     ansible_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
     ansible_ssh_private_key_file: "{{ hostvars[inventory_hostname].bootstrap_conn.key }}"
     ansible_ssh_common_args: "{{ hostvars[inventory_hostname].bootstrap_conn.common_args }}"
-    # Only escalate when the probed identity is not root: a root identity needs
-    # no sudo, and `become` for it would invoke sudo on a host that may not have
-    # the package yet.
     ansible_become: "{{ hostvars[inventory_hostname].bootstrap_conn.become }}"
-    # The probed identity's password doubles as the sudo password: the ansible
-    # account has NOPASSWD sudo, the admin account uses its own password.
     ansible_become_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
   roles:
     - role: bootstrap
       tags: [bootstrap]
 
-# Play 3: prove the new credential works before the user moves on to site.yml.
 - name: "Bootstrap: verify the ansible connection"
   hosts: bootstrap_verify
   gather_facts: false

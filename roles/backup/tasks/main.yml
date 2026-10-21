@@ -1,16 +1,4 @@
 ---
-# ==============================================================================
-# Role: backup - Host-level scheduled backups (tags: backup)
-# ==============================================================================
-# Scheme-agnostic entry point: resolves the enabled schemes into
-# backup_schemes_enabled and dispatches each registered scheme to its
-# <scheme>.yml task file (self-contained: deploy / skip with no repo target /
-# tear down when disabled). Every registered scheme is dispatched even when
-# disabled, so it can still tear its compose project down.
-#
-# Scheme registry (add a scheme here + a matching <scheme>.yml task file):
-#   borgmatic -> tasks/borgmatic.yml  (borgmatic_enabled / borgmatic_repo_configured)
-#   borgui    -> tasks/borgui.yml     (borgui_enabled; panel, own scheduler)
 - name: "[Backup] Resolve the registered backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
@@ -29,7 +17,6 @@
       borgmatic_ssh_privkey_file); borg-ui is configured in its UI.
   when: backup_schemes_enabled | length == 0
 
-# Backend-agnostic staging: produced whenever any backend needs it.
 - name: "[Backup] Deploy backup staging + scheduling"
   ansible.builtin.include_tasks: staging_tasks.yml
   tags: [backup, staging]

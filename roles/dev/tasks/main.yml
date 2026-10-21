@@ -1,12 +1,4 @@
 ---
-# ==============================================================================
-# Role: dev - Developer & DevOps tooling stacks
-# ==============================================================================
-# netbox/infisical use the shared DB layer (roles/db/) on backend_net; gitlab-ce
-# bundles its own DB inside the image. Wired into site.yml as a phase after
-# productivity. Each optional app's compose project is removed (volumes kept) when
-# its enable flag is false.
-
 - name: "[Dev] Deploy NetBox"
   ansible.builtin.include_tasks: netbox_tasks.yml
   tags: [netbox]

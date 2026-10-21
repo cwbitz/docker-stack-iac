@@ -1,13 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy SubGen
-# ==============================================================================
-# Whisper subtitle generator in folder-watch mode (TRANSCRIBE_FOLDERS=/media/nsfw),
-# hms_net only. Binds the nsfw library directly, so no Bazarr/arr integration
-# (Bazarr does not support Whisparr).
-#
-# GPU variant + TRANSCRIBE_DEVICE are applied via gpu_detect when hwaccel_enabled.
-
 - name: "[Subgen] Ensure nsfw media subfolder exists"
   tags: [subgen]
   ansible.builtin.file:

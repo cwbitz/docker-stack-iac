@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Jellyfin
-# ==============================================================================
-# Media server; hms_net + ingress_net. GPU device mounts come from gpu_detect via
-# hwaccel_enabled; otherwise CPU-only with no mounts.
-
 - name: "[Jellyfin] Detect host GPU for hardware transcoding"
   tags: [jellyfin, gpu_detect]
   ansible.builtin.include_role:

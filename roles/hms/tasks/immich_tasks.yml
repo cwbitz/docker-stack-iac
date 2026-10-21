@@ -1,10 +1,4 @@
 ---
-# ==============================================================================
-# Task: Deploy Immich
-# ==============================================================================
-# Immich stack: server + machine-learning + in-stack valkey + dedicated
-# vectorchord postgres (NOT the shared db layer). Only the server is exposed.
-
 - name: "[Immich] Provision per-host secrets in the encrypted vault"
   tags: [immich]
   ansible.builtin.include_role:
