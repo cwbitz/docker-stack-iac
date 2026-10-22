@@ -47,7 +47,7 @@ def image_ref(image, github_proxy="", gitlab_mirror=""):
     ref = str(image)
     ghcr_mirror = ""
     if github_proxy:
-        ghcr_mirror = re.sub(r"^https?://", "", str(github_proxy)) + "docker/"
+        ghcr_mirror = re.sub(r"^https?://", "", str(github_proxy)).rstrip("/") + "/docker/"
     if ref.startswith(DOCKERIO_PREFIX):
         ref = ref[len(DOCKERIO_PREFIX):]
     if ref.startswith(GHCR_PREFIX):

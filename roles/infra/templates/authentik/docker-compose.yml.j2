@@ -1,6 +1,6 @@
 services:
   authentik_server:
-    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: authentik_server
     restart: unless-stopped
     command: server
@@ -21,7 +21,7 @@ services:
       - "traefik.http.services.authentik.loadbalancer.server.port=9000"
 
   authentik_worker:
-    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/goauthentik/server:' ~ authentik_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: authentik_worker
     restart: unless-stopped
     command: worker

@@ -1,6 +1,6 @@
 services:
   sabnzbd:
-    image: {{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: sabnzbd
     restart: unless-stopped
     security_opt:

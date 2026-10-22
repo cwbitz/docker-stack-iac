@@ -1,6 +1,6 @@
 services:
   netbird:
-    image: {{ ('ghcr.io/netbirdio/netbird:' ~ netbird_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/netbirdio/netbird:' ~ netbird_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: netbird
     restart: unless-stopped
     stop_grace_period: 15s

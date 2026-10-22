@@ -1,6 +1,6 @@
 services:
   n8n:
-    image: {{ ('ghcr.io/n8n-io/n8n:' ~ n8n_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/n8n-io/n8n:' ~ n8n_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: n8n
     restart: unless-stopped
     security_opt:
@@ -34,7 +34,7 @@ services:
   # Internal-only (backend_net), never given n8n's env.
   # ----------------------------------------------------------------------------
   sandbox-api:
-    image: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: n8n_sandbox_api
     restart: unless-stopped
     security_opt:
@@ -60,7 +60,7 @@ services:
       - backend_net
 
   sandbox-runner-1:
-    image: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-runner-dind:' ~ n8n_sandbox_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-runner-dind:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: n8n_sandbox_runner
     restart: unless-stopped
     privileged: true
@@ -74,7 +74,7 @@ services:
       SANDBOX_RUNNER_CONTROL_GRPC_LISTEN_ADDR: ':9091'
       SANDBOX_RUNNER_CONTROL_GRPC_ADVERTISE_ADDR: sandbox-runner-1:9091
       SANDBOX_RUNNER_ID: runner-1
-      SANDBOX_RUNNER_DOCKER_SANDBOX_IMAGE: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-sandbox:' ~ n8n_sandbox_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+      SANDBOX_RUNNER_DOCKER_SANDBOX_IMAGE: {{ ('ghcr.io/n8n-io/n8n-sandbox-service-sandbox:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
       SANDBOX_RUNNER_REGISTRATION_GRPC_CA_FILE: /tls/runner/ca.crt
       SANDBOX_RUNNER_REGISTRATION_GRPC_CERT_FILE: /tls/runner/grpc-client.crt
       SANDBOX_RUNNER_REGISTRATION_GRPC_KEY_FILE: /tls/runner/grpc-client.key

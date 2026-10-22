@@ -69,7 +69,7 @@
       - sh
       - -v
       - "sabnzbd_config:/config"
-      - "{{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy, registry_mirror_gitlab) }}"
+      - "{{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}"
       - -c
       - |
         sed -i -E \
@@ -90,7 +90,7 @@
       - sh
       - -v
       - "sabnzbd_config:/config"
-      - "{{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy, registry_mirror_gitlab) }}"
+      - "{{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}"
       - -c
       - |
         sed -i -E \

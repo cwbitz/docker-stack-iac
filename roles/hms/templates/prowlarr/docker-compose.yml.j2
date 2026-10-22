@@ -1,6 +1,6 @@
 services:
   prowlarr:
-    image: {{ ('ghcr.io/linuxserver/prowlarr:' ~ prowlarr_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/linuxserver/prowlarr:' ~ prowlarr_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: prowlarr
     restart: unless-stopped
     security_opt:

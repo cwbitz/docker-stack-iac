@@ -1,6 +1,6 @@
 services:
   seerr:
-    image: {{ ('ghcr.io/seerr-team/seerr:' ~ seerr_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/seerr-team/seerr:' ~ seerr_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: seerr
     restart: unless-stopped
     security_opt:

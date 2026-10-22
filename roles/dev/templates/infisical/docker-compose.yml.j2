@@ -1,6 +1,6 @@
 services:
   infisical:
-    image: {{ ('infisical/infisical:' ~ infisical_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('infisical/infisical:' ~ infisical_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: infisical
     restart: unless-stopped
     security_opt:
@@ -24,7 +24,7 @@ services:
       - "traefik.http.services.infisical.loadbalancer.server.port=8080"
 
   infisical_redis:
-    image: {{ ('redis:' ~ infisical_redis_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('redis:' ~ infisical_redis_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: infisical_redis
     restart: unless-stopped
     security_opt:

@@ -258,7 +258,7 @@
   tags: [nextcloud]
   ansible.builtin.get_url:
     url: >-
-      {{ github_proxy
+      {{ (github_proxy | default('', true) if (github_proxy | default('', true) | length) == 0 else (github_proxy | regex_replace('/?$', '/')))
          ~ 'https://github.com/nextcloud-releases/notify_push/releases/download/'
          ~ notify_push_version
          ~ '/notify_push-' ~ notify_push_version ~ '.tar.gz' }}
@@ -386,7 +386,7 @@
   tags: [nextcloud]
   ansible.builtin.get_url:
     url: >-
-      {{ github_proxy
+      {{ (github_proxy | default('', true) if (github_proxy | default('', true) | length) == 0 else (github_proxy | regex_replace('/?$', '/')))
          ~ 'https://github.com/nextcloud-releases/whiteboard/releases/download/'
          ~ whiteboard_version
          ~ '/whiteboard-' ~ whiteboard_version ~ '.tar.gz' }}

@@ -1,6 +1,6 @@
 services:
   nextcloud:
-    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: nextcloud_app
     restart: unless-stopped
     entrypoint:
@@ -26,7 +26,7 @@ services:
 
 {% if nextcloud_cron_enabled %}
   nextcloud-cron:
-    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('nextcloud:' ~ nextcloud_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: nextcloud_cron
     restart: unless-stopped
     entrypoint:
@@ -43,7 +43,7 @@ services:
 
 {% if nextcloud_imaginary_enabled %}
   nextcloud-imaginary:
-    image: {{ ('ghcr.io/nextcloud-releases/aio-imaginary:' ~ imaginary_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/nextcloud-releases/aio-imaginary:' ~ imaginary_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: nextcloud_imaginary
     restart: unless-stopped
     security_opt:
@@ -55,7 +55,7 @@ services:
 
 {% if nextcloud_push_enabled %}
   nextcloud-push:
-    image: {{ ('ghcr.io/nextcloud-releases/notify_push:' ~ notify_push_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/nextcloud-releases/notify_push:' ~ notify_push_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: nextcloud_push
     restart: unless-stopped
     security_opt:
@@ -76,7 +76,7 @@ services:
 
 {% if nextcloud_whiteboard_enabled %}
   nextcloud-whiteboard:
-    image: {{ ('ghcr.io/nextcloud-releases/whiteboard:' ~ whiteboard_version) | image_ref(github_proxy, registry_mirror_gitlab) }}
+    image: {{ ('ghcr.io/nextcloud-releases/whiteboard:' ~ whiteboard_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
     container_name: nextcloud_whiteboard
     restart: unless-stopped
     security_opt:
