@@ -281,6 +281,7 @@ lint: vault-init validate-knob-schema validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/validate_knobs.yml
 	ansible-lint playbooks/*.yml
 	python3 scripts/audit_example_knobs.py
+	python3 scripts/check_host_keys.py
 
 .PHONY: hostkey-init
 hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts (FORCE=1 replaces a changed key)
