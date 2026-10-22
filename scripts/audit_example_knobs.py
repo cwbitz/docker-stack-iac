@@ -41,6 +41,10 @@ REQUIRED = {
 "borgui_backup_cron",
 "collabora_admin_username",
 "create_admin_account",
+"docker_network_backend_subnet",
+"docker_network_egress_subnet",
+"docker_network_hms_subnet",
+"docker_network_ingress_subnet",
 "docker_registry_mirrors",
 "github_proxy",
 "gitlab_puma_workers",
@@ -83,10 +87,6 @@ REQUIRED = {
 
 EXTRA = {
     "acme_email",
-    "docker_network_backend_subnet",
-    "docker_network_egress_subnet",
-    "docker_network_hms_subnet",
-    "docker_network_ingress_subnet",
     "docker_registry_mirrors",
     "github_proxy",
     "registry_mirror_gitlab",

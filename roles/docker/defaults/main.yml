@@ -18,3 +18,8 @@ docker_daemon_managed: >-
                  if (docker_registry_mirrors | default([]) | length > 0) else {}))
     )
   }}
+
+docker_network_ingress_subnet: "172.20.0.0/16"
+docker_network_backend_subnet: "172.21.0.0/16"
+docker_network_hms_subnet: "172.22.0.0/16"
+docker_network_egress_subnet: "172.23.0.0/16"
