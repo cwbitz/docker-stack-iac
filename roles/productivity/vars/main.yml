@@ -15,7 +15,7 @@ searxng_version: "2026.9.20-2e624bed4"
 nextcloud_version: "34.0.3-apache"
 
 # renovate: datasource=docker depName=collabora/code versioning=loose
-collabora_version: "26.04.5.1"
+collabora_version: "26.04.5.1.1"
 
 # renovate: datasource=docker depName=couchdb
 obsidian_version: "3.5.2"
