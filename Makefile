@@ -206,7 +206,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 		echo "host config exists: $$d/main.yml"; \
 	fi; \
 	if [ ! -s "$$d/vault.yml" ]; then \
-		python3 $(CURDIR)/scripts/render_clean_template.py $(VAULT_EXAMPLE) "$$d/vault.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines $(VAULT_EXAMPLE) "$$d/vault.yml"; \
 		ansible-vault encrypt "$$d/vault.yml"; \
 		echo "encrypted vault created: $$d/vault.yml"; \
 	else \
