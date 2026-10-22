@@ -1,0 +1,13 @@
+---
+- name: "[Monitoring] Gather the service facts"
+  ansible.builtin.service_facts:
+
+- name: "[Monitoring] Stop and disable the node_exporter service"
+  ansible.builtin.systemd_service:
+    name: "{{ svc_node_exporter }}"
+    state: stopped
+    enabled: false
+  when:
+    - (svc_node_exporter ~ '.service') in ansible_facts.services
+    - ansible_facts.services[svc_node_exporter ~ '.service'].status | default('') != 'not-found'
+    - not (monitoring_enabled | default(false) | bool) or not (node_exporter_enabled | default(true) | bool)

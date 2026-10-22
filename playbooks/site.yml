@@ -188,6 +188,16 @@
       tags: [monitoring]
     - role: observability
       tags: [observability]
+  tasks:
+    - name: "[Monitoring] Retire the monitoring slice when disabled"
+      ansible.builtin.include_role:
+        name: monitoring
+        tasks_from: cleanup
+      tags: [monitoring]
+      when: >-
+        not (monitoring_enabled | default(false) | bool)
+        or not (node_exporter_enabled | default(true) | bool)
+
 - name: Deploy productivity stacks
   hosts: all
   become: true
