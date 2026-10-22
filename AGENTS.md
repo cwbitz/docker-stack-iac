@@ -42,7 +42,7 @@ Committed baseline/scaffolds (safe, vault-referenced or redacted): `inventory/gr
 - `inventory/unparsed_is_failed: true` and `retry_files_enabled: false` — inventory errors are fatal, no retry files.
 - Playbooks run against a production box; always target specific groups/tags rather than `all` for non-baseline work.
 - `remote_user` defaults to `root` in `ansible.cfg` but the steady-state connection uses the `iac` automation account (from the per-host `ansible_user`) with NOPASSWD sudo, so no become password is needed. Bootstrap derives `ansible_become_password` from the probed identity's own password (the iac account has NOPASSWD sudo, so its empty password is harmless).
-- SSH hardening defaults: host key checking off (`StrictHostKeyChecking=no`), pipelining on, ControlPersist 60s. Don't "fix" these.
+- SSH defaults: host-key checking enforced (`host_key_checking = True`, `StrictHostKeyChecking=accept-new`), pipelining on, ControlPersist 60s. Do not disable host-key checking.
 - OS hardening (UFW, fail2ban) is **out of scope**: it belongs to the host supply layer (image/cloud-init/install script). SSH policy is the exception, and it is an explicit per-host opt-in: `roles/sshd` (`sshd` tag, Phase 9, `sshd_hardening_enabled: false` by default) renders a managed drop-in under `/etc/ssh/sshd_config.d/` that closes password login (PAM keyboard-interactive and empty-password paths too) and sets `sshd_permit_root_login`; it asserts the effective configuration with `sshd -T`, proves a fresh key-only login from the control node, and rolls the drop-in back on any failure. `playbooks/site.yml` otherwise only asserts the iac account has a usable login path.
 
 ## Detailed documentation

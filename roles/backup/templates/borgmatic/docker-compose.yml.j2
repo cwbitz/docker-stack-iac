@@ -23,6 +23,7 @@ services:
 {% endif %}
 {% if borgmatic_ssh_privkey_file | default('', true) %}
       - {{ borgmatic_ssh_privkey_file }}:/root/.ssh/id_ed25519:ro
+      - {{ backup_root }}/borgmatic/known_hosts:/root/.ssh/known_hosts
 {% endif %}
       - borgmatic_config:/root/.config/borg
       - borgmatic_state:/root/.local/state/borgmatic

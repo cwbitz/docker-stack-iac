@@ -22,6 +22,28 @@
     mode: "0750"
   when: (borgmatic_local_repo | default('', true)) | length > 0
 
+- name: "[Borgmatic] Ensure the SSH known_hosts directory exists"
+  tags: [borgmatic]
+  ansible.builtin.file:
+    path: "{{ backup_root }}/borgmatic"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: (borgmatic_ssh_privkey_file | default('', true)) | length > 0
+
+- name: "[Borgmatic] Ensure the SSH known_hosts file exists"
+  tags: [borgmatic]
+  ansible.builtin.file:
+    path: "{{ backup_root }}/borgmatic/known_hosts"
+    state: touch
+    owner: root
+    group: root
+    mode: "0600"
+    modification_time: preserve
+    access_time: preserve
+  when: (borgmatic_ssh_privkey_file | default('', true)) | length > 0
+
 - name: "[Borgmatic] Load the canonical dump-mode map"
   tags: [borgmatic]
   ansible.builtin.include_role:

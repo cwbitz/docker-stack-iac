@@ -5,7 +5,7 @@
   gather_facts: false
   become: false
   vars:
-    bootstrap_probe_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
+    bootstrap_probe_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   tasks:
     - name: "[Bootstrap] Determine whether any password credential is configured"  # noqa: run-once[task]

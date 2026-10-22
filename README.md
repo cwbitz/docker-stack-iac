@@ -213,7 +213,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 
 - Only Debian hosts are supported as managed nodes.
 - Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, `macvlan_net`.
-- SSH hardening defaults (host key checking off, pipelining, ControlPersist) are intentional — do not "fix" them.
+- SSH defaults (host-key checking enforced, pipelining, ControlPersist) are intentional — do not disable host-key checking.
 - Per-host overrides for manual secrets go into `host_vars/<hostname>/vault.yml`.
 - The shared database containers are `postgres` and `valkey` on `backend_net`; their data lives in the pinned `postgres_data` / `valkey_data` volumes.
 

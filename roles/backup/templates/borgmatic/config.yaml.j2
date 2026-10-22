@@ -17,7 +17,7 @@ repositories:
 {% endif %}
 
 {% if borgmatic_ssh_privkey_file | default('', true) %}
-ssh_command: ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+ssh_command: ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/root/.ssh/known_hosts
 
 {% endif %}
 archive_name_format: '{{ inventory_hostname }}-{now:%Y-%m-%d-%H%M%S}'
