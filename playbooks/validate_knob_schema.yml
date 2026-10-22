@@ -1,0 +1,49 @@
+---
+- name: Validate the operator knob schema against the example values
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/host_vars/example/main.yml"
+    - "{{ playbook_dir }}/../inventory/knob_schema.yml"
+  tasks:
+    - name: Load the example knob values
+      ansible.builtin.set_fact:
+        example_knobs: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../inventory/host_vars/example/main.yml') | from_yaml }}"
+
+    - name: Assert the schema covers every example knob
+      ansible.builtin.assert:
+        that:
+          - operator_knob_schema.keys() | sort == example_knobs.keys() | sort
+        fail_msg: >-
+          inventory/knob_schema.yml is out of sync with inventory/host_vars/example/main.yml:
+          only in the schema: {{ operator_knob_schema.keys() | difference(example_knobs.keys()) | sort | join(', ') | default('none', true) }};
+          only in the example: {{ example_knobs.keys() | difference(operator_knob_schema.keys()) | sort | join(', ') | default('none', true) }}
+        quiet: true
+
+    - name: Assert the example values are literals
+      ansible.builtin.assert:
+        that:
+          - item.value is not string or (('{' * 2) not in item.value and '!vault' not in item.value)
+        fail_msg: >-
+          inventory/host_vars/example/main.yml: {{ item.key }} is templated or
+          vault-backed; the CI schema gate only evaluates literal example values.
+          Use a literal example value (the per-host gate handles real values).
+        quiet: true
+      loop: "{{ example_knobs | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate every schema expression against the example values
+      ansible.builtin.assert:
+        that:
+          - "{{ item.value }}"
+        fail_msg: >-
+          inventory/host_vars/example/main.yml: {{ item.key }} =
+          {{ example_knobs[item.key] | default('<unset>') | to_json }}
+          violates inventory/knob_schema.yml
+        quiet: true
+      loop: "{{ operator_knob_schema | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"

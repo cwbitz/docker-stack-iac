@@ -166,8 +166,11 @@ The preflight play validates the running ansible-core engine against the support
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
 | `bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
 
-`lint` (`--syntax-check` + `ansible-lint` all playbooks) is an **internal** target
-invoked by CI; it is hidden from `make help` but can be run directly.
+`lint` (`--syntax-check` + `ansible-lint` for every playbook, every
+`inventory/knob_schema.yml` expression evaluated against the committed
+`inventory/host_vars/example/main.yml` values, plus the example-knob audit) is an
+**internal** target invoked by CI; it is hidden from `make help` but can be run
+directly.
 
 Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
 `ansible-playbook playbooks/site.yml --list-tags`, cache/retry cleanup

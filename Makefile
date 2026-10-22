@@ -266,7 +266,7 @@ vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; defaul
 		else cat "$$p"; fi; \
 	done
 
-lint: vault-init validate-knobs
+lint: vault-init validate-knob-schema validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/site.yml
 	$(ANS_PLAY) --syntax-check playbooks/bootstrap.yml
 	$(ANS_PLAY) --syntax-check playbooks/ssh_agent_load.yml
@@ -277,7 +277,9 @@ lint: vault-init validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
 	$(ANS_PLAY) --syntax-check playbooks/netbird-discovery.yml
-	ansible-lint playbooks/site.yml playbooks/bootstrap.yml playbooks/ssh_agent_load.yml playbooks/gpu_bench.yml playbooks/list.yml playbooks/restore.yml playbooks/host_keys.yml playbooks/netbird-discovery.yml
+	$(ANS_PLAY) --syntax-check playbooks/validate_knob_schema.yml
+	$(ANS_PLAY) --syntax-check playbooks/validate_knobs.yml
+	ansible-lint playbooks/*.yml
 	python3 scripts/audit_example_knobs.py
 
 .PHONY: hostkey-init
@@ -345,7 +347,10 @@ prune-series: vault-init agent-fallback ## Drop every Prometheus series of INSTA
 grafana: vault-init agent-fallback ## Ensure the Grafana automation SA+token, kiosk playlist, and correlations (API-driven)
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/grafana.yml
 
+.PHONY: validate-knob-schema
+validate-knob-schema: vault-init
+	$(ANS_PLAY) -i localhost, -c local playbooks/validate_knob_schema.yml
+
 .PHONY: validate-knobs
-validate-knobs: vault-init
-	@test -f $(INV) || { echo "validate-knobs: $(INV) missing, skipped"; exit 0; }
-	$(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml
+validate-knobs: vault-init validate-knob-schema
+	@if [ -f $(INV) ]; then $(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml; else echo "validate-knobs: $(INV) missing, skipped"; fi
