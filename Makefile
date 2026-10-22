@@ -266,6 +266,10 @@ vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; defaul
 		else cat "$$p"; fi; \
 	done
 
+.PHONY: test
+test: ## Run the unit tests for the control-node helpers
+	pytest -q tests
+
 lint: vault-init validate-knob-schema validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/site.yml
 	$(ANS_PLAY) --syntax-check playbooks/bootstrap.yml

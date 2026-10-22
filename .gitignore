@@ -65,3 +65,6 @@ mise.local.toml
 # Python bytecode caches (e.g. filter_plugins/)
 __pycache__/
 *.py[cod]
+
+# pytest cache (make test)
+.pytest_cache/
