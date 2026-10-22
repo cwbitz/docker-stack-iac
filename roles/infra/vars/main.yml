@@ -1,33 +1,33 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/homarr-labs/homarr
-homarr_version: "v2.5.2"
+homarr_version: "v2.7.0"
 
 # renovate: datasource=docker depName=fnsys/dockhand
-dockhand_version: "v1.0.42"
+dockhand_version: "v1.0.54"
 
 # renovate: datasource=docker depName=ghcr.io/getarcaneapp/manager
-arcane_version: "v2.8.0"
+arcane_version: "v2.17.0"
 
 # renovate: datasource=docker depName=ghcr.io/netbirdio/netbird
-netbird_version: "0.77.0"
+netbird_version: "0.81.3"
 
 # renovate: datasource=docker depName=remnawave/backend
-remnawave_version: "3.4.4"
+remnawave_version: "3.4.7"
 
 # renovate: datasource=docker depName=traefik
-traefik_version: "v3.7.10"
+traefik_version: "v3.7.16"
 
 # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin versioning=semver
 traefik_crowdsec_plugin_version: "v1.7.1"
 
 # renovate: datasource=docker depName=crowdsecurity/crowdsec
-crowdsec_version: "v1.7.8"
+crowdsec_version: "v1.8.1"
 
 # renovate: datasource=docker depName=ghcr.io/goauthentik/server
-authentik_version: "2026.5.6"
+authentik_version: "2026.8.5"
 
 # renovate: datasource=docker depName=remnawave/subscription-page
-remnawave_subscription_page_version: "8.0.0"
+remnawave_subscription_page_version: "8.0.1"
 
 # renovate: datasource=docker depName=postgres
 remnawave_db_version: "18.6"
