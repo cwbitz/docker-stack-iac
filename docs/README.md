@@ -9,6 +9,7 @@ Reference docs for this project. Start with [`../README.md`](../README.md) (setu
 | [gpu.md](gpu.md) | GPU-capable image variants + multi-GPU pinning |
 | [netbird.md](netbird.md) | NetBird client agent + mesh peer discovery |
 | [backup-restore.md](backup-restore.md) | Backup backends, restore runbook, gotchas |
+| [RUNBOOK.md](RUNBOOK.md) | Manual verification checklist for a disposable host |
 | [components/infra.md](components/infra.md) | infra: edge/security/auth, homarr, dockhand, arcane, remnawave |
 | [components/authentik.md](components/authentik.md) | Authentik SSO/OIDC provisioning |
 | [components/db.md](components/db.md) | Shared Postgres + Valkey |

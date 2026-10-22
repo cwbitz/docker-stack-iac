@@ -1,0 +1,74 @@
+# Runbook
+
+Operational procedures for the Docker stack host(s). Setup and variables live in
+[`../README.md`](../README.md); conventions and gotchas in [`../AGENTS.md`](../AGENTS.md);
+per-component internals in [`components/`](components/).
+
+## Manual verification on a disposable host
+
+The cases `tests/` cannot cover: they need a real Docker host, real containers and
+destructive steps. Run them on a throwaway host with its own inventory and vault
+password file, read-only checks first, destructive ones last, and keep evidence
+under `/tmp/opencode/test-run-<stamp>/artifacts/<case>/`, redacted. The expected
+result is the contract — a deviation is a defect to record, not a reason to skip.
+
+### Bootstrap and deploy
+
+- [ ] `make dry-run` on a fresh host exits 0; the `CHANGE_ME_HOST_IP` placeholder
+      is refused with `make host-init` named.
+- [ ] `make host-bootstrap`: `iac` created with passwordless sudo and the
+      configured keys, Docker Engine and Compose v2 present; a second run changes
+      nothing.
+- [ ] `make deploy`: every enabled stack is up, `make list` matches the deployed
+      web UIs, and each URL answers through Traefik with a valid certificate.
+- [ ] A second `make deploy` reports `changed=0` outside the documented
+      non-idempotent steps.
+- [ ] A disabled component is absent after deploy and its volumes/data are kept;
+      re-enabling restores it without re-running the whole baseline.
+
+### Stacks, storage and databases
+
+- [ ] Bind mounts and data paths are owned by `data_puid`/`data_pgid` with the
+      documented mode; a container that only reads its config still starts.
+- [ ] The shared Postgres and Valkey come up, per-app roles/databases exist, and
+      the apps connect (no `password authentication failed` in the logs).
+- [ ] An app behind SSO redirects to Authentik and comes back authenticated; the
+      basic-auth apps keep working.
+- [ ] Optional 4K/companion instances mount only their own media subfolder.
+
+### Observability, mesh and GPU
+
+- [ ] Grafana loads its dashboards, Prometheus targets are up (including the
+      NetBird-discovered peers), Loki receives container logs and Tempo traces are
+      queryable, all through Alloy.
+- [ ] `make netbird-discovery` refreshes the scrape targets without restarting
+      containers; the agent container is healthy and the peer is in its groups.
+- [ ] On a GPU host `make bench` passes; on a host without one the target is
+      skipped, and `ALLOW_FAILURES=1` reports without failing.
+
+### Backup and restore
+
+- [ ] `make backup` (both backends) produces an archive that can be fetched off
+      the host, and the containers are running afterwards.
+- [ ] Restore one named volume and one database from that archive; the app reads
+      its old data and the rest of the stack is untouched.
+- [ ] A truncated archive fails before stopping anything.
+
+### Security surface
+
+- [ ] `git ls-files` shows only `example/` under `inventory/host_vars`; `make lint`
+      (gitleaks plus the privacy check) is green.
+- [ ] Vault files on disk are `0600` and encrypted; `make vault-view`/`vault-edit`
+      work per host and a no-op edit stays sorted.
+- [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
+- [ ] With `firewall_enabled`: default deny, only the documented public ports open,
+      and the rule set is identical on a re-run.
+- [ ] With `sshd_hardening_enabled`: password login refused, keyed login works, and
+      a broken verification rolls the config back.
+- [ ] A `-vvv` run of the deploy shows no vault value; `docker inspect` reports a
+      read-only Docker socket and no unnecessary published ports or capabilities.
+
+### Contracts
+
+- [ ] `AGENTS.md`, `docs/` and this runbook match observed behaviour; a
+      contradiction is recorded as a defect.
