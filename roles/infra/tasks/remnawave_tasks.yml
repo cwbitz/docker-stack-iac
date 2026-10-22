@@ -118,6 +118,8 @@
   no_log: true
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
 
 - name: "[Remnawave] Set the REALITY shortIds"
   tags: [remnawave]
@@ -136,6 +138,7 @@
   delegate_to: localhost
   become: false
   vars:
+    ansible_become: false
     _remnawave_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
     _remnawave_vault_merged: >-
       {{ remnawave_vault_data

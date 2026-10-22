@@ -320,6 +320,7 @@
   delegate_to: localhost
   become: false
   vars:
+    ansible_become: false
     _discovery_cron_log: >-
       {{ '' if (observability_discovery_cron_log | default('', true) | trim | length) == 0
          else (observability_discovery_cron_log

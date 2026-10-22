@@ -136,6 +136,8 @@
   register: bootstrap_pubkey_files
   delegate_to: localhost
   become: false
+  vars:
+    ansible_become: false
   loop: "{{ bootstrap_pubkey_specs }}"
   loop_control:
     loop_var: pubkey_spec

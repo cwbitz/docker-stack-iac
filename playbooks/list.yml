@@ -351,6 +351,8 @@
         mode: "0755"
       delegate_to: localhost
       become: false
+      vars:
+        ansible_become: false
 
     - name: "[list] Write the endpoint table"
       ansible.builtin.copy:
@@ -359,3 +361,5 @@
         mode: "0644"
       delegate_to: localhost
       become: false
+      vars:
+        ansible_become: false
