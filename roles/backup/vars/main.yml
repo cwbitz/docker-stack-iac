@@ -1,12 +1,12 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/borgmatic-collective/borgmatic
-borgmatic_version: "2.1.7"
+borgmatic_version: "2.1.10"
 
 # renovate: datasource=docker depName=ainullcode/borg-ui
-borgui_version: "2.3.9"
+borgui_version: "2.3.10"
 
 # renovate: datasource=docker depName=keinos/sqlite3
-sqlite_version: "keinos/sqlite3:3.46.0"
+sqlite_version: "keinos/sqlite3:3.54.1"
 
 borgui_api_source_dirs:
   - "/staging"
