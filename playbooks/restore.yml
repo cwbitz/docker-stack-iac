@@ -4,6 +4,8 @@
   become: true
   gather_facts: false
   tags: [restore]
+  vars_files:
+    - vars/versions.yml
   vars:
     restore_backend_env: "{{ lookup('ansible.builtin.env', 'BACKUP_BACKEND') | default('', true) }}"
     restore_borgmatic_on: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
@@ -22,7 +24,6 @@
       {{ (vault_borgmatic_repo_passphrase if restore_backend == 'borgmatic'
           else vault_borgui_repo_passphrase) | default('', true) }}
     restore_passphrase: "{{ restore_passphrase_env if restore_passphrase_env | length > 0 else restore_passphrase_vault }}"
-    restore_alpine_version: "3.24"
     restore_workdir: "{{ data_path }}/backups/restore"
     restore_workdir_in_container: >-
       {{ '/tmp/restore' if restore_backend == 'borgmatic' else '/restore' }}
@@ -135,7 +136,7 @@
         if ! docker volume inspect "$name" >/dev/null 2>&1; then docker volume create "$name" >/dev/null; fi
         src="$(find {{ restore_workdir }} -type f -name "${name}.tar.gz" | head -1)"
         if [ -z "$src" ]; then echo "skip $name (no archive)"; exit 0; fi
-        docker run --rm -v "${name}:/v" -v "$(dirname "$src"):/in:ro" alpine:{{ restore_alpine_version }} \
+        docker run --rm -v "${name}:/v" -v "$(dirname "$src"):/in:ro" alpine:{{ alpine_version }} \
           sh -c 'rm -rf /v/* /v/.[!.]* 2>/dev/null || true; tar xzf "/in/'"$(basename "$src")"'" -C /v'
         echo "restored $name"
       loop: "{{ backup_named_volumes }}"
@@ -201,7 +202,7 @@
         bk="$(find {{ restore_workdir }} -name 'gitlab-backups.tar.gz' | head -1)"
         [ -z "$bk" ] && { echo "no gitlab backup"; exit 0; }
         docker exec gitlab ls /var/opt/gitlab/backups >/dev/null 2>&1 || { echo "gitlab not running"; exit 0; }
-        docker run --rm -v gitlab_data:/v -v "$(dirname "$bk"):/in:ro" alpine:{{ restore_alpine_version }} \
+        docker run --rm -v gitlab_data:/v -v "$(dirname "$bk"):/in:ro" alpine:{{ alpine_version }} \
           sh -c 'rm -rf /v/backups/* 2>/dev/null || true; tar xzf /in/gitlab-backups.tar.gz -C /v'
         etc="$(find {{ restore_workdir }} -name 'gitlab-etc.tar.gz' | head -1)"
         if [ -n "$etc" ] && [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
