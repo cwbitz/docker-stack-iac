@@ -1,39 +1,39 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
-vaultwarden_version: "1.37.1"
+vaultwarden_version: "1.37.4"
 
 # renovate: datasource=docker depName=binwiederhier/ntfy
-ntfy_version: "v2.28.0"
+ntfy_version: "v2.32.0"
 
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
-n8n_version: "2.35.3"
+n8n_version: "2.45.2"
 
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
-searxng_version: "2026.9.20-2e624bed4"
+searxng_version: "2026.10.19-d47cb96bf"
 
 # renovate: datasource=docker depName=nextcloud
-nextcloud_version: "34.0.3-apache"
+nextcloud_version: "35.0.2-apache"
 
 # renovate: datasource=docker depName=collabora/code versioning=loose
 collabora_version: "26.04.5.1.1"
 
 # renovate: datasource=docker depName=couchdb
-obsidian_version: "3.5.2"
+obsidian_version: "3.5.3"
 
 # renovate: datasource=docker depName=xream/sub-store
-substore_version: "2.36.38"
+substore_version: "2.43.1"
 
 # renovate: datasource=docker depName=caronc/apprise
 apprise_version: "2.0.1"
 
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
-n8n_sandbox_version: "1.4.0"
+n8n_sandbox_version: "1.10.0"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
-imaginary_version: "20260817_082005"
+imaginary_version: "20261021_180331"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
-notify_push_version: "v1.4.0"
+notify_push_version: "v1.4.2"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
-whiteboard_version: "v2.0.0"
+whiteboard_version: "v2.1.1"
