@@ -1,12 +1,12 @@
 ---
 # renovate: datasource=docker depName=gitlab/gitlab-ce
-gitlab_version: "19.2.2-ce.0"
+gitlab_version: "19.5.1-ce.0"
 
 # renovate: datasource=docker depName=ghcr.io/netbox-community/netbox versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\.\d+\.\d+$
-netbox_version: "v4.6.8-5.0.2"
+netbox_version: "v4.7.3-5.1.1"
 
 # renovate: datasource=docker depName=infisical/infisical
-infisical_version: "v0.162.20"
+infisical_version: "v0.167.0"
 
 # renovate: datasource=docker depName=redis
-infisical_redis_version: "7-alpine"
+infisical_redis_version: "8-alpine"
