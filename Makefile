@@ -194,7 +194,7 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP)
+host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
 	@[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
 	host="$(HOST)"; [ -n "$$host" ] || host="$(EFFECTIVE_HOST)"; [ -n "$$host" ] || host="docker-1"; \
 	ip="$(HOST_IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
@@ -218,7 +218,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 	else \
 		echo "container config exists: $$d/containers.yml"; \
 	fi; \
-	entry=$$(python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host "$$ip" $(if $(FORCE_IP),--force)); \
+	entry=$$(python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host "$$ip" $(if $(FORCE),--force)); \
 	printf '%s\n' "$$entry"; \
 	effective_host=$$(printf '%s\n' "$$entry" | sed -n 's/^effective ansible_host=//p'); \
 	placeholders=$$( { ansible-vault view "$$d/vault.yml" 2>/dev/null || cat "$$d/vault.yml"; } | grep -c 'CHANGE_ME' || true); \
