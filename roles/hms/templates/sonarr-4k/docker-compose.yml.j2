@@ -1,6 +1,6 @@
 services:
   sonarr-4k:
-    image: {{ ('ghcr.io/linuxserver/sonarr:' ~ sonarr_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('ghcr.io/linuxserver/sonarr:' ~ sonarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: sonarr-4k
     restart: unless-stopped
     security_opt:

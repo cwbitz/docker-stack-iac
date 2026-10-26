@@ -10,7 +10,7 @@ Mirror prefixes are operator-set (empty = pull directly):
 
 * ``github_proxy`` - GHCR mirror base; the filter appends ``docker/`` and
   prepends it to ``ghcr.io/...`` (the full upstream path is kept).
-* ``registry_mirror_gitlab`` - replaces the ``registry.gitlab.com`` host
+* ``gitlab_registry_mirror`` - replaces the ``registry.gitlab.com`` host
   (mirror host + ``/`` + the repository path, e.g.
   ``glcr.nju.edu.cn/storyteller-platform/storyteller``).
 * Docker Hub (bare names or ``docker.io/``) is returned unchanged: the daemon's

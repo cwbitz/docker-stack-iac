@@ -1,6 +1,6 @@
 services:
   feishin:
-    image: {{ ('ghcr.io/jeffvli/feishin:' ~ feishin_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('ghcr.io/jeffvli/feishin:' ~ feishin_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: feishin
     restart: unless-stopped
     security_opt:

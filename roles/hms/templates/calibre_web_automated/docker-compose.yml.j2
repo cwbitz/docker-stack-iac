@@ -1,6 +1,6 @@
 services:
   calibre_web_automated:
-    image: {{ ('ghcr.io/crocodilestick/calibre-web-automated:' ~ calibre_web_automated_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('ghcr.io/crocodilestick/calibre-web-automated:' ~ calibre_web_automated_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: calibre_web_automated
     restart: unless-stopped
     security_opt:

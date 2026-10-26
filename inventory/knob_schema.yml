@@ -38,7 +38,7 @@ operator_knob_schema:
     docker_registry_mirrors is not defined or ((docker_registry_mirrors is sequence) and not (docker_registry_mirrors is string) and not
     (docker_registry_mirrors is mapping))
   github_proxy: "github_proxy is not defined or github_proxy is string or github_proxy is number"
-  registry_mirror_gitlab: "registry_mirror_gitlab is not defined or registry_mirror_gitlab is string or registry_mirror_gitlab is number"
+  gitlab_registry_mirror: "gitlab_registry_mirror is not defined or gitlab_registry_mirror is string or gitlab_registry_mirror is number"
   sshd_hardening_enabled: "sshd_hardening_enabled is not defined or sshd_hardening_enabled is boolean"
   sshd_permit_root_login: >-
     sshd_permit_root_login is not defined or (sshd_permit_root_login | string) in ["yes", "no", "prohibit-password", "without-password"]

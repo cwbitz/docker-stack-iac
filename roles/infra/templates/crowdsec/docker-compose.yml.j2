@@ -1,12 +1,11 @@
 services:
   crowdsec:
-    image: {{ ('crowdsecurity/crowdsec:' ~ crowdsec_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('crowdsecurity/crowdsec:' ~ crowdsec_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: crowdsec
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     environment:
-      - COLLECTIONS=crowdsecurity/linux crowdsecurity/traefik crowdsecurity/http-cve
       # Log acquisition via the GET-only Docker API through socket_proxy.
       - DOCKER_HOST=tcp://socket_proxy:2375
       - GID={{ data_pgid }}

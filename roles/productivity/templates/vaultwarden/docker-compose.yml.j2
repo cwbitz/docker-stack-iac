@@ -1,6 +1,6 @@
 services:
   vaultwarden:
-    image: {{ ('ghcr.io/dani-garcia/vaultwarden:' ~ vaultwarden_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('ghcr.io/dani-garcia/vaultwarden:' ~ vaultwarden_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: vaultwarden
     restart: unless-stopped
     security_opt:

@@ -1,6 +1,6 @@
 services:
   ntfy:
-    image: {{ ('binwiederhier/ntfy:' ~ ntfy_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('binwiederhier/ntfy:' ~ ntfy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: ntfy
     restart: unless-stopped
     init: true

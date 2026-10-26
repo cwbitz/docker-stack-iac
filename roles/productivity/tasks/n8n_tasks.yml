@@ -32,7 +32,7 @@
       - "n8n_sandbox_tls:/tls"
       - --entrypoint
       - sh
-      - "{{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}"
+      - "{{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
       - -c
       - "test -f /tls/.bootstrapped"
   register: n8n_tls_check
@@ -53,7 +53,7 @@
       - "n8n_sandbox_tls:/tls"
       - --entrypoint
       - sh
-      - "{{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}"
+      - "{{ ('ghcr.io/n8n-io/n8n-sandbox-service-api:' ~ n8n_sandbox_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
       - -c
       - >-
         bootstrap-mtls.sh --out-dir /tls --api-san sandbox-api

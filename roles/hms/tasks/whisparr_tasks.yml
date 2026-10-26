@@ -28,7 +28,7 @@
     servarr_container: "whisparr"
     servarr_volume: "whisparr_config"
     servarr_tag: "whisparr"
-    servarr_image: "{{ ('ghcr.io/hotio/whisparr:' ~ whisparr_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}"
+    servarr_image: "{{ ('ghcr.io/hotio/whisparr:' ~ whisparr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
 
 - name: "[Whisparr] Adopt the API key into the vault"
   tags: [whisparr]

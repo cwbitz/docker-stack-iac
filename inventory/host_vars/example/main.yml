@@ -18,7 +18,10 @@ data_pgid: 5000
 # inventory/group_vars/all/main.yml. The optional human `admin` account name and
 # the key paths are non-secret and live here; passwords stay in vault.yml.
 # `make host-bootstrap` probes [iac, admin, root] and uses the first that
-# works; `iac` is a fixed account name.
+# works; `iac` is a fixed account name. The `admin` account exists only while
+# create_admin_account is true (it always gets a password; its key is
+# additional).
+create_admin_account: false
 host_admin_username: "admin"
 host_iac_ssh_pubkey_file: ""
 host_iac_ssh_privkey_file: ""
@@ -58,18 +61,20 @@ docker_network_macvlan_subnet: ""
 docker_network_macvlan_gateway: ""
 
 # NetBird management API base URL (empty = NetBird Cloud): used by the agent
-# (NB_MANAGEMENT_URL) and by Prometheus peer discovery.
+# (NB_MANAGEMENT_URL).
 netbird_management_url: ""
+
+# --- CrowdSec web UI: remote LAPIs ---------------------------------------------
+# Non-secret endpoints aggregated by crowdsec_web_ui (id/name/url). Each node's
+# read-only machine password lives in vault.yml as
+# vault_crowdsec_webui_<id>_machine_password.
+crowdsec_web_ui_remote_nodes: []
 
 # --- Hardware acceleration -----------------------------------------------------
 # true enables GPU detection for the GPU-capable apps. auto = detect the backend;
 # a component can pin its own backend/device in containers.yml.
 hwaccel_enabled: false
 hwaccel_backend: "auto"
-
-# Manage the optional human `admin` bootstrap account (always gets a password;
-# its key is additional). false = only the `iac` automation account is created.
-create_admin_account: false
 
 # --- Container engine source & mirrors ----------------------------------------
 # All mirrors default to empty (direct). Docker Hub uses the daemon
@@ -85,7 +90,7 @@ docker_network_egress_subnet: "172.23.0.0/16"
 github_proxy: ""
 # GitLab Container Registry mirror host (replaces registry.gitlab.com), e.g.
 # "glcr.example.net".
-registry_mirror_gitlab: ""
+gitlab_registry_mirror: ""
 
 # --- NetBird mesh agent (router peer) -----------------------------------------
 # NetBird cannot write /proc/sys itself (read-only in the container), so the role

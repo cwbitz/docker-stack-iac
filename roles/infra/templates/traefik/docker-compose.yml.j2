@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: {{ ('traefik:' ~ traefik_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('traefik:' ~ traefik_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: traefik
     restart: unless-stopped
     read_only: true
