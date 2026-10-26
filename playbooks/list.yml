@@ -88,6 +88,7 @@
         note: ""
       nextcloud_app:
         role: productivity
+        name: nextcloud
         path: /
         user: admin
         note: ""
@@ -128,6 +129,7 @@
         note: ""
       immich_server:
         role: hms
+        name: immich
         path: /
         user: "<first signup>"
         note: "first user becomes admin"
@@ -296,10 +298,10 @@
           {%-       set ns.hosts = ns.hosts + [entry.host] -%}
           {%-       set ns.rows = ns.rows + [{
                      'role': role,
-                     'container': entry.container,
+                     'container': meta.get('name') | default(entry.container, true),
                      'url': 'https://' ~ entry.host ~ (meta.get('path') | default('/')),
-                     'user': meta.get('user') | default('-'),
-                     'note': meta.get('note') | default('') }] -%}
+                     'user': meta.get('user') | default('-', true),
+                     'note': meta.get('note') | default('', true) }] -%}
           {%-     endif -%}
           {%-   endfor -%}
           {%- endfor -%}
@@ -340,7 +342,7 @@
           {%-   set out.previous = row.role -%}
           {%-   set out.lines = out.lines + ['|' ~ (rc.cells | join('|')) ~ '|'] -%}
           {%- endfor -%}
-          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords are stored in ' ~ list_vault_path ~ '.', 'Run `make vault-view` to view passwords.'] -%}
+          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords live in ' ~ list_vault_path ~ ' — run `make vault-view` to read them.'] -%}
           {{ out.lines }}
       no_log: true
 
