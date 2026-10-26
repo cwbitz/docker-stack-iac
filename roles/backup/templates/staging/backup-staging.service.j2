@@ -1,14 +1,11 @@
 [Unit]
-Description=Produce backup staging + DB dumps, then run borgmatic when enabled
+Description=Produce backup staging + DB dumps for the backup scheme
 Requires=docker.service
 After=docker.service
 
 [Service]
 Type=oneshot
-# Always stage volumes + dumps; borgmatic's two steps ignore failure when it is not deployed.
-ExecStartPre=-/usr/bin/docker start borgmatic
 ExecStart=/usr/local/bin/stage-backup-volumes.sh
-ExecStart=-/usr/bin/docker exec borgmatic borgmatic
 
 [Install]
 WantedBy=multi-user.target

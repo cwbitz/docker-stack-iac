@@ -7,26 +7,16 @@
   vars_files:
     - vars/versions.yml
   vars:
-    restore_backend_env: "{{ lookup('ansible.builtin.env', 'BACKUP_BACKEND') | default('', true) }}"
-    restore_borgmatic_on: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
-    restore_borgui_on: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
-    restore_backend: >-
-      {{ restore_backend_env if restore_backend_env | length > 0
-         else ('borgmatic' if (restore_borgmatic_on and not restore_borgui_on)
-               else ('borgui' if (restore_borgui_on and not restore_borgmatic_on) else '')) }}
     restore_archive: "{{ lookup('ansible.builtin.env', 'ARCHIVE') | default('latest', true) }}"
     restore_only_raw: "{{ lookup('ansible.builtin.env', 'ONLY') | default('', true) }}"
     restore_only: >-
       {{ restore_only_raw.split(',') | map('trim') | reject('equalto', '') | list }}
     restore_borgui_repo: "/borgui/{{ inventory_hostname }}"
+    restore_workdir_in_container: "/restore"
     restore_passphrase_env: "{{ lookup('ansible.builtin.env', 'RESTORE_PASSPHRASE') | default('', true) }}"
-    restore_passphrase_vault: >-
-      {{ (vault_borgmatic_repo_passphrase if restore_backend == 'borgmatic'
-          else vault_borgui_repo_passphrase) | default('', true) }}
+    restore_passphrase_vault: "{{ vault_borgui_repo_passphrase | default('', true) }}"
     restore_passphrase: "{{ restore_passphrase_env if restore_passphrase_env | length > 0 else restore_passphrase_vault }}"
     restore_workdir: "{{ data_path }}/backups/restore"
-    restore_workdir_in_container: >-
-      {{ '/tmp/restore' if restore_backend == 'borgmatic' else '/restore' }}
   tasks:
     - name: "[Restore] Load the canonical dump-mode map + volume list"
       tags: [restore]
@@ -34,20 +24,25 @@
         name: helpers
         tasks_from: dump_modes
 
-    - name: "[Restore] Validate the backend"
+    - name: "[Restore] Inspect the borg-ui container"
+      tags: [restore]
+      community.docker.docker_container_info:
+        name: borgui
+      register: restore_borgui_info
+
+    - name: "[Restore] Assert borg-ui is deployed"
       tags: [restore]
       ansible.builtin.assert:
         that:
-          - restore_backend in ['borgmatic', 'borgui']
+          - restore_borgui_info.container.State.Running | default(false)
         fail_msg: >-
-          Could not determine the backup backend. Set BACKUP_BACKEND=borgmatic|borgui
-          explicitly — it is auto-selected only when exactly one backend is enabled
-          (borgmatic={{ restore_borgmatic_on }}, borgui={{ restore_borgui_on }}).
+          borg-ui is not running: enable containers.backup.borgui.enabled and deploy it
+          before restoring (the restore path extracts the archive inside that container).
 
     - name: "[Restore] Prompt for the repository passphrase (not in vault/RESTORE_PASSPHRASE)"
       tags: [restore]
       ansible.builtin.pause:
-        prompt: "Repository passphrase for {{ restore_backend }} (input hidden)"
+        prompt: "borg-ui repository passphrase (input hidden)"
         echo: false
       register: restore_pass_prompt
       when: restore_passphrase | length == 0
@@ -66,7 +61,8 @@
           - restore_passphrase | length > 0
         fail_msg: >-
           No repository passphrase available. Provide it via RESTORE_PASSPHRASE
-          (`make restore PASSPHRASE=...`) or make sure the vault value exists.
+          (`make restore PASSPHRASE=...`) or make sure vault_borgui_repo_passphrase
+          exists in the host vault.
 
     - name: "[Restore] Prepare the restore work directory"
       tags: [restore]
@@ -75,16 +71,7 @@
         state: directory
         mode: "0750"
 
-    - name: "[Restore] Resolve latest archive (borgmatic)"
-      tags: [restore]
-      ansible.builtin.shell: |
-        set -euo pipefail
-        docker exec borgmatic borgmatic repo-list 2>/dev/null | tail -1 | awk '{print $1}'
-      register: restore_latest_borgmatic
-      changed_when: false
-      when: restore_backend == 'borgmatic' and restore_archive == 'latest'
-
-    - name: "[Restore] Resolve latest archive (borgui)"
+    - name: "[Restore] Resolve the latest archive"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -93,28 +80,16 @@
         BORG_PASSPHRASE: "{{ restore_passphrase }}"
       register: restore_latest_borgui
       changed_when: false
-      when: restore_backend == 'borgui' and restore_archive == 'latest'
+      when: restore_archive == 'latest'
 
     - name: "[Restore] Record the effective archive"
       tags: [restore]
       ansible.builtin.set_fact:
         restore_archive_name: >-
           {{ restore_archive if restore_archive != 'latest'
-             else ((restore_latest_borgmatic.stdout | default('', true) if restore_backend == 'borgmatic'
-                    else restore_latest_borgui.stdout | default('', true)) | trim) }}
+             else (restore_latest_borgui.stdout | default('', true) | trim) }}
 
-    - name: "[Restore] Extract the archive (borgmatic)"
-      tags: [restore]
-      ansible.builtin.shell: |
-        set -euo pipefail
-        docker exec borgmatic rm -rf {{ restore_workdir_in_container }}
-        docker exec borgmatic mkdir -p {{ restore_workdir_in_container }}
-        docker exec borgmatic borgmatic extract --archive "{{ restore_archive_name }}" --destination {{ restore_workdir_in_container }}
-        docker cp "borgmatic:{{ restore_workdir_in_container }}/." "{{ restore_workdir }}/"
-      changed_when: false
-      when: restore_backend == 'borgmatic'
-
-    - name: "[Restore] Extract the archive (borgui)"
+    - name: "[Restore] Extract the archive"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -126,7 +101,6 @@
       environment:
         BORG_PASSPHRASE: "{{ restore_passphrase }}"
       changed_when: false
-      when: restore_backend == 'borgui'
 
     - name: "[Restore] Restore named volumes"
       tags: [restore]
@@ -173,9 +147,7 @@
         set -euo pipefail
         server="{{ item.server }}"
         db="{{ item.db }}"
-        # borgmatic stores per-DB dumps under postgresql_databases/<server>:5432/<db>;
-        # borg-ui stores them under dumps/<server>-<db>.dump.
-        src="$(find {{ restore_workdir }} -type f \( -path "*postgresql_databases/${server}:*/${db}" -o -name "${server}-${db}.dump" \) | head -1)"
+        src="$(find {{ restore_workdir }} -type f -name "${server}-${db}.dump" | head -1)"
         if [ -z "$src" ]; then echo "skip ${db} (no dump)"; exit 0; fi
         docker cp "$src" "${server}:/tmp/restore-${db}.dump"
         if [ "{{ item.format }}" = "custom" ]; then
@@ -227,5 +199,5 @@
       tags: [restore]
       ansible.builtin.debug:
         msg: >-
-          Restored {{ restore_backend }} archive {{ restore_archive_name }} into
+          Restored borg-ui archive {{ restore_archive_name }} into
           {{ restore_workdir }}{% if restore_only | length > 0 %} (only: {{ restore_only | join(', ') }}){% endif %}.

@@ -158,10 +158,8 @@ containers:
     infisical:
       enabled: false
   backup:
-    borgmatic:
-      enabled: false
-    # Alternative backup backend to the host-side borgmatic scheme (evaluation
-    # only; runs its own scheduler, so do not point it at borgmatic's repo).
+    # borg-ui is the backup backend; its repositories and plans are configured in
+    # the UI, and it archives the host-side staging + dump artifacts read-only.
     borgui:
       enabled: false
       oidc_enabled: false

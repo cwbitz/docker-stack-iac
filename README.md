@@ -68,7 +68,7 @@ The single per-host file the user maintains; it overrides the group defaults in 
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
 - `traefik_dynamic_routers` — non-Docker core-infra routers (list of `name`/`url` + optional `host`/`middlewares`/`entrypoints`/`servers_transport`); empty = none.
-- `borgmatic_local_repo` / `borgmatic_ssh_repo` / `borgmatic_ssh_privkey_file` — backup repository targets (both repos empty = backup phase skipped; the passphrase stays in the vault).
+- `containers.backup.borgui` — the borg-ui backup scheme (its repositories and plans are configured in the UI; the passphrase stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/containers.yml`).
 
 The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.

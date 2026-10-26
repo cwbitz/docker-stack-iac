@@ -78,7 +78,6 @@ vault_sso_password: ""
 # Borg repository encryption passphrase (the archive key material). Empty =
 # generated once into this key. KEEP IT with the vault: without it the repository's
 # archives cannot be decrypted, even with the repository itself at hand.
-vault_borgmatic_repo_passphrase: ""
 
 # GitLab root password. Empty = GitLab auto-generates one on first reconfigure
 # (exposed via the initial-password file on the host / docker logs); when set it

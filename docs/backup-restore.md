@@ -1,262 +1,54 @@
 # Backup & Restore Runbook
 
-This runbook covers the two backup backends this project can run, how each
-component's state is made consistent, and how to verify and restore.
+The backup backend is **borg-ui**, a web panel with its own scheduler. The host
+produces the artifacts it archives; borg-ui only stores them in its Borg
+repository.
 
-> The host-side `borgmatic` scheme is the primary backend. `borg-ui` is an optional
-> panel with its own scheduler; it must not target the same Borg repository as
-> `borgmatic`.
+## 1. What is backed up
 
-## 1. Backup backends
-
-| Backend | Role | Scheduler | DB handling | UI |
-|---|---|---|---|---|
-| borgmatic | `roles/backup` | host systemd timer | borgmatic postgresql hook + host staging (SQLite `.backup`, quiesce) | none |
-| borg-ui | `roles/backup/tasks/borgui_tasks.yml` | borg-ui internal scheduler | borg-ui Database sources / Docker hook scripts | web panel |
-
-Data layer contract (documented in `AGENTS.md`): **DB-class state prefers a named
-volume, not a bind**, so the backup scheme can address it uniformly. `ntfy_data`
-is a plain named volume; `obsidian_data` is a bind-backed named volume (bytes
-stay on the data disk at `data_path/obsidian`).
-
-Both backends consume the same host-side staging output, mounted read-only:
-
-| Container path | Host path | Content |
+| Kind | Where it is produced | Restored by |
 |---|---|---|
-| `/staging` | `{{ data_path }}/backups/staging` | staged named-volume tarballs (SQLite `.backup`, quiesced app state, GitLab export) |
-| `/dumps` | `{{ data_path }}/backups/dumps` | per-DB Postgres dumps (for backends without borgmatic's `postgresql_databases` hook) |
+| Named volumes (`backup_named_volumes`) | `backup_staging_dir/*.tar.gz` by `stage-backup-volumes.sh` | `make restore` (tar into the volume) |
+| Postgres databases (`dump_modes` `hook` entries) | `backup_dumps_dir/<server>-<db>.dump` | `make restore` (`pg_restore`/`psql`) |
+| GitLab | `gitlab-backup create` + `/etc/gitlab` bind | `make restore` stages the files, then `gitlab-backup restore` |
+| User data binds (media/downloads/nextcloud) | not staged | storage layer, out of scope |
 
-They are plain, already-restorable artifacts; the encrypted Borg repositories sit
-next to them (`borgmatic/<host>`, `borgui/<host>`).
+## 2. Schedule and verification
 
-## 2. Consistency model (`dump_modes`)
+- `backup-staging.timer` runs daily at `backup_schedule_time` (default 02:30,
+  `Persistent=true`) and writes the artifacts listed above.
+- borg-ui archives them with the plan configured through its API
+  (`borgui_backup_cron`, default `0 3 * * *`; empty = no schedule).
+- Check the panel: `https://borgui.<domain>` → repository → archives. The plan is
+  named after the host and the archive template is `{plan_name}-{now}`.
+- Check the host side: `ls -lt /mnt/data/backups/staging /mnt/data/backups/dumps`.
 
-The canonical, internal per-component map lives at
-`roles/helpers/vars/dump_modes.yml`. Both backends render their actions from it.
-Values:
-
-- `db: hook` – database-native logical dump (`pg_dump`) over the network.
-- `db: api` – SQLite Online Backup API (`sqlite3 ".backup"`), safe on a live file.
-- `db: quiesce` – stop the container, copy its static state, start it again.
-- `db: native` – the app's own consistent backup (GitLab `gitlab-backup`).
-- `db: none` – not backed up (regenerable / no persistence).
-- `cache: snapshot | quiesce | none` – Redis/Valkey-class state.
-
-| Component | Mode | Artifact |
-|---|---|---|
-| shared Postgres (`postgres`) | hook | `postgresql_databases` `all`, `format: custom` |
-| Immich Postgres (`immich_postgres`) | hook | `pg_dump` of the `immich` DB |
-| Remnawave Postgres (`remnawave-db`) | hook | `pg_dump` of the `postgres` DB |
-| Apps on shared Postgres (authentik, netbox, vaultwarden, n8n, nextcloud, infisical, seerr) | hook (covered by `all`) | – |
-| GitLab | native | `gitlab-backup create` + `/etc/gitlab` |
-| SQLite apps + `ntfy` | api | `<volume>.tar.gz` with `.backup`-consistent DBs |
-| `dispatcharr`, `obsidian`, `qbittorrent`, `sabnzbd` | quiesce | `<volume>.tar.gz` |
-| `infisical_redis` | cache quiesce | `infisical_redis_data.tar.gz` |
-| `valkey`, `immich_redis`, `remnawave_redis` | none | not backed up (cache / no persistence) |
-
-The host staging scripts are rendered from this map: `stage-backup-volumes.sh`
-(quiesce + orchestration) and `backup-sqlite-volume.sh` (per-volume SQLite
-`.backup`). The `.backup` helper installs `sqlite` in a throwaway alpine
-container (needs egress) and runs the Online Backup API against the **live**
-database file, which is consistent even while the owner runs.
-
-## 3. Critical secrets (offline custody)
-
-The Borg repository is `repokey-blake2`: the (passphrase-encrypted) key lives in
-the repository `config`, so restoring needs **only the repository plus the
-passphrase**. There is deliberately **no separate `borg key export` task**.
-
-Operators MUST keep an offline copy of:
-
-- `~/.config/projects/docker-stack-iac/ansible_vault_password` (the vault root of trust)
-- each `inventory/host_vars/<host>/vault.yml` (holds `vault_borgmatic_repo_passphrase`,
-  the Borg repository passphrase; the whole `inventory/` directory)
-
-Neither is inside the Borg backup. Without them the repository cannot be
-decrypted and the host cannot be reprovisioned.
-
-## 4. Restore
-
-1. Provision the host (`make deploy TAGS=docker,timezone` at minimum) so the
-   Docker networks and stack directories exist.
-2. Make the repository and passphrase available (`vault_borgmatic_repo_passphrase`).
-3. Verify the repository **before** restoring:
-   ```bash
-   docker exec borgmatic borg check --repository-only /mnt/borg
-   docker exec borgmatic borg check --archives-only /mnt/borg
-   # full data verification (slow):
-   docker exec borgmatic borg check --verify-data /mnt/borg
-   ```
-4. Recover the borgmatic config if lost:
-   `docker exec borgmatic borgmatic config bootstrap` (or restore `config.yaml`).
-5. Restore named volumes: extract each `<volume>.tar.gz` from the archive and load
-   it with a throwaway container:
-   ```bash
-   docker run --rm -v <volume>:/v -v /path/to/extracted:/in alpine \
-     tar xzf /in/<volume>.tar.gz -C /v
-   ```
-   For SQLite-bearing volumes, the archive already contains consistent databases.
-6. Restore databases:
-   ```bash
-   docker exec borgmatic borgmatic restore --archive latest --database all
-   ```
-   (per-server dumps are all in the archive; `--database <name>` restores one).
-7. GitLab: place `gitlab-backups.tar.gz` under the container's
-   `/var/opt/gitlab/backups`, restore `/etc/gitlab` (including
-   `gitlab-secrets.json`), then run `gitlab-backup restore`.
-8. Start the stacks and verify each UI (`make list`).
-
-## 5. Append-only remote (ransomware / tamper resistance)
-
-Append-only is enforced **server-side** on the repository host, not in
-`config.yaml`. On an SSH repository host, restrict the Borg key in
-`~/.ssh/authorized_keys`:
-
-```
-command="borg serve --append-only --restrict-to-path /srv/borg",restrict ssh-ed25519 AAAA...
-```
-
-For object storage, enable versioning / object lock. Do this only on the remote
-target; the local repository (if any) is not append-only.
-
-## 6. Benchmark: borgmatic vs borg-ui
-
-Run both backends against **separate repositories**. Never run their schedulers
-against the same repository concurrently (Borg locks will conflict).
-
-Capability checks (per backend):
-
-- every configured database appears in the archive (`borgmatic list` /
-  borg-ui archive browse);
-- a restore drill to a scratch database succeeds and row counts match;
-- write continuously during the backup, then restore and verify no corruption;
-- `borg check --verify-data` passes.
-
-Performance capture (same host, same dataset, cold then warm):
+## 3. Restore
 
 ```bash
-# borgmatic
-time /usr/local/bin/stage-backup-volumes.sh
-time docker exec borgmatic borgmatic --verbosity 1 --stats
-docker exec borgmatic borg info --stats <repo>
-docker exec borgmatic borgmatic check
-
-# borg-ui
-# trigger a Backup Plan from the borg-ui UI; read the job duration/logs and
-# compare the same `borg info --stats` metrics for its repository.
+make restore ARCHIVE=latest                       # everything in the latest archive
+make restore ARCHIVE=latest ONLY=postgres         # one component
+make restore ARCHIVE=latest ONLY=mydb             # one database
+make restore ARCHIVE=2026-10-27T03:00:00 PASSPHRASE=...
 ```
 
-Report wall time (full + incremental), deduplicated size and dedup ratio
-(`borg info`), restore time, and peak container CPU/RAM (e.g. `docker stats`).
+The playbook:
 
-## 7. borg-ui API automation
+1. asserts the borg-ui container is running (the archive is extracted inside it);
+2. resolves `latest` when requested and extracts the archive to
+   `{{ data_path }}/backups/restore`;
+3. restores every selected named volume, then the selected Postgres dumps, then
+   stages GitLab's files (`gitlab-backup restore` is a manual follow-up);
+4. starts every rendered stack again.
 
-`roles/backup/tasks/borgui_api.yml` drives the borg-ui REST API (there is no
-Ansible module) to create the repository + backup plan idempotently and
-optionally run it. It runs whenever the borg-ui scheme is enabled; the plan
-archives the fixed sources `/staging` + `/dumps` (`roles/backup/vars/main.yml`).
-Operator knobs (role defaults, overridable in `host_vars/<host>/main.yml`):
-`borgui_api_base_url`, `borgui_api_repo_name`, `borgui_api_repo_path`,
-`borgui_api_plan_name`, `borgui_backup_cron` (empty = no schedule),
-`borgui_api_run_after_configure`. The repo passphrase is generated into `vault.yml`
-as `vault_borgui_repo_passphrase`.
+The passphrase comes from `RESTORE_PASSPHRASE` or `vault_borgui_repo_passphrase`;
+without either it prompts once (hidden input).
 
-API notes:
+## 4. Failure modes
 
-- Collection/detail endpoints require a **trailing slash** (`/api/repositories/`,
-  `/api/backup-plans/`); the version without it 404s.
-- A backup-plan's `repositories[]` item requires `execution_order`.
-- List responses are wrapped (`{repositories:[...]}`, `{backup_plans:[...]}`),
-  and the archive/contents endpoints take the repository **path** as the
-  `repository` query parameter.
-
-## 8. Host layout, dumps & restore helper
-
-Host layout (single root, one dir per concern):
-
-- `{{ data_path }}/backups/staging` — **artifacts**: staged volume tarballs + GitLab (borg-ui: `/staging`, read-only)
-- `{{ data_path }}/backups/dumps` — **artifacts**: per-DB Postgres dumps (borg-ui: `/dumps`, read-only)
-- `{{ data_path }}/backups/borgmatic/<host>` — borgmatic **repository** (container `/mnt/borg`)
-- `{{ data_path }}/backups/borgui/<host>` — borg-ui **repository** (borg-ui: `/borgui/<host>`)
-- `{{ data_path }}/backups/restore` — **transient** restore extraction (borg-ui: `/restore`; borgmatic extracts to `/tmp` then copies here)
-
-`staging`/`dumps` are the raw, already-restorable artifacts; `borgmatic/<host>`
-and `borgui/<host>` are the encrypted/compressed Borg repositories — restoring
-decrypts+extracts a repository back into the same kind of artifacts. In the
-borg-ui file browser, entries tagged `[Host]` (`staging`, `dumps`, `repository`,
-`work`) are these mounts; every other entry (`backups`, `app`, `bin`, ...) is the
-borg-ui **container image's own** filesystem and is not our data (the empty
-`/backups` you may see is the image's, not our root).
-
-Staging is **backend-agnostic** (`backup_needs_staging = borgmatic_enabled or
-borgui_enabled`), deployed from `tasks/main.yml` and run by the
-`backup-staging.timer` unit (which also triggers borgmatic when enabled); borg-ui
-does not depend on borgmatic. All staging vars are domain-level
-(`backup_staging_dir`, `backup_dumps_dir`, `backup_sqlite_helper`,
-`backup_named_volumes`); the volume list and `dump_modes` live in
-`roles/helpers/vars/dump_modes.yml`.
-
-Postgres is dumped **per-DB** for BOTH backends (borgmatic `postgresql_databases`
-lists each shared DB; the host dump script writes each `<server>-<db>.dump` plus a
-`postgres-globals.sql`). Per-DB dumps give single-DB granularity: restore one
-with `make restore ... ONLY=<db>` (or `pg_restore` the dump directly). NOTE:
-borgmatic's own `restore --database <name>` needs `--original-port <port>`
-(borgmatic otherwise builds the request with `port=None` against an archive dump
-at `port=5432` and reports it missing) — see the gotcha in §9.
-
-Both backends must cover the same data: borgmatic streams its Postgres dumps via
-hooks (they never hit disk) and borg-ui's container has no `docker`/`pg_dump`, so
-the host staging script also writes a logical dump of every distinct DB server
-into `backup_dumps_dir` (`pg_dumpall` for the shared Postgres, `pg_dump -Fc` for
-Immich and Remnawave), mounted read-only into borg-ui at `/dumps` and added to its
-plan's `source_directories`. borgmatic ignores this directory (its hooks stream
-their own dumps), so there is no duplication.
-
-**borg-ui independence**: borg-ui consumes the shared host staging/dumps
-(`/staging` + `/dumps`) and needs no extra privilege. It cannot dump in-container:
-its non-root container cannot install the `docker` CLI
-(`/var/lib/apt/lists/partial: Permission denied`) and a privileged container would
-break the `no-new-privileges` model.
-
-**borg-ui cache**: in-process (no external dependency; performance measured
-equivalent to the shared Valkey), so borg-ui has no `valkey` dependency.
-
-**Modular restore helper** (`playbooks/restore.yml`, `make restore`): extracts
-with each backend's own container, then restores named volumes + Postgres DBs +
-GitLab, driven by `backup_named_volumes` + `dump_modes` (no hardcoded lists) and
-started with the rendered stacks. Fine-grained via `ONLY=<component|db|volume>`.
-`BACKUP_BACKEND` is optional: auto-selected when exactly one backend is enabled,
-required only when both (or none) are. Extraction uses the shared transient
-`work` area: borgmatic extracts in its container to `/tmp/restore` then copies to
-`{{ data_path }}/backups/restore`; borg-ui extracts to `/restore`
-(host `{{ data_path }}/backups/restore`). It never touches the borg-ui UI —
-no folder creation or Restore click is needed. Passphrase precedence:
-`RESTORE_PASSPHRASE` (`make restore PASSPHRASE=...`) -> vault value -> an
-interactive hidden prompt if neither is available.
-
-```bash
-make restore ARCHIVE=latest ONLY=sonarr,vaultwarden          # single enabled backend -> auto
-make restore BACKUP_BACKEND=borgui ARCHIVE=latest          # explicit when both enabled
-make restore BACKUP_BACKEND=borgmatic ONLY=netbox PASSPHRASE='…'   # override passphrase
-```
-
-## 9. Gotchas
-
-- **`borgmatic restore --database <name>` reports the dump missing**: borgmatic
-  builds the requested dump from `--database <name>` with `hostname=UNSPECIFIED`
-  but `port=None`, while the archive dump (and the config entry) carry
-  `port=5432`. Its `dumps_match()` is called without a `default_port`, so
-  `None != 5432` → no match → "Cannot restore data source dump <name> missing
-  from archive". **Fix: pass the configured port**, e.g.
-  `borgmatic restore --archive <a> --database seerr --original-port 5432`. The
-  project's `make restore ONLY=<db>` avoids the issue entirely (it `pg_restore`s
-  the per-DB dump directly). `<host>:<port>` is just borgmatic's on-disk dump
-  layout: `borgmatic/postgresql_databases/<hostname>:<port>/<database>`.
-- **Traefik does not discover containers added after it started** when it reads
-  the Docker API through the read-only `socket_proxy` (the event stream is
-  blocked). After deploying any new stack, run `docker restart traefik` (or fix
-  the proxy/event path).
-- The borg-ui Quick Start "Failed to create parent directory" error happens when
-  the backup **location** is placed inside a read-only mount (e.g. under
-  `/local`, which is the read-only staging bind). Put the repository under the
-  read-write mount (`/borgui/...`) and keep sources under `/local`.
+| Symptom | Cause | Action |
+|---|---|---|
+| `borg-ui is not running` | scheme disabled or container down | enable `containers.backup.borgui.enabled`, deploy, retry |
+| `skip <db> (no dump)` | the staging run did not produce that dump | check `backup_dumps_dir`, rerun the staging timer, re-run the plan |
+| `skip <volume> (no archive)` | the volume is not in `backup_named_volumes` or was excluded | check the volume list + `dump_modes` |
+| archive list empty | plan never ran / no archives in the repo | check the borg-ui plan schedule and UI history |

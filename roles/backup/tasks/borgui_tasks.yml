@@ -69,8 +69,7 @@
     msg: >-
       borg-ui is reachable at https://{{ borgui_subdomain }}.{{ domain_name }}
       (log in with 'admin' + vault_borgui_admin_password). It keeps its own
-      repositories/schedules; do NOT point its scheduler at the same repository
-      borgmatic uses. If borgui_oidc_enabled, finish the OIDC settings in
+      repositories/schedules. If borgui_oidc_enabled, finish the OIDC settings in
       Settings > System > OIDC using vault_borgui_oidc_client_id/secret.
 
 - name: "[BorgUI] Configure repository + plan via the API"

@@ -1,16 +1,4 @@
 ---
-borgmatic_enabled: "{{ (containers | default({})).get('backup', {}).get('borgmatic', {}).get('enabled', true) | bool }}"
-borgmatic_loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
-borgmatic_local_repo: ""
-borgmatic_ssh_repo: ""
-
-borgmatic_repo_configured: >-
-  {{
-    (borgmatic_local_repo | default('', true)) | length > 0
-    or ((borgmatic_ssh_repo | default('', true)) | length > 0
-        and (borgmatic_ssh_privkey_file | default('', true)) | length > 0)
-  }}
-
 borgui_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
 borgui_oidc_enabled: "{{ (containers | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
 borgui_subdomain: "borgui"
@@ -25,10 +13,8 @@ borgui_api_archive_template: "{plan_name}-{now}"
 borgui_backup_cron: "0 3 * * *"
 borgui_api_timezone: "{{ timezone | default('UTC') }}"
 borgui_api_run_after_configure: false
-backup_needs_staging: "{{ (borgmatic_enabled | bool) or (borgui_enabled | bool) }}"
+backup_needs_staging: "{{ borgui_enabled | bool }}"
 backup_schedule_time: "02:30"
-borgmatic_check_archives_frequency: "2 weeks"
-borgmatic_check_data_frequency: "4 weeks"
 backup_root: "{{ data_path }}/backups"
 backup_staging_dir: "{{ backup_root }}/staging"
 backup_sqlite_helper: /usr/local/bin/backup-sqlite-volume.sh

@@ -151,28 +151,17 @@ gitlab_sidekiq_max_concurrency: 10
 # Traefik routers for non-Docker services (name + url; optional host/middlewares).
 traefik_dynamic_routers: []
 
-# --- Backup: borg-ui API automation -------------------------------------------
-# Only while containers.backup.borgui.enabled: the repository + backup plan are
-# created via the API instead of the UI. The plan archives the staged volume dump
-# (/staging) and the logical DB dumps (/dumps); the repo name/path default to the
-# host name. Schedule: empty = no scheduled run, else a 5-field cron expression.
-borgui_backup_cron: "0 3 * * *"
-
-# --- Backup: repositories (non-secret; passphrase in vault.yml) ---------------
-borgmatic_local_repo: ""
-borgmatic_ssh_repo: ""
-
-# --- Backup: host-side borgmatic ----------------------------------------------
-# Host path to the SSH private key for the SSH repository (mounted read-only into
-# the borgmatic container). Non-secret; the repository URLs and passphrase stay
-# in vault.yml.
-borgmatic_ssh_privkey_file: ""
-
 # --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
 # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
 # root when sshd_permit_root_login allows it); the role verifies and rolls back.
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
+
+# --- Backup (borg-ui scheme) --------------------------------------------------
+# borg-ui repositories/plans are created through its API (see the backup role);
+# these two knobs drive the plan schedule and whether it runs right after setup.
+borgui_backup_cron: "0 3 * * *"         # empty = no schedule
+borgui_api_run_after_configure: false
 
 # --- Component knobs (defaults shown; override per host) ----------------------
 # Seeded usernames/identifiers and service wiring for the component containers.

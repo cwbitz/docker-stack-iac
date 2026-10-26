@@ -109,7 +109,6 @@
         "registry.gitlab.com/storyteller-platform/storyteller",
         "crowdsecurity/crowdsec",
         "traefik",
-        "ghcr.io/borgmatic-collective/borgmatic",
         "mccloud/subgen"
       ],
       "automerge": false,
