@@ -15,6 +15,9 @@
 #   oidc_enabled     also allow Authentik OIDC login (the app's own login stays)
 #   hwaccel_backend  ""|auto|nvidia|amd|intel|none
 #   hwaccel_device   "" = all devices of the backend
+#   backend          exec|nvml — how the NVIDIA GPU exporter reads the driver:
+#                    exec runs nvidia-smi, nvml reads the driver library and adds
+#                    XID errors, the energy counter, PCIe throughput and MIG instances
 #   use_macvlan / ingress_ip / macvlan_ip   qBittorrent LAN-address knobs
 # Family toggles (the family switch must be on first): machine_learning_enabled
 # (immich), sandbox_enabled (n8n), cron_enabled / imaginary_enabled /
