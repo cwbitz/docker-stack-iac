@@ -120,6 +120,9 @@ keychain-fetch:
 	fi; \
 	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
 
+check-nvml-tag: ## Verify the pinned nvidia_gpu_exporter publishes its -nvml image (needs network)
+	python3 scripts/check_nvml_tag.py
+
 verify-keychain-pin: keychain-fetch
 	@printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -
 	@echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
@@ -277,14 +280,13 @@ lint: vault-init validate-knob-schema validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/gpu_bench.yml
 	$(ANS_PLAY) --syntax-check playbooks/list.yml
 	$(ANS_PLAY) --syntax-check playbooks/restore.yml
-	$(ANS_PLAY) --syntax-check playbooks/prune_series.yml
 	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
-	$(ANS_PLAY) --syntax-check playbooks/netbird-discovery.yml
 	$(ANS_PLAY) --syntax-check playbooks/validate_knob_schema.yml
 	$(ANS_PLAY) --syntax-check playbooks/validate_knobs.yml
 	ansible-lint playbooks/*.yml
 	python3 scripts/audit_example_knobs.py
+	python3 scripts/check_dashboards.py
 	python3 scripts/check_host_keys.py
 	python3 scripts/check_repo_privacy.py
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact

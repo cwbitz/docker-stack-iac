@@ -46,25 +46,21 @@ operator_knob_schema:
   prometheus_extra_node_exporters_endpoint: >-
     prometheus_extra_node_exporters_endpoint is not defined or ((prometheus_extra_node_exporters_endpoint is sequence) and not
     (prometheus_extra_node_exporters_endpoint is string) and not (prometheus_extra_node_exporters_endpoint is mapping))
+  prometheus_extra_zfs_exporters_endpoint: >-
+    prometheus_extra_zfs_exporters_endpoint is not defined or ((prometheus_extra_zfs_exporters_endpoint is sequence) and not
+    (prometheus_extra_zfs_exporters_endpoint is string) and not (prometheus_extra_zfs_exporters_endpoint is mapping))
   prometheus_extra_crowdsec_targets: >-
     prometheus_extra_crowdsec_targets is not defined or ((prometheus_extra_crowdsec_targets is sequence) and not
     (prometheus_extra_crowdsec_targets is string) and not (prometheus_extra_crowdsec_targets is mapping))
-  netbird_peer_auto_discovery_enabled: "netbird_peer_auto_discovery_enabled is not defined or netbird_peer_auto_discovery_enabled is boolean"
-  observability_discovery_cron: >-
-    (observability_discovery_cron | default('', true) | string | trim) == '' or (observability_discovery_cron | string) is
-    match('^\s*\S+\s+\S+\s+\S+\s+\S+\s+\S+\s*$')
-  observability_discovery_cron_log: "observability_discovery_cron_log is not defined or observability_discovery_cron_log is string"
-  prometheus_admin_api_enabled: "prometheus_admin_api_enabled is not defined or prometheus_admin_api_enabled is boolean"
+  crowdsec_web_ui_remote_nodes: >-
+    crowdsec_web_ui_remote_nodes is not defined or ((crowdsec_web_ui_remote_nodes is sequence) and not
+    (crowdsec_web_ui_remote_nodes is string) and not (crowdsec_web_ui_remote_nodes is mapping))
   loki_publish_addr: "loki_publish_addr is not defined or loki_publish_addr is string or loki_publish_addr is number"
   alloy_syslog_publish: "alloy_syslog_publish is not defined or alloy_syslog_publish is string or alloy_syslog_publish is number"
   alloy_otlp_publish: "alloy_otlp_publish is not defined or alloy_otlp_publish is string or alloy_otlp_publish is number"
   loki_retention: "loki_retention is not defined or loki_retention is string"
   prometheus_retention: "prometheus_retention is not defined or prometheus_retention is string"
   pyroscope_retention: "pyroscope_retention is not defined or pyroscope_retention is string"
-  borgmatic_local_repo: "borgmatic_local_repo is not defined or borgmatic_local_repo is string or borgmatic_local_repo is number"
-  borgmatic_ssh_repo: >-
-    (borgmatic_ssh_repo | default('', true) | string | trim) == '' or (borgmatic_ssh_repo | string) is match('^(ssh|https?)://[^\s]+$')
-  borgmatic_ssh_privkey_file: "borgmatic_ssh_privkey_file is not defined or borgmatic_ssh_privkey_file is string"
   docker_network_macvlan_subnet: >-
     (docker_network_macvlan_subnet | default('', true) | string | trim) == '' or (docker_network_macvlan_subnet | string) is
     match('^[0-9a-fA-F:.]+/[0-9]{1,3}$')

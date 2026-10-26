@@ -1,16 +1,60 @@
 # observability
 
-`roles/observability/` observability stack (`observability` tag; `main.yml` includes `tasks/observability_tasks.yml`, templates under `templates/observability/`; gated on `observability_enabled`, true while any service is enabled). Deployed in Phase 4 after `infra`; it consumes the mandatory `socket_proxy`/`traefik`/`crowdsec` containers and nothing depends on it back. Runs require role context (drive it via the playbook). Single compose project `observability` with Grafana, Prometheus, Loki, Tempo, Pyroscope + Alloy. Every service is independently toggleable via `containers.observability.<service>.enabled` (no dependency graph); consumers degrade gracefully — Grafana provisions a datasource only for an enabled backend, Prometheus only scrapes enabled targets, and Alloy only emits to enabled Loki/Tempo. The compose project is torn down only when every service is disabled. Grafana route is `chain-private@file` (allowlist + CrowdSec) with **app-level Authentik OAuth2** (`GF_AUTH_GENERIC_OAUTH_*`) reading client id/secret from `vault.yml` — no forward-auth needed. `prometheus.`/`pyroscope.` routes are `chain-private@file`; Tempo and Loki have no UI so they are not exposed (Grafana datasources only).  Loki is published on `loki_publish_addr` (`auto` = the host's current NetBird overlay address, resolved at deploy time, so a re-enrolled peer cannot leave a stale bind address; a published port needs `ingress_net`). Alloy additionally runs a **syslog receiver** (`alloy_syslog_publish`, RFC3164) for devices that cannot run Alloy — OpenWrt routers forward their logd to it (`openwrt-iac`, tag `monitoring`). Prometheus scrapes directly: `traefik:9100` (metrics entrypoint), `crowdsec:6060` (enabled via `config.yaml.local` override), `alloy:12345` (only when alloy is enabled). Host OS metrics come from a node_exporter deployed by **`roles/monitoring`** (`monitoring_enabled`; Debian package + systemd unit, listen address pinned to the host's LAN address `ansible_host:9100` — the central Prometheus runs on this host, so no overlay address and no boot-wait is involved) or, if that knob is off, left to the **host supply layer** (e.g. cloud-init). `observability_tasks.yml` probes `<ansible_host>:9100` — the very address the rendered scrape target uses — and only adds the local scrape target (`job="node-exporter"` / `instance=<hostname>`, the host's own name, matching the NetBird peer name and the log `host` label) when it answers, so an absent exporter never shows as a permanently down target. Extra node_exporters on other nodes are scraped by Prometheus **file_sd** from the rendered `prometheus/targets.d/*.yml` (driven by `prometheus_extra_node_exporters_endpoint`, a list of `{target, instance}`), so adding a node needs no template change. Alloy collects docker logs via `DOCKER_HOST=tcp://socket_proxy:2375` + host `/var/log` (ro) → Loki, forwards OTLP traces → Tempo, and (when Pyroscope and Alloy are both enabled) scrapes the stack's own Go services' pprof endpoints and remote-writes them to Pyroscope (`pyroscope.scrape` → `pyroscope.write`), so the host profiles its central stack out of the box; applications on other nodes push profiles directly to `pyroscope:4040` over the overlay instead. When `containers.observability.nvidia_gpu_exporter.enabled` is on AND `hwaccel_enabled` is on AND `gpu_detect` resolves an NVIDIA backend, the stack also runs `utkuozdemir/nvidia_gpu_exporter` (GPU metrics, `:9835`, NVIDIA device reservation), scraped by the `nvidia-gpu-exporter` job. Conversely, when `containers.observability.amd_gpu_exporter.enabled` and `gpu_detect` resolves an AMD backend, it runs `rocm/device-metrics-exporter` (GPU metrics, `:5000`, `/dev/kfd` + `/dev/dri` + `/sys`), scraped by the `amd-gpu-exporter` job. Each exporter is included only for its detected backend, so a host runs at most one.
+`roles/observability/` observability stack (`observability` tag; `main.yml` includes `tasks/observability_tasks.yml`, templates under `templates/observability/`; gated on `observability_enabled`, true while any service is enabled). Deployed in Phase 4 after `infra`; it consumes the mandatory `socket_proxy`/`traefik`/`crowdsec` containers and nothing depends on it back. Runs require role context (drive it via the playbook). Single compose project `observability` with Grafana, Prometheus, Loki, Tempo, Pyroscope + Alloy. Every service is independently toggleable via `containers.observability.<service>.enabled` (no dependency graph); consumers degrade gracefully — Grafana provisions a datasource only for an enabled backend, Prometheus only scrapes enabled targets, and Alloy only emits to enabled Loki/Tempo. The compose project is torn down only when every service is disabled. Grafana route is `chain-private@file` (allowlist + CrowdSec) with **app-level Authentik OAuth2** (`GF_AUTH_GENERIC_OAUTH_*`) reading client id/secret from `vault.yml` — no forward-auth needed. `prometheus.`/`pyroscope.` routes are `chain-private@file`; Tempo and Loki have no UI so they are not exposed (Grafana datasources only).  Loki is published on `loki_publish_addr` (`auto` = the host's current NetBird overlay address, resolved at deploy time, so a re-enrolled peer cannot leave a stale bind address; a published port needs `ingress_net`). Alloy additionally runs a **syslog receiver** (`alloy_syslog_publish`, RFC3164) for devices that cannot run Alloy — OpenWrt routers forward their logd to it (`openwrt-iac`, tag `monitoring`). Prometheus scrapes directly: `traefik:9100` (metrics entrypoint), `crowdsec:6060` (enabled via `config.yaml.local` override), `alloy:12345` (only when alloy is enabled). Host OS metrics come from a node_exporter deployed by **`roles/monitoring`** (`monitoring_enabled`; Debian package + systemd unit, listen address pinned to the host's LAN address `ansible_host:9100` — the central Prometheus runs on this host, so no overlay address and no boot-wait is involved) or, if that knob is off, left to the **host supply layer** (e.g. cloud-init). `observability_tasks.yml` probes `<ansible_host>:9100` — the very address the rendered scrape target uses — and only adds the local scrape target (`job="node-exporter"` / `instance=<hostname>`, the host's own name, matching the NetBird peer name and the log `host` label) when it answers, so an absent exporter never shows as a permanently down target. Extra node_exporters on other nodes are scraped by Prometheus **file_sd** from the rendered `prometheus/targets.d/*.yml` (driven by `prometheus_extra_node_exporters_endpoint`, a list of `{target, instance}`), so adding a node needs no template change. Alloy collects docker logs via `DOCKER_HOST=tcp://socket_proxy:2375` + host `/var/log` (ro) → Loki, forwards OTLP traces → Tempo, and (when Pyroscope and Alloy are both enabled) scrapes the stack's own Go services' pprof endpoints and remote-writes them to Pyroscope (`pyroscope.scrape` → `pyroscope.write`), so the host profiles its central stack out of the box; applications on other nodes push profiles directly to `pyroscope:4040` over the overlay instead. When `containers.observability.nvidia_gpu_exporter.enabled` is on AND `hwaccel_enabled` is on AND `gpu_detect` resolves an NVIDIA backend, the stack also runs `utkuozdemir/nvidia_gpu_exporter` (GPU metrics, `:9835`, NVIDIA device reservation), scraped by the `nvidia-gpu-exporter` job. `containers.observability.nvidia_gpu_exporter.backend` selects how it reads the driver: `exec` (default) runs `nvidia-smi`, `nvml` pulls the `-nvml` image variant from GHCR, reads the driver library directly and adds XID errors, the energy counter, PCIe throughput and MIG instances. Conversely, when `containers.observability.amd_gpu_exporter.enabled` and `gpu_detect` resolves an AMD backend, it runs `rocm/device-metrics-exporter` (GPU metrics, `:5000`, `/dev/kfd` + `/dev/dri` + `/sys`), scraped by the `amd-gpu-exporter` job. Each exporter is included only for its detected backend, so a host runs at most one.
 
 
 ## Grafana dashboards
 
-`overview` is the entry point: target/host/overlay health, three resource gauges
-with thresholds (busiest host), latency by service, CrowdSec decisions and a
-dashboard list, plus top-bar links into the per-service dashboards. Each service
-keeps its own dashboard (`prometheus`, `loki`, `tempo`, `pyroscope`, `grafana`,
-`traefik`, `crowdsec`, `alloy`, `gpu`) and the two fleet views (`all-targets`,
-`host-overview`, `netbird-peers`); every dashboard is switched by
-`grafana_dashboards_default` / `grafana_dashboards_overrides`. Panels in a shared
-row keep the same height (stats that sit next to graphs use `h: 8`) and table
-columns are renamed/hidden via field overrides and an `organize` transformation.
+Seven dashboards, all switched by `grafana_dashboards_default` /
+`grafana_dashboards_overrides`: `node-exporter`, `zfs`, `gpu` (title "GPU"), `netbird` (title "NetBird"), `remnawave`, `crowdsec` (title "CrowdSec"), `traefik` (the 25330 layout). The sources live in
+`roles/observability/templates/observability/grafana/dashboards/` as `.json.j2`
+templates (`{% raw %}` keeps Grafana's `{{ ... }}` variables intact), and
+`scripts/check_dashboards.py` renders every one of them in `make lint` to catch
+broken JSON, duplicate uids, a missing `editable: false` or an unpinned
+datasource.
+
+`node-exporter` is grafana.com 25839 (Node Exporter Full v2) imported in full and
+wired to this fleet's labels (`job=node-exporter`, `instance=<hostname>`), one
+host per view; the InfiniBand section is removed (no IB fabric here) and the
+CPU/RAM/SWAP/RootFS/Uptime stats are enlarged.
+
+`gpu` is grafana.com 25547 wired to the NVIDIA exporter: one row per
+physical GPU (utilization, encoder, NVENC sessions, VRAM, temperature, power,
+P-state, throttling, health). The per-GPU detail dashboard is not shipped.
+
+`zfs` is grafana.com 24987 (ZFS / Overview) for the pool-owning hosts: pool state
+(green background when online, red when offline), dataset space, workload, disk
+latency, the SMART row and the full ARC breakdown (lists, L2ARC, prefetch,
+size/headroom/contents), plus a Capacity row with per-pool used/free/size from the
+`zfs_exporter`. The Host list offers only hosts that report a pool, so a node
+whose disks are passed through elsewhere never shows up. The SMART row is fed by
+the `smartctl` textfile collector that the storage host's cloud-init installs
+(`/usr/local/sbin/smartctl-textfile` + a 5-minute timer writing
+`smartctl_device_*` into the node_exporter textfile directory).
+
+`netbird` (title "NetBird") is the Tailscale overview (grafana.com 24177) rebuilt on the
+same metrics: account summary, device distribution, devices requiring attention
+and the networks/DNS rows. NetBird has no users, keys, version or update counters,
+so those panels are absent rather than empty.
+
+It is built on the `netbird-api` exporter (management API); the tailscaled
+dataplane panels (DERP paths, dropped packets, health messages) have no
+equivalent because no NetBird client exporter runs.
+
+`remnawave` is grafana.com 25576 and reads the panel's authenticated `/metrics`
+endpoint on `remnawave:3001`, scraped with `basic_auth` from a `password_file`
+rendered from the vault.
+
+`traefik` is grafana.com 25330 (Kubernetes Traefik Ingress NextGen) with the
+Kubernetes-only `pod` selector removed. Router metrics are enabled in the Traefik
+static config (`addRoutersLabels`); a router/service series appears only after
+that router has served its first request since Traefik started, which is why the
+Router selector lists the routers that saw traffic.
+
+`crowdsec` is grafana.com 21419 imported unchanged, including the
+Overview stats, Acquisition, AppSec, Local API, Parsers, Scenarios (top 10
+scenarios), Whitelists and System rows. The `process_*` panels are pinned to
+`job=~"crowdsec.*"` because every scrape job on this host shares
+`instance=<hostname>`, so an unpinned `process_start_time_seconds` would sum
+every exporter. The AppSec row stays empty until an AppSec engine is enabled;
+that engine is what `cs_appsec_*` reports.

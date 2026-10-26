@@ -24,3 +24,6 @@ nvidia_gpu_exporter_version: "1.15.1"
 amd_gpu_exporter_version: "v1.5.3"
 
 grafana_builtin_receiver_uid: "ZW1wdHk"
+
+# renovate: datasource=docker depName=ghcr.io/matanbaruch/netbird-api-exporter
+netbird_exporter_version: "v0.2.20"

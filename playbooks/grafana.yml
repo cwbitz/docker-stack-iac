@@ -10,18 +10,13 @@
     grafana_playlist_uid: "observability"
     grafana_playlist_name: "Observability"
     grafana_playlist_dashboards:
-      - host-overview
-      - netbird-peers
-      - all-targets
-      - traefik
-      - crowdsec
-      - prometheus-self
-      - loki
-      - tempo
-      - pyroscope
-      - grafana
-      - alloy
+      - node-exporter
+      - zfs
       - gpu
+      - netbird
+      - remnawave
+      - crowdsec
+      - traefik
     grafana_correlation_source: "prometheus"
     grafana_correlations:
       - targetUID: loki

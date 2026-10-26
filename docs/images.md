@@ -24,7 +24,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | tempo | dockerhub | `tempo_version` |
 | pyroscope | dockerhub | `pyroscope_version` |
 | alloy | dockerhub | `alloy_version` |
-| nvidia-gpu-exporter | dockerhub | `nvidia_gpu_exporter_version` |
+| nvidia-gpu-exporter | dockerhub (ghcr for the `-nvml` tag) | `nvidia_gpu_exporter_version` |
 | amd-gpu-exporter | dockerhub | `amd_gpu_exporter_version` |
 | homarr | ghcr | `homarr_version` |
 | searxng | dockerhub | `searxng_version` |

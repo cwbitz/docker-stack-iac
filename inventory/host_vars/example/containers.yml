@@ -52,6 +52,7 @@ containers:
       oidc_enabled: false
     nvidia_gpu_exporter:
       enabled: false
+      backend: exec
     amd_gpu_exporter:
       enabled: false
   db:

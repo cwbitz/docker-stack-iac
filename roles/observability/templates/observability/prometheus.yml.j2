@@ -4,10 +4,17 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+# The central host's own services are scraped statically (no discovery). Remote
+# hosts push their metrics through the remote-write receiver; their series carry
+# `source="agent"`, the static ones here carry `source="local"`, and the declared
+# registry entries carry `source="scrape"`.
 scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 
   - job_name: node-exporter
 {% if node_exporter_present | default(false) %}
@@ -17,63 +24,119 @@ scrape_configs:
           # Matches the NetBird peer name and the log `host` label, so metrics,
           # logs and traces correlate on one identity.
           instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
-    # Extra node_exporters from other nodes without editing this file: the static
-    # list (extra.yml) plus discovered NetBird peers (netbird-peers.yml).
+    # Declared targets for hosts that carry no Alloy agent (PVE, storage, the
+    # OpenWrt router): the registry is `prometheus_extra_node_exporters_endpoint`.
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/extra.yml", "/etc/prometheus/targets.d/netbird-peers.yml"]
+      - files: ["/etc/prometheus/targets.d/extra.yml"]
 
   - job_name: traefik
     static_configs:
       - targets: ["traefik:9100"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 
   - job_name: crowdsec
     static_configs:
       - targets: ["crowdsec:6060"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 
-  # Remote CrowdSec LAPI metrics from other nodes.
+{% if (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool
+      and (vault_remnawave_metrics_password | default('', true) | string | trim | length) > 0 %}
+  - job_name: remnawave
+    basic_auth:
+      username: "admin"
+      password_file: /etc/prometheus/remnawave_metrics_password
+    static_configs:
+      - targets: ["remnawave:3001"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
+{% endif %}
+
+{% if prometheus_extra_zfs_exporters_endpoint | length > 0 %}
+  - job_name: zfs-exporter
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets.d/zfs.yml"]
+{% endif %}
+
+{% if netbird_exporter_enabled | bool %}
+  - job_name: netbird-api
+    static_configs:
+      - targets: ["netbird-exporter:8080"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
+{% endif %}
+
+  # Declared CrowdSec LAPI endpoints for hosts that carry no Alloy agent.
   - job_name: crowdsec-remote
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/crowdsec.yml", "/etc/prometheus/targets.d/crowdsec-*.yml"]
+      - files: ["/etc/prometheus/targets.d/crowdsec.yml"]
 
 {% if alloy_enabled | bool %}
   - job_name: alloy
     static_configs:
       - targets: ["alloy:12345"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}
   - job_name: nvidia-gpu-exporter
     static_configs:
       - targets: ["nvidia_gpu_exporter:9835"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if amd_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'amd' %}
   - job_name: amd-gpu-exporter
     static_configs:
       - targets: ["amd_gpu_exporter:5000"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if loki_enabled | bool %}
   - job_name: loki
     static_configs:
       - targets: ["loki:3100"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if tempo_enabled | bool %}
   - job_name: tempo
     static_configs:
       - targets: ["tempo:3200"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if pyroscope_enabled | bool %}
   - job_name: pyroscope
     static_configs:
       - targets: ["pyroscope:4040"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}
 
 {% if grafana_enabled | bool %}
   - job_name: grafana
     static_configs:
       - targets: ["grafana:3000"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
 {% endif %}

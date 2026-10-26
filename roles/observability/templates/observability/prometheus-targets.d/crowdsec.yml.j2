@@ -5,4 +5,5 @@
 - targets: ["{{ t.target }}"]
   labels:
     instance: "{{ t.instance | default(t.target) }}"
+    source: "scrape"
 {% endfor %}

@@ -1,7 +1,7 @@
 services:
 {% if grafana_enabled %}
   grafana:
-    image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: grafana
     restart: unless-stopped
     security_opt:
@@ -23,7 +23,7 @@ services:
 
 {% if prometheus_enabled %}
   prometheus:
-    image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: prometheus
     restart: unless-stopped
     security_opt:
@@ -33,17 +33,15 @@ services:
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time={{ prometheus_retention }}"
       - "--web.enable-lifecycle"
-{% if prometheus_admin_api_enabled | bool %}
-      - "--web.enable-admin-api"
-{% endif %}
+      - "--web.enable-remote-write-receiver"
     volumes:
       - prometheus_data:/prometheus
       - ./prometheus:/etc/prometheus:ro
-{% if netbird_peer_auto_discovery_enabled | bool and netbird_local_overlay_ip | default('') | length > 0 %}
-    # Resolve peer NetBird FQDNs (dns_label) via the embedded DNS on this host's
-    # own overlay IP.
-    dns:
-      - "{{ netbird_local_overlay_ip }}"
+{% if prometheus_publish_addr_final | default('', true) | length > 0 %}
+    ports:
+      # Remote Alloy agents push to /api/v1/write over the overlay; 9090 is not
+      # bound on the LAN or the public interface.
+      - "{{ prometheus_publish_addr_final }}:9090:9090"
 {% endif %}
     networks:
       - ingress_net
@@ -58,7 +56,7 @@ services:
 
 {% if loki_enabled %}
   loki:
-    image: {{ ('grafana/loki:' ~ loki_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('grafana/loki:' ~ loki_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: loki
     restart: unless-stopped
     security_opt:
@@ -85,7 +83,7 @@ services:
 
 {% if tempo_enabled %}
   tempo:
-    image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: tempo
     restart: unless-stopped
     security_opt:
@@ -103,7 +101,7 @@ services:
 
 {% if pyroscope_enabled %}
   pyroscope:
-    image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: pyroscope
     restart: unless-stopped
     security_opt:
@@ -127,7 +125,7 @@ services:
 
 {% if alloy_enabled %}
   alloy:
-    image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: alloy
     restart: unless-stopped
     security_opt:
@@ -147,15 +145,16 @@ services:
       - /var/log/journal:/var/log/journal:ro
       - /run/log/journal:/run/log/journal:ro
       - /etc/machine-id:/etc/machine-id:ro
-{% if alloy_otlp_publish | length > 0 %}
+{% if (alloy_otlp_publish | length > 0) or (alloy_syslog_publish | length > 0) %}
     ports:
+{% if alloy_otlp_publish | length > 0 %}
       - "{{ alloy_otlp_publish }}:4317"
       - "{{ alloy_otlp_publish }}:4318"
 {% endif %}
 {% if alloy_syslog_publish | length > 0 %}
-    ports:
       - "{{ alloy_syslog_publish }}:5514/udp"
       - "{{ alloy_syslog_publish }}:5514/tcp"
+{% endif %}
 {% endif %}
     networks:
       # A published port needs a NON-internal network: Docker installs no
@@ -171,7 +170,7 @@ services:
   # NVIDIA GPU metrics; included only when enabled AND an NVIDIA backend is detected.
   # NVIDIA runtime, listens on :9835 (scraped by the nvidia-gpu-exporter job).
   nvidia_gpu_exporter:
-    image: {{ ('utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ((('ghcr.io/utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version ~ '-nvml') if nvidia_gpu_exporter_backend == 'nvml' else ('utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version)) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default(''))) }}
     container_name: nvidia_gpu_exporter
     restart: unless-stopped
     security_opt:
@@ -179,6 +178,10 @@ services:
     command:
       - "--collect.interval=15s"
       - "--collect.compute-apps"
+{% if nvidia_gpu_exporter_backend == 'nvml' %}
+      - "--collect.backend=nvml"
+      - "--collect.pcie-throughput"
+{% endif %}
     environment:
       - NVIDIA_DRIVER_CAPABILITIES=utility
     deploy:
@@ -196,7 +199,7 @@ services:
   # AMD GPU metrics (rocm/device-metrics-exporter); included only when enabled AND
   # an AMD backend is detected. Needs /dev/kfd + /dev/dri + /sys; listens on :5000.
   amd_gpu_exporter:
-    image: {{ ('rocm/device-metrics-exporter:' ~ amd_gpu_exporter_version) | image_ref(github_proxy | default(''), registry_mirror_gitlab | default('')) }}
+    image: {{ ('rocm/device-metrics-exporter:' ~ amd_gpu_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: amd_gpu_exporter
     restart: unless-stopped
     security_opt:

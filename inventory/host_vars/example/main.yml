@@ -128,18 +128,9 @@ monitoring_enabled: false
 # prometheus/targets.d/extra.yml), e.g.
 #   - {target: "192.0.2.10:9100", instance: "node-a"}
 prometheus_extra_node_exporters_endpoint: []
-# Extra CrowdSec LAPI metric targets (the NetBird peers are auto-discovered).
+prometheus_extra_zfs_exporters_endpoint: []
+# Extra CrowdSec LAPI metric targets for hosts that carry no Alloy agent.
 prometheus_extra_crowdsec_targets: []
-# NetBird peer auto-discovery for Prometheus (reads the management API).
-netbird_peer_auto_discovery_enabled: false
-# Scheduled refresh of the discovered targets, installed as the control-node
-# crontab entry `observability-discovery` (5-field cron expression; set it to ""
-# to remove the entry and disable the scheduled refresh).
-observability_discovery_cron: "*/10 * * * *"
-observability_discovery_cron_log: ".cache/observability-discovery.log"
-# Prometheus admin API (destructive; enables `make prune-series`). OFF by default:
-# deleting series is irreversible, so let retention age them out instead.
-prometheus_admin_api_enabled: false
 
 # --- Observability: publishing receivers beyond the internal network ----------
 # Empty = internal only; set a host bind to reach a receiver from outside.
