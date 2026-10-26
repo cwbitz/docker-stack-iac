@@ -38,11 +38,12 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 
 ### Observability, mesh and GPU
 
-- [ ] Grafana loads its dashboards, Prometheus targets are up (including the
-      NetBird-discovered peers), Loki receives container logs and Tempo traces are
-      queryable, all through Alloy.
-- [ ] `make netbird-discovery` refreshes the scrape targets without restarting
-      containers; the agent container is healthy and the peer is in its groups.
+- [ ] Grafana loads its dashboards, Prometheus receives the pushed series
+      (`source="agent"`), the declared registry targets are up (`source="scrape"`),
+      Loki receives container logs and Tempo traces are queryable, all through Alloy.
+- [ ] Adding a host's Alloy `prometheus.scrape` + `prometheus.remote_write` makes
+      its series appear without changing the central config; the agent container is
+      healthy and the peer is in its groups.
 - [ ] On a GPU host `make bench` passes; on a host without one the target is
       skipped, and `ALLOW_FAILURES=1` reports without failing.
 

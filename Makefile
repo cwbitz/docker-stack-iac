@@ -337,9 +337,6 @@ host-bootstrap: vault-init hostkey-init agent-fallback ## Create the iac automat
 	@set -e; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
-discovery: vault-init agent-fallback ## Re-discover the NetBird peers to scrape (targets only; no restarts)
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/netbird-discovery.yml
-
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \
 	if $(ANS_PLAY) playbooks/list.yml >"$$log" 2>&1; then \

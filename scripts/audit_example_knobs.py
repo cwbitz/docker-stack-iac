@@ -172,6 +172,8 @@ DERIVED = {
     "n8n_sandbox_enabled",
     "navidrome_enabled",
     "netbird_enabled",
+    "netbird_exporter_enabled",
+    "netbird_exporter_api_url",
     "netbox_enabled",
     "nextcloud_cron_enabled",
     "nextcloud_enabled",
@@ -208,8 +210,7 @@ DERIVED = {
 
 VAULT_BOUND = {
     "apprise_config_key",
-    "netbird_api_token",
-    "substore_backend_path",
+        "substore_backend_path",
 }
 
 TOOLING = {
@@ -295,9 +296,7 @@ INTERNAL = {
     "n8n_sandbox_version",
     "n8n_version",
     "navidrome_version",
-    "netbird_discovery_groups",
-    "netbird_targets_dir",
-    "netbird_version",
+            "netbird_version",
     "netbox_version",
     "nextcloud_trusted_domains",
     "nextcloud_version",
