@@ -36,12 +36,8 @@ inventory/host_vars/**/vault_*.yml
 inventory/host_vars/*
 !inventory/host_vars/example
 
-# Group-wide overrides are local-only. The committed scaffold is the matching
-# *.example; the real files (copied from the scaffold, holding local values) are
-# never committed. The project-owned baseline for every host
-# (inventory/group_vars/all/main.yml) is committed.
-inventory/group_vars/docker_hosts/*
-!inventory/group_vars/docker_hosts/*.example
+# The project-owned baseline for every host (inventory/group_vars/all/main.yml)
+# is committed; per-host values live in the gitignored host_vars directories.
 
 # The real inventory (real hostnames) is local-only; the committed template is
 # inventory/hosts.yml.example.

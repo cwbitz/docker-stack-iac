@@ -23,7 +23,7 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained), which `group_vars/docker_hosts/main.yml` can override for the whole group. `inventory/hosts.yml`, every real `host_vars/<hostname>/` directory, and every real `group_vars/docker_hosts/*.yml` are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All user-facing configuration lives in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); the project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
@@ -60,7 +60,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 
 ### Per-host settings (`inventory/host_vars/<hostname>/main.yml`)
 
-The single per-host file the user maintains; it overrides the group defaults in `inventory/group_vars/docker_hosts/`:
+The single per-host file the user maintains; it overrides the committed baseline in `inventory/group_vars/all/`:
 
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
