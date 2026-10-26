@@ -36,9 +36,6 @@ inventory/host_vars/**/vault_*.yml
 inventory/host_vars/*
 !inventory/host_vars/example
 
-# The project-owned baseline for every host (inventory/group_vars/all/main.yml)
-# is committed; per-host values live in the gitignored host_vars directories.
-
 # The real inventory (real hostnames) is local-only; the committed template is
 # inventory/hosts.yml.example.
 inventory/hosts.yml
