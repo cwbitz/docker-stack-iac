@@ -44,6 +44,12 @@
       - var: "vault_borgui_oidc_client_secret"
         type: "base64"
         length: 32
+      - var: "vault_crowdsec_web_ui_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_crowdsec_web_ui_oidc_client_secret"
+        type: "base64"
+        length: 32
 
 - name: "[Authentik] Provide the initial akadmin password"
   tags: [authentik]

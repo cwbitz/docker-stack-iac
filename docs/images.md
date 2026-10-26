@@ -7,6 +7,8 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 |---|---|---|
 | socket-proxy | ghcr | `socket_proxy_version` |
 | crowdsec | ghcr | `crowdsec_version` |
+| crowdsec-web-ui | ghcr | `crowdsec_web_ui_version` |
+| crowdsec-blocklist-import | ghcr | `crowdsec_blocklist_import_version` |
 | traefik | dockerhub | `traefik_version` |
 | authentik-server | ghcr | `authentik_version` |
 | authentik-proxy | ghcr | `authentik_version` |

@@ -10,6 +10,18 @@
   loop:
     - "{{ traefik_plugin_src_dir }}"
     - "{{ traefik_plugin_cache_dir }}"
+    - "{{ default_app_config_root }}/traefik/logs"
+
+- name: "[Traefik] Ensure the access log file exists"
+  tags: [traefik]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/traefik/logs/access.log"
+    state: touch
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
 
 - name: "[Traefik] Stat the installed bouncer plugin version marker"
   tags: [traefik]

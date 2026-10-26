@@ -37,3 +37,13 @@ remnawave_valkey_version: "9.1.2-alpine"
 
 # renovate: datasource=docker depName=certbot/dns-cloudflare
 remnawave_certbot_version: "v5.8.0"
+
+# renovate: datasource=docker depName=ghcr.io/theduffman85/crowdsec-web-ui
+crowdsec_web_ui_version: "2026.9.2"
+
+# renovate: datasource=docker depName=ghcr.io/wolffcatskyy/crowdsec-blocklist-import
+crowdsec_blocklist_import_version: "3.9.0"
+
+crowdsec_blocklist_import_preset: "server"
+crowdsec_blocklist_import_interval: 3600
+crowdsec_blocklist_import_decision_duration: "24h"

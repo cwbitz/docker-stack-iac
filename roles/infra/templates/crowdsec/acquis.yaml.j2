@@ -9,11 +9,10 @@ labels:
   type: syslog
 
 ---
-# Container logs (incl. Traefik) via the Docker Engine API through socket_proxy.
-# DOCKER_HOST=tcp://socket_proxy:2375 is set on the crowdsec container.
-# container_name_regexp matches every container by name (v1.7 docker datasource).
-source: docker
-container_name_regexp:
-  - ".*"
+# Traefik access logs, written to a shared file by the traefik stack. File
+# acquisition sees the bare JSON line; the docker datasource would wrap it and
+# leave it unparsed by the traefik parser.
+filenames:
+  - /var/lib/crowdsec/traefik-access.log
 labels:
-  type: docker
+  type: traefik

@@ -7,10 +7,33 @@
   vars:
     secrets_component: "crowdsec"
     secrets_vault_file: "vault.yml"
-    secrets_list:
-      - var: "vault_crowdsec_bouncer_key"
-        type: "hex"
-        length: 32
+    secrets_list: >-
+      {{ [{'var': 'vault_crowdsec_bouncer_key', 'type': 'hex', 'length': 32}]
+         + ([{'var': 'vault_crowdsec_webui_machine_password', 'type': 'hex', 'length': 32}]
+            if crowdsec_web_ui_enabled | bool else [])
+         + ([{'var': 'vault_crowdsec_import_machine_password', 'type': 'hex', 'length': 32},
+             {'var': 'vault_crowdsec_import_bouncer_key', 'type': 'hex', 'length': 32}]
+            if crowdsec_blocklist_import_enabled | bool else []) }}
+
+- name: "[CrowdSec] Ensure the Traefik access log directory exists"
+  tags: [crowdsec]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/traefik/logs"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0750"
+
+- name: "[CrowdSec] Ensure the Traefik access log file exists"
+  tags: [crowdsec]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/traefik/logs/access.log"
+    state: touch
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
 
 - name: "[CrowdSec] Deploy CrowdSec security stack"
   tags: [crowdsec]
@@ -26,3 +49,113 @@
       - src: "crowdsec/config.yaml.local.j2"
         dest: "config.yaml.local"
         mode: "0644"
+
+- name: "[CrowdSec] Stat the rendered acquisition file"
+  tags: [crowdsec]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/crowdsec/acquis.yaml"
+    checksum_algorithm: sha256
+  register: crowdsec_acquis
+
+- name: "[CrowdSec] Read the last applied acquisition checksum"
+  tags: [crowdsec]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/crowdsec/.acquis.sha256"
+  register: crowdsec_acquis_applied
+  failed_when: false
+
+- name: "[CrowdSec] Restart CrowdSec after an acquisition change"
+  tags: [crowdsec]
+  community.docker.docker_container:
+    name: crowdsec
+    state: started
+    restart: true
+  when: >-
+    (crowdsec_acquis.stat.checksum | default(''))
+    != (crowdsec_acquis_applied.content | default('') | b64decode | trim)
+
+- name: "[CrowdSec] Record the applied acquisition checksum"
+  tags: [crowdsec]
+  ansible.builtin.copy:
+    content: "{{ crowdsec_acquis.stat.checksum }}"
+    dest: "{{ default_app_config_root }}/crowdsec/.acquis.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (crowdsec_acquis.stat.checksum | default(''))
+    != (crowdsec_acquis_applied.content | default('') | b64decode | trim)
+
+- name: "[CrowdSec] List the LAPI machine accounts"
+  tags: [crowdsec]
+  when: (crowdsec_web_ui_enabled | bool) or (crowdsec_blocklist_import_enabled | bool)
+  community.docker.docker_container_exec:
+    container: crowdsec
+    argv: ["cscli", "machines", "list", "-o", "json"]
+  register: crowdsec_machines
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: "[CrowdSec] Register the web UI machine account"
+  tags: [crowdsec]
+  when:
+    - crowdsec_web_ui_enabled | bool
+    - "'crowdsec-web-ui' not in (crowdsec_machines.stdout | default(''))"
+  community.docker.docker_container_exec:
+    container: crowdsec
+    argv:
+      - "sh"
+      - "-c"
+      - >-
+        cscli machines add crowdsec-web-ui
+        --password "$CROWDSEC_MACHINE_PASSWORD" -f /dev/null
+    env:
+      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_webui_machine_password }}"
+  changed_when: true
+  no_log: true
+
+- name: "[CrowdSec] Register the blocklist importer machine account"
+  tags: [crowdsec]
+  when:
+    - crowdsec_blocklist_import_enabled | bool
+    - "'crowdsec-blocklist-import' not in (crowdsec_machines.stdout | default(''))"
+  community.docker.docker_container_exec:
+    container: crowdsec
+    argv:
+      - "sh"
+      - "-c"
+      - >-
+        cscli machines add crowdsec-blocklist-import
+        --password "$CROWDSEC_MACHINE_PASSWORD" -f /dev/null
+    env:
+      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_import_machine_password }}"
+  changed_when: true
+  no_log: true
+
+- name: "[CrowdSec] Ensure the configured hub collections are installed"
+  tags: [crowdsec]
+  community.docker.docker_container_exec:
+    container: crowdsec
+    argv:
+      - "cscli"
+      - "collections"
+      - "install"
+      - "crowdsecurity/linux"
+      - "crowdsecurity/traefik"
+      - "crowdsecurity/http-cve"
+  register: crowdsec_collections
+  changed_when: >-
+    ('already installed' not in (crowdsec_collections.stdout | default('')))
+    and ('Nothing to do' not in (crowdsec_collections.stdout | default('')))
+  failed_when: false
+
+- name: "[CrowdSec] Warn when the hub collections could not be installed"
+  tags: [crowdsec]
+  when: (crowdsec_collections.rc | default(0)) != 0
+  ansible.builtin.debug:
+    msg: >-
+      cscli could not install the configured collections (hub unreachable:
+      {{ crowdsec_collections.stderr | default('') | trim }}). The engine runs with
+      the collections already present in the crowdsec_config volume; retry when
+      the hub is reachable.

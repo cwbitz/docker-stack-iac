@@ -1,0 +1,59 @@
+services:
+  crowdsec_web_ui:
+    image: {{ ('ghcr.io/theduffman85/crowdsec-web-ui:' ~ crowdsec_web_ui_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: crowdsec_web_ui
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Instance 0 is the local LAPI. Remote nodes are added with the next
+      # CONFIG_INSTANCES_<n>_* indexes and a restart (the UI cannot add them).
+      - CONFIG_INSTANCES_0_ID=central
+      - CONFIG_INSTANCES_0_NAME={{ inventory_hostname }}
+      - CONFIG_INSTANCES_0_LAPI_URL=http://crowdsec:8080
+      - CONFIG_INSTANCES_0_LAPI_AUTH_USERNAME=crowdsec-web-ui
+      - CONFIG_INSTANCES_0_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password }}
+      - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
+{% for n in crowdsec_web_ui_remote_nodes | default([]) %}
+      - CONFIG_INSTANCES_{{ loop.index }}_ID={{ n.id }}
+      - CONFIG_INSTANCES_{{ loop.index }}_NAME={{ n.name }}
+      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_URL={{ n.url }}
+      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
+      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_PASSWORD={{ lookup('vars', 'vault_crowdsec_webui_' ~ n.id ~ '_machine_password') }}
+{% endfor %}
+      - CONFIG_SERVER_PORT=3000
+      - CONFIG_STORAGE_DATA_DIR=/app/data
+      - CONFIG_UI_TIME_ZONE={{ timezone }}
+{% if crowdsec_web_ui_oidc_enabled | bool %}
+      - CONFIG_AUTH_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/crowdsec_web_ui/
+      - CONFIG_AUTH_OIDC_CLIENT_ID={{ vault_crowdsec_web_ui_oidc_client_id | default('', true) }}
+      - CONFIG_AUTH_OIDC_CLIENT_SECRET={{ vault_crowdsec_web_ui_oidc_client_secret | default('', true) }}
+      - CONFIG_AUTH_OIDC_SCOPE=openid profile email
+      - CONFIG_AUTH_OIDC_GROUPS_CLAIM=groups
+      - 'CONFIG_AUTH_OIDC_ADMIN_GROUPS=["app-users"]'
+      - CONFIG_AUTH_OIDC_UNMATCHED_ROLE=deny
+{% endif %}
+      - TZ={{ timezone }}
+    volumes:
+      # The image pre-creates /app/data owned by `node`, so the named volume
+      # inherits the write permission the app needs for its SQLite database.
+      - crowdsec_web_ui_data:/app/data
+    networks:
+      - backend_net
+      - ingress_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.crowdsec-web-ui.rule=Host(`crowdsec.{{ domain_name }}`)"
+      - "traefik.http.routers.crowdsec-web-ui.entrypoints=websecure"
+      - "traefik.http.routers.crowdsec-web-ui.middlewares=chain-private@file"
+      - "traefik.http.services.crowdsec-web-ui.loadbalancer.server.port=3000"
+
+volumes:
+  crowdsec_web_ui_data:
+    name: crowdsec_web_ui_data
+
+networks:
+  backend_net:
+    external: true
+  ingress_net:
+    external: true

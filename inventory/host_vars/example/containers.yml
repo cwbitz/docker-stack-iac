@@ -37,9 +37,16 @@ containers:
       oidc_enabled: false
     netbird:
       enabled: false
+    crowdsec_web_ui:
+      enabled: false
+      oidc_enabled: false
+    crowdsec_blocklist_import:
+      enabled: false
     remnawave:
       enabled: false
   observability:
+    netbird_exporter:
+      enabled: true
     prometheus:
       enabled: false
     loki:

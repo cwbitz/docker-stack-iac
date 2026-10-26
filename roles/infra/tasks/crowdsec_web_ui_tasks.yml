@@ -1,0 +1,9 @@
+---
+- name: "[CrowdSecWebUI] Deploy the CrowdSec web UI"
+  tags: [crowdsec_web_ui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "crowdsec-web-ui"
+    infra_stack_tag: "crowdsec_web_ui"

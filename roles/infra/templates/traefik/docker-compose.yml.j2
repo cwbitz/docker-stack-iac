@@ -27,6 +27,7 @@ services:
       # Pre-fetched CrowdSec bouncer source, loaded as a local plugin from
       # Traefik's fixed local-plugin root (./plugins-local = /plugins-local).
       - ./plugins-local:/plugins-local:ro
+      - ./logs:/var/log/traefik
       - traefik_acme:/etc/traefik/acme
     tmpfs:
       - /tmp

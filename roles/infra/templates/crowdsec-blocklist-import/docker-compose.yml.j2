@@ -1,0 +1,27 @@
+services:
+  crowdsec-blocklist-import:
+    image: {{ ('ghcr.io/wolffcatskyy/crowdsec-blocklist-import:' ~ crowdsec_blocklist_import_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: crowdsec_blocklist_import
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - CROWDSEC_LAPI_URL=http://crowdsec:8080
+      - CROWDSEC_MACHINE_ID=crowdsec-blocklist-import
+      - CROWDSEC_MACHINE_PASSWORD={{ vault_crowdsec_import_machine_password }}
+      - CROWDSEC_LAPI_KEY={{ vault_crowdsec_import_bouncer_key }}
+      - DECISION_DURATION={{ crowdsec_blocklist_import_decision_duration }}
+      - INTERVAL={{ crowdsec_blocklist_import_interval }}
+      - PRESET={{ crowdsec_blocklist_import_preset }}
+      - CONSOLIDATE_ALERTS=false
+      - TZ={{ timezone }}
+    networks:
+      # backend_net: the local LAPI. egress_net: the public feed downloads.
+      - backend_net
+      - egress_net
+
+networks:
+  backend_net:
+    external: true
+  egress_net:
+    external: true

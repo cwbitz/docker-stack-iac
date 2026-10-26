@@ -15,6 +15,34 @@
   ansible.builtin.include_tasks: authentik_tasks.yml
   tags: [authentik]
 
+- name: "[Infra] Deploy the CrowdSec web UI"
+  ansible.builtin.include_tasks: crowdsec_web_ui_tasks.yml
+  tags: [crowdsec_web_ui]
+  when: crowdsec_web_ui_enabled | bool
+
+- name: "[Infra] Remove the CrowdSec web UI (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "crowdsec-web-ui"
+  tags: [crowdsec_web_ui]
+  when: not crowdsec_web_ui_enabled | bool
+
+- name: "[Infra] Deploy the CrowdSec blocklist importer"
+  ansible.builtin.include_tasks: crowdsec_blocklist_import_tasks.yml
+  tags: [crowdsec_blocklist_import]
+  when: crowdsec_blocklist_import_enabled | bool
+
+- name: "[Infra] Remove the CrowdSec blocklist importer (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "crowdsec-blocklist-import"
+  tags: [crowdsec_blocklist_import]
+  when: not crowdsec_blocklist_import_enabled | bool
+
 - name: "[Infra] Deploy Homarr Dashboard"
   ansible.builtin.include_tasks: homarr_tasks.yml
   tags: [homarr]

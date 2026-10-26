@@ -5,6 +5,7 @@ dump_modes:
   arcane: {db: api, container: arcane, volume: arcane_data}
   netbird: {db: none, container: netbird, volume: netbird_config}
   homarr: {db: hook, container: homarr, volume: homarr_data}
+  crowdsec_web_ui: {db: api, container: crowdsec_web_ui, volume: crowdsec_web_ui_data}
   remnawave:
     db: hook
     conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
@@ -33,6 +34,7 @@ backup_named_volumes:
   - arcane_data
   - dockhand_data
   - netbird_config
+  - crowdsec_web_ui_data
   - grafana_data
   - vaultwarden_data
   - substore_data

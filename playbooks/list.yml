@@ -46,11 +46,11 @@
         path: /
         user: "{{ remnawave_admin_username | default('admin') }}"
         note: ""
-      remnawave-subscription-page:
+      crowdsec_web_ui:
         role: infra
         path: /
-        user: "-"
-        note: "subscription links at /<shortUuid>"
+        user: "<first-run admin>"
+        note: "local login + TOTP; aggregates the configured LAPIs"
       grafana:
         role: observability
         path: /login

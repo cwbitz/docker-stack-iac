@@ -14,6 +14,10 @@ services:
       # auto-registers the "traefik" bouncer; the same key is consumed by the
       # Traefik bouncer plugin (crowdsec_bouncer_key).
       - BOUNCER_KEY_traefik={{ vault_crowdsec_bouncer_key }}
+{% if crowdsec_blocklist_import_enabled | bool %}
+      # Bouncer for the blocklist importer's decision reads (deduplication).
+      - BOUNCER_KEY_blocklist_import={{ vault_crowdsec_import_bouncer_key }}
+{% endif %}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
@@ -22,11 +26,16 @@ services:
       - crowdsec_config:/etc/crowdsec
       - crowdsec_data:/var/lib/crowdsec/data
       - /var/log:/var/log:ro
+      - {{ default_app_config_root }}/traefik/logs/access.log:/var/lib/crowdsec/traefik-access.log:ro
     # egress_net: internet egress (collection installs, CAPI sync).
     # backend_net: socket_proxy (logs) + Traefik (LAPI :8080).
     networks:
-      - egress_net
-      - backend_net
+      egress_net:
+      backend_net:
+        aliases:
+          # Stable name Traefik's bouncer uses: the container is also on the
+          # egress network, whose address Traefik cannot reach.
+          - crowdsec-lapi
 
 volumes:
   crowdsec_config:

@@ -4,10 +4,18 @@ dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand'
 arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
 remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
+crowdsec_web_ui_enabled: "{{ (containers | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool }}"
+crowdsec_web_ui_remote_nodes: []
+crowdsec_web_ui_oidc_enabled: >-
+  {{ (containers | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enabled', false) | bool }}
+crowdsec_blocklist_import_enabled: >-
+  {{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool }}
 
 netbird_ip_forwarding:
   v4: true
   v6: false
+
+netbird_management_url: ""
 
 traefik_log_level: "INFO"
 
@@ -98,6 +106,13 @@ authentik_oidc_catalog:
     client_id_var: "vault_gitlab_oidc_client_id"
     client_secret_var: "vault_gitlab_oidc_client_secret"
     redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
+  crowdsec_web_ui:
+    name: "CrowdSec Web UI"
+    provider_name: "crowdsec-web-ui"
+    oidc_enabled_var: "crowdsec_web_ui_oidc_enabled"
+    client_id_var: "vault_crowdsec_web_ui_oidc_client_id"
+    client_secret_var: "vault_crowdsec_web_ui_oidc_client_secret"
+    redirect_uri: "https://crowdsec.{{ domain_name }}/api/auth/oidc/callback"
   borgui:
     name: "Borg UI"
     provider_name: "borgui"
