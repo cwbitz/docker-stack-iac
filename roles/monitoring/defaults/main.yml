@@ -1,3 +1,22 @@
 ---
 monitoring_enabled: false
 node_exporter_enabled: true
+node_exporter_collectors:
+  - buddyinfo
+  - cgroups
+  - drm
+  - ethtool
+  - interrupts
+  - ksmd
+  - lnstat
+  - logind
+  - mountstats
+  - perf
+  - processes
+  - qdisc
+  - softirqs
+  - sysctl
+  - tcpstat
+  - wifi
+  - xfrm
+  - zoneinfo

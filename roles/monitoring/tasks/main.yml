@@ -27,14 +27,20 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 
-- name: "[Monitoring] Compose the listen argument (keep every existing flag)"
+- name: "[Monitoring] Compose the listen address and collector arguments"
   ansible.builtin.set_fact:
     node_exporter_args: >-
-      {{ (((monitoring_node_exporter_conf.content | default('') | b64decode)
-           | regex_findall('(?m)^ARGS="([^"]*)"') | first | default(''))
-          | regex_replace('--web\.listen-address=[^ ]*', '') | trim)
-         ~ ' --web.listen-address=' ~ (ansible_host | default(inventory_hostname))
-         ~ ':' ~ (node_exporter_port | string) }}
+      {{ ((monitoring_node_exporter_conf.content | default('') | b64decode)
+          | regex_findall('(?m)^ARGS="([^"]*)"') | first | default('') | trim).split()
+         | reject('match', '^--web\.listen-address=')
+         | reject('match', '^--(no-)?collector\.[a-z0-9_-]+$')
+         | list
+         | union(['--web.listen-address=' ~ (ansible_host | default(inventory_hostname))
+                  ~ ':' ~ (node_exporter_port | string)])
+         | union(node_exporter_collectors | default([])
+                 | map('regex_replace', '^(.*)$', '--collector.\1') | list)
+         | sort
+         | join(' ') }}
   when:
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool

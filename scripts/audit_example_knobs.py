@@ -301,6 +301,7 @@ INTERNAL = {
     "nextcloud_trusted_domains",
     "nextcloud_version",
     "nextcloud_whiteboard_enabled",
+    "node_exporter_collectors",
     "node_exporter_enabled",
     "notify_push_version",
     "ntfy_version",
