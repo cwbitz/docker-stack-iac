@@ -52,6 +52,16 @@ operator_knob_schema:
   prometheus_extra_crowdsec_targets: >-
     prometheus_extra_crowdsec_targets is not defined or ((prometheus_extra_crowdsec_targets is sequence) and not
     (prometheus_extra_crowdsec_targets is string) and not (prometheus_extra_crowdsec_targets is mapping))
+  crowdsec_blocklist_import_preset: >-
+    (crowdsec_blocklist_import_preset | default('server', true) | string) in ['embedded', 'server', 'max']
+  crowdsec_blocklist_import_interval: >-
+    crowdsec_blocklist_import_interval is not defined or ((crowdsec_blocklist_import_interval | string) is match('^[0-9]+$'))
+  crowdsec_blocklist_import_max_decisions: >-
+    crowdsec_blocklist_import_max_decisions is not defined or ((crowdsec_blocklist_import_max_decisions | string) is match('^[0-9]+$'))
+  crowdsec_blocklist_import_batch_size: >-
+    crowdsec_blocklist_import_batch_size is not defined or ((crowdsec_blocklist_import_batch_size | string) is match('^[0-9]+$'))
+  crowdsec_blocklist_import_decision_duration: >-
+    crowdsec_blocklist_import_decision_duration is not defined or ((crowdsec_blocklist_import_decision_duration | string) is match('^[0-9]+[smhd]$'))
   crowdsec_web_ui_remote_nodes: >-
     crowdsec_web_ui_remote_nodes is not defined or ((crowdsec_web_ui_remote_nodes is sequence) and not
     (crowdsec_web_ui_remote_nodes is string) and not (crowdsec_web_ui_remote_nodes is mapping))

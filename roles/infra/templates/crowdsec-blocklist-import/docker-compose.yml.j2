@@ -13,6 +13,8 @@ services:
       - DECISION_DURATION={{ crowdsec_blocklist_import_decision_duration }}
       - INTERVAL={{ crowdsec_blocklist_import_interval }}
       - PRESET={{ crowdsec_blocklist_import_preset }}
+      - MAX_DECISIONS={{ crowdsec_blocklist_import_max_decisions }}
+      - BATCH_SIZE={{ crowdsec_blocklist_import_batch_size }}
       - CONSOLIDATE_ALERTS=false
       - TZ={{ timezone }}
     networks:

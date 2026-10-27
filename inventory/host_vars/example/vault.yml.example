@@ -115,6 +115,12 @@ vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
 # generated once into this key.
 vault_crowdsec_bouncer_key: ""
 
+# CrowdSec web UI machine accounts: one password per LAPI host the UI reads
+# (the local host plus every crowdsec_web_ui_remote_nodes entry, keyed by that
+# node's `name`). Empty = generated once into this key.
+vault_crowdsec_webui_machine_password:
+  CHANGE_ME_HOST: "CHANGE_ME_CROWDSEC_WEBUI_MACHINE_PASSWORD"
+
 # borg-ui initial admin password (user 'admin'). Empty = generated once into this
 # key. Only applied on first start of borg-ui.
 vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"

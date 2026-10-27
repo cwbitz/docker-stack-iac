@@ -12,14 +12,14 @@ services:
       - CONFIG_INSTANCES_0_NAME={{ inventory_hostname }}
       - CONFIG_INSTANCES_0_LAPI_URL=http://crowdsec:8080
       - CONFIG_INSTANCES_0_LAPI_AUTH_USERNAME=crowdsec-web-ui
-      - CONFIG_INSTANCES_0_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password }}
+      - CONFIG_INSTANCES_0_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password[inventory_hostname] }}
       - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
 {% for n in crowdsec_web_ui_remote_nodes | default([]) %}
       - CONFIG_INSTANCES_{{ loop.index }}_ID={{ n.id }}
       - CONFIG_INSTANCES_{{ loop.index }}_NAME={{ n.name }}
       - CONFIG_INSTANCES_{{ loop.index }}_LAPI_URL={{ n.url }}
       - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
-      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_PASSWORD={{ lookup('vars', 'vault_crowdsec_webui_' ~ n.id ~ '_machine_password') }}
+      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password[n.name] }}
       - CONFIG_INSTANCES_{{ loop.index }}_SYNC_LOOKBACK=12h
 {% endfor %}
       - CONFIG_SERVER_PORT=3000

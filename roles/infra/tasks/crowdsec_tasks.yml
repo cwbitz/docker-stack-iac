@@ -111,7 +111,7 @@
         cscli machines add crowdsec-web-ui
         --password "$CROWDSEC_MACHINE_PASSWORD" -f /dev/null
     env:
-      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_webui_machine_password }}"
+      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_webui_machine_password[inventory_hostname] }}"
   changed_when: true
   no_log: true
 
