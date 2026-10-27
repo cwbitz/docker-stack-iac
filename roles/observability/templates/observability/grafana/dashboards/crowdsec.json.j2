@@ -457,7 +457,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Alerts stored in the LAPI, all scenarios and origins: the same count the CrowdSec web UI reports. Bucket counters do not measure this, and CrowdSec publishes cs_bucket_* only while buckets exist.",
+      "description": "Alerts stored in the LAPI, all scenarios and origins. The CrowdSec web UI counts its own synced cache over its lookback window instead, so the two numbers are only equal when both cover the same data.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -517,7 +517,7 @@
           "refId": "A"
         }
       ],
-      "title": "Alerts",
+      "title": "Alerts (LAPI)",
       "type": "stat"
     },
     {
@@ -525,7 +525,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Decisions the LAPI currently enforces, all scenarios and origins.",
+      "description": "Decisions the LAPI currently enforces, all scenarios and origins. The CrowdSec web UI derives its figure from the decisions in its synced alerts, so it can differ from this value.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -585,7 +585,7 @@
           "refId": "A"
         }
       ],
-      "title": "Active Decisions",
+      "title": "Active Decisions (LAPI)",
       "type": "stat"
     },
     {
@@ -593,7 +593,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "CrowdSec machines registered with this LAPI and reporting a heartbeat: the local agent plus API clients such as the web UI and the blocklist importer (cscli machines list). Not a host count.",
+      "description": "Machines registered with this LAPI that reported a heartbeat recently: the local agent, agents of this LAPI and its importers. The web UI heartbeats only its primary LAPI, so a remote web-ui machine is listed in cscli machines but not counted here.",
       "fieldConfig": {
         "defaults": {
           "color": {
