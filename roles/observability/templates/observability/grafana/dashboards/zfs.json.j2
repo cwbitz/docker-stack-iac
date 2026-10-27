@@ -24,7 +24,7 @@
         "hide": true,
         "iconColor": "purple",
         "name": "ARC shrink",
-        "expr": "(max_over_time(node_zfs_arc_size{instance=\"$instance\"}[5m]) - node_zfs_arc_size{instance=\"$instance\"}) / max_over_time(node_zfs_arc_size{instance=\"$instance\"}[5m]) > 0.10",
+        "expr": "(max_over_time(node_zfs_arc_size{instance=~\"$instance\"}[5m]) - node_zfs_arc_size{instance=~\"$instance\"}) / max_over_time(node_zfs_arc_size{instance=~\"$instance\"}[5m]) > 0.10",
         "step": "1m",
         "titleFormat": "ARC shrink",
         "textFormat": "ARC size fell more than 10% within 5 minutes",
@@ -46,7 +46,7 @@
         "hide": true,
         "iconColor": "red",
         "name": "Pool not ONLINE",
-        "expr": "node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state!=\"online\"} == 1",
+        "expr": "node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state!=\"online\"} == 1",
         "step": "1m",
         "titleFormat": "Pool {{zpool}} {{state}}",
         "textFormat": "",
@@ -75,10 +75,70 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
+      "title": "CrowdSec",
+      "tooltip": "CrowdSec",
+      "type": "link",
+      "url": "/d/crowdsec"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GPU",
+      "tooltip": "GPU",
+      "type": "link",
+      "url": "/d/gpu"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "NetBird",
+      "tooltip": "NetBird",
+      "type": "link",
+      "url": "/d/netbird"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
       "title": "Node Exporter",
-      "tooltip": "Host detail",
+      "tooltip": "Node Exporter",
       "type": "link",
       "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Remnawave",
+      "tooltip": "Remnawave",
+      "type": "link",
+      "url": "/d/remnawave"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Traefik",
+      "tooltip": "Traefik",
+      "type": "link",
+      "url": "/d/traefik"
     }
   ],
   "panels": [
@@ -187,7 +247,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(max by (zpool) (\n  (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"online\"} == 1) * 0\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"degraded\"} == 1) * 1\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"offline\"} == 1) * 2\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"removed\"} == 1) * 3\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"unavail\"} == 1) * 4\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"faulted\"} == 1) * 5\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"suspended\"} == 1) * 6\n))",
+          "expr": "max(max by (zpool) (\n  (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"online\"} == 1) * 0\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"degraded\"} == 1) * 1\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"offline\"} == 1) * 2\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"removed\"} == 1) * 3\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"unavail\"} == 1) * 4\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"faulted\"} == 1) * 5\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"suspended\"} == 1) * 6\n))",
           "legendFormat": "All pools",
           "range": true,
           "instant": false,
@@ -263,7 +323,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(node_zfs_arc_l2_io_error{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_cksum_bad{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_writes_error{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_io_errors{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_cksum_lb_errors{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_dh_errors{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_zil_zil_commit_error_count{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_fm_erpt_dropped{instance=\"$instance\"}[$__range]))",
+          "expr": "sum(increase(node_zfs_arc_l2_io_error{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_cksum_bad{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_writes_error{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_io_errors{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_cksum_lb_errors{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_arc_l2_rebuild_dh_errors{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_zil_zil_commit_error_count{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_fm_erpt_dropped{instance=~\"$instance\"}[$__range]))",
           "legendFormat": "ZFS",
           "range": false,
           "instant": true,
@@ -275,7 +335,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum((label_replace(increase(smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Reported_Uncorrect|Offline_Uncorrectable|Uncorrectable_Error_Cnt|UDMA_CRC_Error_Count|CRC_Error_Count\",attribute_value_type=\"raw\"}[$__range]), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"})) + sum((label_replace(increase(smartctl_device_media_errors{instance=~\"$smart_host(:[0-9]+)?\"}[$__range]), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"})) + (count((label_replace(smartctl_device_smart_status{instance=~\"$smart_host(:[0-9]+)?\"} == 0, \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"})) or vector(0))",
+          "expr": "sum((label_replace(increase(smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Reported_Uncorrect|Offline_Uncorrectable|Uncorrectable_Error_Cnt|UDMA_CRC_Error_Count|CRC_Error_Count\",attribute_value_type=\"raw\"}[$__range]), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"})) + sum((label_replace(increase(smartctl_device_media_errors{instance=~\"$smart_host(:[0-9]+)?\"}[$__range]), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"})) + (count((label_replace(smartctl_device_smart_status{instance=~\"$smart_host(:[0-9]+)?\"} == 0, \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"})) or vector(0))",
           "legendFormat": "Drives",
           "range": false,
           "instant": true,
@@ -347,7 +407,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (device) (node_filesystem_avail_bytes{instance=\"$instance\",fstype=\"zfs\",device=~\"$zpool\"})",
+          "expr": "max by (device) (node_filesystem_avail_bytes{instance=~\"$instance\",fstype=\"zfs\",device=~\"$zpool\"})",
           "legendFormat": "{{device}}",
           "range": true,
           "instant": false,
@@ -451,7 +511,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(rate(node_zfs_arc_demand_data_hits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_hits{instance=\"$instance\"}[$__range]))) / (sum(rate(node_zfs_arc_demand_data_hits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_data_iohits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_data_misses{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_hits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_iohits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_misses{instance=\"$instance\"}[$__range])) > 0)",
+          "expr": "(sum(rate(node_zfs_arc_demand_data_hits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_hits{instance=~\"$instance\"}[$__range]))) / (sum(rate(node_zfs_arc_demand_data_hits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_data_iohits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_data_misses{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_hits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_iohits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_demand_metadata_misses{instance=~\"$instance\"}[$__range])) > 0)",
           "legendFormat": "RAM",
           "range": false,
           "instant": true,
@@ -463,7 +523,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(rate(node_zfs_arc_l2_hits{instance=\"$instance\"}[$__range]))) / (sum(rate(node_zfs_arc_l2_hits{instance=\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_l2_misses{instance=\"$instance\"}[$__range])) > 0)",
+          "expr": "(sum(rate(node_zfs_arc_l2_hits{instance=~\"$instance\"}[$__range]))) / (sum(rate(node_zfs_arc_l2_hits{instance=~\"$instance\"}[$__range])) + sum(rate(node_zfs_arc_l2_misses{instance=~\"$instance\"}[$__range])) > 0)",
           "legendFormat": "L2ARC",
           "range": false,
           "instant": true,
@@ -542,7 +602,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_delay{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_wrlog_delay{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_over_max{instance=\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_memory_reclaim{instance=\"$instance\"}[$__range]))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[$__range])) > 0)",
+          "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_delay{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_wrlog_delay{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_over_max{instance=~\"$instance\"}[$__range])) + sum(increase(node_zfs_dmu_tx_dmu_tx_memory_reclaim{instance=~\"$instance\"}[$__range]))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=~\"$instance\"}[$__range])) > 0)",
           "legendFormat": "Delayed",
           "range": false,
           "instant": true,
@@ -614,7 +674,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "node_zfs_arc_size{instance=\"$instance\"}",
+          "expr": "node_zfs_arc_size{instance=~\"$instance\"}",
           "legendFormat": "ARC size",
           "range": true,
           "instant": false,
@@ -990,7 +1050,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_zpool_dataset_nread{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_zpool_dataset_nread{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
           "legendFormat": "Read",
           "range": true,
           "instant": false,
@@ -1002,7 +1062,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_zpool_dataset_nwritten{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_zpool_dataset_nwritten{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
           "legendFormat": "Write",
           "range": true,
           "instant": false,
@@ -1134,7 +1194,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_zpool_dataset_reads{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_zpool_dataset_reads{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
           "legendFormat": "Read",
           "range": true,
           "instant": false,
@@ -1146,7 +1206,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_zpool_dataset_writes{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_zpool_dataset_writes{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
           "legendFormat": "Write",
           "range": true,
           "instant": false,
@@ -1302,7 +1362,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_nread{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
+          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_nread{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1315,7 +1375,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_nwritten{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
+          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_nwritten{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1328,7 +1388,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_zil_commit_count{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
+          "expr": "sum by (dataset) (rate(node_zfs_zpool_dataset_zil_commit_count{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__range]))",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -1585,7 +1645,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "quantile(0.5, (rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+          "expr": "quantile(0.5, (rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
           "legendFormat": "Read \u00b7 typical disk",
           "range": true,
           "instant": false,
@@ -1597,7 +1657,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max((rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+          "expr": "max((rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
           "legendFormat": "Read \u00b7 slowest disk",
           "range": true,
           "instant": false,
@@ -1609,7 +1669,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "quantile(0.5, (rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+          "expr": "quantile(0.5, (rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
           "legendFormat": "Write \u00b7 typical disk",
           "range": true,
           "instant": false,
@@ -1621,7 +1681,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max((rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+          "expr": "max((rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
           "legendFormat": "Write \u00b7 slowest disk",
           "range": true,
           "instant": false,
@@ -1788,7 +1848,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "quantile(0.5, (rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+          "expr": "quantile(0.5, (rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
           "legendFormat": "Read \u00b7 typical disk",
           "range": true,
           "instant": false,
@@ -1800,7 +1860,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max((rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+          "expr": "max((rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
           "legendFormat": "Read \u00b7 slowest disk",
           "range": true,
           "instant": false,
@@ -1812,7 +1872,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "quantile(0.5, (rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+          "expr": "quantile(0.5, (rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
           "legendFormat": "Write \u00b7 typical disk",
           "range": true,
           "instant": false,
@@ -1824,7 +1884,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max((rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+          "expr": "max((rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
           "legendFormat": "Write \u00b7 slowest disk",
           "range": true,
           "instant": false,
@@ -1925,7 +1985,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(node_disk_io_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+          "expr": "rate(node_disk_io_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
           "legendFormat": "{{device}}",
           "range": true,
           "instant": false,
@@ -2017,7 +2077,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sort_desc(topk(10, (((rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\") / on (model) group_left () quantile by (model) (0.5, ((rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\"))) and on (model) (count by (model) (((rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\")) > 1)))",
+          "expr": "topk(10, (((rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=~\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\") / on (model) group_left () quantile by (model) (0.5, ((rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=~\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\"))) and on (model) (count by (model) (((rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) / ((rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range]) + rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__range])) > 0)) * on (instance, device) group_left (model) label_replace(node_disk_info{instance=~\"$instance\"}, \"model\", \"$1\", \"model\", \"^([^-]+)-.*$\")) > 1))",
           "legendFormat": "{{device}}",
           "range": false,
           "instant": true,
@@ -2189,7 +2249,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_zpool_dataset_nread{instance=\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_zpool_dataset_nread{instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "Read by clients",
           "range": true,
           "instant": false,
@@ -2201,7 +2261,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(node_zfs_arc_l2_read_bytes{instance=\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(node_zfs_arc_l2_read_bytes{instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "From L2ARC",
           "range": true,
           "instant": false,
@@ -2213,7 +2273,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "clamp_min(sum(rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])) - sum(rate(node_zfs_arc_l2_read_bytes{instance=\"$instance\"}[$__rate_interval])), 0)",
+          "expr": "clamp_min(sum(rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])) - sum(rate(node_zfs_arc_l2_read_bytes{instance=~\"$instance\"}[$__rate_interval])), 0)",
           "legendFormat": "From pool disks",
           "range": true,
           "instant": false,
@@ -2336,7 +2396,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max by (zpool) (\n  (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"online\"} == 1) * 0\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"degraded\"} == 1) * 1\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"offline\"} == 1) * 2\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"removed\"} == 1) * 3\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"unavail\"} == 1) * 4\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"faulted\"} == 1) * 5\n  or (node_zfs_zpool_state{instance=\"$instance\",zpool=~\"$zpool\",state=\"suspended\"} == 1) * 6\n)",
+              "expr": "max by (zpool) (\n  (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"online\"} == 1) * 0\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"degraded\"} == 1) * 1\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"offline\"} == 1) * 2\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"removed\"} == 1) * 3\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"unavail\"} == 1) * 4\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"faulted\"} == 1) * 5\n  or (node_zfs_zpool_state{instance=~\"$instance\",zpool=~\"$zpool\",state=\"suspended\"} == 1) * 6\n)",
               "legendFormat": "{{zpool}}",
               "range": true,
               "instant": false,
@@ -2414,7 +2474,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "topk(15, max by (device) (node_filesystem_size_bytes{instance=\"$instance\",fstype=\"zfs\",device=~\"$dataset\"} - node_filesystem_avail_bytes{instance=\"$instance\",fstype=\"zfs\",device=~\"$dataset\"}))",
+              "expr": "topk(15, max by (device) (node_filesystem_size_bytes{instance=~\"$instance\",fstype=\"zfs\",device=~\"$dataset\"} - node_filesystem_avail_bytes{instance=~\"$instance\",fstype=\"zfs\",device=~\"$dataset\"}))",
               "legendFormat": "{{device}}",
               "range": false,
               "instant": true,
@@ -2557,7 +2617,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_metaslab_slog_write{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_metaslab_slog_write{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Dedicated log vdev",
               "range": true,
               "instant": false,
@@ -2569,7 +2629,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_metaslab_normal_write{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_metaslab_normal_write{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Special / normal class",
               "range": true,
               "instant": false,
@@ -2742,7 +2802,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_count{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_count{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Commits",
               "range": true,
               "instant": false,
@@ -2754,7 +2814,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_writer_count{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_writer_count{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Commit writers",
               "range": true,
               "instant": false,
@@ -2766,7 +2826,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_count{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_itx_count{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Log records",
               "range": true,
               "instant": false,
@@ -2778,7 +2838,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_stall_count{instance=\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zpool_dataset_zil_commit_stall_count{instance=~\"$instance\",zpool=~\"$zpool\",dataset=~\"$dataset\"}[$__rate_interval]))",
               "legendFormat": "Stalls (waited for txg)",
               "range": true,
               "instant": false,
@@ -2954,7 +3014,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_delay{instance=\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[$__interval] offset -$__interval)) > 0)",
+              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_delay{instance=~\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=~\"$instance\"}[$__interval] offset -$__interval)) > 0)",
               "legendFormat": "Dirty data delay",
               "range": true,
               "instant": false,
@@ -2966,7 +3026,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_wrlog_delay{instance=\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[$__interval] offset -$__interval)) > 0)",
+              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_wrlog_delay{instance=~\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=~\"$instance\"}[$__interval] offset -$__interval)) > 0)",
               "legendFormat": "ZIL wrlog delay",
               "range": true,
               "instant": false,
@@ -2978,7 +3038,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_over_max{instance=\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[$__interval] offset -$__interval)) > 0)",
+              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_dirty_over_max{instance=~\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=~\"$instance\"}[$__interval] offset -$__interval)) > 0)",
               "legendFormat": "Dirty data over max",
               "range": true,
               "instant": false,
@@ -2990,7 +3050,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_memory_reclaim{instance=\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[$__interval] offset -$__interval)) > 0)",
+              "expr": "(sum(increase(node_zfs_dmu_tx_dmu_tx_memory_reclaim{instance=~\"$instance\"}[$__interval] offset -$__interval))) / (sum(increase(node_zfs_dmu_tx_dmu_tx_assigned{instance=~\"$instance\"}[$__interval] offset -$__interval)) > 0)",
               "legendFormat": "Low-memory throttle",
               "range": true,
               "instant": false,
@@ -3037,7 +3097,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device, model_name) (smartctl_device{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device, model_name) (smartctl_device{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3050,7 +3110,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(min by (device) (smartctl_device_smart_status{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(min by (device) (smartctl_device_smart_status{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3063,7 +3123,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3076,7 +3136,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_power_on_seconds{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_power_on_seconds{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3089,7 +3149,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_percentage_used{instance=~\"$smart_host(:[0-9]+)?\"}) or max by (device) (100 - smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Wear_Leveling_Count\",attribute_value_type=\"value\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_percentage_used{instance=~\"$smart_host(:[0-9]+)?\"}) or max by (device) (100 - smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Wear_Leveling_Count\",attribute_value_type=\"value\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3102,7 +3162,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reallocated_Sector_Ct\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reallocated_Sector_Ct\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3115,7 +3175,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Current_Pending_Sector\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Current_Pending_Sector\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3128,7 +3188,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(sum by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reported_Uncorrect|Offline_Uncorrectable|Uncorrectable_Error_Cnt\",attribute_value_type=\"raw\"}) or max by (device) (smartctl_device_media_errors{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(sum by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Reported_Uncorrect|Offline_Uncorrectable|Uncorrectable_Error_Cnt\",attribute_value_type=\"raw\"}) or max by (device) (smartctl_device_media_errors{instance=~\"$smart_host(:[0-9]+)?\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3141,7 +3201,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"UDMA_CRC_Error_Count|CRC_Error_Count\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"UDMA_CRC_Error_Count|CRC_Error_Count\",attribute_value_type=\"raw\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3154,7 +3214,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Command_Timeout\",attribute_value_type=\"raw\"}) % 65536, \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_attribute{instance=~\"$smart_host(:[0-9]+)?\",attribute_name=~\"Command_Timeout\",attribute_value_type=\"raw\"}) % 65536, \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3167,7 +3227,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(max by (device) (smartctl_device_num_err_log_entries{instance=~\"$smart_host(:[0-9]+)?\"}) or max by (device) (smartctl_device_error_log_count{instance=~\"$smart_host(:[0-9]+)?\",error_log_type=\"summary\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"}",
+              "expr": "label_replace(max by (device) (smartctl_device_num_err_log_entries{instance=~\"$smart_host(:[0-9]+)?\"}) or max by (device) (smartctl_device_error_log_count{instance=~\"$smart_host(:[0-9]+)?\",error_log_type=\"summary\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"}",
               "legendFormat": "",
               "range": false,
               "instant": true,
@@ -3542,7 +3602,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "quantile(0.5, label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=\"$instance\",rotational=\"1\"}))",
+              "expr": "quantile(0.5, label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=~\"$instance\",rotational=\"1\"}))",
               "legendFormat": "HDD \u00b7 typical",
               "range": true,
               "instant": false,
@@ -3554,7 +3614,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max(label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=\"$instance\",rotational=\"1\"}))",
+              "expr": "max(label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=~\"$instance\",rotational=\"1\"}))",
               "legendFormat": "HDD \u00b7 hottest",
               "range": true,
               "instant": false,
@@ -3566,7 +3626,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "quantile(0.5, label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=\"$instance\",rotational!=\"1\"}))",
+              "expr": "quantile(0.5, label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=~\"$instance\",rotational!=\"1\"}))",
               "legendFormat": "SSD \u00b7 typical",
               "range": true,
               "instant": false,
@@ -3578,7 +3638,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max(label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=\"$instance\",rotational!=\"1\"}))",
+              "expr": "max(label_replace(max by (device) (smartctl_device_temperature{instance=~\"$smart_host(:[0-9]+)?\",temperature_type=\"current\"}), \"device\", \"${1}n1\", \"device\", \"^(nvme[0-9]+)$\") and on (device) node_disk_info{instance=~\"$instance\",device=~\"$disk\"} * on (device) group_left () max by (device) (node_disk_info{instance=~\"$instance\",rotational!=\"1\"}))",
               "legendFormat": "SSD \u00b7 hottest",
               "range": true,
               "instant": false,
@@ -3764,7 +3824,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+              "expr": "sum(rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
               "legendFormat": "HDD read",
               "range": true,
               "instant": false,
@@ -3776,7 +3836,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+              "expr": "sum(rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
               "legendFormat": "SSD read",
               "range": true,
               "instant": false,
@@ -3788,7 +3848,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_written_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"})",
+              "expr": "sum(rate(node_disk_written_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"})",
               "legendFormat": "HDD write",
               "range": true,
               "instant": false,
@@ -3800,7 +3860,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_written_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"})",
+              "expr": "sum(rate(node_disk_written_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"})",
               "legendFormat": "SSD write",
               "range": true,
               "instant": false,
@@ -3929,7 +3989,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+              "expr": "rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -3941,7 +4001,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_written_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+              "expr": "rate(node_disk_written_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -4070,7 +4130,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+              "expr": "rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -4082,7 +4142,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+              "expr": "rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -4211,7 +4271,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}) / (sum(rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}) > 0)",
+              "expr": "sum(rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}) / (sum(rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}) > 0)",
               "legendFormat": "Read",
               "range": true,
               "instant": false,
@@ -4223,7 +4283,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_disk_written_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}) / (sum(rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}) > 0)",
+              "expr": "sum(rate(node_disk_written_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}) / (sum(rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}) > 0)",
               "legendFormat": "Write",
               "range": true,
               "instant": false,
@@ -4349,7 +4409,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_read_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"}",
+              "expr": "(rate(node_disk_read_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"}",
               "legendFormat": "{{device}} \u00b7 read",
               "range": true,
               "instant": false,
@@ -4361,7 +4421,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_written_bytes_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"}",
+              "expr": "(rate(node_disk_written_bytes_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"}",
               "legendFormat": "{{device}} \u00b7 write",
               "range": true,
               "instant": false,
@@ -4487,7 +4547,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}",
+              "expr": "(rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}",
               "legendFormat": "{{device}} \u00b7 read",
               "range": true,
               "instant": false,
@@ -4499,7 +4559,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational=\"1\"}",
+              "expr": "(rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational=\"1\"}",
               "legendFormat": "{{device}} \u00b7 write",
               "range": true,
               "instant": false,
@@ -4625,7 +4685,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_read_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"}",
+              "expr": "(rate(node_disk_read_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_reads_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"}",
               "legendFormat": "{{device}} \u00b7 read",
               "range": true,
               "instant": false,
@@ -4637,7 +4697,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(node_disk_write_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=\"$instance\",rotational!=\"1\"}",
+              "expr": "(rate(node_disk_write_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_writes_completed_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)) * on (instance, device) group_left () node_disk_info{instance=~\"$instance\",rotational!=\"1\"}",
               "legendFormat": "{{device}} \u00b7 write",
               "range": true,
               "instant": false,
@@ -4739,7 +4799,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_io_time_weighted_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval])",
+              "expr": "rate(node_disk_io_time_weighted_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval])",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -4841,7 +4901,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "rate(node_disk_flush_requests_time_seconds_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_flush_requests_total{instance=\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)",
+              "expr": "rate(node_disk_flush_requests_time_seconds_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) / (rate(node_disk_flush_requests_total{instance=~\"$instance\",device=~\"$disk\"}[$__rate_interval]) > 0)",
               "legendFormat": "{{device}}",
               "range": true,
               "instant": false,
@@ -5013,7 +5073,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_mfu_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_mfu_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "MFU",
               "range": true,
               "instant": false,
@@ -5025,7 +5085,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_mru_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_mru_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "MRU",
               "range": true,
               "instant": false,
@@ -5037,7 +5097,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_iohits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_iohits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "I/O hits",
               "range": true,
               "instant": false,
@@ -5049,7 +5109,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_uncached_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_uncached_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Uncached",
               "range": true,
               "instant": false,
@@ -5288,7 +5348,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_demand_data_misses{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_demand_data_misses{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Demand data",
               "range": true,
               "instant": false,
@@ -5300,7 +5360,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_demand_metadata_misses{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_demand_metadata_misses{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Demand metadata",
               "range": true,
               "instant": false,
@@ -5312,7 +5372,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_prefetch_data_misses{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_prefetch_data_misses{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Prefetch data",
               "range": true,
               "instant": false,
@@ -5324,7 +5384,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_prefetch_metadata_misses{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_prefetch_metadata_misses{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Prefetch metadata",
               "range": true,
               "instant": false,
@@ -5336,7 +5396,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_mru_ghost_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_mru_ghost_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "MRU ghost hits",
               "range": true,
               "instant": false,
@@ -5348,7 +5408,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_mfu_ghost_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_mfu_ghost_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "MFU ghost hits",
               "range": true,
               "instant": false,
@@ -5580,7 +5640,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_metadata_size{instance=\"$instance\"} / (node_zfs_arc_data_size{instance=\"$instance\"} + node_zfs_arc_metadata_size{instance=\"$instance\"})",
+              "expr": "node_zfs_arc_metadata_size{instance=~\"$instance\"} / (node_zfs_arc_data_size{instance=~\"$instance\"} + node_zfs_arc_metadata_size{instance=~\"$instance\"})",
               "legendFormat": "Metadata share \u00b7 actual",
               "range": true,
               "instant": false,
@@ -5592,7 +5652,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_meta{instance=\"$instance\"} / 4294967296",
+              "expr": "node_zfs_arc_meta{instance=~\"$instance\"} / 4294967296",
               "legendFormat": "Metadata share \u00b7 target",
               "range": true,
               "instant": false,
@@ -5604,7 +5664,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mru_data{instance=\"$instance\"} / (node_zfs_arc_mru_data{instance=\"$instance\"} + node_zfs_arc_mfu_data{instance=\"$instance\"})",
+              "expr": "node_zfs_arc_mru_data{instance=~\"$instance\"} / (node_zfs_arc_mru_data{instance=~\"$instance\"} + node_zfs_arc_mfu_data{instance=~\"$instance\"})",
               "legendFormat": "Data in MRU \u00b7 actual",
               "range": true,
               "instant": false,
@@ -5616,7 +5676,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_pd{instance=\"$instance\"} / 4294967296",
+              "expr": "node_zfs_arc_pd{instance=~\"$instance\"} / 4294967296",
               "legendFormat": "Data in MRU \u00b7 target",
               "range": true,
               "instant": false,
@@ -5628,7 +5688,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mru_metadata{instance=\"$instance\"} / (node_zfs_arc_mru_metadata{instance=\"$instance\"} + node_zfs_arc_mfu_metadata{instance=\"$instance\"})",
+              "expr": "node_zfs_arc_mru_metadata{instance=~\"$instance\"} / (node_zfs_arc_mru_metadata{instance=~\"$instance\"} + node_zfs_arc_mfu_metadata{instance=~\"$instance\"})",
               "legendFormat": "Metadata in MRU \u00b7 actual",
               "range": true,
               "instant": false,
@@ -5640,7 +5700,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_pm{instance=\"$instance\"} / 4294967296",
+              "expr": "node_zfs_arc_pm{instance=~\"$instance\"} / 4294967296",
               "legendFormat": "Metadata in MRU \u00b7 target",
               "range": true,
               "instant": false,
@@ -5799,7 +5859,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_l2_eligible_mfu{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_l2_eligible_mfu{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "L2-eligible \u00b7 MFU (lost)",
               "range": true,
               "instant": false,
@@ -5811,7 +5871,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_l2_eligible_mru{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_l2_eligible_mru{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "L2-eligible \u00b7 MRU (lost)",
               "range": true,
               "instant": false,
@@ -5823,7 +5883,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_l2_ineligible{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_l2_ineligible{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Not L2-eligible",
               "range": true,
               "instant": false,
@@ -5835,7 +5895,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_l2_cached{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_l2_cached{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Already in L2ARC",
               "range": true,
               "instant": false,
@@ -5949,7 +6009,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_l2_write_bytes{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_l2_write_bytes{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Feed",
               "range": true,
               "instant": false,
@@ -6078,7 +6138,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(increase(node_zfs_arc_l2_hits{instance=\"$instance\"}[$__interval] offset -$__interval))",
+              "expr": "sum(increase(node_zfs_arc_l2_hits{instance=~\"$instance\"}[$__interval] offset -$__interval))",
               "legendFormat": "Hits",
               "range": true,
               "instant": false,
@@ -6090,7 +6150,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(increase(node_zfs_arc_l2_misses{instance=\"$instance\"}[$__interval] offset -$__interval))",
+              "expr": "sum(increase(node_zfs_arc_l2_misses{instance=~\"$instance\"}[$__interval] offset -$__interval))",
               "legendFormat": "Misses",
               "range": true,
               "instant": false,
@@ -6234,7 +6294,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_mfu_asize{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_mfu_asize{instance=~\"$instance\"}",
               "legendFormat": "MFU",
               "range": true,
               "instant": false,
@@ -6246,7 +6306,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_mru_asize{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_mru_asize{instance=~\"$instance\"}",
               "legendFormat": "MRU",
               "range": true,
               "instant": false,
@@ -6258,7 +6318,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_prefetch_asize{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_prefetch_asize{instance=~\"$instance\"}",
               "legendFormat": "Prefetch",
               "range": true,
               "instant": false,
@@ -6355,7 +6415,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_asize{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_asize{instance=~\"$instance\"}",
               "legendFormat": "Cached",
               "range": true,
               "instant": false,
@@ -6367,7 +6427,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_hdr_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_hdr_size{instance=~\"$instance\"}",
               "legendFormat": "RAM cost",
               "range": true,
               "instant": false,
@@ -6495,7 +6555,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(rate(node_zfs_dbuf_hash_hits{instance=\"$instance\"}[$__rate_interval]))) / (sum(rate(node_zfs_dbuf_hash_hits{instance=\"$instance\"}[$__rate_interval])) + sum(rate(node_zfs_dbuf_hash_misses{instance=\"$instance\"}[$__rate_interval])) > 0)",
+              "expr": "(sum(rate(node_zfs_dbuf_hash_hits{instance=~\"$instance\"}[$__rate_interval]))) / (sum(rate(node_zfs_dbuf_hash_hits{instance=~\"$instance\"}[$__rate_interval])) + sum(rate(node_zfs_dbuf_hash_misses{instance=~\"$instance\"}[$__rate_interval])) > 0)",
               "legendFormat": "dbuf cache",
               "range": true,
               "instant": false,
@@ -6507,7 +6567,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum(rate(node_zfs_dnode_dnode_hold_alloc_hits{instance=\"$instance\"}[$__rate_interval]))) / (sum(rate(node_zfs_dnode_dnode_hold_alloc_hits{instance=\"$instance\"}[$__rate_interval])) + sum(rate(node_zfs_dnode_dnode_hold_alloc_misses{instance=\"$instance\"}[$__rate_interval])) > 0)",
+              "expr": "(sum(rate(node_zfs_dnode_dnode_hold_alloc_hits{instance=~\"$instance\"}[$__rate_interval]))) / (sum(rate(node_zfs_dnode_dnode_hold_alloc_hits{instance=~\"$instance\"}[$__rate_interval])) + sum(rate(node_zfs_dnode_dnode_hold_alloc_misses{instance=~\"$instance\"}[$__rate_interval])) > 0)",
               "legendFormat": "dnode cache",
               "range": true,
               "instant": false,
@@ -6696,7 +6756,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_hits{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_hits{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Stream match",
               "range": true,
               "instant": false,
@@ -6708,7 +6768,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_misses{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_misses{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "No match",
               "range": true,
               "instant": false,
@@ -6720,7 +6780,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_past{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_past{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Past",
               "range": true,
               "instant": false,
@@ -6732,7 +6792,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_future{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_future{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Future",
               "range": true,
               "instant": false,
@@ -6744,7 +6804,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_stride{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_stride{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Stride",
               "range": true,
               "instant": false,
@@ -6756,7 +6816,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_max_streams{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_max_streams{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Stream limit",
               "range": true,
               "instant": false,
@@ -6940,7 +7000,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_predictive_prefetch{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_predictive_prefetch{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Predictive prefetches",
               "range": true,
               "instant": false,
@@ -6952,7 +7012,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_demand_hit_predictive_prefetch{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_demand_hit_predictive_prefetch{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Used \u00b7 completed",
               "range": true,
               "instant": false,
@@ -6964,7 +7024,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_demand_iohit_predictive_prefetch{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_demand_iohit_predictive_prefetch{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Used \u00b7 in flight",
               "range": true,
               "instant": false,
@@ -6976,7 +7036,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_prescient_prefetch{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_prescient_prefetch{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Prescient prefetches",
               "range": true,
               "instant": false,
@@ -6988,7 +7048,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_zfetch_io_issued{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_zfetch_io_issued{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Prefetch I/Os issued",
               "range": true,
               "instant": false,
@@ -7202,7 +7262,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_size{instance=~\"$instance\"}",
               "legendFormat": "ARC size",
               "range": true,
               "instant": false,
@@ -7214,7 +7274,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_c{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_c{instance=~\"$instance\"}",
               "legendFormat": "Target (c)",
               "range": true,
               "instant": false,
@@ -7226,7 +7286,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_c_max{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_c_max{instance=~\"$instance\"}",
               "legendFormat": "c_max",
               "range": true,
               "instant": false,
@@ -7238,7 +7298,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_memory_all_bytes{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_memory_all_bytes{instance=~\"$instance\"}",
               "legendFormat": "Total RAM",
               "range": true,
               "instant": false,
@@ -7389,7 +7449,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_memory_available_bytes{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_memory_available_bytes{instance=~\"$instance\"}",
               "legendFormat": "Headroom",
               "range": true,
               "instant": false,
@@ -7401,7 +7461,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_c{instance=\"$instance\"} / 32",
+              "expr": "node_zfs_arc_c{instance=~\"$instance\"} / 32",
               "legendFormat": "Grow threshold",
               "range": true,
               "instant": false,
@@ -7589,7 +7649,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mfu_data{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_mfu_data{instance=~\"$instance\"}",
               "legendFormat": "MFU \u00b7 data",
               "range": true,
               "instant": false,
@@ -7601,7 +7661,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mfu_metadata{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_mfu_metadata{instance=~\"$instance\"}",
               "legendFormat": "MFU \u00b7 metadata",
               "range": true,
               "instant": false,
@@ -7613,7 +7673,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mru_data{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_mru_data{instance=~\"$instance\"}",
               "legendFormat": "MRU \u00b7 data",
               "range": true,
               "instant": false,
@@ -7625,7 +7685,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_mru_metadata{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_mru_metadata{instance=~\"$instance\"}",
               "legendFormat": "MRU \u00b7 metadata",
               "range": true,
               "instant": false,
@@ -7637,7 +7697,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_anon_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_anon_size{instance=~\"$instance\"}",
               "legendFormat": "Anon (dirty)",
               "range": true,
               "instant": false,
@@ -7649,7 +7709,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_uncached_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_uncached_size{instance=~\"$instance\"}",
               "legendFormat": "Uncached",
               "range": true,
               "instant": false,
@@ -7838,7 +7898,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_hdr_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_hdr_size{instance=~\"$instance\"}",
               "legendFormat": "Headers",
               "range": true,
               "instant": false,
@@ -7850,7 +7910,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_dbuf_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_dbuf_size{instance=~\"$instance\"}",
               "legendFormat": "dbufs",
               "range": true,
               "instant": false,
@@ -7862,7 +7922,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_l2_hdr_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_l2_hdr_size{instance=~\"$instance\"}",
               "legendFormat": "L2ARC headers",
               "range": true,
               "instant": false,
@@ -7874,7 +7934,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_dnode_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_dnode_size{instance=~\"$instance\"}",
               "legendFormat": "dnodes",
               "range": true,
               "instant": false,
@@ -7886,7 +7946,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_bonus_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_bonus_size{instance=~\"$instance\"}",
               "legendFormat": "Bonus",
               "range": true,
               "instant": false,
@@ -7898,7 +7958,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_abd_chunk_waste_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_abd_chunk_waste_size{instance=~\"$instance\"}",
               "legendFormat": "ABD chunk waste",
               "range": true,
               "instant": false,
@@ -8063,7 +8123,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_uncompressed_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_uncompressed_size{instance=~\"$instance\"}",
               "legendFormat": "Logical (uncompressed)",
               "range": true,
               "instant": false,
@@ -8075,7 +8135,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_compressed_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_compressed_size{instance=~\"$instance\"}",
               "legendFormat": "Stored (compressed)",
               "range": true,
               "instant": false,
@@ -8087,7 +8147,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_arc_overhead_size{instance=\"$instance\"}",
+              "expr": "node_zfs_arc_overhead_size{instance=~\"$instance\"}",
               "legendFormat": "Buffer copies",
               "range": true,
               "instant": false,
@@ -8261,7 +8321,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_memory_direct_count{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_memory_direct_count{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Direct reclaim",
               "range": true,
               "instant": false,
@@ -8273,7 +8333,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_memory_indirect_count{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_memory_indirect_count{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "kswapd reclaim",
               "range": true,
               "instant": false,
@@ -8285,7 +8345,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_memory_throttle_count{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_memory_throttle_count{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Low-memory throttle",
               "range": true,
               "instant": false,
@@ -8297,7 +8357,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_arc_prune{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_arc_prune{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Prune requests",
               "range": true,
               "instant": false,
@@ -8309,7 +8369,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_not_enough{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_not_enough{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Evict fell short",
               "range": true,
               "instant": false,
@@ -8468,7 +8528,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_mutex_miss{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_mutex_miss{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Mutex misses",
               "range": true,
               "instant": false,
@@ -8480,7 +8540,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_skip{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_skip{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Evict skips",
               "range": true,
               "instant": false,
@@ -8492,7 +8552,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_evict_l2_skip{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_evict_l2_skip{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "L2 write skips",
               "range": true,
               "instant": false,
@@ -8504,7 +8564,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(node_zfs_arc_hash_collisions{instance=\"$instance\"}[$__rate_interval]))",
+              "expr": "sum(rate(node_zfs_arc_hash_collisions{instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "Hash collisions",
               "range": true,
               "instant": false,
@@ -8680,7 +8740,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_dbuf_cache_size_bytes{instance=\"$instance\"}",
+              "expr": "node_zfs_dbuf_cache_size_bytes{instance=~\"$instance\"}",
               "legendFormat": "Size",
               "range": true,
               "instant": false,
@@ -8692,7 +8752,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_dbuf_cache_target_bytes{instance=\"$instance\"}",
+              "expr": "node_zfs_dbuf_cache_target_bytes{instance=~\"$instance\"}",
               "legendFormat": "Target",
               "range": true,
               "instant": false,
@@ -8704,7 +8764,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "node_zfs_dbuf_cache_size_bytes_max{instance=\"$instance\"}",
+              "expr": "node_zfs_dbuf_cache_size_bytes_max{instance=~\"$instance\"}",
               "legendFormat": "Max",
               "range": true,
               "instant": false,
@@ -8739,16 +8799,20 @@
   "templating": {
     "list": [
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
         "definition": "label_values(node_zfs_zpool_state, instance)",
         "hide": 0,
-        "includeAll": false,
+        "includeAll": true,
         "label": "Host",
-        "multi": false,
+        "multi": true,
         "name": "instance",
         "options": [],
         "query": {
@@ -8768,7 +8832,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(node_zfs_zpool_state{instance=\"$instance\"}, zpool)",
+        "definition": "label_values(node_zfs_zpool_state{instance=~\"$instance\"}, zpool)",
         "hide": 0,
         "includeAll": true,
         "label": "Pool",
@@ -8777,7 +8841,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(node_zfs_zpool_state{instance=\"$instance\"}, zpool)",
+          "query": "label_values(node_zfs_zpool_state{instance=~\"$instance\"}, zpool)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -8792,7 +8856,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(node_zfs_zpool_dataset_reads{instance=\"$instance\",zpool=~\"$zpool\"}, dataset)",
+        "definition": "label_values(node_zfs_zpool_dataset_reads{instance=~\"$instance\",zpool=~\"$zpool\"}, dataset)",
         "hide": 0,
         "includeAll": true,
         "label": "Dataset",
@@ -8801,7 +8865,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(node_zfs_zpool_dataset_reads{instance=\"$instance\",zpool=~\"$zpool\"}, dataset)",
+          "query": "label_values(node_zfs_zpool_dataset_reads{instance=~\"$instance\",zpool=~\"$zpool\"}, dataset)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -8816,7 +8880,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(node_disk_info{instance=\"$instance\"}, device)",
+        "definition": "label_values(node_disk_info{instance=~\"$instance\"}, device)",
         "hide": 0,
         "includeAll": true,
         "label": "Disk",
@@ -8825,7 +8889,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(node_disk_info{instance=\"$instance\"}, device)",
+          "query": "label_values(node_disk_info{instance=~\"$instance\"}, device)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -8845,10 +8909,10 @@
         "refresh": 2,
         "includeAll": false,
         "multi": false,
-        "definition": "label_values(node_uname_info{instance=\"$instance\"}, instance)",
+        "definition": "label_values(node_uname_info{instance=~\"$instance\"}, instance)",
         "query": {
           "qryType": 1,
-          "query": "label_values(node_uname_info{instance=\"$instance\"}, instance)",
+          "query": "label_values(node_uname_info{instance=~\"$instance\"}, instance)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "regex": "/^([^:]+)/",

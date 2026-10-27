@@ -22,7 +22,80 @@
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GPU",
+      "tooltip": "GPU",
+      "type": "link",
+      "url": "/d/gpu"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "NetBird",
+      "tooltip": "NetBird",
+      "type": "link",
+      "url": "/d/netbird"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Node Exporter",
+      "tooltip": "Node Exporter",
+      "type": "link",
+      "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Remnawave",
+      "tooltip": "Remnawave",
+      "type": "link",
+      "url": "/d/remnawave"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Traefik",
+      "tooltip": "Traefik",
+      "type": "link",
+      "url": "/d/traefik"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "ZFS",
+      "tooltip": "ZFS",
+      "type": "link",
+      "url": "/d/zfs"
+    }
+  ],
   "panels": [
     {
       "collapsed": false,
@@ -588,7 +661,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Alerts stored in the LAPI per scenario, the figure the CrowdSec web UI shows. The bucket-overflow counters behind the old panel only exist while buckets live, so they disagreed with the UI and emptied as soon as the instance went idle.",
+      "description": "Alerts stored in the LAPI per scenario, the same figure the CrowdSec web UI reports.",
       "fieldConfig": {
         "defaults": {
           "color": {

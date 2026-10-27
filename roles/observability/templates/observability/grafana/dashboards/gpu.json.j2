@@ -54,7 +54,80 @@
   "gnetId": 25547,
   "graphTooltip": 1,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "CrowdSec",
+      "tooltip": "CrowdSec",
+      "type": "link",
+      "url": "/d/crowdsec"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "NetBird",
+      "tooltip": "NetBird",
+      "type": "link",
+      "url": "/d/netbird"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Node Exporter",
+      "tooltip": "Node Exporter",
+      "type": "link",
+      "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Remnawave",
+      "tooltip": "Remnawave",
+      "type": "link",
+      "url": "/d/remnawave"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Traefik",
+      "tooltip": "Traefik",
+      "type": "link",
+      "url": "/d/traefik"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "ZFS",
+      "tooltip": "ZFS",
+      "type": "link",
+      "url": "/d/zfs"
+    }
+  ],
   "panels": [
     {
       "datasource": {
@@ -887,7 +960,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_join(label_replace(label_join(nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\")",
+          "expr": "label_join(label_replace(label_join(nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\")",
           "instant": true,
           "range": false,
           "refId": "A",
@@ -899,7 +972,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_utilization_gpu_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_utilization_gpu_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "B",
@@ -911,7 +984,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} / nvidia_smi_memory_total_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} / nvidia_smi_memory_total_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "C",
@@ -923,7 +996,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_temperature_gpu{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_temperature_gpu{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "D",
@@ -935,7 +1008,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_power_draw_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} / ((nvidia_smi_enforced_power_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_power_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_power_default_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) > 0))",
+          "expr": "(nvidia_smi_power_draw_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} / ((nvidia_smi_enforced_power_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_power_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_power_default_limit_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) > 0))",
           "instant": true,
           "range": false,
           "refId": "E",
@@ -947,7 +1020,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_pstate{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_pstate{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "F",
@@ -959,7 +1032,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0))",
+          "expr": "(sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0))",
           "instant": true,
           "range": false,
           "refId": "G",
@@ -971,7 +1044,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum by(uuid, instance, job) (nvidia_smi_ecc_errors_uncorrected_aggregate_total{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or sum by(uuid, instance, job) ({__name__=~\"nvidia_smi_ecc_errors_uncorrected_aggregate_.+\", uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}))",
+          "expr": "(sum by(uuid, instance, job) (nvidia_smi_ecc_errors_uncorrected_aggregate_total{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or sum by(uuid, instance, job) ({__name__=~\"nvidia_smi_ecc_errors_uncorrected_aggregate_.+\", uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}))",
           "instant": true,
           "range": false,
           "refId": "H",
@@ -983,7 +1056,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_gpu_recovery_action{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_gpu_recovery_action{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "I",
@@ -995,7 +1068,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_utilization_encoder_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_utilization_encoder_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "J",
@@ -1007,7 +1080,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_encoder_stats_session_count{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})",
+          "expr": "(nvidia_smi_encoder_stats_session_count{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
           "instant": true,
           "range": false,
           "refId": "K",
@@ -1185,7 +1258,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_utilization_gpu_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_utilization_gpu_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1282,7 +1355,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_utilization_memory_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_utilization_memory_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1378,7 +1451,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} / nvidia_smi_memory_total_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} / nvidia_smi_memory_total_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1473,7 +1546,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_memory_used_bytes{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1584,7 +1657,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_temperature_gpu{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_temperature_gpu{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1679,7 +1752,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_power_draw_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_power_draw_watts{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1776,7 +1849,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_fan_speed_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_fan_speed_ratio{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -1886,7 +1959,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or nvidia_smi_clocks_throttle_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * 0))) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "((sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_sw_power_cap{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_sw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_hw_thermal_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0)) + (sum by(uuid, instance, job) (nvidia_smi_clocks_event_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or nvidia_smi_clocks_throttle_reasons_hw_power_brake_slowdown{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or (sum by(uuid, instance, job) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * 0))) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -2038,7 +2111,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(nvidia_smi_pstate{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+          "expr": "(nvidia_smi_pstate{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
           "instant": false,
           "range": true,
           "refId": "A",
@@ -2143,7 +2216,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(nvidia_smi_clocks_current_graphics_clock_hz{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(nvidia_smi_clocks_current_graphics_clock_hz{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2238,7 +2311,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(nvidia_smi_clocks_current_memory_clock_hz{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(nvidia_smi_clocks_current_memory_clock_hz{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2348,7 +2421,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum by(uuid, instance, job) (nvidia_smi_ecc_errors_uncorrected_aggregate_total{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) or sum by(uuid, instance, job) ({__name__=~\"nvidia_smi_ecc_errors_uncorrected_aggregate_.+\", uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(sum by(uuid, instance, job) (nvidia_smi_ecc_errors_uncorrected_aggregate_total{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) or sum by(uuid, instance, job) ({__name__=~\"nvidia_smi_ecc_errors_uncorrected_aggregate_.+\", uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2446,7 +2519,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(nvidia_smi_gpu_recovery_action{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(nvidia_smi_gpu_recovery_action{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2555,7 +2628,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(rate(nvidia_smi_energy_joules_total{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}[$__rate_interval])) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(rate(nvidia_smi_energy_joules_total{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}[$__rate_interval])) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2650,7 +2723,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(nvidia_smi_pcie_throughput_tx_bytes_per_second{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(nvidia_smi_pcie_throughput_tx_bytes_per_second{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2745,7 +2818,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(nvidia_smi_pcie_throughput_rx_bytes_per_second{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}",
+              "expr": "(nvidia_smi_pcie_throughput_rx_bytes_per_second{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) * on(uuid) group_left(index, name) nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2760,7 +2833,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Cumulative XID errors per GPU since the exporter started (earlier history cannot be replayed, so a restart resets the counts). Flat zero is healthy. Do not alert on increase() of this counter: a series' first event is invisible to it, alert on the last-timestamp metric instead (see METRICS.md). Served only by the nvml and demo backends; absent under the default exec backend.",
+          "description": "Cumulative XID errors per GPU since the exporter started; the counter resets when the exporter restarts. Flat zero is healthy.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2840,7 +2913,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(sum by (uuid) (nvidia_smi_xid_errors_total{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) * on(uuid) group_left(index, name) (max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) or ((max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) * 0) or (sum by (uuid) (nvidia_smi_xid_errors_total{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"}) unless on(uuid) nvidia_smi_gpu_info{instance=\"$node\", job=\"$job\"})",
+              "expr": "(sum by (uuid) (nvidia_smi_xid_errors_total{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) * on(uuid) group_left(index, name) (max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) or ((max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) * 0) or (sum by (uuid) (nvidia_smi_xid_errors_total{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"}) unless on(uuid) nvidia_smi_gpu_info{instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
               "instant": false,
               "range": true,
               "refId": "A",
@@ -2902,7 +2975,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "(time() - max by (uuid, xid) (nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) * on(uuid) group_left(index, name) (max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) or ((max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) * 0 - 1) unless on(uuid) nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"} or ((time() - max by (uuid, xid) (nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"$job\"})) unless on(uuid) nvidia_smi_gpu_info{instance=\"$node\", job=\"$job\"})",
+              "expr": "(time() - max by (uuid, xid) (nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) * on(uuid) group_left(index, name) (max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) or ((max by (uuid, index, name) (nvidia_smi_gpu_info{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) * 0 - 1) unless on(uuid) nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"} or ((time() - max by (uuid, xid) (nvidia_smi_xid_last_timestamp_seconds{uuid=~\"$gpu\", instance=\"$node\", job=\"nvidia-gpu-exporter\"})) unless on(uuid) nvidia_smi_gpu_info{instance=\"$node\", job=\"nvidia-gpu-exporter\"})",
               "format": "table",
               "instant": true,
               "legendFormat": "",
@@ -2953,32 +3026,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(nvidia_smi_index, job)",
-        "hide": 0,
-        "includeAll": false,
-        "label": "Job",
-        "multi": false,
-        "name": "job",
-        "options": [],
-        "query": {
-          "query": "label_values(nvidia_smi_index,job)",
-          "refId": "Prometheus-job-Variable-Query"
-        },
-        "refresh": 1,
-        "regex": "",
-        "skipUrlSync": false,
-        "tagValuesQuery": "",
-        "tagsQuery": "",
-        "type": "query",
-        "useTags": false
-      },
-      {
-        "current": {},
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "definition": "label_values(nvidia_smi_index{job=\"$job\"},instance)",
+        "definition": "label_values(nvidia_smi_index{job=\"nvidia-gpu-exporter\"},instance)",
         "hide": 0,
         "includeAll": false,
         "label": "Host",
@@ -2986,7 +3034,7 @@
         "name": "node",
         "options": [],
         "query": {
-          "query": "label_values(nvidia_smi_index{job=\"$job\"},instance)",
+          "query": "label_values(nvidia_smi_index{job=\"nvidia-gpu-exporter\"},instance)",
           "refId": "Prometheus-node-Variable-Query"
         },
         "refresh": 1,
@@ -3003,7 +3051,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "query_result(label_join(label_replace(label_join(nvidia_smi_gpu_info{instance=\"$node\", job=\"$job\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\"))",
+        "definition": "query_result(label_join(label_replace(label_join(nvidia_smi_gpu_info{instance=\"$node\", job=\"nvidia-gpu-exporter\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\"))",
         "hide": 0,
         "includeAll": true,
         "label": "GPU",
@@ -3011,7 +3059,7 @@
         "name": "gpu",
         "options": [],
         "query": {
-          "query": "query_result(label_join(label_replace(label_join(nvidia_smi_gpu_info{instance=\"$node\", job=\"$job\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\"))",
+          "query": "query_result(label_join(label_replace(label_join(nvidia_smi_gpu_info{instance=\"$node\", job=\"nvidia-gpu-exporter\"}, \"ni\", \" #\", \"name\", \"index\"), \"us\", \"($1)\", \"uuid\", \"^(........).*\"), \"gpu_label\", \" \", \"ni\", \"us\"))",
           "refId": "StandardVariableQuery"
         },
         "refresh": 1,

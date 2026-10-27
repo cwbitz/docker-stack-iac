@@ -21,7 +21,80 @@
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "CrowdSec",
+      "tooltip": "CrowdSec",
+      "type": "link",
+      "url": "/d/crowdsec"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GPU",
+      "tooltip": "GPU",
+      "type": "link",
+      "url": "/d/gpu"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "NetBird",
+      "tooltip": "NetBird",
+      "type": "link",
+      "url": "/d/netbird"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Node Exporter",
+      "tooltip": "Node Exporter",
+      "type": "link",
+      "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Remnawave",
+      "tooltip": "Remnawave",
+      "type": "link",
+      "url": "/d/remnawave"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "ZFS",
+      "tooltip": "ZFS",
+      "type": "link",
+      "url": "/d/zfs"
+    }
+  ],
   "panels": [
     {
       "collapsed": false,
@@ -107,7 +180,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(traefik_router_requests_total{host=~\"$host\", router=~\"$router\"}[$__range]))",
+          "expr": "sum(increase(traefik_router_requests_total{instance=~\"$instance\", router=~\"$router\"}[$__range]))",
           "format": "time_series",
           "instant": false,
           "interval": "",
@@ -192,7 +265,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(traefik_router_requests_total{ host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(increase(traefik_router_requests_total{ instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "instant": false,
           "interval": "",
@@ -280,7 +353,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", host=~\"$host\", router=~\"$router\"}[2m])) / \nsum(rate(traefik_router_requests_total{code!~\"404\", host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", instance=~\"$instance\", router=~\"$router\"}[2m])) / \nsum(rate(traefik_router_requests_total{code!~\"404\", instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "instant": false,
           "interval": "",
@@ -363,7 +436,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(traefik_router_requests_total{code=~\"(1|2).*\", host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(increase(traefik_router_requests_total{code=~\"(1|2).*\", instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -442,7 +515,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(traefik_router_requests_total{code=~\"3.*\", host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(increase(traefik_router_requests_total{code=~\"3.*\", instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -521,7 +594,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(traefik_router_requests_total{code=~\"4.*\", host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(increase(traefik_router_requests_total{code=~\"4.*\", instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -604,7 +677,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(increase(traefik_router_requests_total{code=~\"5.*\", host=~\"$host\", router=~\"$router\"}[2m]))",
+          "expr": "sum(increase(traefik_router_requests_total{code=~\"5.*\", instance=~\"$instance\", router=~\"$router\"}[2m]))",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -723,7 +796,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(\r\n  rate(\r\n    traefik_router_requests_total{\r\n      host=~\"$host\",\r\n      router=~\"$router\"\r\n    }[1m]\r\n  )\r\n)",
+          "expr": "sum(\r\n  rate(\r\n    traefik_router_requests_total{\r\n      instance=~\"$instance\",\r\n      router=~\"$router\"\r\n    }[1m]\r\n  )\r\n)",
           "format": "time_series",
           "interval": "1m",
           "intervalFactor": 1,
@@ -855,7 +928,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "round(sum(increase(traefik_router_requests_total{host=~\"$host\", router=~\"$router\"}[1m])))",
+          "expr": "round(sum(increase(traefik_router_requests_total{instance=~\"$instance\", router=~\"$router\"}[1m])))",
           "format": "time_series",
           "instant": false,
           "interval": "1m",
@@ -976,7 +1049,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", host=~\"$host\", router=~\"$router\"}[$__rate_interval])) / \r\nsum(rate(traefik_router_requests_total{code!~\"404\", host=~\"$host\", router=~\"$router\"}[$__rate_interval]))",
+          "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", instance=~\"$instance\", router=~\"$router\"}[$__rate_interval])) / \r\nsum(rate(traefik_router_requests_total{code!~\"404\", instance=~\"$instance\", router=~\"$router\"}[$__rate_interval]))",
           "format": "time_series",
           "instant": false,
           "interval": "",
@@ -1174,7 +1247,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "round(sum(increase(traefik_router_requests_total{code=~\"^[1-5][0-9]{2}$\", host=~\"$host\", router=~\"$router\"}[1m])) by (code))",
+          "expr": "round(sum(increase(traefik_router_requests_total{code=~\"^[1-5][0-9]{2}$\", instance=~\"$instance\", router=~\"$router\"}[1m])) by (code))",
           "format": "time_series",
           "interval": "1m",
           "intervalFactor": 1,
@@ -2051,7 +2124,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", host=~\"$host\", router=~\"$router\"}[$__rate_interval])) by (router) / \r\nsum(rate(traefik_router_requests_total{code!~\"404\", host=~\"$host\", router=~\"$router\"}[$__rate_interval])) by (router)",
+              "expr": "sum(rate(traefik_router_requests_total{code!~\"[4-5].*\", instance=~\"$instance\", router=~\"$router\"}[$__rate_interval])) by (router) / \r\nsum(rate(traefik_router_requests_total{code!~\"404\", instance=~\"$instance\", router=~\"$router\"}[$__rate_interval])) by (router)",
               "format": "time_series",
               "intervalFactor": 1,
               "legendFormat": "{{ router }}",
@@ -2170,7 +2243,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(\r\n  rate(\r\n    traefik_router_requests_total{\r\n      host=~\"$host\",\r\n      router=~\"$router\"\r\n    }[1m]\r\n  )\r\n) by (router)",
+              "expr": "sum(\r\n  rate(\r\n    traefik_router_requests_total{\r\n      instance=~\"$instance\",\r\n      router=~\"$router\"\r\n    }[1m]\r\n  )\r\n) by (router)",
               "format": "time_series",
               "interval": "1m",
               "intervalFactor": 1,
@@ -2197,20 +2270,24 @@
   "templating": {
     "list": [
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(traefik_router_requests_total,host)",
+        "definition": "label_values(traefik_router_requests_total, instance)",
         "includeAll": true,
         "label": "Host",
         "multi": true,
-        "name": "host",
+        "name": "instance",
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(traefik_router_requests_total,host)",
+          "query": "label_values(traefik_router_requests_total, instance)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -2226,7 +2303,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(traefik_router_requests_total{host=~\"$host\"},router)",
+        "definition": "label_values(traefik_router_requests_total{instance=~\"$instance\"},router)",
         "includeAll": true,
         "label": "Router",
         "multi": true,
@@ -2234,7 +2311,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(traefik_router_requests_total{host=~\"$host\"},router)",
+          "query": "label_values(traefik_router_requests_total{instance=~\"$instance\"},router)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 1,

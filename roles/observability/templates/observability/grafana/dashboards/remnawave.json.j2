@@ -8,7 +8,80 @@
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "CrowdSec",
+      "tooltip": "CrowdSec",
+      "type": "link",
+      "url": "/d/crowdsec"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GPU",
+      "tooltip": "GPU",
+      "type": "link",
+      "url": "/d/gpu"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "NetBird",
+      "tooltip": "NetBird",
+      "type": "link",
+      "url": "/d/netbird"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Node Exporter",
+      "tooltip": "Node Exporter",
+      "type": "link",
+      "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Traefik",
+      "tooltip": "Traefik",
+      "type": "link",
+      "url": "/d/traefik"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "ZFS",
+      "tooltip": "ZFS",
+      "type": "link",
+      "url": "/d/zfs"
+    }
+  ],
   "panels": [
     {
       "collapsed": false,
@@ -1378,7 +1451,7 @@
       "pluginVersion": "10.0.0",
       "targets": [
         {
-          "expr": "sort_desc(remnawave_node_online_users{instance=~\"$instance\"} * on(node_uuid) group_left(node_name, node_country_emoji) remnawave_node_basic_info{instance=~\"$instance\", node_name=~\"$node\"})",
+          "expr": "remnawave_node_online_users{instance=~\"$instance\"} * on(node_uuid) group_left(node_name, node_country_emoji) remnawave_node_basic_info{instance=~\"$instance\", node_name=~\"$node\"}",
           "legendFormat": "{{node_country_emoji}} {{node_name}}",
           "refId": "A"
         }
@@ -2602,7 +2675,7 @@
       "pluginVersion": "10.0.0",
       "targets": [
         {
-          "expr": "sort_desc((100 * (1 - remnawave_node_memory_free_bytes{instance=~\"$instance\"} / remnawave_node_memory_total_bytes{instance=~\"$instance\"})) * on(node_uuid) group_left(node_name, node_country_emoji) remnawave_node_basic_info{instance=~\"$instance\", node_name=~\"$node\"})",
+          "expr": "(100 * (1 - remnawave_node_memory_free_bytes{instance=~\"$instance\"} / remnawave_node_memory_total_bytes{instance=~\"$instance\"})) * on(node_uuid) group_left(node_name, node_country_emoji) remnawave_node_basic_info{instance=~\"$instance\", node_name=~\"$node\"}",
           "legendFormat": "{{node_country_emoji}} {{node_name}}",
           "refId": "A"
         }

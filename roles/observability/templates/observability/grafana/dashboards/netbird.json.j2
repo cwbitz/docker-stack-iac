@@ -6,7 +6,80 @@
   "description": "NetBird machine and access view in the shape of grafana.com 24178 (Tailscale / Machine) and 24516 (Headscale / Overview): fleet state, machine tables, a per-machine drilldown, users, setup keys and route state, built on the netbird-api exporter. NetBird exposes no dataplane counters and no API-key or database-health metric, so those panels are absent.",
   "editable": false,
   "graphTooltip": 1,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "CrowdSec",
+      "tooltip": "CrowdSec",
+      "type": "link",
+      "url": "/d/crowdsec"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GPU",
+      "tooltip": "GPU",
+      "type": "link",
+      "url": "/d/gpu"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Node Exporter",
+      "tooltip": "Node Exporter",
+      "type": "link",
+      "url": "/d/node-exporter"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Remnawave",
+      "tooltip": "Remnawave",
+      "type": "link",
+      "url": "/d/remnawave"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Traefik",
+      "tooltip": "Traefik",
+      "type": "link",
+      "url": "/d/traefik"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "ZFS",
+      "tooltip": "ZFS",
+      "type": "link",
+      "url": "/d/zfs"
+    }
+  ],
   "panels": [
     {
       "collapsed": false,
@@ -1953,11 +2026,16 @@
   "templating": {
     "list": [
       {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "includeAll": false,
+        "includeAll": true,
         "label": "Machine",
         "multi": true,
         "name": "machine",
