@@ -110,7 +110,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Process start time of the selected instance, from process_start_time_seconds. CrowdSec exports no uptime gauge of its own.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -145,9 +145,9 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "first"
+            "lastNotNull"
           ],
-          "fields": "/^Time$/",
+          "fields": "",
           "values": false
         },
         "showPercentChange": false,
@@ -180,7 +180,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Lines handed to the parsers by every acquisition source in the selected range, summed over the whole cs_*source_hits_total family, so a new source type needs no dashboard change.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -233,7 +233,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_filesource_hits_total{instance=\"$instance\"}[$__range]) or vector(0)) + \nsum(increase(cs_cloudwatch_stream_hits_total{instance=\"$instance\"}[$__range]) or vector(0)) + \nsum(increase(cs_journalctlsource_hits_total{instance=\"$instance\"}[$__range]) or vector(0)) + \nsum(increase(cs_syslogsource_hits_total{instance=\"$instance\"}[$__range]) or vector(0)) +\nsum(increase(cs_dockersource_hits_total{instance=\"$instance\"}[$__range]) or vector(0))",
+          "expr": "sum(increase({__name__=~\"cs_.*source_hits_total\", instance=\"$instance\"}[$__range])) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -248,7 +248,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Lines the parsers accepted (cs_parser_hits_ok_total) in the range.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -301,7 +301,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_parser_hits_ok_total{instance=\"$instance\"} [$__range]))",
+          "expr": "sum(increase(cs_parser_hits_ok_total{instance=\"$instance\"}[$__range])) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -316,7 +316,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Lines dropped by a whitelist before reaching a scenario. Zero when the instance defines no whitelist.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -369,7 +369,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_node_wl_hits_ok_total{instance=\"$instance\"} [$__range]))",
+          "expr": "sum(increase(cs_node_wl_hits_ok_total{instance=\"$instance\"}[$__range])) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -384,7 +384,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Alerts stored in the LAPI, all scenarios and origins: the same count the CrowdSec web UI reports. Bucket counters do not measure this, and CrowdSec publishes cs_bucket_* only while buckets exist.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -437,14 +437,14 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_bucket_poured_total{instance=\"$instance\"} [$__range]))",
+          "expr": "sum(cs_alerts{instance=\"$instance\"}) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "Lines Poured to Bucket",
+      "title": "Alerts",
       "type": "stat"
     },
     {
@@ -452,7 +452,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Decisions the LAPI currently enforces, all scenarios and origins.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -505,14 +505,14 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_bucket_overflowed_total{instance=\"$instance\"} [$__range]))",
+          "expr": "sum(cs_active_decisions{instance=\"$instance\"}) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "Bucket Overflows",
+      "title": "Active Decisions",
       "type": "stat"
     },
     {
@@ -520,7 +520,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "CrowdSec machines registered with this LAPI and reporting a heartbeat: the local agent plus API clients such as the web UI and the blocklist importer (cscli machines list). Not a host count.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -573,14 +573,14 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "sum(increase(cs_bucket_created_total{instance=\"$instance\"} [$__range]))",
+          "expr": "count(cs_machines_last_heartbeat_timestamp{instance=\"$instance\"}) or vector(0)",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "Total Buckets Created",
+      "title": "Machines (LAPI)",
       "type": "stat"
     },
     {
@@ -588,7 +588,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "",
+      "description": "Alerts stored in the LAPI per scenario, the figure the CrowdSec web UI shows. The bucket-overflow counters behind the old panel only exist while buckets live, so they disagreed with the UI and emptied as soon as the instance went idle.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -652,15 +652,15 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "topk(10, ceil(sum by (name) (increase(cs_bucket_overflowed_total{instance=\"$instance\"}[$__range]))))",
+          "expr": "topk(10, sum by (reason) (cs_alerts{instance=\"$instance\"}))",
           "format": "time_series",
           "instant": true,
-          "legendFormat": "{{ name }}",
+          "legendFormat": "{{reason}}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "Top 10 Scenarios",
+      "title": "Top 10 Scenarios (alerts)",
       "type": "bargauge"
     },
     {
@@ -1549,7 +1549,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "",
+          "description": "Decisions a bouncer pulled from the LAPI as non-empty/empty lists.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1605,7 +1605,7 @@
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "sum by (bouncer) (increase(cs_lapi_decisions_ok_total [$__range]))",
+              "expr": "sum by (bouncer) (increase(cs_lapi_decisions_ok_total{instance=\"$instance\"} [$__range]))",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -1620,7 +1620,7 @@
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "sum by (bouncer) (increase(cs_lapi_decisions_ko_total [$__range]))",
+              "expr": "sum by (bouncer) (increase(cs_lapi_decisions_ko_total{instance=\"$instance\"} [$__range]))",
               "format": "table",
               "hide": false,
               "instant": true,
@@ -1963,7 +1963,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "",
+          "description": "Bucket state per scenario. CrowdSec exposes the cs_bucket_* series only while buckets exist, so a quiet instance shows no rows and the counters reset with each new bucket.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2694,7 +2694,7 @@
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "sum(rate(cs_filesource_hits_total{instance=\"$instance\"}[$__interval]) or vector(0)) + \nsum(rate(cs_cloudwatch_stream_hits_total{instance=\"$instance\"}[$__interval]) or vector(0)) + \nsum(rate(cs_journalctlsource_hits_total{instance=\"$instance\"}[$__interval]) or vector(0)) + \nsum(rate(cs_syslogsource_hits_total{instance=\"$instance\"}[$__interval]) or vector(0)) +\nsum(rate(cs_dockersource_hits_total{instance=\"$instance\"}[$__interval]) or vector(0))",
+              "expr": "sum(rate({__name__=~\"cs_.*source_hits_total\", instance=\"$instance\"}[$__interval])) or vector(0)",
               "hide": true,
               "instant": false,
               "legendFormat": "Raw Lines",
@@ -2755,7 +2755,8 @@
             }
           ],
           "title": "Lines Processed",
-          "type": "timeseries"
+          "type": "timeseries",
+          "description": "Lines read, parsed, unparsed, whitelisted and poured per second."
         }
       ],
       "title": "System",

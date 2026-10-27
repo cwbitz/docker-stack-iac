@@ -55,10 +55,18 @@ static config (`addRoutersLabels`); a router/service series appears only after
 that router has served its first request since Traefik started, which is why the
 Router selector lists the routers that saw traffic.
 
-`crowdsec` is grafana.com 21419 imported unchanged, including the
-Overview stats, Acquisition, AppSec, Local API, Parsers, Scenarios (top 10
-scenarios), Whitelists and System rows. The `process_*` panels are pinned to
-`job=~"crowdsec.*"` because every scrape job on this host shares
-`instance=<hostname>`, so an unpinned `process_start_time_seconds` would sum
-every exporter. The AppSec row stays empty until an AppSec engine is enabled;
-that engine is what `cs_appsec_*` reports.
+`crowdsec` is grafana.com 21419 with the panels re-based on the metrics this
+fleet exposes: Overview (version, uptime, lines read/parsed/whitelisted, stored
+alerts, active decisions, machines), Acquisition, AppSec, Local API, Parsers,
+Scenarios, Whitelists and System, plus `Top 10 Scenarios (alerts)`. Alerts come
+from `cs_alerts` (stored alerts by scenario, the figure `cscli alerts list` and
+the CrowdSec web UI report), never from the bucket counters: CrowdSec publishes
+`cs_bucket_*` only while buckets exist, so those series vanish on an idle
+instance and their range increases cannot be compared with the UI. The Scenarios
+row keeps the bucket view for the same reason it is empty on a quiet instance.
+Lines read/processed sum the whole `cs_*source_hits_total` family, so a new
+acquisition source needs no dashboard change. Every query is pinned to
+`instance="$instance"`; the `process_*` panels also pin `job=~"crowdsec.*"`
+because every scrape job on this host shares `instance=<hostname>`, so an unpinned
+`process_start_time_seconds` would sum every exporter. The AppSec row stays empty
+until an AppSec engine is enabled; that engine is what `cs_appsec_*` reports.
