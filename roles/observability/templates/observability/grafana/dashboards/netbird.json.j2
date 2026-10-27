@@ -3,27 +3,10 @@
   "annotations": {
     "list": []
   },
-  "description": "NetBird overview in the shape of grafana.com 24177 (Tailscale / Overview): account summary, device distribution and the networks/DNS that connect them. Users and keys do not exist in NetBird and are not shown; version/update panels have no equivalent metric.",
+  "description": "NetBird machine and access view in the shape of grafana.com 24178 (Tailscale / Machine) and 24516 (Headscale / Overview): fleet state, machine tables, a per-machine drilldown, users, setup keys and route state, built on the netbird-api exporter. NetBird exposes no dataplane counters and no API-key or database-health metric, so those panels are absent.",
   "editable": false,
   "graphTooltip": 1,
   "links": [],
-  "schemaVersion": 39,
-  "tags": [
-    "netbird",
-    "overlay"
-  ],
-  "title": "NetBird",
-  "uid": "netbird",
-  "version": 100,
-  "refresh": "30s",
-  "time": {
-    "from": "now-3h",
-    "to": "now"
-  },
-  "timezone": "browser",
-  "templating": {
-    "list": []
-  },
   "panels": [
     {
       "collapsed": false,
@@ -43,7 +26,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "NetBird groups used by policies.",
+      "description": "Peers registered in the NetBird account.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -51,6 +34,7 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -60,8 +44,7 @@
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -87,6 +70,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -100,12 +84,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_groups",
-          "legendFormat": "__auto",
+          "expr": "netbird_peers",
           "refId": "A"
         }
       ],
-      "title": "Groups",
+      "title": "Machines",
       "type": "stat"
     },
     {
@@ -113,7 +96,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Registered peers.",
+      "description": "Machines connected to the management server right now.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -121,17 +104,21 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "#E02F44",
                 "value": null
+              },
+              {
+                "color": "#56A64B",
+                "value": 1
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -157,6 +144,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -170,12 +158,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_peers",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_peers_connected{connected=\"true\"})",
           "refId": "A"
         }
       ],
-      "title": "Peers",
+      "title": "Connected",
       "type": "stat"
     },
     {
@@ -183,7 +170,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Peers connected right now.",
+      "description": "Users known to the management server.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -191,21 +178,17 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "#E02F44",
+                "color": "text",
                 "value": null
-              },
-              {
-                "color": "#56A64B",
-                "value": 1
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -231,6 +214,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -244,12 +228,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(netbird_peers_connected{connected=\"true\"})",
-          "legendFormat": "__auto",
+          "expr": "netbird_users",
           "refId": "A"
         }
       ],
-      "title": "Connected",
+      "title": "Users",
       "type": "stat"
     },
     {
@@ -257,7 +240,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Site-to-site networks.",
+      "description": "Non-human users holding API access; the stand-in for separate API-key identities.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -265,6 +248,7 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -274,8 +258,7 @@
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -301,6 +284,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -314,12 +298,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_networks",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_users_service_users{is_service_user=\"true\"})",
           "refId": "A"
         }
       ],
-      "title": "Networks",
+      "title": "Service Users",
       "type": "stat"
     },
     {
@@ -327,7 +310,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Access policies.",
+      "description": "Setup keys, the pre-authentication keys that enrol peers.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -335,6 +318,7 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -344,8 +328,7 @@
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -371,6 +354,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -384,12 +368,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(netbird_policies)",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_setup_keys)",
           "refId": "A"
         }
       ],
-      "title": "Policies",
+      "title": "Setup Keys",
       "type": "stat"
     },
     {
@@ -397,7 +380,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Nameserver groups configured in NetBird DNS.",
+      "description": "Network routes enabled for clients. NetBird emits the route metrics only while routes exist, so an account without routes reads zero.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -405,6 +388,7 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -414,8 +398,7 @@
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -441,6 +424,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -454,12 +438,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_dns_nameserver_groups",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_routes{enabled=\"true\"}) or vector(0)",
           "refId": "A"
         }
       ],
-      "title": "DNS Groups",
+      "title": "Enabled Routes",
       "type": "stat"
     },
     {
@@ -467,7 +450,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Nameserver groups that are enabled.",
+      "description": "Routes that exist on a routing peer but are switched off; their networks stay unreachable until they are re-enabled.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -475,21 +458,17 @@
           },
           "decimals": 0,
           "mappings": [],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "#6E7B8B",
+                "color": "text",
                 "value": null
-              },
-              {
-                "color": "#56A64B",
-                "value": 1
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -515,6 +494,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -528,12 +508,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(netbird_dns_nameserver_groups_enabled{enabled=\"true\"})",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_routes{enabled=\"false\"}) or vector(0)",
           "refId": "A"
         }
       ],
-      "title": "DNS Enabled",
+      "title": "Disabled Routes",
       "type": "stat"
     },
     {
@@ -541,29 +520,41 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Peers waiting for approval.",
+      "description": "Whether the last scrape of the NetBird API exporter succeeded. Zero means the exporter cannot reach the management API and every panel here is stale.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "text": "Down"
+                },
+                "1": {
+                  "text": "Up"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No NetBird data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "#56A64B",
+                "color": "#E02F44",
                 "value": null
               },
               {
-                "color": "#E02F44",
+                "color": "#56A64B",
                 "value": 1
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -589,6 +580,7 @@
         },
         "showPercentChange": false,
         "text": {
+          "titleSize": 18,
           "valueSize": 25
         },
         "textMode": "auto",
@@ -602,12 +594,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(netbird_peers_approval_required{approval_required=\"true\"})",
-          "legendFormat": "__auto",
+          "expr": "up{job=\"netbird-api\"}",
           "refId": "A"
         }
       ],
-      "title": "Approval Required",
+      "title": "Management API",
       "type": "stat"
     },
     {
@@ -620,7 +611,7 @@
       },
       "id": 10,
       "panels": [],
-      "title": "Devices",
+      "title": "Machines",
       "type": "row"
     },
     {
@@ -628,227 +619,71 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Peer count per operating system.",
+      "description": "Every machine with its connection state and its NetBird last-seen timestamp. NetBird does not refresh the timestamp while a peer stays connected, so the duration of a healthy machine keeps growing with its uptime.",
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            }
-          },
           "mappings": [],
           "unit": "short"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Connected"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "text": "No"
+                      },
+                      "1": {
+                        "text": "Yes"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time Since Last Seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last Seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
-        "h": 8,
-        "w": 8,
+        "h": 9,
+        "w": 12,
         "x": 0,
         "y": 6
       },
       "id": 11,
       "options": {
-        "displayLabels": [
-          "name",
-          "percent"
-        ],
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "pieType": "donut",
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "sum by(os) (netbird_peers_by_os)",
-          "legendFormat": "{{os}}",
-          "refId": "A"
-        }
-      ],
-      "title": "Devices by OS",
-      "type": "piechart"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Peer distribution by country.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            }
-          },
-          "mappings": [],
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 6
-      },
-      "id": 12,
-      "options": {
-        "displayLabels": [
-          "name",
-          "percent"
-        ],
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "pieType": "donut",
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "sum by(country_code) (netbird_peers_by_country)",
-          "legendFormat": "{{country_code}}",
-          "refId": "A"
-        }
-      ],
-      "title": "Devices by Country",
-      "type": "piechart"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Peer count per group.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            }
-          },
-          "mappings": [],
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 6
-      },
-      "id": 13,
-      "options": {
-        "displayLabels": [
-          "name",
-          "percent"
-        ],
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "pieType": "donut",
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "sum by(group_name) (netbird_peers_by_group)",
-          "legendFormat": "{{group_name}}",
-          "refId": "A"
-        }
-      ],
-      "title": "Devices by Group",
-      "type": "piechart"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Every peer with its connection state and time since last seen.",
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false
-          },
-          "mappings": [],
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 14
-      },
-      "id": 14,
-      "options": {
         "cellHeight": "sm",
         "footer": {
           "countRows": false,
@@ -858,7 +693,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Machine"
+          }
+        ]
       },
       "pluginVersion": "11.2.0",
       "targets": [
@@ -868,7 +709,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_peer_connection_status_by_name",
+          "expr": "max by (peer_id, peer_name) (netbird_peer_connection_status_by_name)",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -879,12 +720,24 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - netbird_peer_last_seen_timestamp",
+          "expr": "max by (peer_id, peer_name, hostname) (time() - netbird_peer_last_seen_timestamp)",
           "format": "table",
           "instant": true,
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (peer_id, peer_name) (netbird_peer_last_seen_timestamp * 1000)",
+          "format": "table",
+          "instant": true,
+          "refId": "C"
         }
       ],
+      "title": "Machines",
       "transformations": [
         {
           "id": "merge",
@@ -893,24 +746,32 @@
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
-              "__name__": true,
-              "instance": true,
-              "job": true,
-              "source": true,
-              "peer_id": true,
-              "user_id": true
+            "includeByName": {
+              "Value": true,
+              "Value #A": true,
+              "Value #B": true,
+              "Value #C": true,
+              "hostname": true,
+              "peer_name": true
+            },
+            "indexByName": {
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "hostname": 1,
+              "peer_name": 0
             },
             "renameByName": {
-              "peer_name": "Device",
-              "connected": "Connected",
-              "Value": "Last Seen (s)"
+              "Value": "Connected",
+              "Value #A": "Connected",
+              "Value #B": "Time Since Last Seen",
+              "Value #C": "Last Seen",
+              "hostname": "Hostname",
+              "peer_name": "Machine"
             }
           }
         }
       ],
-      "title": "Devices",
       "type": "table"
     },
     {
@@ -918,28 +779,46 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Peers that must be approved or must re-authenticate before they can connect.",
+      "description": "Machines not connected to the management server. A machine leaves the table as soon as its agent reconnects.",
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false
-          },
           "mappings": [],
           "unit": "short"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time Since Last Seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last Seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 14
+        "y": 6
       },
-      "id": 15,
+      "id": 12,
       "options": {
         "cellHeight": "sm",
         "footer": {
@@ -950,7 +829,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Machine"
+          }
+        ]
       },
       "pluginVersion": "11.2.0",
       "targets": [
@@ -960,7 +845,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_peers_approval_required{approval_required=\"true\"}",
+          "expr": "max by (peer_id, peer_name) (netbird_peer_connection_status_by_name) == 0",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -971,12 +856,24 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_peers_login_expired{login_expired=\"true\"}",
+          "expr": "max by (peer_id, peer_name, hostname) (time() - netbird_peer_last_seen_timestamp) and on (peer_id, peer_name) (max by (peer_id, peer_name) (netbird_peer_connection_status_by_name) == 0)",
           "format": "table",
           "instant": true,
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (peer_id, peer_name) (netbird_peer_last_seen_timestamp * 1000) and on (peer_id, peer_name) (max by (peer_id, peer_name) (netbird_peer_connection_status_by_name) == 0)",
+          "format": "table",
+          "instant": true,
+          "refId": "C"
         }
       ],
+      "title": "Machines Requiring Attention",
       "transformations": [
         {
           "id": "merge",
@@ -985,26 +882,50 @@
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
-              "__name__": true,
-              "instance": true,
-              "job": true,
-              "source": true,
-              "Value": true
+            "includeByName": {
+              "Value": true,
+              "Value #B": true,
+              "Value #C": true,
+              "hostname": true,
+              "peer_name": true
+            },
+            "indexByName": {
+              "Value #B": 2,
+              "Value #C": 3,
+              "hostname": 1,
+              "peer_name": 0
+            },
+            "renameByName": {
+              "Value": "Time Since Last Seen",
+              "Value #B": "Time Since Last Seen",
+              "Value #C": "Last Seen",
+              "hostname": "Hostname",
+              "peer_name": "Machine"
             }
           }
         }
       ],
-      "title": "Devices Requiring Attention",
       "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "id": 13,
+      "panels": [],
+      "title": "Fleet",
+      "type": "row"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Seconds since each peer was last seen; a growing line means the peer stopped checking in.",
+      "description": "Connected versus disconnected machines over time. A step down that does not recover is a machine that dropped off the management server.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1044,18 +965,18 @@
             }
           },
           "mappings": [],
-          "unit": "s",
-          "noValue": "No NetBird data"
+          "noValue": "No NetBird data",
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 5,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 16
       },
-      "id": 16,
+      "id": 14,
       "options": {
         "legend": {
           "calcs": [],
@@ -1076,12 +997,22 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - netbird_peer_last_seen_timestamp",
-          "legendFormat": "{{peer_name}}",
+          "expr": "sum(netbird_peers_connected{connected=\"true\"})",
+          "legendFormat": "Connected",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_peers_connected{connected=\"false\"})",
+          "legendFormat": "Disconnected",
+          "refId": "B"
         }
       ],
-      "title": "Time Since Last Seen",
+      "title": "Machines by Connection State",
       "type": "timeseries"
     },
     {
@@ -1090,11 +1021,11 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 21
       },
-      "id": 17,
+      "id": 15,
       "panels": [],
-      "title": "Networks & DNS",
+      "title": "Users",
       "type": "row"
     },
     {
@@ -1102,15 +1033,18 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Site-to-site networks defined in the account.",
+      "description": "Users grouped by how the account was issued: api for users created through the API (service users included) and the identity provider for SSO users.",
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
           },
           "mappings": [],
           "unit": "short"
@@ -1118,12 +1052,69 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
-        "w": 8,
+        "h": 7,
+        "w": 6,
         "x": 0,
-        "y": 32
+        "y": 22
       },
-      "id": 18,
+      "id": 16,
+      "options": {
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(issued) (netbird_users_by_issued)",
+          "instant": true,
+          "legendFormat": "{{issued}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Users by Issued",
+      "type": "piechart"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Users with the number of auto-assigned groups. Per-user role, status and last login have no metric in the pinned exporter.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 18,
+        "x": 6,
+        "y": 22
+      },
+      "id": 17,
       "options": {
         "cellHeight": "sm",
         "footer": {
@@ -1134,7 +1125,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Name"
+          }
+        ]
       },
       "pluginVersion": "11.2.0",
       "targets": [
@@ -1144,12 +1141,13 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_network_info",
+          "expr": "netbird_user_auto_groups_count",
           "format": "table",
           "instant": true,
           "refId": "A"
         }
       ],
+      "title": "Users",
       "transformations": [
         {
           "id": "merge",
@@ -1158,78 +1156,89 @@
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
+            "includeByName": {
               "Value": true,
-              "__name__": true,
-              "instance": true,
-              "job": true,
-              "source": true,
-              "network_id": true
+              "user_email": true,
+              "user_name": true
+            },
+            "indexByName": {
+              "Value": 2,
+              "user_email": 0,
+              "user_name": 1
             },
             "renameByName": {
-              "network_name": "Network",
-              "description": "Description"
+              "Value": "Auto Groups",
+              "Value #A": "Auto Groups",
+              "user_email": "Email",
+              "user_name": "Name"
             }
           }
         }
       ],
-      "title": "Networks",
       "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 18,
+      "panels": [],
+      "title": "Setup Keys",
+      "type": "row"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Routing peers attached to the networks.",
+      "description": "Setup keys split by validity. A revoked key stays in the account but can no longer enrol a peer.",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           },
-          "decimals": 0,
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
           "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
-        "w": 4,
-        "x": 8,
-        "y": 32
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 30
       },
       "id": 19,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
         },
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 25
-        },
-        "textMode": "auto",
-        "wideLayout": true
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "pluginVersion": "11.2.0",
       "targets": [
@@ -1239,238 +1248,43 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(netbird_network_routers_count)",
-          "legendFormat": "__auto",
+          "expr": "sum(netbird_setup_keys_valid{valid=\"true\"})",
+          "instant": true,
+          "legendFormat": "Valid",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_setup_keys_revoked{revoked=\"true\"})",
+          "instant": true,
+          "legendFormat": "Revoked",
+          "refId": "B"
         }
       ],
-      "title": "Network Routers",
-      "type": "stat"
+      "title": "Setup Keys Valid / Revoked",
+      "type": "piechart"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Resources published through the networks.",
+      "description": "Reusable keys enrol several peers, one-off keys exactly one.",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           },
-          "decimals": 0,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short",
-          "noValue": "No NetBird data"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 4,
-        "x": 12,
-        "y": 32
-      },
-      "id": 20,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 25
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "sum(netbird_network_resources_count)",
-          "legendFormat": "__auto",
-          "refId": "A"
-        }
-      ],
-      "title": "Resources",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Policies attached to the networks.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 0,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short",
-          "noValue": "No NetBird data"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 4,
-        "x": 16,
-        "y": 32
-      },
-      "id": 21,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 25
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "sum(netbird_network_policies_count)",
-          "legendFormat": "__auto",
-          "refId": "A"
-        }
-      ],
-      "title": "Network Policies",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Peers with NetBird SSH enabled.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 0,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short",
-          "noValue": "No NetBird data"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 4,
-        "x": 20,
-        "y": 32
-      },
-      "id": 22,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {
-          "valueSize": 25
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "pluginVersion": "11.2.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "count(netbird_peer_ssh_enabled == 1) or vector(0)",
-          "legendFormat": "__auto",
-          "refId": "A"
-        }
-      ],
-      "title": "SSH Peers",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Nameserver groups and their members.",
-      "fieldConfig": {
-        "defaults": {
           "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
           },
           "mappings": [],
           "unit": "short"
@@ -1478,12 +1292,183 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
-        "w": 12,
-        "x": 0,
-        "y": 38
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 30
       },
-      "id": 23,
+      "id": 20,
+      "options": {
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_setup_keys{type=\"reusable\"})",
+          "instant": true,
+          "legendFormat": "Reusable",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_setup_keys{type=\"one-off\"})",
+          "instant": true,
+          "legendFormat": "One-off",
+          "refId": "B"
+        }
+      ],
+      "title": "Setup Keys Reusable / One-off",
+      "type": "piechart"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Peers enrolled with an ephemeral key are removed automatically once they go offline.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": [],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 30
+      },
+      "id": 21,
+      "options": {
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_setup_keys_ephemeral{ephemeral=\"true\"})",
+          "instant": true,
+          "legendFormat": "Ephemeral",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(netbird_setup_keys_ephemeral{ephemeral=\"false\"})",
+          "instant": true,
+          "legendFormat": "Persistent",
+          "refId": "B"
+        }
+      ],
+      "title": "Setup Keys Ephemeral / Persistent",
+      "type": "piechart"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Setup key metadata and lifecycle: times used, usage limit (0 = unlimited), auto-assigned groups, expiry and last use.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Expires"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last Used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 22,
       "options": {
         "cellHeight": "sm",
         "footer": {
@@ -1494,7 +1479,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Key"
+          }
+        ]
       },
       "pluginVersion": "11.2.0",
       "targets": [
@@ -1504,12 +1495,68 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_dns_nameservers",
+          "expr": "netbird_setup_key_info",
           "format": "table",
           "instant": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (key_name) (netbird_setup_key_used_times)",
+          "format": "table",
+          "instant": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (key_name) (netbird_setup_key_usage_limit)",
+          "format": "table",
+          "instant": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (key_name) (netbird_setup_key_auto_groups_count)",
+          "format": "table",
+          "instant": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (key_name) (netbird_setup_key_expires_timestamp * 1000)",
+          "format": "table",
+          "instant": true,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (key_name) (netbird_setup_key_last_used_timestamp * 1000)",
+          "format": "table",
+          "instant": true,
+          "refId": "F"
         }
       ],
+      "title": "Setup Keys",
       "transformations": [
         {
           "id": "merge",
@@ -1518,30 +1565,220 @@
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
+            "includeByName": {
               "Value": true,
-              "__name__": true,
-              "instance": true,
-              "job": true,
-              "source": true
+              "Value #B": true,
+              "Value #C": true,
+              "Value #D": true,
+              "Value #E": true,
+              "Value #F": true,
+              "key_name": true,
+              "state": true,
+              "type": true
+            },
+            "indexByName": {
+              "Value #B": 4,
+              "Value #C": 3,
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7,
+              "key_name": 0,
+              "state": 2,
+              "type": 1
             },
             "renameByName": {
-              "group_name": "Group",
-              "nameserver": "Nameserver"
+              "Value": "Used",
+              "Value #B": "Used",
+              "Value #C": "Limit",
+              "Value #D": "Auto Groups",
+              "Value #E": "Expires",
+              "Value #F": "Last Used",
+              "key_name": "Key",
+              "state": "State",
+              "type": "Type"
             }
           }
         }
       ],
-      "title": "DNS Nameservers",
       "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 23,
+      "panels": [],
+      "title": "Machine",
+      "type": "row"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Nameserver groups currently enabled.",
+      "description": "Connection state of the selected machines.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "text": "Disconnected"
+                },
+                "1": {
+                  "text": "Connected"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "No NetBird data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E02F44",
+                "value": null
+              },
+              {
+                "color": "#56A64B",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "id": 24,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 18,
+          "valueSize": 25
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (peer_name) (netbird_peer_connection_status_by_name{peer_name=~\"$machine\"})",
+          "legendFormat": "{{peer_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Connection State (current)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Seconds since NetBird last recorded the selected machines. NetBird refreshes this timestamp on connect, not on every check-in, so a long-uptime machine reports a large value.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "No NetBird data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#56A64B",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "id": 25,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 18,
+          "valueSize": 25
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (peer_name) (time() - netbird_peer_last_seen_timestamp{peer_name=~\"$machine\"})",
+          "legendFormat": "{{peer_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Time Since Last Seen (current)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Connection state of the selected machines over time (1 connected, 0 disconnected).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1581,18 +1818,18 @@
             }
           },
           "mappings": [],
-          "unit": "short",
-          "noValue": "No NetBird data"
+          "noValue": "No NetBird data",
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
+        "h": 7,
         "w": 12,
-        "x": 12,
-        "y": 38
+        "x": 0,
+        "y": 49
       },
-      "id": 24,
+      "id": 26,
       "options": {
         "legend": {
           "calcs": [],
@@ -1613,14 +1850,132 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "netbird_dns_nameserver_groups_enabled{enabled=\"true\"}",
-          "legendFormat": "enabled groups",
+          "expr": "max by (peer_name) (netbird_peer_connection_status_by_name{peer_name=~\"$machine\"})",
+          "legendFormat": "{{peer_name}}",
           "refId": "A"
         }
       ],
-      "title": "Nameserver Groups Enabled",
+      "title": "Connection State (timeline)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Seconds since NetBird last recorded the selected machines; a growing line means the agent stopped reporting.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "noValue": "No NetBird data",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 49
+      },
+      "id": 27,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (peer_name) (time() - netbird_peer_last_seen_timestamp{peer_name=~\"$machine\"})",
+          "legendFormat": "{{peer_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Time Since Last Seen (timeline)",
       "type": "timeseries"
     }
-  ]
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "netbird",
+    "overlay"
+  ],
+  "templating": {
+    "list": [
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "includeAll": false,
+        "label": "Machine",
+        "multi": true,
+        "name": "machine",
+        "options": [],
+        "query": "label_values(netbird_peer_connection_status_by_name, peer_name)",
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "NetBird",
+  "uid": "netbird",
+  "version": 100
 }
 {% endraw %}

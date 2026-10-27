@@ -32,14 +32,18 @@ the `smartctl` textfile collector that the storage host's cloud-init installs
 (`/usr/local/sbin/smartctl-textfile` + a 5-minute timer writing
 `smartctl_device_*` into the node_exporter textfile directory).
 
-`netbird` (title "NetBird") is the Tailscale overview (grafana.com 24177) rebuilt on the
-same metrics: account summary, device distribution, devices requiring attention
-and the networks/DNS rows. NetBird has no users, keys, version or update counters,
-so those panels are absent rather than empty.
-
-It is built on the `netbird-api` exporter (management API); the tailscaled
-dataplane panels (DERP paths, dropped packets, health messages) have no
-equivalent because no NetBird client exporter runs.
+`netbird` (title "NetBird") is the Tailscale/Headscale mixin rebuilt on the
+`netbird-api` exporter (management API), combining grafana.com 24178 (Tailscale /
+Machine) and 24516 (Headscale / Overview) into one view without repeating a
+metric: the fleet summary (machines, users, setup keys, route state, exporter
+scrape status), the machine tables (including the machines that are offline),
+the connection-state trend, users, the setup keys with their lifecycle, and a
+`Machine` drilldown (connection state and time since last check-in). NetBird
+exposes no dataplane counters (path split, bytes/packets, dropped packets, health
+messages, services) and no API-key or database-health metric, so those panels are
+absent rather than empty. Every series is aggregated to the peer before display
+(`max by (peer_name)`), because `netbird_peer_connection_status_by_name` carries
+`connected` as a label and would otherwise plot one machine twice.
 
 `remnawave` is grafana.com 25576 and reads the panel's authenticated `/metrics`
 endpoint on `remnawave:3001`, scraped with `basic_auth` from a `password_file`
