@@ -13,10 +13,10 @@ services:
       # BOUNCER_KEY_<name> (CrowdSec convention: prefix + bouncer name)
       # auto-registers the "traefik" bouncer; the same key is consumed by the
       # Traefik bouncer plugin (crowdsec_bouncer_key).
-      - BOUNCER_KEY_traefik={{ vault_crowdsec_bouncer_key }}
+      - BOUNCER_KEY_traefik={{ vault_crowdsec_traefik_bouncer_key }}
 {% if crowdsec_blocklist_import_enabled | bool %}
       # Bouncer for the blocklist importer's decision reads (deduplication).
-      - BOUNCER_KEY_blocklist_import={{ vault_crowdsec_import_bouncer_key }}
+      - BOUNCER_KEY_blocklist_import={{ vault_crowdsec_blacklist_import_bouncer_key }}
 {% endif %}
     volumes:
       - /etc/localtime:/etc/localtime:ro

@@ -8,8 +8,8 @@ services:
     environment:
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
       - CROWDSEC_MACHINE_ID=crowdsec-blocklist-import
-      - CROWDSEC_MACHINE_PASSWORD={{ vault_crowdsec_import_machine_password }}
-      - CROWDSEC_LAPI_KEY={{ vault_crowdsec_import_bouncer_key }}
+      - CROWDSEC_MACHINE_PASSWORD={{ vault_crowdsec_blacklist_import_machine_password }}
+      - CROWDSEC_LAPI_KEY={{ vault_crowdsec_blacklist_import_bouncer_key }}
       - DECISION_DURATION={{ crowdsec_blocklist_import_decision_duration }}
       - INTERVAL={{ crowdsec_blocklist_import_interval }}
       - PRESET={{ crowdsec_blocklist_import_preset }}

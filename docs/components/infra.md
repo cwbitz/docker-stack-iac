@@ -15,7 +15,7 @@
 `roles/infra/tasks/crowdsec_tasks.yml`, `templates/crowdsec/` (tag `crowdsec`).
 - The bouncer runs **in-process as a Traefik plugin** (`maxlerebourg/crowdsec-bouncer-traefik-plugin`, `traefik_crowdsec_plugin_version`), not a container; the only forwardAuth service-name contract is `authentik_server:9000` (from `middlewares.yml.j2`).
 - Traefik 3.7's remote-plugin loader (registry `plugins.traefik.io`) has a hardcoded 10s download timeout and disables all plugins on failure (rejecting every router referencing `auth-crowdsec@file`), so `traefik_tasks.yml` pre-fetches the pinned archive into `plugins-local/src/<module>` (mounted at `/plugins-local`) and loads it from disk; the `module@version` marker makes the fetch idempotent.
-- The LAPI key (`vault_crowdsec_bouncer_key`) is rendered to `traefik/crowdsec_bouncer_key` (mounted read-only); `crowdsec_tasks` runs **before** `traefik_tasks` so the key exists first.
+- The LAPI key (`vault_crowdsec_traefik_bouncer_key`) is rendered to `traefik/crowdsec_bouncer_key` (mounted read-only); `crowdsec_tasks` runs **before** `traefik_tasks` so the key exists first.
 - Reads container logs via `DOCKER_HOST=tcp://socket_proxy:2375` (GET-only, no raw docker socket) plus host `/var/log/auth.log`.
 - The LAPI (`:8080`) and metrics (`:6060`) stay on the internal Docker networks: the local web UI, importer and Traefik bouncer use `http://crowdsec:8080`, and each node's Alloy scrapes `:6060` locally. A central web UI aggregates remote LAPIs by listing them in `crowdsec_web_ui_remote_nodes`; this host's own LAPI is consumed over the internal network and is never published.
 

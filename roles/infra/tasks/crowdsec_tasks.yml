@@ -8,11 +8,9 @@
     secrets_component: "crowdsec"
     secrets_vault_file: "vault.yml"
     secrets_list: >-
-      {{ [{'var': 'vault_crowdsec_bouncer_key', 'type': 'hex', 'length': 32}]
-         + ([{'var': 'vault_crowdsec_webui_machine_password', 'type': 'hex', 'length': 32}]
-            if crowdsec_web_ui_enabled | bool else [])
-         + ([{'var': 'vault_crowdsec_import_machine_password', 'type': 'hex', 'length': 32},
-             {'var': 'vault_crowdsec_import_bouncer_key', 'type': 'hex', 'length': 32}]
+      {{ [{'var': 'vault_crowdsec_traefik_bouncer_key', 'type': 'hex', 'length': 32}]
+         + ([{'var': 'vault_crowdsec_blacklist_import_machine_password', 'type': 'hex', 'length': 32},
+             {'var': 'vault_crowdsec_blacklist_import_bouncer_key', 'type': 'hex', 'length': 32}]
             if crowdsec_blocklist_import_enabled | bool else []) }}
 
 - name: "[CrowdSec] Ensure the Traefik access log directory exists"
@@ -97,6 +95,31 @@
   failed_when: false
   no_log: true
 
+- name: "[CrowdSec] Assert the web UI machine passwords are set"
+  tags: [crowdsec]
+  ansible.builtin.assert:
+    that:
+      - vault_crowdsec_webui_machine_password is mapping
+      - vault_crowdsec_webui_machine_password.get(inventory_hostname, '') | string | trim | length > 0
+    fail_msg: >-
+      Add vault_crowdsec_webui_machine_password[{{ inventory_hostname }}] (generate
+      it with `openssl rand -hex 32`) so the web UI can log in to this LAPI.
+  when: crowdsec_web_ui_enabled | bool
+
+- name: "[CrowdSec] Assert every remote LAPI has a machine password"
+  tags: [crowdsec]
+  ansible.builtin.assert:
+    that:
+      - vault_crowdsec_webui_machine_password.get(item.name, '') | string | trim | length > 0
+    fail_msg: >-
+      Add vault_crowdsec_webui_machine_password[{{ item.name }}] and create the same
+      `crowdsec-web-ui` machine account on that LAPI
+      (cscli machines add crowdsec-web-ui --password ... -f /dev/null).
+  loop: "{{ crowdsec_web_ui_remote_nodes | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: crowdsec_web_ui_enabled | bool
+
 - name: "[CrowdSec] Register the web UI machine account"
   tags: [crowdsec]
   when:
@@ -129,7 +152,7 @@
         cscli machines add crowdsec-blocklist-import
         --password "$CROWDSEC_MACHINE_PASSWORD" -f /dev/null
     env:
-      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_import_machine_password }}"
+      CROWDSEC_MACHINE_PASSWORD: "{{ vault_crowdsec_blacklist_import_machine_password }}"
   changed_when: true
   no_log: true
 
