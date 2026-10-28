@@ -2,11 +2,6 @@
 # renovate: datasource=docker depName=ghcr.io/linuxserver/prowlarr versioning=loose
 prowlarr_version: "2.6.5.5623-ls165"
 
-prowlarr_fast_fail_hosts:
-  - "indexers.prowlarr.com"
-  - "prowlarr.servarr.com"
-  - "services.servarr.com"
-
 # renovate: datasource=docker depName=ghcr.io/flaresolverr/flaresolverr
 flaresolverr_version: "v3.5.2"
 

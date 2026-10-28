@@ -32,10 +32,6 @@ The 4K instances share the `/data` mount and are separated **logically**: own co
 
 Prowlarr manages indexers for the arr family and the three Bindery instances; it reaches them over `hms_net` by container name and internal port (`http://sonarr:8989`, `http://sonarr-4k:8989`, `http://radarr:7878`, `http://radarr-4k:7878`, `http://lidarr:8686`, `http://whisparr:6969`, `http://bindery-cwa:8787`, `http://bindery-abs:8787`, `http://bindery-st:8787`), never through the public hostname. FlareSolverr is Prowlarr's indexer proxy at `http://flaresolverr:8191`.
 
-FlareSolverr's **tags** are optional: an indexer proxy with no tags applies to every indexer, so tag it (e.g. `flaresolverr`) and set the same tag on the indexers that actually need a browser challenge solved. It cannot help with a host that is simply unreachable from the host network.
-
-`prowlarr_fast_fail_hosts` (`roles/hms/vars/main.yml`) resolves `indexers.prowlarr.com`, `prowlarr.servarr.com` and `services.servarr.com` to `127.0.0.1` inside the container. Prowlarr fetches its indexer-definition package from `indexers.prowlarr.com` **on every `/api/v1/indexer/schema` call** while that fetch keeps failing; on a network where the CDN accepts the connection but never answers, each call blocks for the full HTTP timeout (measured 100 s), which is what leaves the "Add Indexer" dialog spinning. Fast-failing the three endpoints makes the definition service fall back to the definitions baked into the image in ~0.5 s instead. Remove the entries when the network can reach them again — definitions then update themselves as upstream intends.
-
 ## Book libraries
 
 - `calibre_web_automated` keeps its Calibre library on the host at `media/books` (bind → `/calibre-library`), with `PUID`/`PGID` pinned to the data identity so new books stay `data_puid`-owned. It is user data and therefore **not** in `backup_named_volumes`.
