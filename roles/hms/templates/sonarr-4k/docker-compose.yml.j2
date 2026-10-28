@@ -18,8 +18,7 @@ services:
       - "traefik.http.services.sonarr-4k.loadbalancer.server.port={{ arr_4k_instances['sonarr'].container_port }}"
     volumes:
       - sonarr_4k_config:/config
-      - "{{ media_storage_root }}/{{ arr_4k_instances['sonarr'].media_subdir }}:/media"
-      - "{{ downloads_storage_root }}/{{ arr_4k_instances['sonarr'].downloads_subdir }}:/downloads"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net

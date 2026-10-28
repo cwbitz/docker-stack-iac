@@ -66,7 +66,6 @@ backup_named_volumes:
   - bindery_abs_data
   - bindery_st_data
   - calibre_web_automated_config
-  - calibre_web_automated_library
   - audiobookshelf_config
   - audiobookshelf_metadata
   - storyteller_data

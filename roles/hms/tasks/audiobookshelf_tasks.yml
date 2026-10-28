@@ -1,4 +1,30 @@
 ---
+- name: "[AudioBookShelf] Ensure the audiobook and podcast libraries exist"
+  tags: [audiobookshelf]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/audiobooks"
+    - "{{ media_storage_root }}/podcasts"
+
+- name: "[AudioBookShelf] Own the config volumes by the data identity"
+  tags: [audiobookshelf]
+  community.docker.docker_container:
+    name: audiobookshelf_volume_init
+    image: alpine:{{ alpine_version }}
+    command: "chown -R {{ data_puid }}:{{ data_pgid }} /config /metadata"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - "audiobookshelf_config:/config"
+      - "audiobookshelf_metadata:/metadata"
+  changed_when: false
+
 - name: "[AudioBookShelf] Deploy AudioBookShelf stack"
   tags: [audiobookshelf]
   ansible.builtin.include_role:

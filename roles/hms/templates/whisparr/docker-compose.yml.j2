@@ -17,8 +17,7 @@ services:
       - "traefik.http.services.whisparr.loadbalancer.server.port=6969"
     volumes:
       - whisparr_config:/config
-      - "{{ media_storage_root }}:/media"
-      - "{{ downloads_storage_root }}:/downloads"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net

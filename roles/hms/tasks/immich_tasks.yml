@@ -1,4 +1,13 @@
 ---
+- name: "[Immich] Ensure the upload root exists"
+  tags: [immich]
+  ansible.builtin.file:
+    path: "{{ media_storage_root }}/immich"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+
 - name: "[Immich] Provision per-host secrets in the encrypted vault"
   tags: [immich]
   ansible.builtin.include_role:

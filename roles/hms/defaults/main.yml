@@ -56,15 +56,15 @@ arr_4k_instances:
     container_port: 8989
     config_volume: sonarr_4k_config
     subdomain: sonarr-4k
-    media_subdir: "4k"
-    downloads_subdir: "4k"
+    media_subdir: "tvshows-4k"
+    downloads_subdir: "tvshows-4k"
   radarr:
     enabled: "{{ (containers | default({})).get('hms', {}).get('radarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 7878
     config_volume: radarr_4k_config
     subdomain: radarr-4k
-    media_subdir: "4k"
-    downloads_subdir: "4k"
+    media_subdir: "movies-4k"
+    downloads_subdir: "movies-4k"
 
 bindery_instances:
   cwa:
@@ -73,16 +73,13 @@ bindery_instances:
     subdomain: bindery-cwa
     config_volume: bindery_cwa_data
     downloads_subdir: "calibre-web-automated"
-    library_dir: /books
-    library_subdir: "calibre-web-automated"
-    cwa_ingest_dir: /cwa-ingest
+    library_subdir: "books"
   abs:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-abs
     config_volume: bindery_abs_data
     downloads_subdir: "audiobookshelf"
-    library_dir: /books
     library_subdir: "audiobookshelf"
   st:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
@@ -90,5 +87,4 @@ bindery_instances:
     subdomain: bindery-st
     config_volume: bindery_st_data
     downloads_subdir: "storyteller"
-    library_dir: /books
     library_subdir: "storyteller"

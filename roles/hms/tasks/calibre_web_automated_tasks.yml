@@ -1,4 +1,13 @@
 ---
+- name: "[Calibre-Web-Automated] Ensure the book library exists"
+  tags: [calibre_web_automated]
+  ansible.builtin.file:
+    path: "{{ media_storage_root }}/books"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+
 - name: "[Calibre-Web-Automated] Deploy Calibre-Web-Automated stack"
   tags: [calibre_web_automated]
   ansible.builtin.include_role:

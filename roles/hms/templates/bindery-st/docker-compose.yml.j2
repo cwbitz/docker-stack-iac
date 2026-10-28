@@ -10,8 +10,8 @@ services:
       TZ: "{{ timezone }}"
       BINDERY_PORT: "{{ bindery_instances['st'].container_port }}"
       BINDERY_DATA_DIR: /config
-      BINDERY_DOWNLOAD_DIR: /downloads
-      BINDERY_LIBRARY_DIR: "{{ bindery_instances['st'].library_dir }}"
+      BINDERY_DOWNLOAD_DIR: "/data/downloads/{{ bindery_instances['st'].downloads_subdir }}"
+      BINDERY_LIBRARY_DIR: "/data/media/{{ bindery_instances['st'].library_subdir }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.bindery-st.rule=Host(`{{ bindery_instances['st'].subdomain }}.{{ domain_name }}`)"
@@ -20,8 +20,7 @@ services:
       - "traefik.http.services.bindery-st.loadbalancer.server.port={{ bindery_instances['st'].container_port }}"
     volumes:
       - "{{ bindery_instances['st'].config_volume }}:/config"
-      - "{{ downloads_storage_root }}/{{ bindery_instances['st'].downloads_subdir }}:/downloads"
-      - "{{ media_storage_root }}/{{ bindery_instances['st'].library_subdir }}:{{ bindery_instances['st'].library_dir }}"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net

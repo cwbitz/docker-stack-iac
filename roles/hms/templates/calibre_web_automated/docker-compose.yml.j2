@@ -17,7 +17,7 @@ services:
       - "traefik.http.services.calibre_web_automated.loadbalancer.server.port=8083"
     volumes:
       - calibre_web_automated_config:/config
-      - calibre_web_automated_library:/calibre-library
+      - "{{ media_storage_root }}/books:/calibre-library"
       - "{{ downloads_storage_root }}:/downloads"
     networks:
       - hms_net
@@ -26,8 +26,6 @@ services:
 volumes:
   calibre_web_automated_config:
     name: calibre_web_automated_config
-  calibre_web_automated_library:
-    name: calibre_web_automated_library
 
 networks:
   hms_net:

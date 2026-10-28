@@ -18,8 +18,7 @@ services:
       - "traefik.http.services.radarr-4k.loadbalancer.server.port={{ arr_4k_instances['radarr'].container_port }}"
     volumes:
       - radarr_4k_config:/config
-      - "{{ media_storage_root }}/{{ arr_4k_instances['radarr'].media_subdir }}:/media"
-      - "{{ downloads_storage_root }}/{{ arr_4k_instances['radarr'].downloads_subdir }}:/downloads"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net

@@ -18,8 +18,7 @@ services:
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
     volumes:
       - sonarr_config:/config
-      - "{{ media_storage_root }}:/media"
-      - "{{ downloads_storage_root }}:/downloads"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net
