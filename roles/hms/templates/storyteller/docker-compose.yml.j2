@@ -41,6 +41,8 @@ services:
 {% endif %}
     volumes:
       - storyteller_data:/data
+      - "{{ media_storage_root }}/storyteller:/media/storyteller"
+      - "{{ downloads_storage_root }}/storyteller:/downloads/storyteller"
     networks:
       - hms_net
       - ingress_net

@@ -223,11 +223,6 @@
         path: /
         user: "-"
         note: ""
-      bindery-st:
-        role: hms
-        path: /
-        user: "-"
-        note: ""
       feishin:
         role: hms
         path: /

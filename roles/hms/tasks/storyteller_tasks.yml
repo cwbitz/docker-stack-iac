@@ -1,4 +1,16 @@
 ---
+- name: "[Storyteller] Ensure the media and import folders exist"
+  tags: [storyteller]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/storyteller"
+    - "{{ downloads_storage_root }}/storyteller"
+
 - name: "[Storyteller] Detect host GPU for hardware-accelerated alignment"
   tags: [storyteller, gpu_detect]
   ansible.builtin.include_role:

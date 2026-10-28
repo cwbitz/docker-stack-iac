@@ -322,21 +322,6 @@
   tags: [bindery_abs]
   when: not bindery_abs_enabled
 
-- name: "[HMS] Deploy Bindery (Storyteller)"
-  ansible.builtin.include_tasks: bindery_st_tasks.yml
-  tags: [bindery_st]
-  when: bindery_st_enabled
-
-- name: "[HMS] Remove Bindery (Storyteller) (disabled)"
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: teardown_compose_stack
-  vars:
-    infra_stack_name: "bindery-st"
-    infra_stack_tag: "bindery_st"
-  tags: [bindery_st]
-  when: not bindery_st_enabled
-
 - name: "[HMS] Deploy Navidrome"
   ansible.builtin.include_tasks: navidrome_tasks.yml
   tags: [navidrome]

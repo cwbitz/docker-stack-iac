@@ -20,7 +20,6 @@ bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_
 calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
 bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
 audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
-bindery_st_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
 storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
 immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
@@ -81,10 +80,3 @@ bindery_instances:
     config_volume: bindery_abs_data
     downloads_subdir: "audiobookshelf"
     library_subdir: "audiobookshelf"
-  st:
-    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_st', {}).get('enabled', true) | bool }}"
-    container_port: 8787
-    subdomain: bindery-st
-    config_volume: bindery_st_data
-    downloads_subdir: "storyteller"
-    library_subdir: "storyteller"

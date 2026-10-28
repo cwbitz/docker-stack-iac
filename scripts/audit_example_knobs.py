@@ -139,7 +139,6 @@ DERIVED = {
     "bazarr_enabled",
     "bindery_abs_enabled",
     "bindery_cwa_enabled",
-    "bindery_st_enabled",
     "borgui_enabled",
     "borgui_oidc_enabled",
     "calibre_web_automated_enabled",

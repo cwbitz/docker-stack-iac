@@ -64,7 +64,6 @@ backup_named_volumes:
   - navidrome_data
   - bindery_cwa_data
   - bindery_abs_data
-  - bindery_st_data
   - calibre_web_automated_config
   - audiobookshelf_config
   - audiobookshelf_metadata
