@@ -5,6 +5,12 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+{% if prowlarr_fast_fail_hosts | default([]) | length > 0 %}
+    extra_hosts:
+{% for h in prowlarr_fast_fail_hosts %}
+      - "{{ h }}:127.0.0.1"
+{% endfor %}
+{% endif %}
     environment:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
