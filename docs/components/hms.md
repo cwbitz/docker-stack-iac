@@ -15,7 +15,7 @@ Media is one tree: `{{ data_path }}/media/...` (libraries) and `{{ data_path }}/
 
 Why one mount and not two: on Linux `link()` and `rename()` between two separate bind mounts return `EXDEV` even when both are subdirectories of the same filesystem (`ln` fails with "Invalid cross-device link"; `mv` silently degrades to copy+delete and the inode changes). Mounting media and downloads as one mount each therefore makes hardlinks impossible and silently doubles disk usage on every import. Because the paths are also identical in the download client, no Remote Path Mapping is needed.
 
-Mounts that never hardlink stay narrow: `jellyfin` (`media:/media:ro`), `navidrome` (`media/music:/music:ro`), `bazarr` (`media:/media`), `subgen` (`media/nsfw`), `immich` (`media/immich:/data`), `calibre_web_automated` (`media/books:/calibre-library` + `downloads:/downloads`), `audiobookshelf` (`media/audiobooks`, `media/podcasts`). `prowlarr`, `flaresolverr`, `seerr`, `recyclarr`, `cleanuparr`, `dispatcharr` and `storyteller` mount no media tree at all.
+Mounts that never hardlink stay narrow: `jellyfin` (`media:/media:ro`), `navidrome` (`media/music:/music:ro`), `bazarr` (`data_path:/data`, same paths as the arrs so no path mapping is needed), `subgen` (`media/nsfw`), `immich` (`media/immich:/data`), `calibre_web_automated` (`media/books:/calibre-library` + `downloads:/downloads`), `audiobookshelf` (`media/audiobooks`, `media/podcasts`). `prowlarr`, `flaresolverr`, `seerr`, `recyclarr`, `cleanuparr`, `dispatcharr` and `storyteller` mount no media tree at all.
 
 Root folders (the path each app registers inside its own container):
 

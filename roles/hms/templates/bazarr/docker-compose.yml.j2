@@ -17,7 +17,7 @@ services:
       - "traefik.http.services.bazarr.loadbalancer.server.port=6767"
     volumes:
       - bazarr_config:/config
-      - "{{ media_storage_root }}:/media"
+      - "{{ data_path }}:/data"
     networks:
       - hms_net
       - ingress_net
