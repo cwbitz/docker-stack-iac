@@ -9,6 +9,7 @@ services:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
+      CWA_INGEST_DIR: /cwa-book-ingest
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.calibre_web_automated.rule=Host(`calibre-web-automated.{{ domain_name }}`)"
@@ -19,6 +20,7 @@ services:
       - calibre_web_automated_config:/config
       - "{{ media_storage_root }}/books:/calibre-library"
       - "{{ downloads_storage_root }}:/downloads"
+      - "{{ downloads_storage_root }}/cwa-ingest:/cwa-book-ingest"
     networks:
       - hms_net
       - ingress_net

@@ -36,5 +36,6 @@ Prowlarr manages indexers for the arr family and the three Bindery instances; it
 
 - `calibre_web_automated` keeps its Calibre library on the host at `media/books` (bind → `/calibre-library`), with `PUID`/`PGID` pinned to the data identity so new books stay `data_puid`-owned. It is user data and therefore **not** in `backup_named_volumes`.
 - `audiobookshelf` runs as `user: data_puid:data_pgid`; an init container chowns the `/config` and `/metadata` volumes on every deploy, and `media/audiobooks` + `media/podcasts` are created by its task.
-- `bindery-cwa` reconciles against the real CWA library (`media/books`), `bindery-abs` against `media/audiobookshelf`.
+- `bindery-cwa` reconciles against the real CWA library (`media/books`) and hands finished ebooks to CWA's watcher through a dedicated ingest folder: host `downloads/cwa-ingest` is mounted at `/cwa-book-ingest` (`CWA_INGEST_DIR`) in `calibre_web_automated`, and Bindery writes to the same directory as `/data/downloads/cwa-ingest`. Keep the two paths distinct per container — `bindery-cwa` addresses it through `/data`, CWA through `/cwa-book-ingest`.
+- `bindery-abs` reconciles against `media/audiobookshelf`, which is AudiobookShelf's `/audiobooks`; the integration talks to `http://audiobookshelf` (port 80) with an ABS API key.
 - `bindery-st` points at `media/storyteller`, which is a **drop area only**: Storyteller keeps its state (library DB, uploads) inside the `storyteller_data` volume, so there is no filesystem library to reconcile and books stay in Bindery's drop flow.
