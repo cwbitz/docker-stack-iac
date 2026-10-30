@@ -56,6 +56,9 @@ audiobookshelf_version: "2.37.1"
 # renovate: datasource=docker depName=registry.gitlab.com/storyteller-platform/storyteller versioning=regex:^web-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 storyteller_version: "web-v2.14.23"
 
+# The Storyteller image runs its file-writing worker as uid 1000.
+storyteller_uid: 1000
+
 # renovate: datasource=docker depName=ghcr.io/hotio/whisparr versioning=loose
 whisparr_version: "v3-3.1.0.2116"
 

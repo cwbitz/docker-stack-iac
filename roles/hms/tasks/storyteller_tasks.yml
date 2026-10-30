@@ -4,9 +4,9 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ data_puid }}"
+    owner: "{{ storyteller_uid }}"
     group: "{{ data_pgid }}"
-    mode: "0770"
+    mode: "2770"
   loop:
     - "{{ media_storage_root }}/storyteller"
     - "{{ downloads_storage_root }}/storyteller"
