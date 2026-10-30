@@ -178,6 +178,9 @@ sshd_permit_root_login: "no"
 # these two knobs drive the plan schedule and whether it runs right after setup.
 borgui_backup_cron: "0 3 * * *"         # empty = no schedule
 borgui_api_run_after_configure: false
+# borg-ui exposes no /metrics: a timer records the last completed run as a
+# node_exporter textfile metric for the backup-stale alert (empty = disabled).
+borgui_heartbeat_on_calendar: "*-*-* 04:00:00"   # systemd OnCalendar
 
 # --- Component knobs (defaults shown; override per host) ----------------------
 # Seeded usernames/identifiers and service wiring for the component containers.

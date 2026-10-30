@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Borg UI backup heartbeat
+
+[Timer]
+OnCalendar={{ borgui_heartbeat_on_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

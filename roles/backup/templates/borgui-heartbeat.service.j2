@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh the Borg UI backup heartbeat for node_exporter
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/borgui-heartbeat.sh

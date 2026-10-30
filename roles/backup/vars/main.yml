@@ -8,3 +8,5 @@ sqlite_version: "keinos/sqlite3:3.54.1"
 borgui_api_source_dirs:
   - "/staging"
   - "/dumps"
+
+backup_node_exporter_textfile_dir: "/var/lib/prometheus/node-exporter"

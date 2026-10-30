@@ -106,6 +106,9 @@ operator_knob_schema:
   remnawave_hy2_obfs_enabled: "remnawave_hy2_obfs_enabled is not defined or remnawave_hy2_obfs_enabled is boolean"
   remnawave_hy2_obfs_packet_size: "remnawave_hy2_obfs_packet_size is not defined or remnawave_hy2_obfs_packet_size is string"
   borgui_api_run_after_configure: "borgui_api_run_after_configure is not defined or borgui_api_run_after_configure is boolean"
+  borgui_heartbeat_on_calendar: >-
+    borgui_heartbeat_on_calendar is not defined or (borgui_heartbeat_on_calendar | default('', true) | string | trim) == '' or
+    (borgui_heartbeat_on_calendar is string and borgui_heartbeat_on_calendar is match('^[A-Za-z0-9*][A-Za-z0-9*/:,.~ -]*$'))
   borgui_backup_cron: >-
     (borgui_backup_cron | default('', true) | string | trim) == '' or (borgui_backup_cron | string) is
     match('^\s*\S+\s+\S+\s+\S+\s+\S+\s+\S+\s*$')

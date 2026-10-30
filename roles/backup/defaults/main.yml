@@ -20,3 +20,5 @@ backup_staging_dir: "{{ backup_root }}/staging"
 backup_sqlite_helper: /usr/local/bin/backup-sqlite-volume.sh
 backup_dumps_dir: "{{ backup_root }}/dumps"
 backup_work_dir: "{{ backup_root }}/restore"
+borgui_db_path: "/var/lib/docker/volumes/borgui_data/_data/borg.db"
+borgui_heartbeat_on_calendar: "*-*-* 04:00:00"

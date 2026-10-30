@@ -42,6 +42,15 @@ knobs live in the role defaults and `borgui_backup_cron` /
 `borgui_api_run_after_configure` are operator knobs. The repository passphrase is
 generated as `vault_borgui_repo_passphrase`.
 
+borg-ui serves no `/metrics`, so backup freshness is published from its own
+database: `borgui-heartbeat.timer` (`borgui_heartbeat_on_calendar`, default
+`*-*-* 04:00:00`) runs `/usr/local/bin/borgui-heartbeat.sh`, which reads
+`max(completed_at)` of the completed rows in `borgui_data` (`borgui_db_path`) and
+writes `borgui_last_backup_completed_seconds` into the node_exporter textfile
+directory; the Grafana rule *Borg UI backup stale* alerts when the newest
+completed run is older than 36h. An empty `borgui_heartbeat_on_calendar` stops
+the timer and removes its units, script and metric file.
+
 A modular `playbooks/restore.yml` / `make restore` restores named volumes,
 per-database Postgres dumps and GitLab files from an archive (`ARCHIVE=latest`,
 `ONLY=<component|db|volume>`); it extracts inside the borg-ui container, so

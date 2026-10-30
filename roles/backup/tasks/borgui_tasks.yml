@@ -77,3 +77,96 @@
   ansible.builtin.include_tasks: borgui_api.yml
   vars:
     borgui_api_password: "{{ admin_secret }}"
+
+- name: "[BorgUI] Validate the backup heartbeat schedule"
+  tags: [borgui]
+  when:
+    - borgui_enabled | bool
+    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.command:
+    argv:
+      - systemd-analyze
+      - calendar
+      - "{{ borgui_heartbeat_on_calendar }}"
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: borgui_heartbeat_calendar
+
+- name: "[BorgUI] Fail on an invalid backup heartbeat schedule"
+  tags: [borgui]
+  when:
+    - borgui_enabled | bool
+    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.assert:
+    that:
+      - borgui_heartbeat_calendar.rc | default(1) == 0
+    fail_msg: >-
+      borgui_heartbeat_on_calendar is not a valid systemd OnCalendar expression
+      ({{ borgui_heartbeat_on_calendar | to_json }}, see systemd.time(7)); set it
+      to "" to disable the backup heartbeat.
+    quiet: true
+
+- name: "[BorgUI] Render the backup heartbeat script"
+  tags: [borgui]
+  when:
+    - borgui_enabled | bool
+    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.template:
+    src: "borgui-heartbeat.sh.j2"
+    dest: "/usr/local/bin/borgui-heartbeat.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "[BorgUI] Install the backup heartbeat unit and timer"
+  tags: [borgui]
+  when:
+    - borgui_enabled | bool
+    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.template:
+    src: "borgui-heartbeat.{{ item }}.j2"
+    dest: "/etc/systemd/system/borgui-heartbeat.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+
+- name: "[BorgUI] Schedule the backup heartbeat"
+  tags: [borgui]
+  when:
+    - borgui_enabled | bool
+    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.systemd:
+    name: borgui-heartbeat.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: "[BorgUI] Stop the backup heartbeat timer"
+  tags: [borgui]
+  when: >-
+    not (borgui_enabled | bool
+         and borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0)
+  ansible.builtin.systemd:
+    name: borgui-heartbeat.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  failed_when: false
+
+- name: "[BorgUI] Remove the backup heartbeat units, script and metric"
+  tags: [borgui]
+  when: >-
+    not (borgui_enabled | bool
+         and borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/borgui-heartbeat.service
+    - /etc/systemd/system/borgui-heartbeat.timer
+    - /usr/local/bin/borgui-heartbeat.sh
+    - "{{ backup_node_exporter_textfile_dir }}/borgui.prom"
