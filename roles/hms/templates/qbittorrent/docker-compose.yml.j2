@@ -5,10 +5,18 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+{% if qbittorrent_use_macvlan | default(false) %}
+    cap_add:
+      - NET_ADMIN
+{% endif %}
     environment:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
+{% if qbittorrent_use_macvlan | default(false) %}
+    dns:
+      - "{{ docker_network_macvlan_gateway }}"
+{% endif %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.qbittorrent.rule=Host(`qbittorrent.{{ domain_name }}`)"
@@ -18,10 +26,15 @@ services:
     volumes:
       - qbittorrent_config:/config
       - "{{ data_path }}:/data"
+{% if qbittorrent_use_macvlan | default(false) %}
+      - "./custom-init/10-macvlan-default-route.sh:/custom-cont-init.d/10-macvlan-default-route.sh:ro"
+{% endif %}
     networks:
       hms_net: {}
       ingress_net:
         ipv4_address: "{{ qbittorrent_ingress_ip }}"
+        aliases:
+          - qbittorrent-ingress
 {% if qbittorrent_use_macvlan | default(false) %}
       macvlan_net: {{ {} if (qbittorrent_macvlan_ip | default('') | length == 0) else {'ipv4_address': qbittorrent_macvlan_ip} | to_json }}
 {% endif %}

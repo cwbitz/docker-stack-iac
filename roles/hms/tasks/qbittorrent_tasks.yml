@@ -101,3 +101,8 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "qbittorrent"
+    infra_stack_subdirs: "{{ ['custom-init'] if qbittorrent_use_macvlan else [] }}"
+    infra_stack_files: >-
+      {{ [{'src': 'qbittorrent/macvlan-default-route.sh.j2',
+           'dest': 'custom-init/10-macvlan-default-route.sh',
+           'mode': '0755'}] if qbittorrent_use_macvlan else [] }}
