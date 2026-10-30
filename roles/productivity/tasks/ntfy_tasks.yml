@@ -64,9 +64,14 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "ntfy"
+    infra_stack_subdirs:
+      - templates
     infra_stack_files:
       - src: "ntfy/server.yml.j2"
         dest: "server.yml"
+        mode: "0644"
+      - src: "ntfy/grafana.yml.j2"
+        dest: "templates/grafana.yml"
         mode: "0644"
 
 - name: "[ntfy] Read the rendered server config checksum"

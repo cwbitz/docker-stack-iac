@@ -26,6 +26,7 @@ services:
     volumes:
       - ntfy_data:/var/lib/ntfy
       - ./server.yml:/etc/ntfy/server.yml:ro
+      - ./templates:/etc/ntfy/templates:ro
     networks:
       - backend_net
       - ingress_net

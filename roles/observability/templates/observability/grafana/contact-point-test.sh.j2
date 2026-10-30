@@ -21,7 +21,7 @@ print(json.dumps({
         "uid": "ntfy-warning", "type": "webhook", "version": "v1",
         "settings": {
             "httpMethod": "POST",
-            "url": f"http://{ip}/grafana_alerts?title=Grafana%20alert&priority=3&tags=grafana",
+            "url": f"http://{ip}/grafana_alerts?template=grafana&markdown=true&priority=3&click=https://grafana.{{ domain_name }}/alerting/list",
             "username": "admin", "password": pw,
         },
         "disableResolveMessage": False,

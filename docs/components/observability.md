@@ -21,9 +21,18 @@ scraped by the `cadvisor` job); its three rules read `container_*` series, so a
 stopped container shows up as a gap rather than a silence.
 
 Delivery goes through ntfy: `ntfy-critical` (`priority=5`), `ntfy-warning`
-(`priority=3`) and `ntfy-heartbeat` (`priority=1`, `tags=heartbeat`, no sound),
-selected by the `severity` label, and a recovered alert still sends its resolved
-message. `Watchdog` is the pipeline heartbeat only, so it is routed to
+(`priority=3`) and `ntfy-heartbeat` (`priority=1`, no sound), selected by the
+`severity` label, and a recovered alert still sends its resolved message.
+Grafana posts its raw webhook JSON, so the readable message is rendered on the
+ntfy side by the `grafana` template, overridden by
+`roles/productivity/templates/ntfy/grafana.yml.j2` and mounted read-only at
+`/etc/ntfy/templates`: the title is a status/severity emoji plus the alert name,
+the Markdown body is one line per alert (its `summary`, plus the instance when
+the summary does not name it), and tapping the notification opens the Grafana
+alert list. Without that file ntfy falls back to its built-in `grafana`
+template, so alerts still arrive.
+
+`Watchdog` is the pipeline heartbeat only, so it is routed to
 `ntfy-heartbeat` with a weekly repeat instead of the normal interval. While
 `ntfy_enabled` is off no contact point or policy is provisioned, and Grafana's
 built-in `empty` contact point is deleted so an unrouted alert cannot vanish.
