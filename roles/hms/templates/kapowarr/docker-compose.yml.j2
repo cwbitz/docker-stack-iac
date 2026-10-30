@@ -1,0 +1,34 @@
+services:
+  kapowarr:
+    image: {{ ('mrcas/kapowarr:' ~ kapowarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: kapowarr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: "{{ data_puid }}"
+      PGID: "{{ data_pgid }}"
+      TZ: "{{ timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.kapowarr.rule=Host(`kapowarr.{{ domain_name }}`)"
+      - "traefik.http.routers.kapowarr.entrypoints=websecure"
+      - "traefik.http.routers.kapowarr.middlewares=chain-private@file"
+      - "traefik.http.services.kapowarr.loadbalancer.server.port=5656"
+    volumes:
+      - kapowarr_db:/app/db
+      - "{{ downloads_storage_root }}/kapowarr:/app/temp_downloads"
+      - "{{ media_storage_root }}/comics:/comics"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  kapowarr_db:
+    name: kapowarr_db
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

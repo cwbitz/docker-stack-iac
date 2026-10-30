@@ -322,6 +322,21 @@
   tags: [bindery_abs]
   when: not bindery_abs_enabled
 
+- name: "[HMS] Deploy Kapowarr"
+  ansible.builtin.include_tasks: kapowarr_tasks.yml
+  tags: [kapowarr]
+  when: kapowarr_enabled
+
+- name: "[HMS] Remove Kapowarr (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "kapowarr"
+    infra_stack_tag: "kapowarr"
+  tags: [kapowarr]
+  when: not kapowarr_enabled
+
 - name: "[HMS] Deploy Navidrome"
   ansible.builtin.include_tasks: navidrome_tasks.yml
   tags: [navidrome]

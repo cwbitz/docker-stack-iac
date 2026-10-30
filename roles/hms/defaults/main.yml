@@ -19,6 +19,7 @@ feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}
 bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
 calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
 bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
+kapowarr_enabled: "{{ (containers | default({})).get('hms', {}).get('kapowarr', {}).get('enabled', true) | bool }}"
 audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
 storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"

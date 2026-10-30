@@ -150,6 +150,8 @@ containers:
       enabled: false
     bindery_abs:
       enabled: false
+    kapowarr:
+      enabled: false
     whisparr:
       enabled: false
     immich:

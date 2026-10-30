@@ -165,6 +165,7 @@ DERIVED = {
     "jellyfin_enabled",
     "jellyfin_hwaccel_backend",
     "jellyfin_hwaccel_device",
+    "kapowarr_enabled",
     "lidarr_enabled",
     "loki_enabled",
     "n8n_enabled",

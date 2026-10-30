@@ -62,6 +62,9 @@ whisparr_version: "v3-3.1.0.2116"
 # renovate: datasource=docker depName=ghcr.io/vavallee/bindery
 bindery_version: "v1.45.0"
 
+# renovate: datasource=docker depName=mrcas/kapowarr
+kapowarr_version: "v1.3.2"
+
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
 immich_server_version: "v3.3.5"
 

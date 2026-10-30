@@ -30,6 +30,8 @@ dump_modes:
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
 
+  kapowarr: {db: api, container: kapowarr, volume: kapowarr_db}
+
 backup_named_volumes:
   - arcane_data
   - dockhand_data
@@ -60,6 +62,7 @@ backup_named_volumes:
   - whisparr_config
   - subgen_data
   - dispatcharr_data
+  - kapowarr_db
   - lidarr_config
   - navidrome_data
   - bindery_cwa_data

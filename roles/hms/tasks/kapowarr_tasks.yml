@@ -1,0 +1,20 @@
+---
+- name: "[Kapowarr] Ensure the comic library and download folders exist"
+  tags: [kapowarr]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+  loop:
+    - "{{ media_storage_root }}/comics"
+    - "{{ downloads_storage_root }}/kapowarr"
+
+- name: "[Kapowarr] Deploy Kapowarr stack"
+  tags: [kapowarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "kapowarr"

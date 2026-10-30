@@ -66,6 +66,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | navidrome | ghcr | `navidrome_version` |
 | feishin | ghcr | `feishin_version` |
 | bindery | ghcr | `bindery_version` |
+| kapowarr | dockerhub | `kapowarr_version` |
 | calibre-web-automated | ghcr | `calibre_web_automated_version` |
 | audiobookshelf | ghcr | `audiobookshelf_version` |
 | storyteller | gitlab | `storyteller_version` |
