@@ -57,6 +57,8 @@ containers:
       enabled: false
     alloy:
       enabled: false
+    cadvisor:
+      enabled: false
     grafana:
       enabled: false
       oidc_enabled: false

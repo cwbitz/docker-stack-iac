@@ -132,6 +132,14 @@ scrape_configs:
           source: "local"
 {% endif %}
 
+{% if cadvisor_enabled | bool %}
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          instance: "{{ inventory_hostname }}"
+          source: "local"
+{% endif %}
 {% if grafana_enabled | bool %}
   - job_name: grafana
     static_configs:

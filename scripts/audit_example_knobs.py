@@ -141,6 +141,7 @@ DERIVED = {
     "bindery_cwa_enabled",
     "borgui_enabled",
     "borgui_oidc_enabled",
+    "cadvisor_enabled",
     "calibre_web_automated_enabled",
     "cleanuparr_enabled",
     "collabora_enabled",

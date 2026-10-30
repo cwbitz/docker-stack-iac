@@ -5,6 +5,7 @@ loki_enabled: "{{ (containers | default({})).get('observability', {}).get('loki'
 tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
 pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
 alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
+cadvisor_enabled: "{{ (containers | default({})).get('observability', {}).get('cadvisor', {}).get('enabled', true) | bool }}"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 netbird_exporter_enabled: >-
   {{ ((containers | default({})).get('observability', {}).get('netbird_exporter', {}).get('enabled', true) | bool)

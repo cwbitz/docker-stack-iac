@@ -213,6 +213,24 @@ services:
       - backend_net
 {% endif %}
 
+{% if cadvisor_enabled | bool %}
+  cadvisor:
+    image: {{ ('gcr.io/cadvisor/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - backend_net
+{% endif %}
+
 volumes:
   grafana_data:
     name: grafana_data

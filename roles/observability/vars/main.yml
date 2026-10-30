@@ -27,3 +27,6 @@ grafana_builtin_receiver_uid: "ZW1wdHk"
 
 # renovate: datasource=docker depName=ghcr.io/matanbaruch/netbird-api-exporter
 netbird_exporter_version: "v0.2.20"
+
+# renovate: datasource=docker depName=gcr.io/cadvisor/cadvisor
+cadvisor_version: "v0.55.1"
