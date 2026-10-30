@@ -1,7 +1,7 @@
 # Rendered by Ansible - do NOT edit on the target host.
 
 global:
-  scrape_interval: 15s
+  scrape_interval: {{ prometheus_scrape_interval }}
   evaluation_interval: 15s
 
 # The central host's own services are scraped statically (no discovery). Remote

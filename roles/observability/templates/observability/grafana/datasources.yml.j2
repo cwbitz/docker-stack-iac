@@ -13,6 +13,10 @@ datasources:
     access: proxy
     url: http://prometheus:9090
     isDefault: true
+    jsonData:
+      # Sets Grafana's $__rate_interval floor; a value below the actual scrape
+      # cadence would query rate() over a window that holds one sample.
+      timeInterval: "{{ prometheus_scrape_interval }}"
 {% endif %}
 {% if loki_enabled | bool %}
   - name: Loki

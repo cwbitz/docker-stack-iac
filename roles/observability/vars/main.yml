@@ -23,6 +23,12 @@ nvidia_gpu_exporter_version: "1.15.1"
 # renovate: datasource=docker depName=rocm/device-metrics-exporter
 amd_gpu_exporter_version: "v1.5.3"
 
+# Every Prometheus job scrapes at this cadence, the Grafana Prometheus datasource
+# declares it as `timeInterval` (Grafana derives `$__rate_interval` from it), and
+# the remote Alloy agents scrape their exporters at the same cadence: a series
+# sampled slower than the derived rate window leaves every `rate()` panel empty.
+prometheus_scrape_interval: "15s"
+
 grafana_builtin_receiver_uid: "ZW1wdHk"
 
 # renovate: datasource=docker depName=ghcr.io/matanbaruch/netbird-api-exporter

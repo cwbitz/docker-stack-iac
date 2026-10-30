@@ -6,7 +6,11 @@ receiver (`--web.enable-remote-write-receiver`) and publishes it on the host's
 NetBird overlay address automatically (it stays on the internal Docker network when
 the host has no overlay). Every host's Alloy scrapes its local exporters and
 remote-writes them to `http://<central>:9090/api/v1/write`, tagging the series
-`source="agent"`.
+`source="agent"`. Agents scrape at the central `prometheus_scrape_interval`
+(15s), matching what the Grafana datasource declares as `timeInterval`: the
+dashboards derive `$__rate_interval` from it, so a series sampled once a minute
+(Alloy's own default) yields a single sample per rate window and every `rate()`
+panel renders "No data".
 
 There is no peer discovery, no group contract and no scheduled refresh: onboarding
 a host is a change in the project that owns it (its Alloy scrape/remote-write
