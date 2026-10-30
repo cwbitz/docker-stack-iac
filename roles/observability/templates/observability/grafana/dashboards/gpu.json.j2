@@ -143,7 +143,8 @@
               "type": "auto"
             },
             "filterable": false,
-            "inspect": false
+            "inspect": false,
+            "minWidth": 120
           },
           "mappings": [],
           "thresholds": {
@@ -181,7 +182,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 280
+                "value": 380
               }
             ]
           },
@@ -288,10 +289,6 @@
                 }
               },
               {
-                "id": "custom.width",
-                "value": 90
-              },
-              {
                 "id": "thresholds",
                 "value": {
                   "mode": "absolute",
@@ -340,10 +337,6 @@
               {
                 "id": "decimals",
                 "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 120
               },
               {
                 "id": "custom.cellOptions",
@@ -2929,22 +2922,48 @@
             "uid": "prometheus"
           },
           "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "mappings": [
-                {
-                  "type": "value",
-                  "options": {
-                    "-1": {
-                      "text": "Never",
-                      "color": "#56A64B",
-                      "index": 0
-                    }
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "#"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 50
                   }
-                }
-              ]
-            },
-            "overrides": []
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Since last"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "-1": {
+                            "text": "Never",
+                            "color": "#56A64B",
+                            "index": 0
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "cellHeight": "sm",
