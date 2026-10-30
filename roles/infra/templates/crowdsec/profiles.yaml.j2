@@ -1,0 +1,26 @@
+# Managed by Ansible - do NOT edit directly on target host.
+# Default remediation profiles: ban the source for 4h and push the alert to
+# ntfy (topic crowdsec_alerts) so a ban is actionable immediately.
+name: default_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+{% if ntfy_enabled | bool %}
+notifications:
+  - crowdsec_alerts
+{% endif %}
+on_success: break
+---
+name: default_range_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Range"
+decisions:
+  - type: ban
+    duration: 4h
+{% if ntfy_enabled | bool %}
+notifications:
+  - crowdsec_alerts
+{% endif %}
+on_success: break

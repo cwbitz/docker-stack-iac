@@ -18,6 +18,7 @@
 - The LAPI key (`vault_crowdsec_traefik_bouncer_key`) is rendered to `traefik/crowdsec_bouncer_key` (mounted read-only); `crowdsec_tasks` runs **before** `traefik_tasks` so the key exists first.
 - Reads container logs via `DOCKER_HOST=tcp://socket_proxy:2375` (GET-only, no raw docker socket) plus host `/var/log/auth.log`.
 - The LAPI (`:8080`) and metrics (`:6060`) stay on the internal Docker networks: the local web UI, importer and Traefik bouncer use `http://crowdsec:8080`, and each node's Alloy scrapes `:6060` locally. A central web UI aggregates remote LAPIs by listing them in `crowdsec_web_ui_remote_nodes`; this host's own LAPI is consumed over the internal network and is never published.
+- Ban decisions are pushed to ntfy: `profiles.yaml` keeps the 4h IP and range bans and adds the `crowdsec_alerts` notification, and `notifications.yaml` declares that HTTP target (`http://ntfy/<crowdsec_alert_topic>`, priority 5, `Basic` auth from the vault). Both files are bind-mounted, so a checksum marker restarts the container when either changes; the notification line is only emitted while `ntfy_enabled`.
 
 ## crowdsec-web-ui + blocklist importer (optional, tag `crowdsec_web_ui` / `crowdsec_blocklist_import`)
 

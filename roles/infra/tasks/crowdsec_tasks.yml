@@ -47,6 +47,12 @@
       - src: "crowdsec/config.yaml.local.j2"
         dest: "config.yaml.local"
         mode: "0644"
+      - src: "crowdsec/profiles.yaml.j2"
+        dest: "profiles.yaml"
+        mode: "0644"
+      - src: "crowdsec/notifications.yaml.j2"
+        dest: "notifications.yaml"
+        mode: "0644"
 
 - name: "[CrowdSec] Stat the rendered acquisition file"
   tags: [crowdsec]
@@ -71,6 +77,42 @@
   when: >-
     (crowdsec_acquis.stat.checksum | default(''))
     != (crowdsec_acquis_applied.content | default('') | b64decode | trim)
+
+- name: "[CrowdSec] Stat the rendered profile and notification files"
+  tags: [crowdsec]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/crowdsec/{{ item }}"
+    checksum_algorithm: sha256
+  loop:
+    - profiles.yaml
+    - notifications.yaml
+  register: crowdsec_profiles_files
+
+- name: "[CrowdSec] Read the last applied profile checksum"
+  tags: [crowdsec]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/crowdsec/.profiles.sha256"
+  register: crowdsec_profiles_applied
+  failed_when: false
+
+- name: "[CrowdSec] Restart CrowdSec after a profile change"
+  tags: [crowdsec]
+  community.docker.docker_container:
+    name: crowdsec
+    state: started
+    restart: true
+  when: >-
+    (crowdsec_profiles_files.results | map(attribute='stat.checksum') | join(',') )
+    != (crowdsec_profiles_applied.content | default('') | b64decode | trim)
+
+- name: "[CrowdSec] Record the applied profile checksum"
+  tags: [crowdsec]
+  ansible.builtin.copy:
+    content: "{{ crowdsec_profiles_files.results | map(attribute='stat.checksum') | join(',') }}"
+    dest: "{{ default_app_config_root }}/crowdsec/.profiles.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
 
 - name: "[CrowdSec] Record the applied acquisition checksum"
   tags: [crowdsec]

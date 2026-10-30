@@ -15,6 +15,8 @@ crowdsec_blocklist_import_interval: 3600
 crowdsec_blocklist_import_max_decisions: 15000
 crowdsec_blocklist_import_batch_size: 1000
 crowdsec_blocklist_import_decision_duration: "24h"
+crowdsec_alert_topic: "crowdsec_alerts"
+ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
 netbird_ip_forwarding:
   v4: true

@@ -265,6 +265,7 @@ INTERNAL = {
     "crowdsec_blocklist_import_decision_duration",
     "crowdsec_blocklist_import_interval",
     "crowdsec_blocklist_import_max_decisions",
+    "crowdsec_alert_topic",
     "crowdsec_blocklist_import_preset",
     "crowdsec_version",
     "default_app_config_root",
