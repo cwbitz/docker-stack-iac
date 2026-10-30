@@ -118,6 +118,10 @@ operator_knob_schema:
     boolean))
   borgui_api_username: "borgui_api_username is not defined or borgui_api_username is string"
   collabora_admin_username: "collabora_admin_username is not defined or collabora_admin_username is string"
+  grafana_contact_point_test_on_calendar: >-
+    grafana_contact_point_test_on_calendar is not defined or (grafana_contact_point_test_on_calendar | default('', true) | string |
+    trim) == '' or (grafana_contact_point_test_on_calendar is string and grafana_contact_point_test_on_calendar is
+    match('^[A-Za-z0-9*][A-Za-z0-9*/:,.~ -]*$'))
   grafana_admin_username: "grafana_admin_username is not defined or grafana_admin_username is string"
   netbox_admin_username: "netbox_admin_username is not defined or netbox_admin_username is string"
   nextcloud_admin_username: "nextcloud_admin_username is not defined or nextcloud_admin_username is string"

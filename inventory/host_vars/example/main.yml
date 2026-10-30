@@ -158,6 +158,12 @@ loki_retention: "720h"
 prometheus_retention: "30d"
 pyroscope_retention: "720h"
 
+# --- Observability: alerting self-test ---------------------------------------
+# A timer sends a test notification through the ntfy contact points to prove the
+# whole path works. `*_on_calendar` takes any systemd OnCalendar expression;
+# empty disables the timer.
+grafana_contact_point_test_on_calendar: "*-*-* 10:00:00"
+
 # --- GitLab footprint ---------------------------------------------------------
 # Puma web workers / Sidekiq concurrency: the two biggest GitLab memory knobs. A
 # change triggers a GitLab reconfigure (container restart) on the next deploy.

@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+BASE=""
+GF_PW='{{ vault_grafana_admin_password | default('', true) }}'
+NTFY_PW='{{ vault_ntfy_admin_password | default('', true) }}'
+
+GF_IP=$(docker inspect grafana --format '{% raw %}{{ (index .NetworkSettings.Networks "ingress_net").IPAddress }}{% endraw %}')
+NTFY_IP=$(docker inspect ntfy --format '{% raw %}{{ (index .NetworkSettings.Networks "ingress_net").IPAddress }}{% endraw %}')
+BASE="http://${GF_IP}:3000"
+
+NAME=$(curl -sf -u "admin:${GF_PW}" \
+  "${BASE}/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers" \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(i["metadata"]["name"] for i in d["items"] if i["spec"]["title"] == "ntfy-warning"))')
+
+BODY=$(python3 - "${NTFY_IP}" "${NTFY_PW}" <<'PY'
+import json, sys
+ip, pw = sys.argv[1], sys.argv[2]
+print(json.dumps({
+    "integration": {
+        "uid": "ntfy-warning", "type": "webhook", "version": "v1",
+        "settings": {
+            "httpMethod": "POST",
+            "url": f"http://{ip}/grafana_alerts?title=Grafana%20alert&priority=3&tags=grafana",
+            "username": "admin", "password": pw,
+        },
+        "disableResolveMessage": False,
+    },
+    "alert": {
+        "labels": {"alertname": "ContactPointTest", "severity": "info"},
+        "annotations": {"summary": "Scheduled Grafana contact point test"},
+    },
+}))
+PY
+)
+
+RESP=$(curl -s -u "admin:${GF_PW}" -X POST -H 'Content-Type: application/json' \
+  --data "${BODY}" "${BASE}/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers/${NAME}/test" || true)
+
+case "${RESP}" in
+  *'"status":"success"'*) exit 0 ;;
+esac
+
+curl -s -u "admin:${NTFY_PW}" \
+  -H 'Title: Grafana contact point test FAILED' \
+  -H 'Priority: 5' \
+  -H 'Tags: rotating_light,grafana' \
+  --data "${RESP:-no response}" \
+  "http://${NTFY_IP}/grafana_alerts" >/dev/null || true
+echo "contact point test failed: ${RESP}" >&2
+exit 1

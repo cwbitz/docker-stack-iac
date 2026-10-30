@@ -1,9 +1,23 @@
 # Rendered by Ansible - do NOT edit on the target host.
-# Routes every alert to the ntfy contact point; provisioned only while ntfy is
-# deployed (without it Grafana keeps its built-in default policy).
+# Severity routing: critical alerts go to the high-priority ntfy contact point,
+# everything else to the normal one. The Watchdog rule only proves the pipeline
+# is alive, so it goes to the quiet heartbeat receiver once a week.
 apiVersion: 1
 
 policies:
   - orgId: 1
-    receiver: ntfy
+    receiver: ntfy-warning
     group_by: ["alertname", "grafana_folder"]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
+    routes:
+      - receiver: ntfy-heartbeat
+        object_matchers:
+          - ["alertname", "=", "Watchdog"]
+        group_by: ["alertname"]
+        repeat_interval: 168h
+      - receiver: ntfy-critical
+        object_matchers:
+          - ["severity", "=", "critical"]
+        group_by: ["alertname", "grafana_folder"]

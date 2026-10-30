@@ -197,6 +197,30 @@
     - notification-policies
   notify: "[Observability] Restart Grafana"
 
+- name: "[Observability] Stat the rendered alert rule file"
+  tags: [observability]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
+    checksum_algorithm: sha256
+  register: observability_rules_stat
+
+- name: "[Observability] Read the applied alert rule checksum"
+  tags: [observability]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/.rules.sha256"
+  register: observability_rules_applied
+  failed_when: false
+
+- name: "[Observability] Record the alert rule checksum and restart Grafana on change"
+  tags: [observability]
+  ansible.builtin.copy:
+    content: "{{ observability_rules_stat.stat.checksum | default('') }}"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/.rules.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
+  notify: "[Observability] Restart Grafana"
+
 - name: "[Observability] Apply pending Grafana restarts"
   tags: [observability]
   ansible.builtin.meta: flush_handlers
@@ -244,6 +268,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - not ansible_check_mode
     - grafana_builtin_receiver.status | default(0) not in [200, 202, 404]
   ansible.builtin.fail:
     msg: >-
@@ -252,6 +277,103 @@
       Check that vault_grafana_admin_password matches Grafana's admin password and
       that the ntfy notification policy is applied (Grafana applies alerting
       provisioning at startup).
+
+- name: "[Observability] Validate the contact point self-test schedule"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.command:
+    argv:
+      - systemd-analyze
+      - calendar
+      - "{{ grafana_contact_point_test_on_calendar }}"
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: grafana_contact_point_test_calendar
+
+- name: "[Observability] Fail on an invalid contact point self-test schedule"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.assert:
+    that:
+      - grafana_contact_point_test_calendar.rc | default(1) == 0
+    fail_msg: >-
+      grafana_contact_point_test_on_calendar is not a valid systemd OnCalendar
+      expression ({{ grafana_contact_point_test_on_calendar | to_json }}, see
+      systemd.time(7)); set it to "" to disable the self-test.
+    quiet: true
+
+- name: "[Observability] Render the contact point self-test script"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.template:
+    src: "observability/grafana/contact-point-test.sh.j2"
+    dest: "{{ default_app_config_root }}/observability/contact-point-test.sh"
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "[Observability] Install the contact point self-test unit and timer"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.template:
+    src: "observability/grafana/contact-point-test.{{ item }}.j2"
+    dest: "/etc/systemd/system/grafana-contact-point-test.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+
+- name: "[Observability] Schedule the contact point self-test"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.systemd:
+    name: grafana-contact-point-test.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: "[Observability] Stop the contact point self-test timer"
+  tags: [observability]
+  when: >-
+    not (grafana_enabled | bool and ntfy_enabled | bool
+         and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
+  ansible.builtin.systemd:
+    name: grafana-contact-point-test.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  failed_when: false
+
+- name: "[Observability] Remove the contact point self-test units and script"
+  tags: [observability]
+  when: >-
+    not (grafana_enabled | bool and ntfy_enabled | bool
+         and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/grafana-contact-point-test.service
+    - /etc/systemd/system/grafana-contact-point-test.timer
+    - "{{ default_app_config_root }}/observability/contact-point-test.sh"
 
 - name: "[Observability] Read the rendered Alloy configuration checksum"
   tags: [observability]

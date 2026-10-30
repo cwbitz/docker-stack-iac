@@ -50,6 +50,7 @@ REQUIRED = {
 "gitlab_puma_workers",
 "gitlab_sidekiq_max_concurrency",
 "grafana_admin_username",
+"grafana_contact_point_test_on_calendar",
 "loki_publish_addr",
 "loki_retention",
 "monitoring_enabled",

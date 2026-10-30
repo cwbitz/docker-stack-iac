@@ -1,0 +1,8 @@
+[Unit]
+Description=Grafana alerting contact point self-test
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ default_app_config_root }}/observability/contact-point-test.sh
