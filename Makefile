@@ -25,13 +25,13 @@ REFRESH ?=
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
-                dry-run deploy discovery list print bench restore \
+                dry-run deploy discovery list print check-cadence bench restore \
                 help
 
 .PHONY: help install \
         vault-init host-init hostkey-init vault-edit vault-view \
         dry-run deploy discovery host-bootstrap \
-        list print bench restore
+        list print check-cadence bench restore
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections \
@@ -282,6 +282,7 @@ lint: vault-init validate-knob-schema validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/restore.yml
 	$(ANS_PLAY) --syntax-check playbooks/grafana.yml
 	$(ANS_PLAY) --syntax-check playbooks/host_keys.yml
+	$(ANS_PLAY) --syntax-check playbooks/check_scrape_cadence.yml
 	$(ANS_PLAY) --syntax-check playbooks/validate_knob_schema.yml
 	$(ANS_PLAY) --syntax-check playbooks/validate_knobs.yml
 	ansible-lint playbooks/*.yml
@@ -349,6 +350,9 @@ list: vault-init ## List deployed web UI URLs and login usernames
 print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	@$(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
+
+check-cadence: vault-init agent-fallback ## Check every pushed exporter series is sampled fast enough for the rate() panels
+	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/check_scrape_cadence.yml
 
 bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
 	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)

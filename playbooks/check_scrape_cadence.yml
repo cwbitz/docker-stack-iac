@@ -1,0 +1,45 @@
+---
+- name: Check the scrape cadence of the pushed exporter series
+  hosts: docker_hosts
+  gather_facts: false
+  tags: [cadence]
+  tasks:
+    - name: "[Cadence] Load the declared scrape interval"
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../roles/observability/vars/main.yml"
+
+    - name: "[Cadence] Inspect the Prometheus container"
+      community.docker.docker_container_info:
+        name: prometheus
+      register: cadence_prometheus
+
+    - name: "[Cadence] Resolve the Prometheus API URL"
+      ansible.builtin.set_fact:
+        cadence_prometheus_url: >-
+          http://{{ (cadence_prometheus.container.NetworkSettings.Networks
+                     | dict2items | selectattr('key', 'ne', 'ingress_net')
+                     | map(attribute='value') | first).IPAddress }}:9090
+
+    - name: "[Cadence] Measure every instance against the declared interval"
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../scripts/check_scrape_cadence.py
+          --url {{ cadence_prometheus_url }}
+          --interval {{ prometheus_scrape_interval }}
+      register: cadence_check
+      changed_when: false
+      failed_when: false
+
+    - name: "[Cadence] Show the measured cadence"
+      ansible.builtin.debug:
+        msg: "{{ cadence_check.stdout_lines | default([]) or [cadence_check.msg | default('no output')] }}"
+
+    - name: "[Cadence] Fail on a cadence the dashboards cannot plot"
+      ansible.builtin.assert:
+        that:
+          - cadence_check.rc | default(1) == 0
+        fail_msg: >-
+          An instance listed above is sampled slower than the dashboards' rate()
+          window. Fix the Alloy scrape interval in the project that owns it and
+          deploy its monitoring role.
+        quiet: true

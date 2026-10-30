@@ -51,7 +51,8 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       Loki receives container logs and Tempo traces are queryable, all through Alloy.
 - [ ] Adding a host's Alloy `prometheus.scrape` + `prometheus.remote_write` makes
       its series appear without changing the central config; the agent container is
-      healthy and the peer is in its groups.
+      healthy and the peer is in its groups, and `make check-cadence` reports every
+      instance `ok` (a 15s stream; a slower one leaves its `rate()` panels empty).
 - [ ] On a GPU host `make bench` passes; on a host without one the target is
       skipped, and `ALLOW_FAILURES=1` reports without failing.
 
