@@ -8,7 +8,6 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "component": "ansible-docker-stack-deployer",
       "include-component-in-tag": false
     }
   }
