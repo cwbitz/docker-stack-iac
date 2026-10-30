@@ -72,12 +72,12 @@ bindery_instances:
     container_port: 8787
     subdomain: bindery-cwa
     config_volume: bindery_cwa_data
-    downloads_subdir: "calibre-web-automated"
+    downloads_subdir: "complete"
     library_subdir: "books"
   abs:
     enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-abs
     config_volume: bindery_abs_data
-    downloads_subdir: "audiobookshelf"
-    library_subdir: "audiobookshelf"
+    downloads_subdir: "complete"
+    library_subdir: "audiobooks"

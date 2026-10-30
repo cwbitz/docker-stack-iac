@@ -37,3 +37,4 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "bindery-cwa"
+    infra_stack_tag: "bindery_cwa"
