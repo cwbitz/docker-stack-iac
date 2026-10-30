@@ -127,6 +127,7 @@ This file holds the project-wide rules, commands and gotchas. Per-component inte
 | [docs/components/hms.md](docs/components/hms.md) | media stack, Whisparr notes, bindery instances |
 | [docs/components/backup.md](docs/components/backup.md) | borg-ui scheme |
 | [docs/components/helpers.md](docs/components/helpers.md) | shared helpers library (parameter contracts) |
+| [docs/components/hms-wiring.md](docs/components/hms-wiring.md) | pair-by-pair hms wiring recipes (indexer/download/library layers, credentials, failure modes) |
 
 ## Conventions
 
