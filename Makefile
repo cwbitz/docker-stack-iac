@@ -221,6 +221,19 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 	else \
 		echo "container config exists: $$d/containers.yml"; \
 	fi; \
+	if [ -d inventory/host_vars/example/.config ]; then \
+		mkdir -p "$$d/.config"; \
+		for item in inventory/host_vars/example/.config/*; do \
+			[ -e "$$item" ] || continue; \
+			dest="$$d/.config/$$(basename "$$item")"; \
+			if [ -e "$$dest" ]; then \
+				echo "user config exists: $$dest"; \
+			else \
+				cp -R "$$item" "$$dest"; \
+				echo "user config created: $$dest"; \
+			fi; \
+		done; \
+	fi; \
 	entry=$$(python3 $(CURDIR)/scripts/ensure_inventory_host.py $(INV) "$$host" --group docker_hosts --ansible-host "$$ip" $(if $(FORCE),--force)); \
 	printf '%s\n' "$$entry"; \
 	effective_host=$$(printf '%s\n' "$$entry" | sed -n 's/^effective ansible_host=//p'); \

@@ -1,6 +1,7 @@
 {
   "files.associations": {
-    "*.j2": "jinja"
+    "*.j2": "jinja",
+    "**/host_vars/*/.config/**": "plaintext"
   },
   "yaml.format.bracketSpacing": false,
   "yaml.format.printWidth": 160,

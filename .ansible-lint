@@ -4,6 +4,7 @@ exclude_paths:
   - collections/
   - .ansible/
   - .cache/
+  - inventory/host_vars/*/.config/
 
 # ansible-lint configuration.
 skip_list:

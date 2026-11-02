@@ -36,3 +36,9 @@ netbird_exporter_version: "v0.2.20"
 
 # renovate: datasource=docker depName=gcr.io/cadvisor/cadvisor
 cadvisor_version: "v0.55.1"
+
+# Per-host Grafana content (dashboards/*.json, alerting/rules.yml). Lives under
+# the gitignored host_vars/<hostname>/.config/grafana directory; absent means
+# "no user content". The hidden .config/ directory keeps Ansible's host_vars
+# loader from reading these files as inventory variables.
+grafana_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/grafana"

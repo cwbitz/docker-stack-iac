@@ -1,0 +1,11 @@
+{
+  "uid": "example-user-dashboard",
+  "title": "Example user dashboard",
+  "tags": ["example"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": []
+}
