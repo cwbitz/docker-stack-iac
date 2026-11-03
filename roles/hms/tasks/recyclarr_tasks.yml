@@ -1,4 +1,25 @@
 ---
+- name: "[Recyclarr] Ensure the stack directory exists"
+  tags: [recyclarr]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/recyclarr"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[Recyclarr] Merge the configuration (required minimum + user fragments)"
+  tags: [recyclarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "recyclarr"
+    user_config_template: "recyclarr/recyclarr.yml.j2"
+    user_config_glob: "{{ recyclarr_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/recyclarr/recyclarr.yml"
+    user_config_mode: "0600"
+
 - name: "[Recyclarr] Deploy Recyclarr stack"
   tags: [recyclarr]
   ansible.builtin.include_role:
@@ -6,7 +27,3 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "recyclarr"
-    infra_stack_files:
-      - src: "recyclarr/recyclarr.yml.j2"
-        dest: "recyclarr.yml"
-        mode: "0600"

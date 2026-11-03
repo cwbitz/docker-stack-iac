@@ -240,6 +240,7 @@ INTERNAL = {
     "traefik_user_config_dir",
     "gitlab_user_config_dir",
     "obsidian_user_config_dir",
+    "recyclarr_user_config_dir",
     "crowdsec_user_config_dir",
     "infisical_user_config_dir",
     "ntfy_user_config_dir",

@@ -17,6 +17,9 @@ dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr'
 dispatcharr_plugins_provisioning_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_provisioning_enabled', False) }}"
 # Plugin slugs the deployment expects; empty = whatever the plugins.yml manifest lists.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
+# Per-host Recyclarr content (`*.yml` merged over the derived configuration).
+recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"
+
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
 lidarr_enabled: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
 navidrome_enabled: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
