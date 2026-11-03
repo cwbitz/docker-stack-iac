@@ -93,7 +93,7 @@
             | rejectattr('container', 'in', authentik_sso_disabled_names) | list) }}
   vars:
     authentik_sso_disabled_names: >-
-      {{ (containers | default({})) | dict2items | map(attribute='value') | map('dict2items')
+      {{ (apps | default({})) | dict2items | map(attribute='value') | map('dict2items')
          | flatten(levels=1)
          | selectattr('value.enabled', 'defined') | rejectattr('value.enabled')
          | map(attribute='key') | list }}

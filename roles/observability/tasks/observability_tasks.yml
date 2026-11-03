@@ -56,7 +56,7 @@
     that:
       - nvidia_gpu_exporter_backend in ['exec', 'nvml']
     fail_msg: >-
-      containers.observability.nvidia_gpu_exporter.backend is
+      apps.observability.nvidia_gpu_exporter.backend is
       '{{ nvidia_gpu_exporter_backend }}': set it to exec (nvidia-smi based) or
       nvml (driver library, adds XID/energy/PCIe/MIG metrics).
 

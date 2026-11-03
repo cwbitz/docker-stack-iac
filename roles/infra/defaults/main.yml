@@ -1,34 +1,34 @@
 ---
-homarr_enabled: "{{ (containers | default({})).get('infra', {}).get('homarr', {}).get('enabled', true) | bool }}"
-dockhand_enabled: "{{ (containers | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
-arcane_enabled: "{{ (containers | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
-netbird_enabled: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
-remnawave_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
-crowdsec_web_ui_enabled: "{{ (containers | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool }}"
-crowdsec_web_ui_remote_nodes: "{{ (containers | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('remote_nodes', []) }}"
+homarr_enabled: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('enabled', true) | bool }}"
+dockhand_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
+arcane_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
+netbird_enabled: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
+remnawave_enabled: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
+crowdsec_web_ui_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool }}"
+crowdsec_web_ui_remote_nodes: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('remote_nodes', []) }}"
 crowdsec_web_ui_oidc_enabled: >-
-  {{ (containers | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enabled', false) | bool }}
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enabled', false) | bool }}
 crowdsec_blocklist_import_enabled: >-
-  {{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool }}
-crowdsec_blocklist_import_preset: "{{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('preset', 'server') }}"
-crowdsec_blocklist_import_interval: "{{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('interval', 3600) }}"
-crowdsec_blocklist_import_max_decisions: "{{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('max_decisions', 15000) }}"
-crowdsec_blocklist_import_batch_size: "{{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('batch_size', 1000) }}"
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool }}
+crowdsec_blocklist_import_preset: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('preset', 'server') }}"
+crowdsec_blocklist_import_interval: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('interval', 3600) }}"
+crowdsec_blocklist_import_max_decisions: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('max_decisions', 15000) }}"
+crowdsec_blocklist_import_batch_size: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('batch_size', 1000) }}"
 crowdsec_blocklist_import_decision_duration: >-
-  {{ (containers | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
      .get('decision_duration', '24h') }}
 crowdsec_alert_topic: "crowdsec_alerts"
-ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
+ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
-netbird_ip_forwarding: "{{ (containers | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
+netbird_ip_forwarding: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
 
 netbird_management_url: ""
 
 traefik_log_level: "INFO"
 
 traefik_tracing_enabled: >-
-  {{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool
-     and (containers | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}
+  {{ (apps | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool
+     and (apps | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}
 
 traefik_tracing_endpoint: "alloy:4317"
 traefik_tracing_sample_rate: 1.0
@@ -54,8 +54,8 @@ traefik_crowdsec_plugin_url: >-
 
 traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ traefik_crowdsec_plugin_module }}"
 traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
-traefik_dynamic_routers: "{{ (containers | default({})).get('infra', {}).get('traefik', {}).get('dynamic_routers', []) }}"
-traefik_api_username: "{{ (containers | default({})).get('infra', {}).get('traefik', {}).get('api_username', 'admin') }}"
+traefik_dynamic_routers: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('dynamic_routers', []) }}"
+traefik_api_username: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('api_username', 'admin') }}"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 crowdsec_metrics_listen_addr: "0.0.0.0"
 
@@ -131,21 +131,21 @@ authentik_oidc_catalog:
 homarr_subdomain: "homarr"
 remnawave_subdomain: "remnawave"
 remnawave_subscription_subdomain: "remnasub"
-remnawave_admin_username: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('admin_username', 'admin') }}"
+remnawave_admin_username: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('admin_username', 'admin') }}"
 remnawave_api_token_name: "subscription-page"
 remnawave_api_token_expires_days: 3650
-remnawave_initial_username: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('initial_username', 'admin') }}"
+remnawave_initial_username: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('initial_username', 'admin') }}"
 remnawave_initial_user_expire_at: "{{ '%Y-%m-%dT%H:%M:%S.000Z' | strftime((ansible_date_time.epoch | int) + 315360000) }}"
 remnawave_profile_name: "reality-hy2"
 remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
-remnawave_reality_port: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('reality_port', 443) }}"
-remnawave_reality_server_name: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('reality_server_name', 'www.cloudflare.com') }}"
-remnawave_reality_short_id_count: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('reality_short_id_count', 3) }}"
-remnawave_hy2_port: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('hy2_port', '20000-20019') }}"
-remnawave_hy2_server_name: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('hy2_server_name', '') }}"
+remnawave_reality_port: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('reality_port', 443) }}"
+remnawave_reality_server_name: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('reality_server_name', 'www.cloudflare.com') }}"
+remnawave_reality_short_id_count: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('reality_short_id_count', 3) }}"
+remnawave_hy2_port: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('hy2_port', '20000-20019') }}"
+remnawave_hy2_server_name: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('hy2_server_name', '') }}"
 remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
-remnawave_hy2_obfs_enabled: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('hy2_obfs_enabled', False) }}"
-remnawave_hy2_obfs_packet_size: "{{ (containers | default({})).get('infra', {}).get('remnawave', {}).get('hy2_obfs_packet_size', '512-1200') }}"
+remnawave_hy2_obfs_enabled: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('hy2_obfs_enabled', False) }}"
+remnawave_hy2_obfs_packet_size: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('hy2_obfs_packet_size', '512-1200') }}"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"

@@ -48,7 +48,7 @@ without either it prompts once (hidden input).
 
 | Symptom | Cause | Action |
 |---|---|---|
-| `borg-ui is not running` | scheme disabled or container down | enable `containers.backup.borgui.enabled`, deploy, retry |
+| `borg-ui is not running` | scheme disabled or container down | enable `apps.backup.borgui.enabled`, deploy, retry |
 | `skip <db> (no dump)` | the staging run did not produce that dump | check `backup_dumps_dir`, rerun the staging timer, re-run the plan |
 | `skip <volume> (no archive)` | the volume is not in `backup_named_volumes` or was excluded | check the volume list + `dump_modes` |
 | archive list empty | plan never ran / no archives in the repo | check the borg-ui plan schedule and UI history |

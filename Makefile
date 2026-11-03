@@ -215,11 +215,11 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 	else \
 		echo "vault file exists: $$d/vault.yml"; \
 	fi; \
-	if [ ! -s "$$d/containers.yml" ]; then \
-		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/containers.yml "$$d/containers.yml"; \
-		echo "container config created: $$d/containers.yml"; \
+	if [ ! -s "$$d/apps.yml" ]; then \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/apps.yml "$$d/apps.yml"; \
+		echo "container config created: $$d/apps.yml"; \
 	else \
-		echo "container config exists: $$d/containers.yml"; \
+		echo "container config exists: $$d/apps.yml"; \
 	fi; \
 	if [ -d inventory/host_vars/example/.config ]; then \
 		mkdir -p "$$d/.config"; \

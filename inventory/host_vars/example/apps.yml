@@ -1,9 +1,9 @@
 ---
 # ==============================================================================
 # Container configuration — SAFEST BASELINE scaffold
-# (inventory/host_vars/example/containers.yml)
+# (inventory/host_vars/example/apps.yml)
 # ==============================================================================
-# `make host-init` copies this to inventory/host_vars/<host>/containers.yml.
+# `make host-init` copies this to inventory/host_vars/<host>/apps.yml.
 # Every optional container is OFF here: enable what the host should run once its
 # requirements (networks/ports/credentials/storage) are met. The mandatory
 # containers (edge: socket_proxy/traefik/crowdsec/authentik; data: postgres/
@@ -28,19 +28,22 @@
 #
 # Missing keys/attributes fall back to the defaults, so partial overrides are
 # fine; keep every container you want OFF listed with `enabled: false`.
-containers:
+apps:
   infra:
+    traefik:
+      dynamic_routers: []
+      api_username: "admin"
+    netbird:
+      enabled: false
+      ip_forwarding: {"v4": true, "v6": false}
     # Homarr v2: UI/DB-configured dashboard (Postgres-backed).
     homarr:
-      enabled: false
-    dockhand:
       enabled: false
     arcane:
       enabled: false
       oidc_enabled: false
-    netbird:
+    dockhand:
       enabled: false
-      ip_forwarding: {"v4": true, "v6": false}
     crowdsec_web_ui:
       enabled: false
       oidc_enabled: false
@@ -63,12 +66,17 @@ containers:
       hy2_server_name: ""
       hy2_obfs_enabled: false
       hy2_obfs_packet_size: "512-1200"
-    traefik:
-      dynamic_routers: []
-      api_username: "admin"
   observability:
+    cadvisor:
+      enabled: false
+      mem_limit: ""
     netbird_exporter:
       enabled: true
+    nvidia_gpu_exporter:
+      enabled: false
+      backend: exec
+    amd_gpu_exporter:
+      enabled: false
     prometheus:
       enabled: false
       mem_limit: ""
@@ -90,26 +98,18 @@ containers:
       enabled: false
       syslog_publish: ""
       otlp_publish: ""
-    cadvisor:
-      enabled: false
-      mem_limit: ""
     grafana:
       enabled: false
       oidc_enabled: false
       admin_username: "admin"
       contact_point_test_on_calendar: "*-*-* 10:00:00"
-    nvidia_gpu_exporter:
-      enabled: false
-      backend: exec
-    amd_gpu_exporter:
-      enabled: false
   db:
   productivity:
-    vaultwarden:
-      enabled: false
     ntfy:
       enabled: false
       admin_username: "admin"
+    vaultwarden:
+      enabled: false
     n8n:
       enabled: false
       sandbox_enabled: false
@@ -148,9 +148,9 @@ containers:
   hms:
     prowlarr:
       enabled: false
-    autobrr:
-      enabled: false
     flaresolverr:
+      enabled: false
+    autobrr:
       enabled: false
     qbittorrent:
       enabled: false
@@ -160,30 +160,48 @@ containers:
       webui_username: "admin"
     sabnzbd:
       enabled: false
-    recyclarr:
+    sonarr:
       enabled: false
-    cleanuparr:
+    radarr:
+      enabled: false
+    sonarr_4k:
+      enabled: false
+    radarr_4k:
+      enabled: false
+    lidarr:
+      enabled: false
+    whisparr:
+      enabled: false
+    recyclarr:
       enabled: false
     bazarr:
       enabled: false
-    subgen:
+    cleanuparr:
       enabled: false
-      hwaccel_backend: ""
-      hwaccel_device: ""
     seerr:
       enabled: false
     jellyfin:
       enabled: false
       hwaccel_backend: ""
       hwaccel_device: ""
-    radarr:
+    navidrome:
       enabled: false
-    radarr_4k:
+    feishin:
       enabled: false
-    sonarr:
+    komga:
       enabled: false
-    sonarr_4k:
+    audiobookshelf:
       enabled: false
+    calibre_web_automated:
+      enabled: false
+    bindery_cwa:
+      enabled: false
+    bindery_abs:
+      enabled: false
+    subgen:
+      enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
     dispatcharr:
       enabled: false
       mem_limit: ""
@@ -192,33 +210,15 @@ containers:
     epg:
       enabled: false
       sites: ""
-    lidarr:
-      enabled: false
-    navidrome:
-      enabled: false
-    feishin:
-      enabled: false
-    calibre_web_automated:
-      enabled: false
-    audiobookshelf:
-      enabled: false
-    storyteller:
-      enabled: false
-      hwaccel_backend: ""
-      hwaccel_device: ""
-    bindery_cwa:
-      enabled: false
-    bindery_abs:
-      enabled: false
-    kapowarr:
-      enabled: false
-    komga:
-      enabled: false
-    whisparr:
-      enabled: false
     immich:
       enabled: false
       machine_learning_enabled: false
+      hwaccel_backend: ""
+      hwaccel_device: ""
+    kapowarr:
+      enabled: false
+    storyteller:
+      enabled: false
       hwaccel_backend: ""
       hwaccel_device: ""
   dev:

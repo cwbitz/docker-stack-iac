@@ -36,7 +36,7 @@
         that:
           - restore_borgui_info.container.State.Running | default(false)
         fail_msg: >-
-          borg-ui is not running: enable containers.backup.borgui.enabled and deploy it
+          borg-ui is not running: enable apps.backup.borgui.enabled and deploy it
           before restoring (the restore path extracts the archive inside that container).
 
     - name: "[Restore] Prompt for the repository passphrase (not in vault/RESTORE_PASSPHRASE)"

@@ -1,12 +1,12 @@
 ---
 # Type/format gate for the knobs that live under `containers`
-# (inventory/host_vars/<host>/containers.yml). Each entry maps the
+# (inventory/host_vars/<host>/apps.yml). Each entry maps the
 # containers path to the variable it feeds, so the check runs against the
 # effective value (role default or the host's override) instead of
 # duplicating that default here. `playbooks/validate_knobs.yml` evaluates
 # every entry against a real host; `playbooks/validate_knob_schema.yml`
 # evaluates the example values, so CI needs no vault and no host.
-containers_knob_schema:
+apps_knob_schema:
   infra.traefik.dynamic_routers:
     var: traefik_dynamic_routers
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
@@ -144,9 +144,9 @@ containers_knob_schema:
     check: "(v | string | trim) == '' or (v is string)"
 
 # Containers the deploy always runs. They may carry a configuration anchor in
-# containers.yml (traefik does, for its routers), but never an `enabled` switch:
+# apps.yml (traefik does, for its routers), but never an `enabled` switch:
 # a silent `enabled: false` would look like a teardown and do nothing.
-containers_mandatory:
+apps_mandatory:
   - infra.socket_proxy
   - infra.traefik
   - infra.crowdsec

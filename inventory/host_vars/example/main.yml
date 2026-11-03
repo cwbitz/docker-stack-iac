@@ -4,7 +4,7 @@
 # ==============================================================================
 # `make host-init` copies this file to inventory/host_vars/<hostname>/main.yml.
 # Every knob is listed with its default (empty = optional). Secrets live in
-# vault.yml; containers are switched and tuned in containers.yml in the same
+# vault.yml; containers are switched and tuned in apps.yml in the same
 # directory, next to the switch of the container they belong to.
 
 # --- Data identity ------------------------------------------------------------
@@ -67,7 +67,7 @@ netbird_management_url: ""
 
 # --- Hardware acceleration -----------------------------------------------------
 # true enables GPU detection for the GPU-capable apps. auto = detect the backend;
-# a component can pin its own backend/device in containers.yml.
+# a component can pin its own backend/device in apps.yml.
 hwaccel_enabled: false
 hwaccel_backend: "auto"
 
@@ -107,7 +107,3 @@ grafana_file_provisioning_enabled: true
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
 
-# --- Container-scoped knobs ---------------------------------------------------
-# A knob that belongs to a single container (retention, admin usernames,
-# schedules, publish addresses, extra scrape targets, per-container tuning) is a
-# key of that container's entry in containers.yml, next to its `enabled` switch.

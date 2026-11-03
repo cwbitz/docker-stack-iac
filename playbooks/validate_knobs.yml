@@ -21,20 +21,20 @@
 
     - name: Load the container knob schema
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../inventory/containers_schema.yml"
+        file: "{{ playbook_dir }}/../inventory/apps_schema.yml"
 
     - name: Validate every container-scoped knob
       ansible.builtin.assert:
         that:
           - "{{ item.value.check }}"
         fail_msg: >-
-          {{ inventory_hostname }}: containers.yml/{{ item.key }} feeds
+          {{ inventory_hostname }}: apps.yml/{{ item.key }} feeds
           {{ item.value.var }} = {{ vars[item.value.var] | default('<unset>') | to_json }},
-          which violates inventory/containers_schema.yml
+          which violates inventory/apps_schema.yml
         quiet: true
       vars:
         v: "{{ vars[item.value.var] | default('') }}"
-      loop: "{{ containers_knob_schema | dict2items }}"
+      loop: "{{ apps_knob_schema | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
 
@@ -42,13 +42,13 @@
       ansible.builtin.assert:
         that:
           - >-
-            ((containers | default({})).get(item.split('.')[0], {})
+            ((apps | default({})).get(item.split('.')[0], {})
              .get(item.split('.')[1], {}) or {}).get('enabled') is none
         fail_msg: >-
-          {{ inventory_hostname }}: containers.yml/{{ item }} is always deployed;
+          {{ inventory_hostname }}: apps.yml/{{ item }} is always deployed;
           remove its `enabled` key (only optional containers have a switch)
         quiet: true
-      loop: "{{ containers_mandatory }}"
+      loop: "{{ apps_mandatory }}"
       loop_control:
         label: "{{ item }}"
 

@@ -10,7 +10,7 @@
   tags: [backup]
   ansible.builtin.debug:
     msg: >-
-      No backup scheme is enabled. Enable borg-ui in containers.yml
+      No backup scheme is enabled. Enable borg-ui in apps.yml
       (backup.borgui.enabled); its repositories and plans are configured in the UI.
   when: backup_schemes_enabled | length == 0
 

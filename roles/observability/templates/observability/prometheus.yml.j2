@@ -50,7 +50,7 @@ scrape_configs:
           instance: "{{ inventory_hostname }}"
           source: "local"
 
-{% if (containers | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool
+{% if (apps | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool
       and (vault_remnawave_metrics_password | default('', true) | string | trim | length) > 0 %}
   - job_name: remnawave
     basic_auth:

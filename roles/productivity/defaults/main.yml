@@ -1,41 +1,41 @@
 ---
-vaultwarden_enabled: "{{ (containers | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
-n8n_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
-n8n_sandbox_enabled: "{{ (containers | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
-substore_enabled: "{{ (containers | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
-nextcloud_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+vaultwarden_enabled: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
+n8n_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
+n8n_sandbox_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
+substore_enabled: "{{ (apps | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
+nextcloud_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
 
 nextcloud_trusted_domains:
   - "localhost"
   - "nextcloud.{{ domain_name }}"
   - "nextcloud_app"
 
-nextcloud_cron_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
-nextcloud_imaginary_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
-nextcloud_push_enabled: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
+nextcloud_cron_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
+nextcloud_imaginary_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
+nextcloud_push_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
 
 nextcloud_whiteboard_enabled: >-
-  {{ (containers | default({})).get('productivity', {}).get('nextcloud', {})
+  {{ (apps | default({})).get('productivity', {}).get('nextcloud', {})
      .get('whiteboard_enabled', true) | bool }}
 
-obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
-obsidian_mem_limit: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
-nextcloud_admin_username: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('admin_username', 'admin') }}"
-ntfy_admin_username: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('admin_username', 'admin') }}"
-ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
-searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
-apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
+obsidian_enabled: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+obsidian_mem_limit: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
+nextcloud_admin_username: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('admin_username', 'admin') }}"
+ntfy_admin_username: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('admin_username', 'admin') }}"
+ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
+searxng_enabled: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
+apprise_enabled: "{{ (apps | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
 apprise_config_key: "{{ vault_apprise_config_key | default('', true) }}"
-collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
+collabora_enabled: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
 collabora_subdomain: "collabora"
-collabora_admin_username: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('admin_username', 'admin') }}"
+collabora_admin_username: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('admin_username', 'admin') }}"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
-changedetection_enabled: "{{ (containers | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
+changedetection_enabled: "{{ (apps | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
 changedetection_subdomain: "changedetection"
 # Comma-separated Ookla server ids; empty = the CLI's nearest-server pick.
-mdd_sim_gateway_enabled: "{{ (containers | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enabled', true) | bool }}"
+mdd_sim_gateway_enabled: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enabled', true) | bool }}"
 mdd_sim_gateway_subdomain: "sim-gateway"
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 
-searxng_engines: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('engines', ['duckduckgo', 'brave', 'mojeek', 'wikipedia']) }}"
+searxng_engines: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('engines', ['duckduckgo', 'brave', 'mojeek', 'wikipedia']) }}"

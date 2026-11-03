@@ -1,46 +1,46 @@
 ---
-qbittorrent_enabled: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
-sabnzbd_enabled: "{{ (containers | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
-prowlarr_enabled: "{{ (containers | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
-flaresolverr_enabled: "{{ (containers | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
-jellyfin_enabled: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
-bazarr_enabled: "{{ (containers | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
-recyclarr_enabled: "{{ (containers | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
-cleanuparr_enabled: "{{ (containers | default({})).get('hms', {}).get('cleanuparr', {}).get('enabled', true) | bool }}"
-seerr_enabled: "{{ (containers | default({})).get('hms', {}).get('seerr', {}).get('enabled', true) | bool }}"
-radarr_enabled: "{{ (containers | default({})).get('hms', {}).get('radarr', {}).get('enabled', true) | bool }}"
-sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).get('enabled', true) | bool }}"
-whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
-subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
-dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
-dispatcharr_mem_limit: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
-dispatcharr_plugins_provisioning_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_provisioning_enabled', False) }}"
+qbittorrent_enabled: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('enabled', true) | bool }}"
+sabnzbd_enabled: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('enabled', true) | bool }}"
+prowlarr_enabled: "{{ (apps | default({})).get('hms', {}).get('prowlarr', {}).get('enabled', true) | bool }}"
+flaresolverr_enabled: "{{ (apps | default({})).get('hms', {}).get('flaresolverr', {}).get('enabled', true) | bool }}"
+jellyfin_enabled: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('enabled', true) | bool }}"
+bazarr_enabled: "{{ (apps | default({})).get('hms', {}).get('bazarr', {}).get('enabled', true) | bool }}"
+recyclarr_enabled: "{{ (apps | default({})).get('hms', {}).get('recyclarr', {}).get('enabled', true) | bool }}"
+cleanuparr_enabled: "{{ (apps | default({})).get('hms', {}).get('cleanuparr', {}).get('enabled', true) | bool }}"
+seerr_enabled: "{{ (apps | default({})).get('hms', {}).get('seerr', {}).get('enabled', true) | bool }}"
+radarr_enabled: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('enabled', true) | bool }}"
+sonarr_enabled: "{{ (apps | default({})).get('hms', {}).get('sonarr', {}).get('enabled', true) | bool }}"
+whisparr_enabled: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
+subgen_enabled: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
+dispatcharr_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
+dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
+dispatcharr_plugins_provisioning_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_provisioning_enabled', False) }}"
 # Plugin slugs the deployment expects; empty = whatever the plugins.yml manifest lists.
-dispatcharr_install_plugins: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
+dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
-lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
-navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
-feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
-bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
-calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
-bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
-kapowarr_enabled: "{{ (containers | default({})).get('hms', {}).get('kapowarr', {}).get('enabled', true) | bool }}"
-komga_enabled: "{{ (containers | default({})).get('hms', {}).get('komga', {}).get('enabled', true) | bool }}"
+lidarr_enabled: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
+navidrome_enabled: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
+feishin_enabled: "{{ (apps | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
+bindery_cwa_enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
+calibre_web_automated_enabled: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
+bindery_abs_enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
+kapowarr_enabled: "{{ (apps | default({})).get('hms', {}).get('kapowarr', {}).get('enabled', true) | bool }}"
+komga_enabled: "{{ (apps | default({})).get('hms', {}).get('komga', {}).get('enabled', true) | bool }}"
 komga_subdomain: "komga"
-autobrr_enabled: "{{ (containers | default({})).get('hms', {}).get('autobrr', {}).get('enabled', true) | bool }}"
+autobrr_enabled: "{{ (apps | default({})).get('hms', {}).get('autobrr', {}).get('enabled', true) | bool }}"
 autobrr_subdomain: "autobrr"
-audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
-storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
-immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
-immich_ml_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
-jellyfin_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
-jellyfin_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
-subgen_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
-subgen_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_device', '') }}"
-storyteller_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_backend', '') }}"
-storyteller_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
-immich_hwaccel_backend: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
-immich_hwaccel_device: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
+audiobookshelf_enabled: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
+storyteller_enabled: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
+immich_enabled: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
+immich_ml_enabled: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enabled', true) | bool }}"
+jellyfin_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
+jellyfin_hwaccel_device: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_device', '') }}"
+subgen_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_backend', '') }}"
+subgen_hwaccel_device: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('hwaccel_device', '') }}"
+storyteller_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_backend', '') }}"
+storyteller_hwaccel_device: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('hwaccel_device', '') }}"
+immich_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('hwaccel_backend', '') }}"
+immich_hwaccel_device: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('hwaccel_device', '') }}"
 
 sabnzbd_local_ranges:
   - "10.0.0.0/8"
@@ -54,21 +54,21 @@ sabnzbd_local_ranges:
 
 storyteller_registry: "registry.gitlab.com"
 storyteller_cuda_variant: ""
-qbittorrent_use_macvlan: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
-qbittorrent_ingress_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
-qbittorrent_macvlan_ip: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
-qbittorrent_webui_username: "{{ (containers | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
+qbittorrent_use_macvlan: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
+qbittorrent_ingress_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
+qbittorrent_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
+qbittorrent_webui_username: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
 
 arr_4k_instances:
   sonarr:
-    enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
+    enabled: "{{ (apps | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 8989
     config_volume: sonarr_4k_config
     subdomain: sonarr-4k
     media_subdir: "tvshows-4k"
     downloads_subdir: "tvshows-4k"
   radarr:
-    enabled: "{{ (containers | default({})).get('hms', {}).get('radarr_4k', {}).get('enabled', true) | bool }}"
+    enabled: "{{ (apps | default({})).get('hms', {}).get('radarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 7878
     config_volume: radarr_4k_config
     subdomain: radarr-4k
@@ -77,26 +77,26 @@ arr_4k_instances:
 
 bindery_instances:
   cwa:
-    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
+    enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-cwa
     config_volume: bindery_cwa_data
     downloads_subdir: "complete"
     library_subdir: "books"
   abs:
-    enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
+    enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-abs
     config_volume: bindery_abs_data
     downloads_subdir: "complete"
     library_subdir: "audiobooks"
-epg_enabled: "{{ (containers | default({})).get('hms', {}).get('epg', {}).get('enabled', true) | bool }}"
+epg_enabled: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('enabled', true) | bool }}"
 epg_subdomain: "epg"
 epg_cron: "0 0 * * *"
 # Grab every channel the listed iptv-org/epg sites publish (see SITES.md).
 # Ignored when epg_channels is non-empty: the explicit list wins.
 # Empty + empty epg_channels aborts the deploy (the grab has no source).
-epg_sites: "{{ (containers | default({})).get('hms', {}).get('epg', {}).get('sites', '') }}"
+epg_sites: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('sites', '') }}"
 epg_lang: ""
 epg_days: 7
 epg_max_connections: 2

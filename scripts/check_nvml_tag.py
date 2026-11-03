@@ -78,7 +78,7 @@ def main() -> int:
     print(
         f"check_nvml_tag: {REGISTRY}/{REPO}:{tag} is missing ({detail}).\n"
         f"  The pinned version {version} has no NVML flavour, so a deploy with\n"
-        "  containers.observability.nvidia_gpu_exporter.backend=nvml cannot pull it.\n"
+        "  apps.observability.nvidia_gpu_exporter.backend=nvml cannot pull it.\n"
         "  Either bump to a version that publishes the -nvml tag, or set the backend\n"
         "  back to exec (nvidia-smi) until the flavour exists.",
         file=sys.stderr,

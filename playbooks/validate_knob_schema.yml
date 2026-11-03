@@ -52,17 +52,17 @@
 
     - name: Load the container knob schema
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../inventory/containers_schema.yml"
+        file: "{{ playbook_dir }}/../inventory/apps_schema.yml"
 
     - name: Load the example container switches
       ansible.builtin.set_fact:
-        example_containers: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../inventory/host_vars/example/containers.yml') | from_yaml }}"
+        example_apps: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../inventory/host_vars/example/apps.yml') | from_yaml }}"
 
     - name: Flatten the example container knobs
       ansible.builtin.set_fact:
         example_container_paths: >-
           {%- set out = [] -%}
-          {%- for role, entries in (example_containers.containers | default({})).items() -%}
+          {%- for role, entries in (example_apps.apps | default({})).items() -%}
             {%- if entries is mapping -%}
               {%- for name, cfg in entries.items() -%}
                 {%- if cfg is mapping -%}
@@ -80,13 +80,13 @@
         that:
           - "{{ item.value.check }}"
         fail_msg: >-
-          inventory/host_vars/example/containers.yml: {{ item.key }} =
-          {{ v | to_json }} violates inventory/containers_schema.yml
+          inventory/host_vars/example/apps.yml: {{ item.key }} =
+          {{ v | to_json }} violates inventory/apps_schema.yml
         quiet: true
       vars:
         p: "{{ item.key.split('.') }}"
-        v: "{{ example_containers.containers[p[0]][p[1]][p[2]] }}"
-      loop: "{{ containers_knob_schema | dict2items }}"
+        v: "{{ example_apps.apps[p[0]][p[1]][p[2]] }}"
+      loop: "{{ apps_knob_schema | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
 
@@ -94,12 +94,12 @@
       ansible.builtin.assert:
         that:
           - >-
-            example_container_paths | reject('in', containers_knob_schema.keys() | list)
+            example_container_paths | reject('in', apps_knob_schema.keys() | list)
             | map('split', '.') | map('last') | unique | difference(container_generic_attrs) | length == 0
         fail_msg: >-
-          inventory/host_vars/example/containers.yml declares attributes with no
-          inventory/containers_schema.yml entry and no generic type:
-          {{ example_container_paths | reject('in', containers_knob_schema.keys() | list)
+          inventory/host_vars/example/apps.yml declares attributes with no
+          inventory/apps_schema.yml entry and no generic type:
+          {{ example_container_paths | reject('in', apps_knob_schema.keys() | list)
              | map('split', '.') | map('last') | unique | difference(container_generic_attrs) | sort | join(', ') }}
         quiet: true
       vars:
