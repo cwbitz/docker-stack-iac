@@ -18,6 +18,29 @@
         type: "base64"
         length: 32
 
+- name: "[Infisical] Ensure the stack directory exists"
+  tags: [infisical]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/infisical"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[Infisical] Append the per-host Redis configuration fragments"
+  tags: [infisical]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: "infisical"
+    user_config_template: "infisical/redis.conf.j2"
+    user_config_glob: "{{ infisical_user_config_dir }}/*.conf"
+    user_config_dest: "{{ default_app_config_root }}/infisical/redis.conf"
+    user_config_mode: "0600"
+    user_config_owner: "999"
+    user_config_group: "999"
+
 - name: "[Infisical] Deploy Infisical stack"
   tags: [infisical]
   ansible.builtin.include_role:
@@ -29,8 +52,3 @@
       - src: "infisical/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "infisical/redis.conf.j2"
-        dest: "redis.conf"
-        mode: "0600"
-        owner: "999"
-        group: "999"

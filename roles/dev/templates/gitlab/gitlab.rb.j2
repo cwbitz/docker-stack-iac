@@ -16,10 +16,6 @@ prometheus_monitoring['enable'] = false
 gitlab_rails['prometheus_monitoring_enable'] = false
 registry['enable'] = false
 
-# Footprint: cap Puma web workers and Sidekiq concurrency (see role defaults).
-puma['worker_processes'] = {{ gitlab_puma_workers | int }}
-sidekiq['max_concurrency'] = {{ gitlab_sidekiq_max_concurrency | int }}
-
 # TLS is terminated by the edge Traefik (Cloudflare DNS-01); GitLab's Let's
 # Encrypt client would try HTTP-01 against an external_url not pointing here.
 letsencrypt['enable'] = false

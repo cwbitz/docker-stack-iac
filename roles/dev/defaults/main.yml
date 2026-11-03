@@ -4,5 +4,8 @@ gitlab_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('e
 gitlab_mem_limit: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('mem_limit', '') }}"
 infisical_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enabled', true) | bool }}"
 netbox_admin_username: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('admin_username', 'admin') }}"
-gitlab_puma_workers: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('puma_workers', 2) }}"
-gitlab_sidekiq_max_concurrency: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('sidekiq_max_concurrency', 10) }}"
+# Per-host GitLab omnibus content (`*.rb` appended after the required minimum).
+gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/gitlab"
+
+# Per-host Infisical Redis content (`*.conf` appended after the required minimum).
+infisical_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/infisical"

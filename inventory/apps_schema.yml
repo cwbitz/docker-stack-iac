@@ -100,12 +100,6 @@ apps_knob_schema:
   hms.epg.sites:
     var: epg_sites
     check: "(v | string | trim) == '' or (v is string)"
-  dev.gitlab.puma_workers:
-    var: gitlab_puma_workers
-    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
-  dev.gitlab.sidekiq_max_concurrency:
-    var: gitlab_sidekiq_max_concurrency
-    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
   dev.netbox.admin_username:
     var: netbox_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

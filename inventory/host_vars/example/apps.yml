@@ -219,8 +219,6 @@ apps:
       enabled: false
       oidc_enabled: false
       mem_limit: ""
-      puma_workers: 2
-      sidekiq_max_concurrency: 10
     netbox:
       enabled: false
       admin_username: "admin"
