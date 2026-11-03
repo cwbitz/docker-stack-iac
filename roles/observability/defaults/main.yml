@@ -41,9 +41,6 @@ observability_enabled: >-
      or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool)
      or (netbird_exporter_enabled | bool) }}
 
-prometheus_extra_node_exporters_endpoint: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('extra_node_exporters', []) }}"
-prometheus_extra_zfs_exporters_endpoint: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('extra_zfs_exporters', []) }}"
-prometheus_extra_crowdsec_targets: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('extra_crowdsec_targets', []) }}"
 loki_publish_addr: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('publish_addr', '') }}"
 alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"
 alloy_otlp_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
@@ -55,5 +52,8 @@ grafana_correlation_metrics_label: "Metrics"
 grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
 prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"
-loki_retention: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('retention', '720h') }}"
-pyroscope_retention: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('retention', '720h') }}"
+
+# Retention floor the role ships: a host that keeps no logs forever and a compactor
+# that can actually delete. Override in .config/loki|pyroscope/*.yml.
+loki_retention: "720h"
+pyroscope_retention: "720h"

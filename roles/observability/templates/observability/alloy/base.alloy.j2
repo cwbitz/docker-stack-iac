@@ -1,7 +1,10 @@
 // ==============================================================================
-// Alloy telemetry collection (observability stack)
+// Alloy telemetry collection (observability stack) — required base
 // Managed by Ansible - Do NOT edit directly on target host
 // ==============================================================================
+// Alloy runs this directory (all *.alloy files, non-recursive), so per-host
+// additions live in their own files under .config/alloy/ and are copied next to
+// this one. Component names must stay unique across the whole directory.
 // Only the pipelines whose backend is enabled are emitted (Loki for logs, Tempo
 // for OTLP traces). Alloy always exposes /metrics on :12345 for Prometheus.
 {% if loki_enabled | bool %}

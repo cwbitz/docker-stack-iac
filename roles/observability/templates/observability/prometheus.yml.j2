@@ -32,9 +32,10 @@ scrape_configs:
           source: "local"
 {% endif %}
     # Declared targets for hosts that carry no Alloy agent (PVE, storage, the
-    # OpenWrt router): the registry is `prometheus_extra_node_exporters_endpoint`.
+    # OpenWrt router), one file per host group under the per-host
+    # .config/prometheus/targets.d directory.
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/extra.yml"]
+      - files: ["/etc/prometheus/targets.d/node-*.yml"]
 
   - job_name: traefik
     static_configs:
@@ -63,11 +64,9 @@ scrape_configs:
           source: "local"
 {% endif %}
 
-{% if prometheus_extra_zfs_exporters_endpoint | length > 0 %}
   - job_name: zfs-exporter
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/zfs.yml"]
-{% endif %}
+      - files: ["/etc/prometheus/targets.d/zfs-*.yml"]
 
 {% if netbird_exporter_enabled | bool %}
   - job_name: netbird-api
@@ -81,7 +80,7 @@ scrape_configs:
   # Declared CrowdSec LAPI endpoints for hosts that carry no Alloy agent.
   - job_name: crowdsec-remote
     file_sd_configs:
-      - files: ["/etc/prometheus/targets.d/crowdsec.yml"]
+      - files: ["/etc/prometheus/targets.d/crowdsec-*.yml"]
 
 {% if alloy_enabled | bool %}
   - job_name: alloy

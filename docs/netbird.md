@@ -15,9 +15,9 @@ panel renders "No data".
 There is no peer discovery, no group contract and no scheduled refresh: onboarding
 a host is a change in the project that owns it (its Alloy scrape/remote-write
 block), never a central target list. Hosts that carry no agent (PVE, storage, the
-OpenWrt router) stay in the declared registry
-(`prometheus_extra_node_exporters_endpoint` / `prometheus_extra_crowdsec_targets`,
-tagged `source="scrape"`); the central host's own services are scraped statically
+OpenWrt router) stay in the per-host `file_sd` files under
+`.config/prometheus/targets.d/` (`node-*.yml` / `crowdsec-*.yml`, tagged
+`source="scrape"`); the central host's own services are scraped statically
 (`source="local"`). The three `source` values are what the dashboards use to keep
 the central instance first and to separate agent-pushed series from scraped ones.
 

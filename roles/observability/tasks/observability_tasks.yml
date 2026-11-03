@@ -260,6 +260,216 @@
     (observability_prometheus_rules | map('basename') | list)
   notify: "[Observability] Reload Prometheus"
 
+- name: "[Observability] Ensure the signal-store configuration directories exist"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - loki
+    - tempo
+    - pyroscope
+    - alloy
+
+- name: "[Observability] Render the Prometheus configuration (required minimum + user fragments)"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "observability"
+    user_config_template: "observability/prometheus.yml.j2"
+    user_config_glob: "{{ prometheus_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
+
+- name: "[Observability] Assert the Prometheus fragments keep its stack wiring"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.global.scrape_interval | default('') == prometheus_scrape_interval
+      - user_config_merged.rule_files | default([]) | length > 0
+      - (user_config_merged.scrape_configs | default([]) | map(attribute='job_name') | list)
+        is superset(['prometheus', 'node-exporter', 'traefik', 'crowdsec'])
+    fail_msg: >-
+      The Prometheus user fragments under {{ prometheus_user_config_dir }} override
+      wiring the stack depends on: global.scrape_interval stays
+      {{ prometheus_scrape_interval }} (every exporter and the remote agents sample
+      at that cadence), rule_files stays non-empty, and the prometheus/node-exporter/
+      traefik/crowdsec jobs stay declared.
+    quiet: true
+
+- name: "[Observability] Resolve the per-host Prometheus target files"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_prometheus_targets: >-
+      {{ query('ansible.builtin.fileglob', prometheus_user_config_dir ~ '/targets.d/*.yml') | sort }}
+
+- name: "[Observability] Copy the per-host Prometheus target files"
+  tags: [observability]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ observability_prometheus_targets }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  notify: "[Observability] Reload Prometheus"
+
+- name: "[Observability] Find the applied Prometheus target files"
+  tags: [observability]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/prometheus/targets.d"
+    patterns: "*.yml"
+  register: observability_prometheus_targets_applied
+
+- name: "[Observability] Remove Prometheus target files no longer declared"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ observability_prometheus_targets_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (item.path | basename) not in
+    (observability_prometheus_targets | map('basename') | list)
+  notify: "[Observability] Reload Prometheus"
+
+- name: "[Observability] Render the Loki configuration (required minimum + user fragments)"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "observability"
+    user_config_template: "observability/loki/loki.yml.j2"
+    user_config_glob: "{{ loki_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/observability/loki/loki.yml"
+    user_config_notify: "[Observability] Restart Loki"
+
+- name: "[Observability] Assert the Loki fragments keep its stack wiring"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.server.http_listen_port | default(0) == 3100
+      - user_config_merged.common.path_prefix | default('') == '/loki'
+      - user_config_merged.schema_config.configs | default([]) | length > 0
+    fail_msg: >-
+      The Loki user fragments under {{ loki_user_config_dir }} override wiring the
+      stack depends on: server.http_listen_port must stay 3100 (Grafana datasource,
+      Alloy push endpoint), common.path_prefix must stay /loki, and schema_config
+      must keep at least one schema period.
+    quiet: true
+
+- name: "[Observability] Render the Tempo configuration (required minimum + user fragments)"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "observability"
+    user_config_template: "observability/tempo/tempo.yml.j2"
+    user_config_glob: "{{ tempo_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
+
+- name: "[Observability] Assert the Tempo fragments keep its stack wiring"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.server.http_listen_port | default(0) == 3200
+      - user_config_merged.distributor.receivers.otlp.protocols.grpc.endpoint | default('') == '0.0.0.0:4317'
+      - user_config_merged.distributor.receivers.otlp.protocols.http.endpoint | default('') == '0.0.0.0:4318'
+      - user_config_merged.storage.trace.local.path | default('') == '/var/tempo/traces'
+    fail_msg: >-
+      The Tempo user fragments under {{ tempo_user_config_dir }} override wiring the
+      stack depends on: the HTTP API stays on 3200 (Grafana datasource), the OTLP
+      receivers stay on 0.0.0.0:4317/4318 (Alloy forwards there), and trace storage
+      stays under the mounted volume (/var/tempo/traces).
+    quiet: true
+
+- name: "[Observability] Render the Pyroscope configuration (required minimum + user fragments)"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "observability"
+    user_config_template: "observability/pyroscope/config.yml.j2"
+    user_config_glob: "{{ pyroscope_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
+    user_config_notify: "[Observability] Restart Pyroscope"
+
+- name: "[Observability] Assert the Pyroscope fragments keep its stack wiring"
+  tags: [observability]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.server.http_listen_port | default(0) == 4040
+      - user_config_merged.storage.filesystem.dir | default('') == '/var/lib/pyroscope'
+    fail_msg: >-
+      The Pyroscope user fragments under {{ pyroscope_user_config_dir }} override
+      wiring the stack depends on: the HTTP API stays on 4040 (Grafana datasource,
+      SDK push endpoint) and storage stays under the mounted volume
+      (/var/lib/pyroscope).
+    quiet: true
+
+- name: "[Observability] Render the Alloy required base configuration"
+  tags: [observability]
+  ansible.builtin.template:
+    src: "observability/alloy/base.alloy.j2"
+    dest: "{{ default_app_config_root }}/observability/alloy/10-base.alloy"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+
+- name: "[Observability] Remove the retired single-file Alloy configuration"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
+    state: absent
+
+- name: "[Observability] Resolve the per-host Alloy fragments"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_alloy_fragments: >-
+      {{ query('ansible.builtin.fileglob', alloy_user_config_dir ~ '/*.alloy') | sort }}
+
+- name: "[Observability] Copy the per-host Alloy fragments"
+  tags: [observability]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/observability/alloy/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ observability_alloy_fragments }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: "[Observability] Find the applied Alloy fragments"
+  tags: [observability]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/alloy"
+    patterns: "*.alloy"
+    excludes: ["10-base.alloy"]
+  register: observability_alloy_fragments_applied
+
+- name: "[Observability] Remove Alloy fragments no longer declared"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ observability_alloy_fragments_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (item.path | basename) not in
+    (observability_alloy_fragments | map('basename') | list)
+
 - name: "[Observability] Deploy the observability compose stack"
   tags: [observability]
   ansible.builtin.include_role:
@@ -293,32 +503,8 @@
       - src: "observability/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "observability/prometheus.yml.j2"
-        dest: "prometheus/prometheus.yml"
-        mode: "0644"
       - src: "observability/remnawave-metrics-password.j2"
         dest: "prometheus/remnawave_metrics_password"
-        mode: "0644"
-      - src: "observability/prometheus-targets.d/extra.yml.j2"
-        dest: "prometheus/targets.d/extra.yml"
-        mode: "0644"
-      - src: "observability/prometheus-targets.d/crowdsec.yml.j2"
-        dest: "prometheus/targets.d/crowdsec.yml"
-        mode: "0644"
-      - src: "observability/prometheus-targets.d/zfs.yml.j2"
-        dest: "prometheus/targets.d/zfs.yml"
-        mode: "0644"
-      - src: "observability/loki/loki.yml.j2"
-        dest: "loki/loki.yml"
-        mode: "0644"
-      - src: "observability/tempo/tempo.yml.j2"
-        dest: "tempo/tempo.yml"
-        mode: "0644"
-      - src: "observability/pyroscope/config.yml.j2"
-        dest: "pyroscope/config.yml"
-        mode: "0644"
-      - src: "observability/config.alloy.j2"
-        dest: "alloy/config.alloy"
         mode: "0644"
 
 - name: "[Observability] Read the datasource provisioning checksum"
@@ -458,7 +644,7 @@
   when: (observability_overlay_publish_containers | length) == 0
 
 - name: "[Observability] Deploy the NetBird API exporter"
-  tags: [observability, netbird_exporter]
+  tags: [observability]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: deploy_compose_stack
@@ -472,7 +658,7 @@
   when: netbird_exporter_enabled | bool
 
 - name: "[Observability] Tear down the NetBird API exporter when disabled"
-  tags: [observability, netbird_exporter]
+  tags: [observability]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -673,12 +859,20 @@
     - /etc/systemd/system/grafana-contact-point-test.timer
     - "{{ default_app_config_root }}/observability/contact-point-test.sh"
 
-- name: "[Observability] Read the rendered Alloy configuration checksum"
+- name: "[Observability] Read the rendered Alloy configuration checksums"
   tags: [observability]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
-    checksum_algorithm: sha256
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/alloy"
+    patterns: "*.alloy"
+    get_checksum: true
   register: alloy_config
+
+- name: "[Observability] Compute the rendered Alloy configuration fingerprint"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    alloy_config_fingerprint: >-
+      {{ alloy_config.files | default([]) | sort(attribute='path')
+         | map(attribute='checksum') | join(',') | hash('sha256') }}
 
 - name: "[Observability] Read the last applied Alloy configuration checksum"
   tags: [observability]
@@ -702,7 +896,7 @@
       - "{{ default_app_config_root }}/observability/alloy:/c:ro"
       - "{{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
       - validate
-      - /c/config.alloy
+      - /c
   register: observability_alloy_validate
   changed_when: false
   failed_when: false
@@ -731,19 +925,19 @@
       - alloy
   changed_when: true
   when: >-
-    (alloy_config.stat.checksum | default(''))
+    (alloy_config_fingerprint | default(''))
     != (alloy_config_applied.content | default('') | b64decode | trim)
 
-- name: "[Observability] Record the applied Alloy configuration checksum"
+- name: "[Observability] Record the applied Alloy configuration fingerprint"
   tags: [observability]
   ansible.builtin.copy:
-    content: "{{ alloy_config.stat.checksum }}"
+    content: "{{ alloy_config_fingerprint }}"
     dest: "{{ default_app_config_root }}/observability/.alloy-config.sha256"
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
   when: >-
-    (alloy_config.stat.checksum | default(''))
+    (alloy_config_fingerprint | default(''))
     != (alloy_config_applied.content | default('') | b64decode | trim)
 
 - name: "[Observability] Remove the retired discovery cron entry"

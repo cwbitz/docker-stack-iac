@@ -1,9 +1,0 @@
-# Rendered by Ansible - do NOT edit on the target host.
-# Remote CrowdSec LAPI metrics via file_sd, from `prometheus_extra_crowdsec_targets`
-# (a list of {target: "<ip>:6060", instance: "<name>"}).
-{% for t in prometheus_extra_crowdsec_targets %}
-- targets: ["{{ t.target }}"]
-  labels:
-    instance: "{{ t.instance | default(t.target) }}"
-    source: "scrape"
-{% endfor %}

@@ -51,6 +51,14 @@ cadvisor_disable_metrics: >-
 # loader from reading these files as inventory variables.
 grafana_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/grafana"
 
-# Per-host Prometheus content (rules/*.yml), bind-mounted into the stack through
-# ./prometheus. Absent means no user rules.
+# Per-host Prometheus content (rules/*.yml, targets.d/*.yml), bind-mounted into
+# the stack through ./prometheus. Absent means no user rules/targets.
 prometheus_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/prometheus"
+
+# Per-host content for the signal stores and the collector. The role renders the
+# required minimum into the stack directory and merges these fragments over it
+# (Loki/Tempo/Pyroscope: *.yml, Alloy: *.alloy files run as a directory).
+loki_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/loki"
+tempo_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/tempo"
+pyroscope_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/pyroscope"
+alloy_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/alloy"

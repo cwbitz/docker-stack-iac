@@ -82,18 +82,13 @@ apps:
       mem_limit: ""
       retention: "30d"
       retention_size: ""
-      extra_zfs_exporters: []
-      extra_node_exporters: []
-      extra_crowdsec_targets: []
     loki:
       enabled: false
-      retention: "720h"
       publish_addr: ""
     tempo:
       enabled: false
     pyroscope:
       enabled: false
-      retention: "720h"
     alloy:
       enabled: false
       syslog_publish: ""

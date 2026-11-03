@@ -1,0 +1,3 @@
+# Keep three months of profiles instead of the 30 days the role ships.
+limits:
+  compactor_blocks_retention_period: 2160h

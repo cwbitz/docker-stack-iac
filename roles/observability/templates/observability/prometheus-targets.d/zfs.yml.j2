@@ -1,9 +1,0 @@
-# Rendered by Ansible - do NOT edit on the target host.
-# Extra zfs_exporter targets via file_sd, from `prometheus_extra_zfs_exporters_endpoint`
-# (a list of {target: "<ip>:9134", instance: "<name>"}); no template change needed.
-{% for t in prometheus_extra_zfs_exporters_endpoint %}
-- targets: ["{{ t.target }}"]
-  labels:
-    instance: "{{ t.instance | default(t.target) }}"
-    source: "scrape"
-{% endfor %}

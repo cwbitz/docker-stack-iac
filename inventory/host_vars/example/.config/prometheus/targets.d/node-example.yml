@@ -1,0 +1,7 @@
+# Prometheus file_sd targets: node_exporters that carry no Alloy agent (a PVE
+# host, a storage host, a router). `optional: "true"` marks a target that is
+# expected to be down and is excluded from the target-down alert.
+- targets: ["192.0.2.10:9100"]
+  labels:
+    instance: "example-node"
+    source: "scrape"

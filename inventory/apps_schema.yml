@@ -67,18 +67,6 @@ apps_knob_schema:
   observability.prometheus.retention_size:
     var: prometheus_retention_size
     check: "(v | string | trim) == '' or ((v | string | trim | length) == 0 or (v | string) is match('^[1-9][0-9]*[KMGT]i?B?$'))"
-  observability.prometheus.extra_zfs_exporters:
-    var: prometheus_extra_zfs_exporters_endpoint
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
-  observability.prometheus.extra_node_exporters:
-    var: prometheus_extra_node_exporters_endpoint
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
-  observability.prometheus.extra_crowdsec_targets:
-    var: prometheus_extra_crowdsec_targets
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
-  observability.loki.retention:
-    var: loki_retention
-    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   observability.loki.publish_addr:
     var: loki_publish_addr
     check: "(v | string | trim) == '' or (v is string)"
@@ -88,9 +76,6 @@ apps_knob_schema:
   observability.alloy.otlp_publish:
     var: alloy_otlp_publish
     check: "(v | string | trim) == '' or (v is string)"
-  observability.pyroscope.retention:
-    var: pyroscope_retention
-    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   observability.grafana.admin_username:
     var: grafana_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

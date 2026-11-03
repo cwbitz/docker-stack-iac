@@ -59,16 +59,3 @@
           - netbird_ip_forwarding.v6 | default(false) is boolean
         fail_msg: "{{ inventory_hostname }}: invalid netbird_ip_forwarding"
         quiet: true
-
-    - name: Validate target lists contain mappings
-      ansible.builtin.assert:
-        that:
-          - item.value | select('mapping') | list | length == item.value | length
-        fail_msg: "{{ inventory_hostname }}: {{ item.key }} entries must be mappings"
-        quiet: true
-      loop: >-
-        {{ {'traefik_dynamic_routers': traefik_dynamic_routers | default([]),
-            'prometheus_extra_node_exporters_endpoint': prometheus_extra_node_exporters_endpoint | default([]),
-            'prometheus_extra_crowdsec_targets': prometheus_extra_crowdsec_targets | default([])} | dict2items }}
-      loop_control:
-        label: "{{ item.key }}"

@@ -146,7 +146,9 @@ services:
       - "--disable-reporting"
       - "--server.http.listen-addr=0.0.0.0:12345"
       - "--storage.path=/var/lib/alloy/data"
-      - "/etc/alloy/config.alloy"
+      # A directory: Alloy loads every *.alloy file in it (non-recursive), so the
+      # per-host fragments run next to the rendered base.
+      - "/etc/alloy"
     environment:
       # Container log/discovery via the GET-only Docker Engine API through
       # socket_proxy; no raw docker socket is mounted.
