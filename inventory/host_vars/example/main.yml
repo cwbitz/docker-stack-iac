@@ -106,4 +106,3 @@ grafana_file_provisioning_enabled: true
 # root when sshd_permit_root_login allows it); the role verifies and rolls back.
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
-
