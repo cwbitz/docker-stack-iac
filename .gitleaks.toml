@@ -4,13 +4,14 @@
 useDefault = true
 
 [allowlist]
-description = "Committed placeholders and installed collections"
+description = "Committed placeholders, installed collections, and the gitignored per-host trees"
 paths = [
   '''(^|/)host_vars/example/''',
   '''\.example$''',
   '''^collections/''',
   '''^backup/''',
   '''^\.cache/''',
+  '''^inventory/host_vars/''',
 ]
 regexes = [
   '''CHANGE_ME_[A-Z_]*''',
