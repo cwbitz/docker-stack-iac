@@ -1,5 +1,7 @@
-# ntfy server config
-# Managed by Ansible - Do NOT edit directly on target host
+# ntfy server configuration: the public base URL, listener, template directory,
+# cache location and limits, the auth database with its admin user, and the iOS
+# upstream relay while its token is set. Per-host tuning is merged from
+# .config/ntfy/*.yml.
 base-url: "https://ntfy.{{ domain_name }}"
 behind-proxy: true
 listen-http: ":80"

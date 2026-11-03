@@ -38,4 +38,11 @@ mdd_sim_gateway_enabled: "{{ (apps | default({})).get('productivity', {}).get('m
 mdd_sim_gateway_subdomain: "sim-gateway"
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 
-searxng_engines: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('engines', ['duckduckgo', 'brave', 'mojeek', 'wikipedia']) }}"
+# Per-host Obsidian LiveSync content (`*.ini` appended after the required minimum).
+obsidian_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/obsidian"
+
+# Per-host ntfy content (server.yml fragments), merged over the required minimum.
+ntfy_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/ntfy"
+
+# Per-host SearXNG content (settings fragments), merged over the required minimum.
+searxng_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/searxng"

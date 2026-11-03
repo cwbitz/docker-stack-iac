@@ -57,6 +57,40 @@
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
+- name: "[ntfy] Ensure the stack directory exists"
+  tags: [ntfy]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/ntfy"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[ntfy] Merge the server configuration (required minimum + user fragments)"
+  tags: [ntfy]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "ntfy"
+    user_config_template: "ntfy/server.yml.j2"
+    user_config_glob: "{{ ntfy_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/ntfy/server.yml"
+
+- name: "[ntfy] Assert the fragments keep the stack wiring"
+  tags: [ntfy]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged['base-url'] | default('') == 'https://ntfy.' ~ domain_name
+      - user_config_merged['listen-http'] | default('') == ':80'
+      - user_config_merged['auth-file'] | default('') == '/var/lib/ntfy/user.db'
+      - user_config_merged['require-login'] | default(false) | bool
+    fail_msg: >-
+      The ntfy user fragments under {{ ntfy_user_config_dir }} override wiring the
+      stack depends on: base-url stays https://ntfy.{{ domain_name }}, the listener
+      stays :80 (Traefik), the auth database and require-login stay enabled.
+    quiet: true
+
 - name: "[ntfy] Deploy ntfy stack"
   tags: [ntfy]
   ansible.builtin.include_role:
@@ -67,9 +101,6 @@
     infra_stack_subdirs:
       - templates
     infra_stack_files:
-      - src: "ntfy/server.yml.j2"
-        dest: "server.yml"
-        mode: "0644"
       - src: "ntfy/grafana.yml.j2"
         dest: "templates/grafana.yml"
         mode: "0644"

@@ -33,9 +33,6 @@
       - src: "obsidian/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "obsidian/local.ini.j2"
-        dest: "local.ini"
-        mode: "0644"
 
 - name: "[Obsidian] Read the rendered config checksum"
   tags: [obsidian]

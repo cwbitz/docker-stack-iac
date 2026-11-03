@@ -12,6 +12,39 @@
         type: "hex"
         length: 32
 
+- name: "[SearXNG] Render the settings (required minimum + user fragments)"
+  tags: [searxng]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/searxng"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[SearXNG] Merge the per-host settings fragments"
+  tags: [searxng]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "searxng"
+    user_config_template: "searxng/settings.yml.j2"
+    user_config_glob: "{{ searxng_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/searxng/settings.yml"
+
+- name: "[SearXNG] Assert the fragments keep the stack wiring"
+  tags: [searxng]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.server.base_url | default('') == 'https://searxng.' ~ domain_name ~ '/'
+      - "'json' in (user_config_merged.search.formats | default([]))"
+    fail_msg: >-
+      The SearXNG user fragments under {{ searxng_user_config_dir }} override wiring
+      the stack depends on: server.base_url must stay
+      https://searxng.{{ domain_name }}/ (Traefik router) and search.formats must
+      keep `json` (the n8n Assistant searches through it).
+    quiet: true
+
 - name: "[SearXNG] Deploy SearXNG stack"
   tags: [searxng]
   ansible.builtin.include_role:
@@ -23,9 +56,6 @@
       - src: "searxng/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "searxng/settings.yml.j2"
-        dest: "settings.yml"
-        mode: "0644"
 
 - name: "[SearXNG] Read the rendered config checksums"
   tags: [searxng]

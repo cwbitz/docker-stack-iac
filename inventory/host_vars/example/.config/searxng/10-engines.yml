@@ -1,0 +1,24 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - brave
+      - mojeek
+      - wikipedia
+engines:
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: wikipedia
+    disabled: false
+server:
+  limiter: false
+  image_proxy: true
+search:
+  safe_search: 0
+  autocomplete: ""
+ui:
+  default_locale: "en"

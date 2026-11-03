@@ -1,37 +1,12 @@
-# SearXNG settings (rendered). The JSON output format lets the n8n Assistant use
-# this instance as its web-search backend; the server secret comes from the
-# SEARXNG_SECRET env var (.env, 0600), not this file.
-#
-# Engine set: the defaults are dominated by engines unreachable from this network
-# (they show as "timeout"); only searxng_engines are kept and enabled, and the bing
-# family is pointed at the China endpoint (the default returns no results).
-use_default_settings:
-  engines:
-    keep_only:
-{% for engine in searxng_engines %}
-      - {{ engine }}
-{% endfor %}
-
-engines:
-{% for engine in searxng_engines %}
-  - name: {{ engine }}
-    disabled: false
-{% if engine.startswith('bing') %}
-    base_url: https://cn.bing.com
-{% endif %}
-{% endfor %}
-
+# SearXNG required minimum: the public base URL (Traefik router + redirects) and
+# the JSON output format the n8n Assistant uses as its web-search backend. The
+# server secret comes from the SEARXNG_SECRET env var (.env, 0600), not this file.
+# Everything else (engine selection, safe search, locale, image proxy) is a
+# per-host user fragment under .config/searxng/*.yml, merged over this file.
+use_default_settings: true
 server:
   base_url: "https://searxng.{{ domain_name }}/"
-  limiter: false
-  image_proxy: true
-
 search:
-  safe_search: 0
-  autocomplete: ""
   formats:
     - html
     - json
-
-ui:
-  default_locale: "en"

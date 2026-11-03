@@ -109,7 +109,6 @@ apps:
       sandbox_enabled: false
     searxng:
       enabled: false
-      engines: ["duckduckgo", "brave", "mojeek", "wikipedia"]
     nextcloud:
       enabled: false
       oidc_enabled: false

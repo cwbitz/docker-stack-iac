@@ -79,9 +79,6 @@ apps_knob_schema:
   observability.grafana.contact_point_test_on_calendar:
     var: grafana_contact_point_test_on_calendar
     check: "(v | string | trim) == '' or (v is string)"
-  productivity.searxng.engines:
-    var: searxng_engines
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
   productivity.ntfy.admin_username:
     var: ntfy_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
