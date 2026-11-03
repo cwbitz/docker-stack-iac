@@ -15,6 +15,58 @@
       - dev
       - hms
       - backup
+    list_order:
+      - traefik
+      - authentik_server
+      - crowdsec_web_ui
+      - homarr
+      - arcane
+      - dockhand
+      - remnawave
+      - grafana
+      - prometheus
+      - pyroscope
+      - vaultwarden
+      - nextcloud_app
+      - collabora
+      - obsidian_couchdb
+      - ntfy
+      - apprise
+      - n8n
+      - searxng
+      - sub_store
+      - changedetection
+      - mdd-sim-gateway-control
+      - gitlab
+      - netbox
+      - infisical
+      - prowlarr
+      - autobrr
+      - qbittorrent
+      - sabnzbd
+      - cleanuparr
+      - bazarr
+      - seerr
+      - jellyfin
+      - radarr
+      - radarr-4k
+      - sonarr
+      - sonarr-4k
+      - lidarr
+      - whisparr
+      - dispatcharr
+      - epg
+      - komga
+      - kapowarr
+      - calibre_web_automated
+      - bindery-cwa
+      - bindery-abs
+      - audiobookshelf
+      - storyteller
+      - navidrome
+      - feishin
+      - immich_server
+      - borgui
     list_meta:
       traefik:
         role: infra
@@ -36,11 +88,6 @@
         path: /
         user: "<app-level login>"
         note: "app-level login"
-      glance:
-        role: infra
-        path: /
-        user: "-"
-        note: "SSO"
       remnawave:
         role: infra
         path: /
@@ -51,6 +98,11 @@
         path: /
         user: "<first-run admin>"
         note: "local login + TOTP; aggregates the configured LAPIs"
+      homarr:
+        role: infra
+        path: /
+        user: "-"
+        note: "SSO"
       grafana:
         role: observability
         path: /login
@@ -92,6 +144,11 @@
         path: /
         user: admin
         note: ""
+      collabora:
+        role: productivity
+        path: /
+        user: admin
+        note: "Nextcloud office backend"
       obsidian_couchdb:
         role: productivity
         path: /_utils/
@@ -102,6 +159,11 @@
         path: /
         user: admin
         note: ""
+      apprise:
+        role: productivity
+        path: /
+        user: "-"
+        note: "notification fan-out gateway"
       netbox:
         role: dev
         path: /
@@ -193,6 +255,11 @@
         path: /
         user: "<first-run create>"
         note: "Forms login"
+      autobrr:
+        role: hms
+        path: /
+        user: "<first-run create>"
+        note: "IRC announce automation; sends releases to the download clients"
       bazarr:
         role: hms
         path: /
@@ -213,6 +280,11 @@
         path: /
         user: "<first-run setup>"
         note: ""
+      epg:
+        role: hms
+        path: /
+        user: "-"
+        note: "XMLTV guide; add http://epg:3000/guide.xml in Dispatcharr"
       bindery-cwa:
         role: hms
         path: /
@@ -228,6 +300,26 @@
         path: /
         user: "-"
         note: "points to navidrome"
+      komga:
+        role: hms
+        path: /
+        user: "<first-run create>"
+        note: "comic/manga library at media/comics"
+      kapowarr:
+        role: hms
+        path: /
+        user: "<first-run create>"
+        note: "comic downloader"
+      changedetection:
+        role: productivity
+        path: /
+        user: "<set a password in Settings>"
+        note: "no login until a password is set"
+      mdd-sim-gateway-control:
+        role: productivity
+        path: /
+        user: "<first visit creates admin>"
+        note: "cellular lines need USB modem/PC-SC hardware"
       borgui:
         role: backup
         path: /
@@ -257,7 +349,8 @@
                  | select('search', 'traefik.http.routers') | select('search', '.rule=') | list | first | default('') -%}
           {%-         set host = (rule | regex_findall('`([^`]+)`') | first) | default('', true) -%}
           {%-         if (host | length) > 0 -%}
-          {%-           set ns.entries = ns.entries + [{'container': container, 'host': host}] -%}
+          {%-           set ns.entries = ns.entries + [{'container': container, 'host': host,
+                 'order': (list_order.index(container) if container in list_order else 999)}] -%}
           {%-         endif -%}
           {%-       endif -%}
           {%-     endfor -%}
@@ -287,15 +380,16 @@
         list_rows: >-
           {%- set ns = namespace(rows=[], hosts=[]) -%}
           {%- for role in list_role_order -%}
-          {%-   for entry in list_entries | sort(attribute='container') -%}
+          {%-   for entry in list_entries | sort(attribute='order') -%}
           {%-     set meta = list_meta.get(entry.container, {}) -%}
           {%-     if meta.get('role') == role and entry.host not in ns.hosts -%}
           {%-       set ns.hosts = ns.hosts + [entry.host] -%}
+          {%-       set user_var = hostvars[inventory_hostname][meta.get('user_var')] | default('', true) if meta.get('user_var') else '' -%}
           {%-       set ns.rows = ns.rows + [{
                      'role': role,
                      'container': meta.get('name') | default(entry.container, true),
                      'url': 'https://' ~ entry.host ~ (meta.get('path') | default('/')),
-                     'user': meta.get('user') | default('-', true),
+                     'user': user_var if user_var | length > 0 else meta.get('user') | default('-', true),
                      'note': meta.get('note') | default('', true) }] -%}
           {%-     endif -%}
           {%-   endfor -%}

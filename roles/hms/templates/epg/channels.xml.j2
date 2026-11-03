@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channels>
+{% for channel in epg_channels %}
+  <channel site="{{ channel.site }}" lang="{{ channel.lang | default('zh') }}" xmltv_id="{{ channel.xmltv_id }}">{{ channel.url }}</channel>
+{% endfor %}
+</channels>

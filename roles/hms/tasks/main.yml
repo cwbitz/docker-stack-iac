@@ -122,6 +122,20 @@
   tags: [dispatcharr]
   when: not dispatcharr_enabled
 
+- name: "[HMS] Deploy iptv-org EPG"
+  ansible.builtin.include_tasks: epg_tasks.yml
+  tags: [epg]
+  when: epg_enabled
+
+- name: "[HMS] Remove iptv-org EPG (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "epg"
+  tags: [epg]
+  when: not epg_enabled
+
 - name: "[HMS] Deploy Lidarr"
   ansible.builtin.include_tasks: lidarr_tasks.yml
   tags: [lidarr]
@@ -149,6 +163,20 @@
     infra_stack_name: "prowlarr"
   tags: [prowlarr]
   when: not prowlarr_enabled
+
+- name: "[HMS] Deploy Autobrr"
+  ansible.builtin.include_tasks: autobrr_tasks.yml
+  tags: [autobrr]
+  when: autobrr_enabled
+
+- name: "[HMS] Remove Autobrr (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "autobrr"
+  tags: [autobrr]
+  when: not autobrr_enabled
 
 - name: "[HMS] Deploy Bazarr"
   ansible.builtin.include_tasks: bazarr_tasks.yml
@@ -336,6 +364,20 @@
     infra_stack_tag: "kapowarr"
   tags: [kapowarr]
   when: not kapowarr_enabled
+
+- name: "[HMS] Deploy Komga"
+  ansible.builtin.include_tasks: komga_tasks.yml
+  tags: [komga]
+  when: komga_enabled
+
+- name: "[HMS] Remove Komga (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "komga"
+  tags: [komga]
+  when: not komga_enabled
 
 - name: "[HMS] Deploy Navidrome"
   ansible.builtin.include_tasks: navidrome_tasks.yml

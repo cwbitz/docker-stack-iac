@@ -13,6 +13,11 @@ sonarr_enabled: "{{ (containers | default({})).get('hms', {}).get('sonarr', {}).
 whisparr_enabled: "{{ (containers | default({})).get('hms', {}).get('whisparr', {}).get('enabled', true) | bool }}"
 subgen_enabled: "{{ (containers | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
 dispatcharr_enabled: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
+dispatcharr_mem_limit: "{{ (containers | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
+dispatcharr_plugins_provisioning_enabled: false
+# Plugin slugs the deployment expects; empty = whatever the plugins.yml manifest lists.
+dispatcharr_install_plugins: []
+dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
 lidarr_enabled: "{{ (containers | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
 navidrome_enabled: "{{ (containers | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
 feishin_enabled: "{{ (containers | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
@@ -20,6 +25,10 @@ bindery_cwa_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_
 calibre_web_automated_enabled: "{{ (containers | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enabled', true) | bool }}"
 bindery_abs_enabled: "{{ (containers | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
 kapowarr_enabled: "{{ (containers | default({})).get('hms', {}).get('kapowarr', {}).get('enabled', true) | bool }}"
+komga_enabled: "{{ (containers | default({})).get('hms', {}).get('komga', {}).get('enabled', true) | bool }}"
+komga_subdomain: "komga"
+autobrr_enabled: "{{ (containers | default({})).get('hms', {}).get('autobrr', {}).get('enabled', true) | bool }}"
+autobrr_subdomain: "autobrr"
 audiobookshelf_enabled: "{{ (containers | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool }}"
 storyteller_enabled: "{{ (containers | default({})).get('hms', {}).get('storyteller', {}).get('enabled', true) | bool }}"
 immich_enabled: "{{ (containers | default({})).get('hms', {}).get('immich', {}).get('enabled', true) | bool }}"
@@ -81,3 +90,15 @@ bindery_instances:
     config_volume: bindery_abs_data
     downloads_subdir: "complete"
     library_subdir: "audiobooks"
+epg_enabled: "{{ (containers | default({})).get('hms', {}).get('epg', {}).get('enabled', true) | bool }}"
+epg_subdomain: "epg"
+epg_cron: "0 0 * * *"
+# Grab every channel the listed iptv-org/epg sites publish (see SITES.md).
+# Ignored when epg_channels is non-empty: the explicit list wins.
+# Empty + empty epg_channels aborts the deploy (the grab has no source).
+epg_sites: ""
+epg_lang: ""
+epg_days: 7
+epg_max_connections: 2
+# Explicit grab list: [{xmltv_id, site, url, lang?}]. Empty = use epg_sites.
+epg_channels: []

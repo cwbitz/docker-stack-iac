@@ -63,6 +63,15 @@ loki.source.journal "host_logs" {
   labels        = { host = "{{ inventory_hostname }}" }
 }
 
+// Traefik writes its JSON access log to a file (CrowdSec tails the same file),
+// so the docker log collector never sees it. Tail it here and keep the labels
+// the dashboards and correlations expect.
+loki.source.file "traefik_access" {
+  targets       = [{ __path__ = "/var/log/traefik/access.log", job = "traefik", host = "{{ inventory_hostname }}" }]
+  tail_from_end = true
+  forward_to    = [loki.write.endpoint.receiver]
+}
+
 loki.write "endpoint" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"

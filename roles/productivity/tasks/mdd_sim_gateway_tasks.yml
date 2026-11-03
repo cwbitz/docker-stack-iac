@@ -1,0 +1,17 @@
+---
+- name: "[MDD] Ensure the runtime data directory exists"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.file:
+    path: "{{ mdd_sim_gateway_data_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "[MDD] Deploy the MDD Sim Gateway stack"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "mdd_sim_gateway"

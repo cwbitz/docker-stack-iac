@@ -34,6 +34,8 @@ operator_knob_schema:
   docker_network_egress_subnet: >-
     docker_network_egress_subnet is not defined or (docker_network_egress_subnet is string and
     docker_network_egress_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_vm_swappiness: >-
+    docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
   docker_registry_mirrors: >-
     docker_registry_mirrors is not defined or ((docker_registry_mirrors is sequence) and not (docker_registry_mirrors is string) and not
     (docker_registry_mirrors is mapping))
@@ -70,6 +72,9 @@ operator_knob_schema:
   alloy_otlp_publish: "alloy_otlp_publish is not defined or alloy_otlp_publish is string or alloy_otlp_publish is number"
   loki_retention: "loki_retention is not defined or loki_retention is string"
   prometheus_retention: "prometheus_retention is not defined or prometheus_retention is string"
+  prometheus_retention_size: >-
+    prometheus_retention_size is not defined or (((prometheus_retention_size | string | trim) | length) == 0) or
+    ((prometheus_retention_size | string) is match('^[1-9][0-9]*[KMGT]i?B?$'))
   pyroscope_retention: "pyroscope_retention is not defined or pyroscope_retention is string"
   docker_network_macvlan_subnet: >-
     (docker_network_macvlan_subnet | default('', true) | string | trim) == '' or (docker_network_macvlan_subnet | string) is
@@ -89,6 +94,10 @@ operator_knob_schema:
     (app_admin_email | default('', true) | string | trim) == '' or (app_admin_email | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
   acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
   sso_username: "sso_username is not defined or sso_username is string"
+  dispatcharr_plugins_provisioning_enabled: "dispatcharr_plugins_provisioning_enabled is not defined or dispatcharr_plugins_provisioning_enabled is boolean"
+  dispatcharr_install_plugins: "dispatcharr_install_plugins is not defined or ((dispatcharr_install_plugins is sequence) and not (dispatcharr_install_plugins is string) and not (dispatcharr_install_plugins is mapping))"
+  epg_sites: >-
+    (epg_sites | default('', true) | string | trim) == '' or (epg_sites | string) is match('^[A-Za-z0-9][A-Za-z0-9.,_-]*$')
   remnawave_initial_username: "remnawave_initial_username is not defined or remnawave_initial_username is string"
   remnawave_hy2_server_name: "remnawave_hy2_server_name is not defined or remnawave_hy2_server_name is string or remnawave_hy2_server_name is number"
   remnawave_hy2_port: >-
@@ -123,6 +132,7 @@ operator_knob_schema:
     trim) == '' or (grafana_contact_point_test_on_calendar is string and grafana_contact_point_test_on_calendar is
     match('^[A-Za-z0-9*][A-Za-z0-9*/:,.~ -]*$'))
   grafana_admin_username: "grafana_admin_username is not defined or grafana_admin_username is string"
+  grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
   netbox_admin_username: "netbox_admin_username is not defined or netbox_admin_username is string"
   nextcloud_admin_username: "nextcloud_admin_username is not defined or nextcloud_admin_username is string"
   ntfy_admin_username: "ntfy_admin_username is not defined or ntfy_admin_username is string"

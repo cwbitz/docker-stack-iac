@@ -1,6 +1,7 @@
 ---
 netbox_enabled: "{{ (containers | default({})).get('dev', {}).get('netbox', {}).get('enabled', true) | bool }}"
 gitlab_enabled: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('enabled', true) | bool }}"
+gitlab_mem_limit: "{{ (containers | default({})).get('dev', {}).get('gitlab', {}).get('mem_limit', '') }}"
 infisical_enabled: "{{ (containers | default({})).get('dev', {}).get('infisical', {}).get('enabled', true) | bool }}"
 netbox_admin_username: "admin"
 gitlab_puma_workers: 2

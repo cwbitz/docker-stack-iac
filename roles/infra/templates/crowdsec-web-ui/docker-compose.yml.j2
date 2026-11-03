@@ -20,7 +20,9 @@ services:
       - CONFIG_INSTANCES_{{ loop.index }}_LAPI_URL={{ n.url }}
       - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
       - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password[n.name] }}
-      - CONFIG_INSTANCES_{{ loop.index }}_SYNC_LOOKBACK=12h
+      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_ID=lapi
+      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_NAME={{ n.name }}
+      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_URL={{ n.metrics_url | default((n.url | regex_replace(':8080', ':6060')) ~ '/metrics') }}
 {% endfor %}
       - CONFIG_SERVER_PORT=3000
       - CONFIG_STORAGE_DATA_DIR=/app/data

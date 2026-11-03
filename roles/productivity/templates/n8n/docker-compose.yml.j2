@@ -6,6 +6,8 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+    environment:
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.n8n.rule=Host(`n8n.{{ domain_name }}`)"

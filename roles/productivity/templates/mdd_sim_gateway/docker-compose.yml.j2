@@ -1,0 +1,149 @@
+---
+services:
+  control:
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-control:' ~ mdd_sim_gateway_control_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: mdd-sim-gateway-control
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=32m
+    volumes:
+      - mdd_sim_gateway_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mdd_sim_gateway_pcscd:/run/pcscd
+      - mdd_sim_gateway_hardware_dbus:/run/dbus:ro
+    environment:
+      MDD_DATA: /data
+      MDD_HOST_DATA: "{{ mdd_sim_gateway_data_path }}"
+      MDD_PCSCD_VOLUME: mdd-sim-gateway-pcscd
+      MDD_ENGINE_NETWORK: mdd-sim-gateway-engine
+      MDD_ENGINE_DIRECT_NETWORK: mdd-sim-gateway-uplink
+      MDD_ENGINE_IMAGE: "{{ ('ghcr.io/mddidd/mdd-sim-gateway-engine:' ~ mdd_sim_gateway_engine_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+      MDD_EGRESS_TRANSPORT: socks5
+      MDD_MANAGER_URL: https://mdd-control:8443
+      MDD_ADVERTISE_ADDR: "{{ ansible_host }}"
+      MDD_HTTP_PORT: "8443"
+      MDD_RTP_BASE: "30000"
+      MDD_CONTAINER_STACK: "1"
+      MDD_CONTROL_CONTAINER: mdd-sim-gateway-control
+      MDD_HARDWARE_CONTAINER: mdd-sim-gateway-hardware
+      MDD_EGRESS_CONTAINER: mdd-sim-gateway-egress
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks:
+      engine:
+        aliases: [mdd-control]
+      ingress_net: {}
+    depends_on:
+      hardware:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    labels:
+      - "io.mdd-sim-gateway.managed=true"
+      - "io.mdd-sim-gateway.component=control"
+      - "traefik.enable=true"
+      - "traefik.http.routers.mdd_sim_gateway.rule=Host(`{{ mdd_sim_gateway_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.mdd_sim_gateway.entrypoints=websecure"
+      - "traefik.http.routers.mdd_sim_gateway.middlewares=chain-private@file"
+      - "traefik.http.services.mdd_sim_gateway.loadbalancer.server.port=8443"
+      - "traefik.http.services.mdd_sim_gateway.loadbalancer.server.scheme=https"
+      - "traefik.http.services.mdd_sim_gateway.loadbalancer.serversTransport=insecure-backend@file"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  hardware:
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-hardware:' ~ mdd_sim_gateway_hardware_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: mdd-sim-gateway-hardware
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, DAC_OVERRIDE, KILL, NET_ADMIN, NET_RAW, SYS_ADMIN]
+    security_opt: [apparmor:unconfined]
+    pids_limit: 64
+    mem_limit: 256m
+    volumes:
+      - /dev:/dev
+      - mdd_sim_gateway_data:/data
+      - mdd_sim_gateway_pcscd:/run/pcscd
+      - mdd_sim_gateway_hardware_dbus:/run/dbus
+      - mdd_sim_gateway_networkmanager_state:/var/lib/NetworkManager
+      - mdd_sim_gateway_networkmanager_connections:/etc/NetworkManager/system-connections
+      - /sys/devices:/sys/devices:rw
+    device_cgroup_rules:
+      - "c 188:* rwm"
+      - "c 180:* rwm"
+      - "c 189:* rwm"
+    tmpfs:
+      - /run:rw,nosuid,nodev,size=16m
+      - /var/lib/ModemManager:rw,nosuid,nodev,size=8m
+      - /var/lib/mdd-vpcd:rw,nosuid,nodev,exec,size=32m
+      - /etc/reader.conf.d:rw,nosuid,nodev,size=1m
+    labels:
+      - "io.mdd-sim-gateway.managed=true"
+      - "io.mdd-sim-gateway.component=hardware"
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+
+  egress:
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-egress:' ~ mdd_sim_gateway_egress_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: mdd-sim-gateway-egress
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    volumes:
+      - mdd_sim_gateway_data:/data
+    environment:
+      MDD_EGRESS_HOST: mdd-egress
+      PYTHONDONTWRITEBYTECODE: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      engine:
+        aliases: [mdd-egress]
+      uplink: {}
+    labels:
+      - "io.mdd-sim-gateway.managed=true"
+      - "io.mdd-sim-gateway.component=egress"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  mdd_sim_gateway_data:
+    name: mdd_sim_gateway_data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "{{ mdd_sim_gateway_data_path }}"
+  mdd_sim_gateway_pcscd:
+    name: mdd-sim-gateway-pcscd
+  mdd_sim_gateway_hardware_dbus:
+    name: mdd-sim-gateway-hardware-dbus
+  mdd_sim_gateway_networkmanager_state:
+    name: mdd-sim-gateway-networkmanager-state
+  mdd_sim_gateway_networkmanager_connections:
+    name: mdd-sim-gateway-networkmanager-connections
+
+networks:
+  engine:
+    name: mdd-sim-gateway-engine
+    internal: true
+  uplink:
+    name: mdd-sim-gateway-uplink
+  ingress_net:
+    external: true

@@ -1,0 +1,122 @@
+---
+- name: "[DispatcharrPlugins] Stat the plugin manifest"
+  tags: [dispatcharr]
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_plugins_config_dir }}/plugins.yml"
+  delegate_to: localhost
+  register: dispatcharr_plugins_manifest_stat
+
+- name: "[DispatcharrPlugins] Read the plugin manifest"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest_stat.stat.exists
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_manifest: >-
+      {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
+
+- name: "[DispatcharrPlugins] Resolve the declared plugin set"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_declared: >-
+      {{ (dispatcharr_install_plugins | default([], true) | list)
+         if (dispatcharr_install_plugins | default([], true) | length) > 0
+         else (dispatcharr_plugins_manifest.plugins | default({}) | list) }}
+
+- name: "[DispatcharrPlugins] Require the install list and the manifest to agree"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_plugins_manifest is defined
+    - (dispatcharr_install_plugins | default([], true) | length) > 0
+  ansible.builtin.assert:
+    that:
+      - (dispatcharr_install_plugins | sort) == (dispatcharr_plugins_manifest.plugins | default({}) | list | sort)
+    fail_msg: >-
+      dispatcharr_install_plugins and the plugins.yml manifest disagree.
+      Declared but not configured: {{ dispatcharr_install_plugins | difference(dispatcharr_plugins_manifest.plugins | default({}) | list) }}.
+      Configured but not declared: {{ (dispatcharr_plugins_manifest.plugins | default({}) | list) | difference(dispatcharr_install_plugins) }}.
+      Add the missing entry to plugins.yml (settings or `settings: {}`) or remove it from dispatcharr_install_plugins.
+
+- name: "[DispatcharrPlugins] Probe the installed plugins"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    argv:
+      - sh
+      - -c
+      - >-
+        for p in {{ dispatcharr_plugins_declared | join(' ') }};
+        do [ -d /data/plugins/$p ] || echo $p; done
+  register: dispatcharr_plugins_missing
+  changed_when: false
+
+- name: "[DispatcharrPlugins] Fail when a listed plugin is not installed"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  ansible.builtin.assert:
+    that:
+      - (dispatcharr_plugins_missing.stdout | default('', true) | trim) == ''
+    fail_msg: >-
+      Missing Dispatcharr plugins: {{ dispatcharr_plugins_missing.stdout | default('', true) | trim }}.
+      Install them from Plugins -> Find Plugins, then re-run.
+
+- name: "[DispatcharrPlugins] Render the settings payload"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  ansible.builtin.copy:
+    content: "{{ dispatcharr_plugins_manifest.plugins | default({}) | to_nice_json }}\n"
+    dest: "{{ default_app_config_root }}/dispatcharr/.plugins.json"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0640"
+
+- name: "[DispatcharrPlugins] Copy the settings payload into the container"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "{{ default_app_config_root }}/dispatcharr/.plugins.json"
+      - "dispatcharr:/tmp/dispatcharr_plugins.json"
+  changed_when: false
+
+- name: "[DispatcharrPlugins] Merge the settings into the plugin configuration"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_manifest is defined
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    chdir: /app
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - |
+        import json
+        from django.apps import apps
+
+        PluginConfig = apps.get_model("plugins", "PluginConfig")
+        payload = json.load(open("/tmp/dispatcharr_plugins.json"))
+        changed = []
+        for key, spec in payload.items():
+            desired = (spec or {}).get("settings") or {}
+            row = PluginConfig.objects.filter(key=key).first()
+            if row is None:
+                print("missing", key)
+                continue
+            merged = dict(row.settings or {})
+            merged.update(desired)
+            if merged != (row.settings or {}):
+                row.settings = merged
+                row.save(update_fields=["settings"])
+                changed.append(key)
+        print("changed", sorted(changed))
+  register: dispatcharr_plugins_apply
+  changed_when: "'changed []' not in (dispatcharr_plugins_apply.stdout | default(''))"
+
+- name: "[DispatcharrPlugins] Report the applied plugin settings"
+  tags: [dispatcharr]
+  when: dispatcharr_plugins_apply is defined
+  ansible.builtin.debug:
+    msg: "{{ dispatcharr_plugins_apply.stdout_lines | default([]) | select('match', 'changed') | list }}"

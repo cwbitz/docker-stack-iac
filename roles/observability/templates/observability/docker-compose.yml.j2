@@ -7,6 +7,11 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
+    environment:
+      # No usage reporting and no update checks.
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -26,12 +31,18 @@ services:
     image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: prometheus
     restart: unless-stopped
+{% if prometheus_mem_limit | default('', true) | string | trim | length > 0 %}
+    mem_limit: "{{ prometheus_mem_limit }}"
+{% endif %}
     security_opt:
       - no-new-privileges:true
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time={{ prometheus_retention }}"
+{% if prometheus_retention_size | default('', true) | string | trim | length > 0 %}
+      - "--storage.tsdb.retention.size={{ prometheus_retention_size }}"
+{% endif %}
       - "--web.enable-lifecycle"
       - "--web.enable-remote-write-receiver"
     volumes:
@@ -132,6 +143,7 @@ services:
       - no-new-privileges:true
     command:
       - "run"
+      - "--disable-reporting"
       - "--server.http.listen-addr=0.0.0.0:12345"
       - "--storage.path=/var/lib/alloy/data"
       - "/etc/alloy/config.alloy"
@@ -144,6 +156,7 @@ services:
       - ./alloy:/etc/alloy:ro
       - /var/log/journal:/var/log/journal:ro
       - /run/log/journal:/run/log/journal:ro
+      - {{ default_app_config_root }}/traefik/logs:/var/log/traefik:ro
       - /etc/machine-id:/etc/machine-id:ro
 {% if (alloy_otlp_publish | length > 0) or (alloy_syslog_publish | length > 0) %}
     ports:
@@ -218,6 +231,14 @@ services:
     image: {{ ('gcr.io/cadvisor/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: cadvisor
     restart: unless-stopped
+{% if cadvisor_mem_limit | default('', true) | string | trim | length > 0 %}
+    mem_limit: "{{ cadvisor_mem_limit }}"
+{% endif %}
+    command:
+      # The 1s default re-walks every cgroup of every container each second; 15s
+      # keeps container dashboards responsive at a fraction of the CPU/series.
+      - "--housekeeping_interval={{ cadvisor_housekeeping_interval }}"
+      - "--disable_metrics={{ cadvisor_disable_metrics }}"
     privileged: true
     devices:
       - /dev/kmsg:/dev/kmsg

@@ -4,6 +4,11 @@ global:
   scrape_interval: {{ prometheus_scrape_interval }}
   evaluation_interval: 15s
 
+# Per-host recording/alerting rules, rendered from
+# host_vars/<host>/.config/prometheus/rules/*.yml.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 # The central host's own services are scraped statically (no discovery). Remote
 # hosts push their metrics through the remote-write receiver; their series carry
 # `source="agent"`, the static ones here carry `source="local"`, and the declared

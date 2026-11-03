@@ -1,0 +1,38 @@
+---
+services:
+  komga:
+    image: {{ ('gotson/komga:' ~ komga_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: komga
+    restart: unless-stopped
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ timezone }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.komga.rule=Host(`{{ komga_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.komga.entrypoints=websecure"
+      - "traefik.http.routers.komga.middlewares=chain-private@file"
+      - "traefik.http.services.komga.loadbalancer.server.port=25600"
+    volumes:
+      - komga_config:/config
+      - "{{ media_storage_root }}/comics:/data"
+    networks:
+      - hms_net
+      - ingress_net
+
+volumes:
+  komga_config:
+    name: komga_config
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "{{ data_path }}/komga/config"
+
+networks:
+  hms_net:
+    external: true
+  ingress_net:
+    external: true

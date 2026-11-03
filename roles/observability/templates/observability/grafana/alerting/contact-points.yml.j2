@@ -6,7 +6,8 @@
 # rendered by ntfy's `grafana` template, which this project overrides with
 # roles/productivity/templates/ntfy/grafana.yml.j2; `priority` and `click` stay
 # query params because a template only sets title/message/priority, and `click`
-# opens the Grafana alert list on the phone.
+# opens the Grafana alert list on the phone. Each alert line also carries a
+# `[view](generatorURL)` link to its own rule, which the static click cannot do.
 apiVersion: 1
 
 contactPoints:
@@ -17,7 +18,7 @@ contactPoints:
         type: webhook
         disableResolveMessage: false
         settings:
-          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=5&click=https://grafana.{{ domain_name }}/alerting/list"
+          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=5&click=https://grafana.{{ domain_name }}/alerting/list?view=list"
           httpMethod: POST
           username: "{{ ntfy_admin_username | default('admin', true) }}"
           password: "{{ vault_ntfy_admin_password | default('', true) }}"
@@ -28,7 +29,7 @@ contactPoints:
         type: webhook
         disableResolveMessage: false
         settings:
-          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=3&click=https://grafana.{{ domain_name }}/alerting/list"
+          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=3&click=https://grafana.{{ domain_name }}/alerting/list?view=list"
           httpMethod: POST
           username: "{{ ntfy_admin_username | default('admin', true) }}"
           password: "{{ vault_ntfy_admin_password | default('', true) }}"
@@ -39,7 +40,7 @@ contactPoints:
         type: webhook
         disableResolveMessage: false
         settings:
-          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=1&click=https://grafana.{{ domain_name }}/alerting/list"
+          url: "http://ntfy:80/grafana_alerts?template=grafana&markdown=true&priority=1&click=https://grafana.{{ domain_name }}/alerting/list?view=list"
           httpMethod: POST
           username: "{{ ntfy_admin_username | default('admin', true) }}"
           password: "{{ vault_ntfy_admin_password | default('', true) }}"

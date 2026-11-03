@@ -138,3 +138,10 @@ http:
           - "ip-allowlist-physical"
           - "auth-crowdsec"
           - "secure-headers"
+
+  # Transport for backends that terminate TLS with their own self-signed
+  # certificate: the certificate chain and host name are not verified.
+  serversTransports:
+    insecure-backend:
+      insecureSkipVerify: true
+

@@ -6,3 +6,5 @@ Docker apps are rendered to `/home/<data_user>/stacks/<app>/docker-compose.yml` 
 
 TLS for Traefik uses Cloudflare DNS-01; ACME environment selectable via `traefik_acme_env` (`production`/`staging`) in `roles/infra/defaults/main.yml`. Keep `staging` for validation runs.
 
+Host memory is sized by the host layer; this project only shapes page reclaim so a busy host stays predictable. `docker_vm_swappiness` (per-host, default 10) writes `/etc/sysctl.d/99-docker-memory.conf`: page cache is cheap to drop (backups stream through it) while a swapped container working set costs page-in latency later. Individual containers take an optional `mem_limit` attribute in `containers.yml` (empty = unbounded) so a single runaway app is capped where it grows instead of forcing global reclaim across every stack; set it above the app's observed peak, never at it. Swap capacity itself (file/zram, size, priority) belongs to the host supply layer, like UFW and fail2ban — the deploy only reads the resulting behaviour through the memory and swap alerts.
+

@@ -13,7 +13,7 @@ message: |
   {{- range .alerts }}
   {{- $summary := .annotations.summary | default .labels.alertname }}
   {{- $instance := .labels.instance | default "" }}
-  - {{ $summary }}{{ if and $instance (not (contains $instance $summary)) }} · {{ $instance }}{{ end }}
+  - {{ $summary }}{{ if and $instance (not (contains $instance $summary)) }} · {{ $instance }}{{ end }}{{ if .generatorURL }} · [view]({{ .generatorURL }}){{ end }}
   {{- else }}
   {{- .commonAnnotations.summary | default "Grafana alert" }}
   {{- end }}

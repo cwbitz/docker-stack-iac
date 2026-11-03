@@ -6,6 +6,8 @@ tempo_enabled: "{{ (containers | default({})).get('observability', {}).get('temp
 pyroscope_enabled: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
 alloy_enabled: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
 cadvisor_enabled: "{{ (containers | default({})).get('observability', {}).get('cadvisor', {}).get('enabled', true) | bool }}"
+prometheus_mem_limit: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('mem_limit', '') }}"
+cadvisor_mem_limit: "{{ (containers | default({})).get('observability', {}).get('cadvisor', {}).get('mem_limit', '') }}"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 netbird_exporter_enabled: >-
   {{ ((containers | default({})).get('observability', {}).get('netbird_exporter', {}).get('enabled', true) | bool)
@@ -44,19 +46,12 @@ loki_publish_addr: ""
 alloy_syslog_publish: ""
 alloy_otlp_publish: ""
 
-grafana_dashboards_default:
-  node-exporter: true
-  zfs: true
-  gpu: true
-  netbird: true
-  remnawave: true
-  crowdsec: true
-  traefik: true
-
-grafana_dashboards_overrides: {}
-grafana_dashboards: "{{ grafana_dashboards_default | combine(grafana_dashboards_overrides) }}"
+grafana_file_provisioning_enabled: true
 grafana_correlation_enabled: true
 grafana_correlation_label: "Logs"
+grafana_correlation_metrics_label: "Metrics"
+grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "30d"
+prometheus_retention_size: ""
 loki_retention: "720h"
 pyroscope_retention: "720h"

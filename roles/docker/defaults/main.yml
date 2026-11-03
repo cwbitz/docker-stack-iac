@@ -23,3 +23,7 @@ docker_network_ingress_subnet: "172.20.0.0/16"
 docker_network_backend_subnet: "172.21.0.0/16"
 docker_network_hms_subnet: "172.22.0.0/16"
 docker_network_egress_subnet: "172.23.0.0/16"
+
+# Page reclaim policy for container workloads: page cache is cheap to drop (the
+# nightly backup streams through it), a swapped working set costs page-in later.
+docker_vm_swappiness: 10

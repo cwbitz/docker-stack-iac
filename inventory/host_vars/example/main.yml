@@ -96,6 +96,9 @@ docker_network_ingress_subnet: "172.20.0.0/16"
 docker_network_backend_subnet: "172.21.0.0/16"
 docker_network_hms_subnet: "172.22.0.0/16"
 docker_network_egress_subnet: "172.23.0.0/16"
+# vm.swappiness of the managed host (0-100): low keeps container working sets
+# resident and reclaims page cache first, which suits a batch/backup workload.
+docker_vm_swappiness: 10
 # GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
 # "https://gh-proxy.com/".
 github_proxy: ""
@@ -143,6 +146,8 @@ monitoring_enabled: false
 # Other nodes whose node_exporter this host's Prometheus scrapes (rendered into
 # prometheus/targets.d/extra.yml), e.g.
 #   - {target: "192.0.2.10:9100", instance: "node-a"}
+# `optional: true` marks a node expected to be down (e.g. a builder kept
+# stopped): it is still scraped while up but excluded from the Target-down alert.
 prometheus_extra_node_exporters_endpoint: []
 prometheus_extra_zfs_exporters_endpoint: []
 # Extra CrowdSec LAPI metric targets for hosts that carry no Alloy agent.
@@ -153,9 +158,11 @@ prometheus_extra_crowdsec_targets: []
 loki_publish_addr: ""        # Loki HTTP API (3100); "auto" = the host's NetBird address
 alloy_syslog_publish: ""     # Alloy syslog receiver (5514 udp+tcp), e.g. for OpenWrt
 alloy_otlp_publish: ""       # Alloy OTLP receiver (4317 gRPC + 4318 HTTP)
-# Retention for the log/trace/metric stores.
+# Retention for the log/trace/metric stores. The optional size cap bounds the
+# Prometheus TSDB (empty = time-based only), e.g. "5GB".
 loki_retention: "720h"
 prometheus_retention: "30d"
+prometheus_retention_size: ""
 pyroscope_retention: "720h"
 
 # --- Observability: alerting self-test ---------------------------------------
@@ -188,11 +195,36 @@ borgui_api_run_after_configure: false
 # node_exporter textfile metric for the backup-stale alert (empty = disabled).
 borgui_heartbeat_on_calendar: "*-*-* 04:00:00"   # systemd OnCalendar
 
+# --- Dispatcharr plugins ------------------------------------------------------
+# true = verify every slug below is installed and merge
+# .config/dispatcharr/plugins.yml into the plugin settings on each deploy.
+# The two lists must match: a plugin that is declared but unconfigured (or
+# configured but undeclared) fails the deploy with a diff.
+dispatcharr_plugins_provisioning_enabled: true
+dispatcharr_install_plugins:
+  - iptv_checker
+  - channel_name_cleaner
+  - epg_janitor
+  - could_not_dispatch
+  - event_channel_managarr
+  - stream_mapparr
+  - epg_and_sports_editor
+
+# --- EPG (iptv-org/epg) -------------------------------------------------------
+# iptv-org/epg site names, comma-separated (see its SITES.md). Only the channels
+# those sites publish get a guide; empty (with no epg_channels list) aborts the
+# epg deploy because the grab would have no source.
+epg_sites: "tv.cctv.com"
+
 # --- Component knobs (defaults shown; override per host) ----------------------
 # Seeded usernames/identifiers and service wiring for the component containers.
 borgui_api_username: "admin"            # borg-ui API automation user
 collabora_admin_username: "admin"       # Collabora admin console user
 grafana_admin_username: "admin"         # Grafana admin login (first boot)
+# true = datasources, dashboards and alert rules are file-provisioned (UI
+# read-only); false = no provisioning files, everything lives in Grafana's DB
+# and must be maintained in the UI (the provisioned objects are removed).
+grafana_file_provisioning_enabled: true
 netbox_admin_username: "admin"          # NetBox superuser (first boot)
 nextcloud_admin_username: "admin"       # Nextcloud admin (first boot)
 ntfy_admin_username: "admin"            # ntfy login user

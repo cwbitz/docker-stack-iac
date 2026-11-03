@@ -37,8 +37,20 @@ netbird_exporter_version: "v0.2.20"
 # renovate: datasource=docker depName=gcr.io/cadvisor/cadvisor
 cadvisor_version: "v0.55.1"
 
+# cadvisor collection policy: the shipped dashboards and alerts read the
+# memory/cpu/network/diskIO/pressure/oom_event families, so everything else is
+# dropped instead of scraped and stored. The 1s default housekeeping re-walks
+# every cgroup of every container each second.
+cadvisor_housekeeping_interval: "15s"
+cadvisor_disable_metrics: >-
+  advtcp,app,cpu_topology,hugetlb,memory_numa,perf_event,referenced_memory,resctrl,sched,tcp,udp,process
+
 # Per-host Grafana content (dashboards/*.json, alerting/rules.yml). Lives under
 # the gitignored host_vars/<hostname>/.config/grafana directory; absent means
 # "no user content". The hidden .config/ directory keeps Ansible's host_vars
 # loader from reading these files as inventory variables.
 grafana_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/grafana"
+
+# Per-host Prometheus content (rules/*.yml), bind-mounted into the stack through
+# ./prometheus. Absent means no user rules.
+prometheus_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/prometheus"

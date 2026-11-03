@@ -1,0 +1,20 @@
+---
+- name: "[Komga] Ensure the comic library and config directories exist"
+  tags: [komga]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ data_puid }}"
+    group: "{{ data_pgid }}"
+    mode: "0770"
+  loop:
+    - path: "{{ media_storage_root }}/comics"
+    - path: "{{ data_path }}/komga/config"
+
+- name: "[Komga] Deploy Komga stack"
+  tags: [komga]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "komga"

@@ -3,6 +3,9 @@ services:
     image: {{ ('gitlab/gitlab-ce:' ~ gitlab_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: gitlab
     restart: unless-stopped
+{% if gitlab_mem_limit | default('', true) | string | trim | length > 0 %}
+    mem_limit: "{{ gitlab_mem_limit }}"
+{% endif %}
     shm_size: "256m"
     security_opt:
       - no-new-privileges:true

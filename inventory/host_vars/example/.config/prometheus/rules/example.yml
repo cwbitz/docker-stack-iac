@@ -1,0 +1,7 @@
+# Recording/alerting rules for this host. Copied verbatim and loaded by
+# Prometheus; remove the file to remove the rules.
+groups:
+  - name: example
+    rules:
+      - record: instance:up:sum
+        expr: sum(up) by (job)

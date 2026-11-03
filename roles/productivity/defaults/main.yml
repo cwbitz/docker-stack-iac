@@ -19,6 +19,7 @@ nextcloud_whiteboard_enabled: >-
      .get('whiteboard_enabled', true) | bool }}
 
 obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+obsidian_mem_limit: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
 nextcloud_admin_username: "admin"
 ntfy_admin_username: "admin"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
@@ -30,6 +31,12 @@ collabora_subdomain: "collabora"
 collabora_admin_username: "admin"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
+changedetection_enabled: "{{ (containers | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
+changedetection_subdomain: "changedetection"
+# Comma-separated Ookla server ids; empty = the CLI's nearest-server pick.
+mdd_sim_gateway_enabled: "{{ (containers | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enabled', true) | bool }}"
+mdd_sim_gateway_subdomain: "sim-gateway"
+mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 
 searxng_engines:
   - duckduckgo

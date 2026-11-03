@@ -1,0 +1,46 @@
+services:
+  epg:
+    image: {{ ('ghcr.io/iptv-org/epg:' ~ epg_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: epg
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ timezone }}"
+      CRON_SCHEDULE: "{{ epg_cron }}"
+      RUN_AT_STARTUP: "true"
+{% if epg_channels | length == 0 %}
+      SITES: "{{ epg_sites }}"
+{% endif %}
+{% if epg_lang | length > 0 %}
+      CLANG: "{{ epg_lang }}"
+{% endif %}
+      MAX_CONNECTIONS: "{{ epg_max_connections }}"
+      DAYS: "{{ epg_days }}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.epg.rule=Host(`{{ epg_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.epg.entrypoints=websecure"
+      - "traefik.http.routers.epg.middlewares=chain-private@file"
+      - "traefik.http.services.epg.loadbalancer.server.port=3000"
+    volumes:
+      - epg_public:/epg/public
+{% if epg_channels | length > 0 %}
+      - ./channels.xml:/epg/public/channels.xml:ro
+{% endif %}
+    networks:
+      - hms_net
+      - egress_net
+      - ingress_net
+
+volumes:
+  epg_public:
+    name: epg_public
+
+networks:
+  hms_net:
+    external: true
+  egress_net:
+    external: true
+  ingress_net:
+    external: true

@@ -124,3 +124,31 @@
     infra_stack_name: "apprise"
   tags: [apprise]
   when: not apprise_enabled
+
+- name: "[Productivity] Deploy changedetection.io"
+  ansible.builtin.include_tasks: changedetection_tasks.yml
+  tags: [changedetection]
+  when: changedetection_enabled
+
+- name: "[Productivity] Remove changedetection.io (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "changedetection"
+  tags: [changedetection]
+  when: not changedetection_enabled
+
+- name: "[Productivity] Deploy MDD Sim Gateway"
+  ansible.builtin.include_tasks: mdd_sim_gateway_tasks.yml
+  tags: [mdd_sim_gateway]
+  when: mdd_sim_gateway_enabled
+
+- name: "[Productivity] Remove MDD Sim Gateway (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "mdd_sim_gateway"
+  tags: [mdd_sim_gateway]
+  when: not mdd_sim_gateway_enabled

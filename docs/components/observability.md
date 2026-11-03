@@ -5,10 +5,13 @@
 
 ## Alerting
 
-Alert rules, contact points and notification policies are provisioned as files
-from `templates/observability/grafana/alerting/` (`rules.yml.j2`,
-`contact-points.yml.j2`, `notification-policies.yml.j2`); when the rendered rule
-set changes the role restarts Grafana so the files are re-read. The rules cover
+Alert rules are per-host files: `inventory/host_vars/<hostname>/.config/grafana/alerting/rules.yml`
+(copied to `grafana/provisioning/alerting/rules.yml`; the committed reference set
+lives in `inventory/host_vars/example/.config/grafana/alerting/rules.yml`). Contact
+points and notification policies stay role-rendered from
+`templates/observability/grafana/alerting/` (`contact-points.yml.j2`,
+`notification-policies.yml.j2`) because the ntfy wiring is generated. When the
+rule file changes the role restarts Grafana so it is re-read. The rules cover
 target health, disk and inode capacity (usage and growth prediction),
 CPU/memory/load, clock drift, TLS expiry, ZFS pool state, OOM kills, Traefik 5xx
 bursts, CrowdSec bans, NetBird peer presence, GPU temperature, the container
@@ -18,7 +21,24 @@ the age of the last completed borg-ui run.
 Container-level metrics come from the privileged `cadvisor` container
 (`containers.observability.cadvisor.enabled`, image pinned by `cadvisor_version`,
 scraped by the `cadvisor` job); its three rules read `container_*` series, so a
-stopped container shows up as a gap rather than a silence.
+stopped container shows up as a gap rather than a silence. Collection is scoped
+to what those rules and the container panels read: `housekeeping_interval` is 15s
+(the 1s default re-walks every cgroup of every container each second) and the
+collectors nothing consumes (`tcp`/`udp`/`advtcp`, `process`, `sched`, `hugetlb`,
+`resctrl`, `memory_numa`, `referenced_memory`, `cpu_topology`, `app`,
+`perf_event`) are disabled in `roles/observability/vars/main.yml`, which keeps the
+scrape and the TSDB an order of magnitude smaller than the defaults.
+
+Prometheus retention is time-based (`prometheus_retention`, 30d) plus an optional
+size cap (`prometheus_retention_size`, e.g. `6GB`, empty = uncapped) so a busy
+host cannot fill the disk with series growth before the time window expires.
+
+The swap alert (`infra-swap-thrash`) reads **page-in** only —
+`rate(node_vmstat_pswpin[5m]) * 4096` above 100 KiB/s for 15m. Page-out is
+background reclaim of cold anonymous pages and fires on every backup window
+without user impact; page-in is where a faulting task actually stalls. Memory
+exhaustion itself is covered by `infra-memory-available-low` and
+`infra-memory-pressure` (PSI), so the swap rule only reports sustained thrash.
 
 Delivery goes through ntfy: `ntfy-critical` (`priority=5`), `ntfy-warning`
 (`priority=3`) and `ntfy-heartbeat` (`priority=1`, no sound), selected by the
@@ -46,13 +66,15 @@ its units and script, so `""` is the way to turn the self-test off.
 
 ## Grafana dashboards
 
-Seven dashboards, all switched by `grafana_dashboards_default` /
-`grafana_dashboards_overrides`: `node-exporter`, `zfs`, `gpu` (title "GPU"), `netbird` (title "NetBird"), `remnawave`, `crowdsec` (title "CrowdSec"), `traefik` (the 25330 layout). The sources live in
-`roles/observability/templates/observability/grafana/dashboards/` as `.json.j2`
-templates (`{% raw %}` keeps Grafana's `{{ ... }}` variables intact), and
-`scripts/check_dashboards.py` renders every one of them in `make lint` to catch
-broken JSON, duplicate uids, a missing `editable: false` or an unpinned
-datasource.
+Grafana dashboards are **per-host files**, not role templates: the committed
+reference set of seven dashboards lives in
+`inventory/host_vars/example/.config/grafana/dashboards/` (`node-exporter`, `zfs`,
+`gpu` (title "GPU"), `netbird` (title "NetBird"), `remnawave`, `crowdsec`
+(title "CrowdSec"), `traefik` (the 25330 layout)) and is copied per host from
+`inventory/host_vars/<hostname>/.config/grafana/dashboards/`. The file provider uses
+`allowUiUpdates: false`, so the files are the source of truth; a dashboard
+created in the UI can be exported (Dashboard → Share → Export) into the host
+directory and then removed from the UI.
 
 `node-exporter` is grafana.com 25839 (Node Exporter Full v2) imported in full and
 wired to this fleet's labels (`job=node-exporter`, `instance=<hostname>`), one
@@ -111,3 +133,91 @@ acquisition source needs no dashboard change. Every query is pinned to
 because every scrape job on this host shares `instance=<hostname>`, so an unpinned
 `process_start_time_seconds` would sum every exporter. The AppSec row stays empty
 until an AppSec engine is enabled; that engine is what `cs_appsec_*` reports.
+
+## Per-host Grafana content (user-managed, gitignored)
+
+Dashboards and alert rules are **only** read from the per-host directory; the
+role renders no built-in dashboards or rules. A host without the directory gets
+no dashboards and no alert rules (contact points and notification policies are
+still provisioned while ntfy is enabled), so nothing is created behind the
+operator's back.
+
+```
+inventory/host_vars/<hostname>/.config/grafana/
+  dashboards/*.json      # every dashboard this host should have
+  alerting/rules.yml     # every alert rule this host should have
+```
+
+The hidden `.config/` directory is required: Ansible's `host_vars/<hostname>/`
+loader reads non-hidden files recursively as host variables, so a plain
+`config/grafana/` would inject `apiVersion`/`groups`/`rules` into the host's
+variables. Hidden entries are skipped, and the directory is gitignored with the
+rest of the host dir.
+
+- `dashboards/*.json` are copied byte-for-byte into
+  `grafana/provisioning/dashboards/`. Deleting a file here removes the dashboard
+  on the next deploy (`disableDeletion: false`). `allowUiUpdates: false` keeps
+  the file authoritative: edit the JSON (or export a UI-built dashboard into the
+  directory) and re-deploy.
+- `alerting/rules.yml` is copied verbatim to
+  `grafana/provisioning/alerting/rules.yml`. Keep every `uid` unique (`infra-*`
+  is the reference set, `user-*` is the operator's own). **Grafana 13.x cannot
+  delete a file-provisioned rule**: removing it from the file stops managing it
+  but leaves the rule in Grafana (the `deleteRules` directive and the
+  provisioning API both fail with a provenance mismatch, see
+  grafana/grafana#131777). Delete its rows from `alert_rule`,
+  `alert_rule_version` and `alert_instance` in the Grafana database (stop the
+  container first) or wait for the upstream fix.
+- Grafana's own per-user state (theme, stars, saved searches) lives in the
+  `grafana_data` SQLite volume and is not file-managed; dashboards/rules created
+  in the UI must be exported into the directory to survive a fresh volume.
+
+A minimal example (README + one dashboard + one rule) lives in
+`inventory/host_vars/example/.config/grafana/`; the live reference set is the host's
+gitignored `.config/grafana/`. The directory is gitignored for real hosts, like the
+rest of `host_vars/<hostname>/`.
+
+Only dashboards and alert rules are file-provisioned. Datasources (with their
+correlations and signal links), contact points, notification policies and the
+`GF_*` environment are rendered by the role; the contact-point/notification-policy
+wiring depends on the ntfy deployment. The dashboard file provider sets
+`allowUiUpdates: false`, so UI edits to those dashboards are not persisted.
+
+`grafana_file_provisioning_enabled` (default `true`) controls the whole
+file-provisioning layer. Setting it to `false` removes every provisioning file
+(datasources, dashboards, alert rules, contact points, notification policies) and
+restarts Grafana, so all of those objects are then owned by Grafana's database and
+must be maintained in the UI; the provisioned copies are deleted on restart, and
+the signal links/correlations/dashboards are gone until they are re-created by
+hand. Turning it back on re-renders the files and takes the objects over again.
+
+## Signal links and correlations
+
+The source of the click-through chain is `datasources.yml.j2`:
+
+- **Metrics to logs**: a `query` correlation on the Prometheus data source
+  (`instance` -> Loki `{host="${__value.raw}"}`, label "Logs").
+- **Logs to metrics**: a `query` correlation on the Loki data source (`host` ->
+  Prometheus `up{instance="${host}"}`, label "Metrics").
+- **Metrics to traces**: Prometheus `exemplarTraceIdDestinations` (the `trace_id`
+  exemplar opens the trace in Tempo).
+- **Logs to traces**: Loki `derivedFields` (`trace_id=<hex>` in the log line opens
+  the trace in Tempo).
+- **Traces to logs/profiles/metrics**: Tempo `tracesToLogsV2` (Loki),
+  `tracesToProfiles` (Pyroscope, `process_cpu` profile type) and
+  `tracesToMetrics` (Prometheus `traces_spanmetrics_*`).
+
+Tempo runs its `metrics-generator` (`service-graphs` + `span-metrics`) and
+remote-writes the derived series (`traces_spanmetrics_calls_total`,
+`traces_spanmetrics_latency_bucket`, `traces_service_graph_*`) into Prometheus,
+which is why the Prometheus command carries
+`--web.enable-remote-write-receiver`. The span-to-metrics panel therefore only
+returns data once traces have arrived; it is not a store of its own.
+
+Correlations have two types: `query` (runs a target-datasource query with
+`${field}` variables and optional `regex`/`logfmt` transformations) and
+`external` (opens an external URL). They are provisioned as a `correlations:`
+block under the *source* datasource, so a restart or a fresh Grafana volume
+re-creates them; correlations created in the UI live only in the database.
+The links appear only when the required data exists (a `trace_id` in the log
+line, span profiles carrying `pyroscope.profile.id`, ...).

@@ -89,6 +89,177 @@
       {{ (prometheus_wt0.stdout | default('', true) | regex_findall('inet ([0-9.]+)/') | first)
          | default('', true) }}
 
+- name: "[Observability] Provide the Grafana secret key"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_grafana_secret_key"
+    admin_secret_command: ["openssl", "rand", "-base64", "32"]
+
+- name: "[Observability] Set the Grafana secret key fact"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    grafana_secret_key: "{{ admin_secret | default('', true) }}"
+
+- name: "[Observability] Ensure the Grafana provisioning directories exist"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/grafana/provisioning/{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - dashboards
+    - alerting
+
+- name: "[Observability] Find the file-provisioned Grafana dashboards"
+  tags: [observability]
+  when: not (grafana_file_provisioning_enabled | bool)
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
+    patterns: "*.json"
+  register: observability_grafana_provisioned_files
+
+- name: "[Observability] Remove the file-provisioned Grafana resources"
+  tags: [observability]
+  when: not (grafana_file_provisioning_enabled | bool)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ (observability_grafana_provisioned_files.files | default([]) | map(attribute='path') | list)
+       + [
+         default_app_config_root ~ '/observability/grafana/provisioning/datasources/datasources.yml',
+         default_app_config_root ~ '/observability/grafana/provisioning/datasources/.datasources.sha256',
+         default_app_config_root ~ '/observability/grafana/provisioning/dashboards/dashboards.yml',
+         default_app_config_root ~ '/observability/grafana/provisioning/alerting/rules.yml',
+         default_app_config_root ~ '/observability/grafana/provisioning/alerting/contact-points.yml',
+         default_app_config_root ~ '/observability/grafana/provisioning/alerting/notification-policies.yml',
+       ] }}
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Resolve the per-host Grafana dashboards"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_grafana_dashboards: >-
+      {{ query('ansible.builtin.fileglob', grafana_user_config_dir ~ '/dashboards/*.json') }}
+
+- name: "[Observability] Copy the per-host Grafana dashboards"
+  tags: [observability]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ observability_grafana_dashboards }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  when: grafana_file_provisioning_enabled | bool
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Find the provisioned Grafana dashboards"
+  tags: [observability]
+  when: grafana_file_provisioning_enabled | bool
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
+    patterns: "*.json"
+  register: observability_grafana_dashboards_applied
+
+- name: "[Observability] Remove Grafana dashboards no longer declared"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ observability_grafana_dashboards_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (grafana_file_provisioning_enabled | bool) and
+    ((item.path | basename) not in
+     (observability_grafana_dashboards | map('basename') | list))
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Resolve the per-host Grafana alert rules"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_grafana_rules: >-
+      {{ query('ansible.builtin.fileglob', grafana_user_config_dir ~ '/alerting/rules.yml') }}
+
+- name: "[Observability] Copy the per-host Grafana alert rules"
+  tags: [observability]
+  ansible.builtin.copy:
+    src: "{{ observability_grafana_rules | first }}"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when:
+    - grafana_file_provisioning_enabled | bool
+    - (observability_grafana_rules | length) > 0
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Remove the Grafana alert rules when absent"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
+    state: absent
+  when:
+    - grafana_file_provisioning_enabled | bool
+    - (observability_grafana_rules | length) == 0
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Resolve the per-host Prometheus rules"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_prometheus_rules: >-
+      {{ query('ansible.builtin.fileglob', prometheus_user_config_dir ~ '/rules/*.yml') }}
+
+- name: "[Observability] Ensure the Prometheus rules directory exists"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/prometheus/rules"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[Observability] Copy the per-host Prometheus rules"
+  tags: [observability]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/observability/prometheus/rules/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ observability_prometheus_rules }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  notify: "[Observability] Reload Prometheus"
+
+- name: "[Observability] Find the applied Prometheus rules"
+  tags: [observability]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/observability/prometheus/rules"
+    patterns: "*.yml"
+  register: observability_prometheus_rules_applied
+
+- name: "[Observability] Remove Prometheus rules no longer declared"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ observability_prometheus_rules_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (item.path | basename) not in
+    (observability_prometheus_rules | map('basename') | list)
+  notify: "[Observability] Reload Prometheus"
+
 - name: "[Observability] Deploy the observability compose stack"
   tags: [observability]
   ansible.builtin.include_role:
@@ -107,7 +278,18 @@
       - "grafana/provisioning/alerting"
       - "alloy"
     infra_stack_files: "{{ observability_stack_files }}"
-    observability_stack_files:
+    observability_stack_files: >-
+      {{ observability_base_stack_files + observability_grafana_provisioning_files }}
+    observability_grafana_provisioning_files: >-
+      {{ [] if not (grafana_file_provisioning_enabled | bool) else [
+           {'src': 'observability/grafana/datasources.yml.j2',
+            'dest': 'grafana/provisioning/datasources/datasources.yml',
+            'mode': '0644'},
+           {'src': 'observability/grafana/dashboards.yml.j2',
+            'dest': 'grafana/provisioning/dashboards/dashboards.yml',
+            'mode': '0644'},
+         ] }}
+    observability_base_stack_files:
       - src: "observability/.env.j2"
         dest: ".env"
         mode: "0600"
@@ -135,18 +317,145 @@
       - src: "observability/pyroscope/config.yml.j2"
         dest: "pyroscope/config.yml"
         mode: "0644"
-      - src: "observability/grafana/datasources.yml.j2"
-        dest: "grafana/provisioning/datasources/datasources.yml"
-        mode: "0644"
-      - src: "observability/grafana/dashboards.yml.j2"
-        dest: "grafana/provisioning/dashboards/dashboards.yml"
-        mode: "0644"
-      - src: "observability/grafana/alerting/rules.yml.j2"
-        dest: "grafana/provisioning/alerting/rules.yml"
-        mode: "0644"
       - src: "observability/config.alloy.j2"
         dest: "alloy/config.alloy"
         mode: "0644"
+
+- name: "[Observability] Read the datasource provisioning checksum"
+  tags: [observability]
+  when: grafana_file_provisioning_enabled | bool
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/datasources.yml"
+    checksum_algorithm: sha256
+  register: observability_datasources_stat
+
+- name: "[Observability] Read the applied datasource provisioning checksum"
+  tags: [observability]
+  when: grafana_file_provisioning_enabled | bool
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/.datasources.sha256"
+  register: observability_datasources_applied
+  failed_when: false
+
+- name: "[Observability] Restart Grafana when the datasource provisioning changed"
+  tags: [observability]
+  ansible.builtin.copy:
+    content: "{{ observability_datasources_stat.stat.checksum | default('') }}"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/.datasources.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
+  when: >-
+    (grafana_file_provisioning_enabled | bool) and
+    ((observability_datasources_applied.content | default('', true) | b64decode | trim)
+     != (observability_datasources_stat.stat.checksum | default('')))
+  notify: "[Observability] Restart Grafana"
+
+- name: "[Observability] Read the rendered Prometheus configuration checksum"
+  tags: [observability]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
+    checksum_algorithm: sha256
+  register: observability_prometheus_config
+
+- name: "[Observability] Read the applied Prometheus configuration checksum"
+  tags: [observability]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/observability/prometheus/.prometheus.sha256"
+  register: observability_prometheus_config_applied
+  failed_when: false
+
+- name: "[Observability] Reload Prometheus when its configuration changed"
+  tags: [observability]
+  ansible.builtin.copy:
+    content: "{{ observability_prometheus_config.stat.checksum | default('') }}"
+    dest: "{{ default_app_config_root }}/observability/prometheus/.prometheus.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
+  when: >-
+    (observability_prometheus_config_applied.content | default('', true) | b64decode | trim)
+    != (observability_prometheus_config.stat.checksum | default(''))
+  notify: "[Observability] Reload Prometheus"
+
+- name: "[Observability] Read the rendered Tempo configuration checksum"
+  tags: [observability]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
+    checksum_algorithm: sha256
+  register: observability_tempo_config
+
+- name: "[Observability] Read the applied Tempo configuration checksum"
+  tags: [observability]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/observability/tempo/.tempo.sha256"
+  register: observability_tempo_config_applied
+  failed_when: false
+
+- name: "[Observability] Restart Tempo when its configuration changed"
+  tags: [observability]
+  ansible.builtin.copy:
+    content: "{{ observability_tempo_config.stat.checksum | default('') }}"
+    dest: "{{ default_app_config_root }}/observability/tempo/.tempo.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0600"
+  when: >-
+    (observability_tempo_config_applied.content | default('', true) | b64decode | trim)
+    != (observability_tempo_config.stat.checksum | default(''))
+  notify: "[Observability] Restart Tempo"
+
+- name: "[Observability] Resolve containers published on the NetBird overlay"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    observability_overlay_publish_containers: >-
+      {{ (['prometheus'] if (prometheus_enabled | bool)
+            and ((prometheus_publish_addr_final | default('', true) | length) > 0) else [])
+         + (['loki'] if (loki_enabled | bool)
+            and ((loki_publish_addr_final | default('', true) | length) > 0) else []) }}
+
+- name: "[Observability] Render the overlay-publish wait unit"
+  tags: [observability]
+  ansible.builtin.template:
+    src: "observability/overlay-publish-wait.service.j2"
+    dest: "/etc/systemd/system/observability-overlay-publish.service"
+    owner: root
+    group: root
+    mode: "0644"
+  when: (observability_overlay_publish_containers | length) > 0
+
+- name: "[Observability] Enable and start the overlay-publish wait unit"
+  tags: [observability]
+  ansible.builtin.systemd:
+    name: observability-overlay-publish.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: (observability_overlay_publish_containers | length) > 0
+
+- name: "[Observability] Stat the overlay-publish wait unit"
+  tags: [observability]
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/observability-overlay-publish.service"
+  register: observability_overlay_wait_unit
+
+- name: "[Observability] Disable the overlay-publish wait unit when unused"
+  tags: [observability]
+  ansible.builtin.systemd:
+    name: observability-overlay-publish.service
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when:
+    - (observability_overlay_publish_containers | length) == 0
+    - observability_overlay_wait_unit.stat.exists
+
+- name: "[Observability] Remove the overlay-publish wait unit when unused"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "/etc/systemd/system/observability-overlay-publish.service"
+    state: absent
+  when: (observability_overlay_publish_containers | length) == 0
 
 - name: "[Observability] Deploy the NetBird API exporter"
   tags: [observability, netbird_exporter]
@@ -185,7 +494,9 @@
 
 - name: "[Observability] Render the ntfy alerting provisioning files"
   tags: [observability]
-  when: ntfy_enabled | bool
+  when:
+    - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
   ansible.builtin.template:
     src: "observability/grafana/alerting/{{ item }}.yml.j2"
     dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/{{ item }}.yml"
@@ -197,30 +508,6 @@
     - notification-policies
   notify: "[Observability] Restart Grafana"
 
-- name: "[Observability] Stat the rendered alert rule file"
-  tags: [observability]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
-    checksum_algorithm: sha256
-  register: observability_rules_stat
-
-- name: "[Observability] Read the applied alert rule checksum"
-  tags: [observability]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/.rules.sha256"
-  register: observability_rules_applied
-  failed_when: false
-
-- name: "[Observability] Record the alert rule checksum and restart Grafana on change"
-  tags: [observability]
-  ansible.builtin.copy:
-    content: "{{ observability_rules_stat.stat.checksum | default('') }}"
-    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/.rules.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-  notify: "[Observability] Restart Grafana"
-
 - name: "[Observability] Apply pending Grafana restarts"
   tags: [observability]
   ansible.builtin.meta: flush_handlers
@@ -230,6 +517,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
   community.docker.docker_container_info:
     name: grafana
   register: grafana_container_info
@@ -239,6 +527,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
   ansible.builtin.set_fact:
     grafana_api_base: >-
       http://{{ (grafana_container_info.container.NetworkSettings.Networks
@@ -250,6 +539,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
   ansible.builtin.uri:
     url: "{{ grafana_api_base }}/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers/{{ grafana_builtin_receiver_uid }}"
     method: DELETE
@@ -268,6 +558,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - not ansible_check_mode
     - grafana_builtin_receiver.status | default(0) not in [200, 202, 404]
   ansible.builtin.fail:
@@ -283,6 +574,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
   ansible.builtin.command:
     argv:
@@ -299,6 +591,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
   ansible.builtin.assert:
     that:
@@ -314,6 +607,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
   ansible.builtin.template:
     src: "observability/grafana/contact-point-test.sh.j2"
@@ -327,6 +621,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
   ansible.builtin.template:
     src: "observability/grafana/contact-point-test.{{ item }}.j2"
@@ -343,6 +638,7 @@
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
     - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
   ansible.builtin.systemd:
     name: grafana-contact-point-test.timer
@@ -354,6 +650,7 @@
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
+         and grafana_file_provisioning_enabled | bool
          and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
   ansible.builtin.systemd:
     name: grafana-contact-point-test.timer
@@ -366,6 +663,7 @@
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
+         and grafana_file_provisioning_enabled | bool
          and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
   ansible.builtin.file:
     path: "{{ item }}"
@@ -458,39 +756,6 @@
   vars:
     ansible_become: false
 
-- name: "[Observability] Render the enabled Grafana dashboards"
-  tags: [observability]
-  ansible.builtin.template:
-    src: "observability/grafana/dashboards/{{ item }}.json.j2"
-    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards/{{ item }}.json"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ grafana_dashboards | dict2items | selectattr('value', 'truthy') | map(attribute='key') | list }}"
-  loop_control:
-    label: "{{ item }}"
-  notify: "[Observability] Restart Grafana"
-
-- name: "[Observability] Find the provisioned Grafana dashboard files"
-  tags: [observability]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
-    patterns: "*.json"
-  register: grafana_dashboard_files
-
-- name: "[Observability] Remove stale Grafana dashboards"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ grafana_dashboard_files.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (item.path | basename | regex_replace('\.json$', ''))
-    not in (grafana_dashboards | dict2items | selectattr('value', 'truthy') | map(attribute='key') | list)
-  notify: "[Observability] Restart Grafana"
-
 - name: "[Observability] Reload Prometheus configuration"
   tags: [observability]
   community.docker.docker_container_exec:
@@ -503,67 +768,3 @@
   register: prometheus_reload
   changed_when: false
   failed_when: false
-
-- name: "[Observability] Read the existing Grafana correlations"
-  tags: [observability]
-  community.docker.docker_container_exec:
-    container: "{{ grafana_container_name | default('grafana') }}"
-    argv:
-      - wget
-      - -qO-
-      - --header
-      - "Authorization: Basic {{ ((grafana_admin_username ~ ':' ~ vault_grafana_admin_password) | b64encode) }}"
-      - "http://127.0.0.1:3000/api/datasources/correlations"
-  register: observability_grafana_correlations
-  changed_when: false
-  failed_when: false
-  no_log: true
-  when:
-    - grafana_enabled | bool
-    - grafana_correlation_enabled | default(true) | bool
-
-- name: "[Observability] Create the Prometheus -> Loki correlation (metrics to logs)"
-  tags: [observability]
-  ansible.builtin.shell: |
-    set -eu
-    json=$(mktemp)
-    printf '%s\n' {{ payload | quote }} > "$json"
-    chmod 0644 "$json"
-    docker cp "$json" {{ grafana_container_name | default('grafana') }}:/tmp/netbird-correlation.json
-    rm -f "$json"
-    docker exec {{ grafana_container_name | default('grafana') }} sh -c '
-      wget -qO- --header "Authorization: Basic {{ ((grafana_admin_username ~ ':' ~ vault_grafana_admin_password) | b64encode) }}" \
-        --header "Content-Type: application/json" \
-        --post-data "$(cat /tmp/netbird-correlation.json)" \
-        http://127.0.0.1:3000/api/datasources/uid/prometheus/correlations'
-  vars:
-    payload: >-
-      {{ {'targetUID': 'loki',
-          'label': grafana_correlation_label | default('Logs'),
-          'description': 'View logs for this host',
-          'type': 'query',
-          'config': {'field': 'instance', 'target': {'expr': '{host="${__value.raw}"}'}}} | to_json }}
-  register: observability_grafana_correlation_create
-  changed_when: "'Correlation created' in (observability_grafana_correlation_create.stdout | default(''))"
-  failed_when: false
-  no_log: true
-  when:
-    - grafana_enabled | bool
-    - grafana_correlation_enabled | default(true) | bool
-    - observability_grafana_correlations.stdout is defined
-    - ('"label":"' ~ (grafana_correlation_label | default('Logs')) ~ '"') not in (observability_grafana_correlations.stdout | default(''))
-
-- name: "[Observability] Warn when the metrics -> logs correlation is missing"
-  tags: [observability]
-  ansible.builtin.debug:
-    msg: >-
-      Grafana has no '{{ grafana_correlation_label | default('Logs') }}' correlation from
-      prometheus to loki, and creating it through the API failed. The dashboards are
-      unaffected; add the correlation from Grafana's UI or fix the API payload.
-  when:
-    - grafana_enabled | bool
-    - grafana_correlation_enabled | default(true) | bool
-    - not ansible_check_mode
-    - >-
-      (('"label":"' ~ (grafana_correlation_label | default('Logs')) ~ '"') not in (observability_grafana_correlations.stdout | default('')))
-      and ('Correlation created' not in (observability_grafana_correlation_create.stdout | default('')))

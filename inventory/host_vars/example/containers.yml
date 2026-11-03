@@ -19,6 +19,9 @@
 #                    exec runs nvidia-smi, nvml reads the driver library and adds
 #                    XID errors, the energy counter, PCIe throughput and MIG instances
 #   use_macvlan / ingress_ip / macvlan_ip   qBittorrent LAN-address knobs
+#   mem_limit        ""|"<size>" hard cap for the container (e.g. "4g"); empty
+#                    leaves it unbounded. Set it above the app's observed peak so
+#                    over-eager reclaim hits that container instead of the pool.
 # Family toggles (the family switch must be on first): machine_learning_enabled
 # (immich), sandbox_enabled (n8n), cron_enabled / imaginary_enabled /
 # push_enabled / whiteboard_enabled (nextcloud).
@@ -49,6 +52,7 @@ containers:
       enabled: true
     prometheus:
       enabled: false
+      mem_limit: ""
     loki:
       enabled: false
     tempo:
@@ -59,6 +63,7 @@ containers:
       enabled: false
     cadvisor:
       enabled: false
+      mem_limit: ""
     grafana:
       enabled: false
       oidc_enabled: false
@@ -91,13 +96,24 @@ containers:
     # Obsidian LiveSync backend (CouchDB).
     obsidian:
       enabled: false
+      mem_limit: ""
     substore:
       enabled: false
     # Apprise API: notification fan-out gateway (one call -> 150+ providers).
     apprise:
       enabled: false
+    # Web page change monitoring.
+    changedetection:
+      enabled: false
+    # Internet speed tests on a schedule.
+    # Cellular/VoWiFi gateway. Needs USB cellular modem / PC-SC hardware and runs
+    # privileged (host devices, network, docker socket), so it is opt-in.
+    mdd_sim_gateway:
+      enabled: false
   hms:
     prowlarr:
+      enabled: false
+    autobrr:
       enabled: false
     flaresolverr:
       enabled: false
@@ -134,6 +150,9 @@ containers:
       enabled: false
     dispatcharr:
       enabled: false
+      mem_limit: ""
+    epg:
+      enabled: false
     lidarr:
       enabled: false
     navidrome:
@@ -154,6 +173,8 @@ containers:
       enabled: false
     kapowarr:
       enabled: false
+    komga:
+      enabled: false
     whisparr:
       enabled: false
     immich:
@@ -165,6 +186,7 @@ containers:
     gitlab:
       enabled: false
       oidc_enabled: false
+      mem_limit: ""
     netbox:
       enabled: false
     infisical:

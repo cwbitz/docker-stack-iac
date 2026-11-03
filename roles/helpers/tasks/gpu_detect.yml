@@ -164,5 +164,6 @@
       {{ gpu_detect_prefix }}_hwaccel_device '{{ gpu_detect_device | default('') }}'
       did not match any detected device on {{ inventory_hostname }}. Use a stable
       id: an NVIDIA UUID/index, or a /dev/dri render node (e.g. renderD129) or PCI
-      address. Detected: {{ lookup('vars', gpu_detect_prefix ~ '_nvidia_devices') | map(attribute='1') | list
-      + lookup('vars', gpu_detect_prefix ~ '_dri_devices') | map(attribute='0') | list }}
+      address. Detected:
+      {{ (lookup('vars', gpu_detect_prefix ~ '_nvidia_devices') | default([], true)
+          + lookup('vars', gpu_detect_prefix ~ '_dri_devices') | default([], true)) | to_json }}

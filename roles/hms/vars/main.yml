@@ -36,7 +36,7 @@ radarr_version: "6.4.4.10685-ls323"
 sonarr_version: "4.0.20.3014-ls329"
 
 # renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
-dispatcharr_version: "0.32.0"
+dispatcharr_version: "0.33.0"
 
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 lidarr_version: "3.1.0.4875-ls45"
@@ -68,6 +68,12 @@ bindery_version: "v1.45.0"
 # renovate: datasource=docker depName=mrcas/kapowarr
 kapowarr_version: "v1.3.2"
 
+# renovate: datasource=docker depName=ghcr.io/autobrr/autobrr
+autobrr_version: "v1.89.0"
+
+# renovate: datasource=docker depName=gotson/komga
+komga_version: "1.29.2"
+
 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
 immich_server_version: "v3.3.5"
 
@@ -81,3 +87,6 @@ immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 immich_valkey_version: "9"
 
 qbittorrent_migration_version: 8
+
+# renovate: datasource=docker depName=ghcr.io/iptv-org/epg
+epg_version: "master"

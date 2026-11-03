@@ -3,6 +3,9 @@ services:
     image: {{ ('ghcr.io/dispatcharr/dispatcharr:' ~ dispatcharr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: dispatcharr
     restart: unless-stopped
+{% if dispatcharr_mem_limit | default('', true) | string | trim | length > 0 %}
+    mem_limit: "{{ dispatcharr_mem_limit }}"
+{% endif %}
     security_opt:
       - no-new-privileges:true
     environment:

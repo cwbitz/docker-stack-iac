@@ -1,0 +1,41 @@
+---
+services:
+  autobrr:
+    image: {{ ('ghcr.io/autobrr/autobrr:' ~ autobrr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: autobrr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ timezone }}"
+      AUTOBRR__HOST: "0.0.0.0"
+      AUTOBRR__PORT: "7474"
+      # Path prefix the app is served under (autobrr's baseUrl is a route
+      # prefix, not the external URL); the router is mounted at the domain root.
+      AUTOBRR__BASE_URL: "/"
+      AUTOBRR__CHECK_FOR_UPDATES: "false"
+      AUTOBRR__LOG_LEVEL: "INFO"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.autobrr.rule=Host(`{{ autobrr_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.autobrr.entrypoints=websecure"
+      - "traefik.http.routers.autobrr.middlewares=chain-private@file"
+      - "traefik.http.services.autobrr.loadbalancer.server.port=7474"
+    volumes:
+      - autobrr_config:/config
+    networks:
+      - hms_net
+      - egress_net
+      - ingress_net
+
+volumes:
+  autobrr_config:
+    name: autobrr_config
+
+networks:
+  hms_net:
+    external: true
+  egress_net:
+    external: true
+  ingress_net:
+    external: true

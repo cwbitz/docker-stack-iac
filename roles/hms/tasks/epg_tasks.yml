@@ -1,0 +1,28 @@
+---
+- name: "[EPG] Fail when no grab source is configured"
+  tags: [epg]
+  ansible.builtin.assert:
+    that:
+      - (epg_sites | default('', true) | string | trim | length) > 0 or (epg_channels | length) > 0
+    fail_msg: >-
+      Set epg_sites to one or more iptv-org/epg site names (see SITES.md) or
+      provide a non-empty epg_channels list; otherwise the grab has no source.
+
+- name: "[EPG] Deploy the iptv-org EPG guide generator"
+  tags: [epg]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "epg"
+    infra_stack_files: >-
+      {{ [{'src': 'epg/channels.xml.j2', 'dest': 'channels.xml', 'mode': '0644'}]
+         if (epg_channels | length > 0) else [] }}
+
+- name: "[EPG] Report the guide URL"
+  tags: [epg]
+  ansible.builtin.debug:
+    msg: >-
+      EPG guide: https://{{ epg_subdomain }}.{{ domain_name }}/guide.xml
+      (add it as an XMLTV source in Dispatcharr; the internal URL is
+      http://epg:3000/guide.xml).

@@ -97,6 +97,10 @@ vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
 
 # Grafana OIDC client pair, provisioned in Authentik for Grafana's SSO login
 # (catalog entry `grafana`). Empty = generated once into these keys.
+# Grafana encryption key for data source secrets stored in the database. Empty =
+# generated once into this key; keep it stable across database restores.
+vault_grafana_secret_key: ""
+
 vault_grafana_oauth_client_id: ""
 vault_grafana_oauth_client_secret: ""
 
@@ -212,3 +216,4 @@ vault_substore_backend_path: ""
 # values a container returns. Preset one only to provide the value yourself;
 # leaving the key out is equivalent.
 # ==============================================================================
+

@@ -44,6 +44,11 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | couchdb | dockerhub | `obsidian_version` |
 | ntfy | dockerhub | `ntfy_version` |
 | apprise | dockerhub | `apprise_version` |
+| changedetection.io | ghcr | `changedetection_version` |
+| mdd-sim-gateway-control | ghcr | `mdd_sim_gateway_control_version` |
+| mdd-sim-gateway-hardware | ghcr | `mdd_sim_gateway_hardware_version` |
+| mdd-sim-gateway-egress | ghcr | `mdd_sim_gateway_egress_version` |
+| mdd-sim-gateway-engine | ghcr | `mdd_sim_gateway_engine_version` |
 | netbox | ghcr | `netbox_version` |
 | gitlab-ce | dockerhub | `gitlab_version` |
 | infisical | dockerhub | `infisical_version` |
@@ -51,6 +56,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | qbittorrent | ghcr | `qbittorrent_version` |
 | sabnzbd | ghcr | `sabnzbd_version` |
 | prowlarr | ghcr | `prowlarr_version` |
+| autobrr | ghcr | `autobrr_version` |
 | jellyfin | ghcr | `jellyfin_version` |
 | flaresolverr | ghcr | `flaresolverr_version` |
 | bazarr | ghcr | `bazarr_version` |
@@ -62,11 +68,13 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | whisparr | ghcr | `whisparr_version` |
 | subgen | dockerhub | `subgen_version` |
 | dispatcharr | ghcr | `dispatcharr_version` |
+| epg (iptv-org) | ghcr | `epg_version` |
 | lidarr | ghcr | `lidarr_version` |
 | navidrome | ghcr | `navidrome_version` |
 | feishin | ghcr | `feishin_version` |
 | bindery | ghcr | `bindery_version` |
 | kapowarr | dockerhub | `kapowarr_version` |
+| komga | dockerhub | `komga_version` |
 | calibre-web-automated | ghcr | `calibre_web_automated_version` |
 | audiobookshelf | ghcr | `audiobookshelf_version` |
 | storyteller | gitlab | `storyteller_version` |

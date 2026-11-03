@@ -1,0 +1,35 @@
+---
+services:
+  changedetection:
+    image: {{ ('ghcr.io/dgtlmoon/changedetection.io:' ~ changedetection_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: changedetection
+    restart: unless-stopped
+    stop_grace_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "{{ timezone }}"
+      BASE_URL: "https://{{ changedetection_subdomain }}.{{ domain_name }}"
+      USE_X_SETTINGS: "1"
+      HIDE_REFERER: "true"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.changedetection.rule=Host(`{{ changedetection_subdomain }}.{{ domain_name }}`)"
+      - "traefik.http.routers.changedetection.entrypoints=websecure"
+      - "traefik.http.routers.changedetection.middlewares=chain-private@file"
+      - "traefik.http.services.changedetection.loadbalancer.server.port=5000"
+    volumes:
+      - changedetection_data:/datastore
+    networks:
+      - egress_net
+      - ingress_net
+
+volumes:
+  changedetection_data:
+    name: changedetection_data
+
+networks:
+  egress_net:
+    external: true
+  ingress_net:
+    external: true

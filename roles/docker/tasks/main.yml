@@ -27,6 +27,16 @@
   notify: Restart docker
   tags: [config]
 
+- name: "[Docker] Ensure the kernel page-reclaim policy suits container workloads"
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ docker_vm_swappiness }}"
+    sysctl_file: /etc/sysctl.d/99-docker-memory.conf
+    sysctl_set: true
+    state: present
+    reload: true
+  tags: [config]
+
 - name: "[Docker] Ensure user is added to the docker group"
   ansible.builtin.user:
     name: "{{ ansible_user }}"

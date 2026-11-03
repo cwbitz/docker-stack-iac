@@ -37,3 +37,19 @@ notify_push_version: "v1.4.2"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
 whiteboard_version: "v2.1.1"
+
+# renovate: datasource=docker depName=ghcr.io/dgtlmoon/changedetection.io
+changedetection_version: "0.60.10"
+
+
+# renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-control
+mdd_sim_gateway_control_version: "v1.14.0"
+
+# renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-hardware
+mdd_sim_gateway_hardware_version: "v1.14.0"
+
+# renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-egress
+mdd_sim_gateway_egress_version: "v1.14.0"
+
+# renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-engine
+mdd_sim_gateway_engine_version: "v1.14.0"

@@ -29,8 +29,12 @@ dump_modes:
   ntfy: {db: api, container: ntfy, volume: ntfy_data}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
   substore: {db: none, container: sub_store, volume: substore_data}
+  changedetection: {db: quiesce, container: changedetection, volume: changedetection_data}
+  mdd_sim_gateway: {db: quiesce, container: mdd-sim-gateway-control, volume: mdd_sim_gateway_data}
 
   kapowarr: {db: api, container: kapowarr, volume: kapowarr_db}
+  komga: {db: quiesce, container: komga, volume: komga_config}
+  autobrr: {db: api, container: autobrr, volume: autobrr_config}
 
 backup_named_volumes:
   - arcane_data
@@ -40,6 +44,8 @@ backup_named_volumes:
   - grafana_data
   - vaultwarden_data
   - substore_data
+  - changedetection_data
+  - mdd_sim_gateway_data
   - n8n_data
   - nextcloud_app
   - ntfy_data
@@ -51,6 +57,7 @@ backup_named_volumes:
   - qbittorrent_config
   - sabnzbd_config
   - prowlarr_config
+  - autobrr_config
   - jellyfin_config
   - bazarr_config
   - cleanuparr_data
@@ -63,6 +70,7 @@ backup_named_volumes:
   - subgen_data
   - dispatcharr_data
   - kapowarr_db
+  - komga_config
   - lidarr_config
   - navidrome_data
   - bindery_cwa_data

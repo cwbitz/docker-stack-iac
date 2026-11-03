@@ -1,9 +1,15 @@
 # Rendered by Ansible - do NOT edit on the target host.
-# Extra node_exporter targets via file_sd, from `prometheus_extra_node_exporters_endpoint`
-# (a list of {target: "<ip>:9100", instance: "<name>"}); no template change needed.
+# Extra node_exporter targets via file_sd, from the
+# `prometheus_extra_node_exporters_endpoint` knob (a list of
+# {target: "<ip>:9100", instance: "<name>", optional: false}). `optional: true`
+# marks a node that is expected to be down (e.g. a builder kept stopped); it is
+# excluded from the Target-down alert.
 {% for t in prometheus_extra_node_exporters_endpoint %}
 - targets: ["{{ t.target }}"]
   labels:
     instance: "{{ t.instance | default(t.target) }}"
     source: "scrape"
+{% if t.optional | default(false) | bool %}
+    optional: "true"
+{% endif %}
 {% endfor %}
