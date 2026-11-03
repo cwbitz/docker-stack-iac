@@ -4,7 +4,8 @@
 # ==============================================================================
 # `make host-init` copies this file to inventory/host_vars/<hostname>/main.yml.
 # Every knob is listed with its default (empty = optional). Secrets live in
-# vault.yml; containers are switched in containers.yml in the same directory.
+# vault.yml; containers are switched and tuned in containers.yml in the same
+# directory, next to the switch of the container they belong to.
 
 # --- Data identity ------------------------------------------------------------
 # Shared data identity (user + uid/gid) that owns app data; the deployed
@@ -61,25 +62,8 @@ docker_network_macvlan_subnet: ""
 docker_network_macvlan_gateway: ""
 
 # NetBird management API base URL (empty = NetBird Cloud): used by the agent
-# (NB_MANAGEMENT_URL).
+# (NB_MANAGEMENT_URL) and the netbird exporter.
 netbird_management_url: ""
-
-# --- CrowdSec web UI: remote LAPIs ---------------------------------------------
-# Non-secret endpoints aggregated by crowdsec_web_ui (id/name/url). `id` names the
-# instance inside the UI; each node's read-only machine password lives in vault.yml
-# under vault_crowdsec_webui_machine_password[<name>].
-crowdsec_web_ui_remote_nodes: []
-
-# --- CrowdSec blocklist importer ------------------------------------------------
-# Preset of the upstream importer image: embedded (high-confidence subset), server
-# (conservative server set) or max (all feeds). MAX_DECISIONS caps how many
-# decisions a single run may manage; BATCH_SIZE is the per-request batch size.
-crowdsec_blocklist_import_preset: "server"
-crowdsec_blocklist_import_interval: 3600
-crowdsec_blocklist_import_max_decisions: 15000
-crowdsec_blocklist_import_batch_size: 1000
-crowdsec_blocklist_import_decision_duration: "24h"
-
 
 # --- Hardware acceleration -----------------------------------------------------
 # true enables GPU detection for the GPU-capable apps. auto = detect the backend;
@@ -106,79 +90,16 @@ github_proxy: ""
 # "glcr.example.net".
 gitlab_registry_mirror: ""
 
-# --- NetBird mesh agent (router peer) -----------------------------------------
-# NetBird cannot write /proc/sys itself (read-only in the container), so the role
-# sets the requested forwarding families on the host; false leaves that family
-# untouched (it never disables forwarding). A routing peer needs IPv4.
-netbird_ip_forwarding:
-  v4: true
-  v6: false
-
-# --- Remnawave proxy control plane (per-host override) ------------------------
-# The HY2 hostname is NOT behind Traefik: set it explicitly (it must exist in DNS
-# and be covered by the Cloudflare token's zone); empty disables the HY2 inbound.
-# The REALITY camouflage target / serverNames should fit the proxy Nodes' region
-# and the ports must be free on the Node.
-# Initial subscription user, ensured once (empty = none).
-remnawave_initial_username: "admin"
-# Operator-supplied FQDN clients dial; empty = HY2 off.
-remnawave_hy2_server_name: ""
-# Single UDP port or a 20-port listening range clients hop within (a range is
-# advertised to clients as their hop range). Keep it small: Xray binds every port
-# in the range, and a measured wide range fails to bind and aborts startup.
-remnawave_hy2_port: "20000-20019"
-# Must be free on the Node; 443 is preferred.
-remnawave_reality_port: 443
-# Camouflage target and accepted serverNames (one TLS 1.3 + HTTP/2 site).
-remnawave_reality_server_name: "www.cloudflare.com"
-# Number of REALITY shortIds to keep (generated once into the vault).
-remnawave_reality_short_id_count: 3
-# Salamander UDP obfuscation; enabling it also sets bbr congestion.
-remnawave_hy2_obfs_enabled: false
-remnawave_hy2_obfs_packet_size: "512-1200"
-
 # --- Host monitoring: node_exporter -------------------------------------------
 # Deploys the host-side node_exporter (Debian package) and pins it to this host's
 # LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
 monitoring_enabled: false
 
-# --- Observability: extra node_exporter targets (Prometheus file_sd) -----------
-# Other nodes whose node_exporter this host's Prometheus scrapes (rendered into
-# prometheus/targets.d/extra.yml), e.g.
-#   - {target: "192.0.2.10:9100", instance: "node-a"}
-# `optional: true` marks a node expected to be down (e.g. a builder kept
-# stopped): it is still scraped while up but excluded from the Target-down alert.
-prometheus_extra_node_exporters_endpoint: []
-prometheus_extra_zfs_exporters_endpoint: []
-# Extra CrowdSec LAPI metric targets for hosts that carry no Alloy agent.
-prometheus_extra_crowdsec_targets: []
-
-# --- Observability: publishing receivers beyond the internal network ----------
-# Empty = internal only; set a host bind to reach a receiver from outside.
-loki_publish_addr: ""        # Loki HTTP API (3100); "auto" = the host's NetBird address
-alloy_syslog_publish: ""     # Alloy syslog receiver (5514 udp+tcp), e.g. for OpenWrt
-alloy_otlp_publish: ""       # Alloy OTLP receiver (4317 gRPC + 4318 HTTP)
-# Retention for the log/trace/metric stores. The optional size cap bounds the
-# Prometheus TSDB (empty = time-based only), e.g. "5GB".
-loki_retention: "720h"
-prometheus_retention: "30d"
-prometheus_retention_size: ""
-pyroscope_retention: "720h"
-
-# --- Observability: alerting self-test ---------------------------------------
-# A timer sends a test notification through the ntfy contact points to prove the
-# whole path works. `*_on_calendar` takes any systemd OnCalendar expression;
-# empty disables the timer.
-grafana_contact_point_test_on_calendar: "*-*-* 10:00:00"
-
-# --- GitLab footprint ---------------------------------------------------------
-# Puma web workers / Sidekiq concurrency: the two biggest GitLab memory knobs. A
-# change triggers a GitLab reconfigure (container restart) on the next deploy.
-gitlab_puma_workers: 2
-gitlab_sidekiq_max_concurrency: 10
-
-# Traefik routers for non-Docker services (name + url; optional host/middlewares).
-traefik_dynamic_routers: []
+# --- Grafana provisioning mode ------------------------------------------------
+# true = datasources, dashboards and alert rules are file-provisioned (UI
+# read-only); false = no provisioning files, everything lives in Grafana's DB
+# and must be maintained in the UI (the provisioned objects are removed).
+grafana_file_provisioning_enabled: true
 
 # --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
 # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
@@ -186,53 +107,7 @@ traefik_dynamic_routers: []
 sshd_hardening_enabled: false
 sshd_permit_root_login: "no"
 
-# --- Backup (borg-ui scheme) --------------------------------------------------
-# borg-ui repositories/plans are created through its API (see the backup role);
-# these two knobs drive the plan schedule and whether it runs right after setup.
-borgui_backup_cron: "0 3 * * *"         # empty = no schedule
-borgui_api_run_after_configure: false
-# borg-ui exposes no /metrics: a timer records the last completed run as a
-# node_exporter textfile metric for the backup-stale alert (empty = disabled).
-borgui_heartbeat_on_calendar: "*-*-* 04:00:00"   # systemd OnCalendar
-
-# --- Dispatcharr plugins ------------------------------------------------------
-# true = verify every slug below is installed and merge
-# .config/dispatcharr/plugins.yml into the plugin settings on each deploy.
-# The two lists must match: a plugin that is declared but unconfigured (or
-# configured but undeclared) fails the deploy with a diff.
-dispatcharr_plugins_provisioning_enabled: true
-dispatcharr_install_plugins:
-  - iptv_checker
-  - channel_name_cleaner
-  - epg_janitor
-  - could_not_dispatch
-  - event_channel_managarr
-  - stream_mapparr
-  - epg_and_sports_editor
-
-# --- EPG (iptv-org/epg) -------------------------------------------------------
-# iptv-org/epg site names, comma-separated (see its SITES.md). Only the channels
-# those sites publish get a guide; empty (with no epg_channels list) aborts the
-# epg deploy because the grab would have no source.
-epg_sites: "tv.cctv.com"
-
-# --- Component knobs (defaults shown; override per host) ----------------------
-# Seeded usernames/identifiers and service wiring for the component containers.
-borgui_api_username: "admin"            # borg-ui API automation user
-collabora_admin_username: "admin"       # Collabora admin console user
-grafana_admin_username: "admin"         # Grafana admin login (first boot)
-# true = datasources, dashboards and alert rules are file-provisioned (UI
-# read-only); false = no provisioning files, everything lives in Grafana's DB
-# and must be maintained in the UI (the provisioned objects are removed).
-grafana_file_provisioning_enabled: true
-netbox_admin_username: "admin"          # NetBox superuser (first boot)
-nextcloud_admin_username: "admin"       # Nextcloud admin (first boot)
-ntfy_admin_username: "admin"            # ntfy login user
-qbittorrent_webui_username: "admin"     # qBittorrent Web UI login
-remnawave_admin_username: "admin"       # Remnawave first superadmin
-traefik_api_username: "admin"           # Traefik internal API basic-auth user
-searxng_engines:                        # SearXNG engines kept enabled
-  - duckduckgo
-  - brave
-  - mojeek
-  - wikipedia
+# --- Container-scoped knobs ---------------------------------------------------
+# A knob that belongs to a single container (retention, admin usernames,
+# schedules, publish addresses, extra scrape targets, per-container tuning) is a
+# key of that container's entry in containers.yml, next to its `enabled` switch.

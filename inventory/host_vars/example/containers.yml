@@ -40,33 +40,64 @@ containers:
       oidc_enabled: false
     netbird:
       enabled: false
+      ip_forwarding: {"v4": true, "v6": false}
     crowdsec_web_ui:
       enabled: false
       oidc_enabled: false
+      remote_nodes: []
     crowdsec_blocklist_import:
       enabled: false
+      preset: "server"
+      interval: 3600
+      max_decisions: 15000
+      batch_size: 1000
+      decision_duration: "24h"
     remnawave:
       enabled: false
+      initial_username: "admin"
+      admin_username: "admin"
+      reality_port: 443
+      reality_server_name: "www.cloudflare.com"
+      reality_short_id_count: 3
+      hy2_port: "20000-20019"
+      hy2_server_name: ""
+      hy2_obfs_enabled: false
+      hy2_obfs_packet_size: "512-1200"
+    traefik:
+      dynamic_routers: []
+      api_username: "admin"
   observability:
     netbird_exporter:
       enabled: true
     prometheus:
       enabled: false
       mem_limit: ""
+      retention: "30d"
+      retention_size: ""
+      extra_zfs_exporters: []
+      extra_node_exporters: []
+      extra_crowdsec_targets: []
     loki:
       enabled: false
+      retention: "720h"
+      publish_addr: ""
     tempo:
       enabled: false
     pyroscope:
       enabled: false
+      retention: "720h"
     alloy:
       enabled: false
+      syslog_publish: ""
+      otlp_publish: ""
     cadvisor:
       enabled: false
       mem_limit: ""
     grafana:
       enabled: false
       oidc_enabled: false
+      admin_username: "admin"
+      contact_point_test_on_calendar: "*-*-* 10:00:00"
     nvidia_gpu_exporter:
       enabled: false
       backend: exec
@@ -78,11 +109,13 @@ containers:
       enabled: false
     ntfy:
       enabled: false
+      admin_username: "admin"
     n8n:
       enabled: false
       sandbox_enabled: false
     searxng:
       enabled: false
+      engines: ["duckduckgo", "brave", "mojeek", "wikipedia"]
     nextcloud:
       enabled: false
       oidc_enabled: false
@@ -90,9 +123,11 @@ containers:
       imaginary_enabled: false
       push_enabled: false
       whiteboard_enabled: false
+      admin_username: "admin"
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
       enabled: false
+      admin_username: "admin"
     # Obsidian LiveSync backend (CouchDB).
     obsidian:
       enabled: false
@@ -122,6 +157,7 @@ containers:
       use_macvlan: false
       ingress_ip: ""
       macvlan_ip: ""
+      webui_username: "admin"
     sabnzbd:
       enabled: false
     recyclarr:
@@ -151,8 +187,11 @@ containers:
     dispatcharr:
       enabled: false
       mem_limit: ""
+      install_plugins: []
+      plugins_provisioning_enabled: false
     epg:
       enabled: false
+      sites: ""
     lidarr:
       enabled: false
     navidrome:
@@ -187,8 +226,11 @@ containers:
       enabled: false
       oidc_enabled: false
       mem_limit: ""
+      puma_workers: 2
+      sidekiq_max_concurrency: 10
     netbox:
       enabled: false
+      admin_username: "admin"
     infisical:
       enabled: false
   backup:
@@ -197,3 +239,7 @@ containers:
     borgui:
       enabled: false
       oidc_enabled: false
+      backup_cron: "0 3 * * *"
+      api_username: "admin"
+      run_after_configure: false
+      heartbeat_on_calendar: "*-*-* 04:00:00"

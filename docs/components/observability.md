@@ -29,9 +29,10 @@ collectors nothing consumes (`tcp`/`udp`/`advtcp`, `process`, `sched`, `hugetlb`
 `perf_event`) are disabled in `roles/observability/vars/main.yml`, which keeps the
 scrape and the TSDB an order of magnitude smaller than the defaults.
 
-Prometheus retention is time-based (`prometheus_retention`, 30d) plus an optional
-size cap (`prometheus_retention_size`, e.g. `6GB`, empty = uncapped) so a busy
-host cannot fill the disk with series growth before the time window expires.
+Prometheus retention is time-based (`containers.observability.prometheus.retention`,
+30d) plus an optional size cap (`containers.observability.prometheus.retention_size`,
+e.g. `6GB`, empty = uncapped) so a busy host cannot fill the disk with series growth
+before the time window expires.
 
 The swap alert (`infra-swap-thrash`) reads **page-in** only —
 `rate(node_vmstat_pswpin[5m]) * 4096` above 100 KiB/s for 15m. Page-out is

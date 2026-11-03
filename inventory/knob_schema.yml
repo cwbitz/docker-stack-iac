@@ -45,37 +45,6 @@ operator_knob_schema:
   sshd_permit_root_login: >-
     sshd_permit_root_login is not defined or (sshd_permit_root_login | string) in ["yes", "no", "prohibit-password", "without-password"]
   monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
-  prometheus_extra_node_exporters_endpoint: >-
-    prometheus_extra_node_exporters_endpoint is not defined or ((prometheus_extra_node_exporters_endpoint is sequence) and not
-    (prometheus_extra_node_exporters_endpoint is string) and not (prometheus_extra_node_exporters_endpoint is mapping))
-  prometheus_extra_zfs_exporters_endpoint: >-
-    prometheus_extra_zfs_exporters_endpoint is not defined or ((prometheus_extra_zfs_exporters_endpoint is sequence) and not
-    (prometheus_extra_zfs_exporters_endpoint is string) and not (prometheus_extra_zfs_exporters_endpoint is mapping))
-  prometheus_extra_crowdsec_targets: >-
-    prometheus_extra_crowdsec_targets is not defined or ((prometheus_extra_crowdsec_targets is sequence) and not
-    (prometheus_extra_crowdsec_targets is string) and not (prometheus_extra_crowdsec_targets is mapping))
-  crowdsec_blocklist_import_preset: >-
-    (crowdsec_blocklist_import_preset | default('server', true) | string) in ['embedded', 'server', 'max']
-  crowdsec_blocklist_import_interval: >-
-    crowdsec_blocklist_import_interval is not defined or ((crowdsec_blocklist_import_interval | string) is match('^[0-9]+$'))
-  crowdsec_blocklist_import_max_decisions: >-
-    crowdsec_blocklist_import_max_decisions is not defined or ((crowdsec_blocklist_import_max_decisions | string) is match('^[0-9]+$'))
-  crowdsec_blocklist_import_batch_size: >-
-    crowdsec_blocklist_import_batch_size is not defined or ((crowdsec_blocklist_import_batch_size | string) is match('^[0-9]+$'))
-  crowdsec_blocklist_import_decision_duration: >-
-    crowdsec_blocklist_import_decision_duration is not defined or ((crowdsec_blocklist_import_decision_duration | string) is match('^[0-9]+[smhd]$'))
-  crowdsec_web_ui_remote_nodes: >-
-    crowdsec_web_ui_remote_nodes is not defined or ((crowdsec_web_ui_remote_nodes is sequence) and not
-    (crowdsec_web_ui_remote_nodes is string) and not (crowdsec_web_ui_remote_nodes is mapping))
-  loki_publish_addr: "loki_publish_addr is not defined or loki_publish_addr is string or loki_publish_addr is number"
-  alloy_syslog_publish: "alloy_syslog_publish is not defined or alloy_syslog_publish is string or alloy_syslog_publish is number"
-  alloy_otlp_publish: "alloy_otlp_publish is not defined or alloy_otlp_publish is string or alloy_otlp_publish is number"
-  loki_retention: "loki_retention is not defined or loki_retention is string"
-  prometheus_retention: "prometheus_retention is not defined or prometheus_retention is string"
-  prometheus_retention_size: >-
-    prometheus_retention_size is not defined or (((prometheus_retention_size | string | trim) | length) == 0) or
-    ((prometheus_retention_size | string) is match('^[1-9][0-9]*[KMGT]i?B?$'))
-  pyroscope_retention: "pyroscope_retention is not defined or pyroscope_retention is string"
   docker_network_macvlan_subnet: >-
     (docker_network_macvlan_subnet | default('', true) | string | trim) == '' or (docker_network_macvlan_subnet | string) is
     match('^[0-9a-fA-F:.]+/[0-9]{1,3}$')
@@ -83,10 +52,6 @@ operator_knob_schema:
     docker_network_macvlan_gateway is not defined or docker_network_macvlan_gateway is string or docker_network_macvlan_gateway is number
   netbird_management_url: >-
     (netbird_management_url | default('', true) | string | trim) == '' or (netbird_management_url | string) is match('^https?://[^\s]+$')
-  traefik_dynamic_routers: >-
-    traefik_dynamic_routers is not defined or ((traefik_dynamic_routers is sequence) and not (traefik_dynamic_routers is string) and not
-    (traefik_dynamic_routers is mapping))
-  netbird_ip_forwarding: "netbird_ip_forwarding is not defined or netbird_ip_forwarding is mapping"
   domain_name: >-
     (domain_name is not defined or domain_name is string) and (domain_name is defined) and ((domain_name | default('', true) | string | trim |
     length) > 0)
@@ -94,50 +59,4 @@ operator_knob_schema:
     (app_admin_email | default('', true) | string | trim) == '' or (app_admin_email | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
   acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
   sso_username: "sso_username is not defined or sso_username is string"
-  dispatcharr_plugins_provisioning_enabled: "dispatcharr_plugins_provisioning_enabled is not defined or dispatcharr_plugins_provisioning_enabled is boolean"
-  dispatcharr_install_plugins: "dispatcharr_install_plugins is not defined or ((dispatcharr_install_plugins is sequence) and not (dispatcharr_install_plugins is string) and not (dispatcharr_install_plugins is mapping))"
-  epg_sites: >-
-    (epg_sites | default('', true) | string | trim) == '' or (epg_sites | string) is match('^[A-Za-z0-9][A-Za-z0-9.,_-]*$')
-  remnawave_initial_username: "remnawave_initial_username is not defined or remnawave_initial_username is string"
-  remnawave_hy2_server_name: "remnawave_hy2_server_name is not defined or remnawave_hy2_server_name is string or remnawave_hy2_server_name is number"
-  remnawave_hy2_port: >-
-    (remnawave_hy2_port | default('', true) | string | trim) == '' or (((remnawave_hy2_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
-    ((remnawave_hy2_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and ((remnawave_hy2_port | string | regex_replace('^[0-9]+-', '')
-    | int) <= 65535))
-  remnawave_reality_port: >-
-    (remnawave_reality_port | default('', true) | string | trim) == '' or (((remnawave_reality_port | string) is match('^[0-9]+(-[0-9]+)?$'))
-    and ((remnawave_reality_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and ((remnawave_reality_port | string |
-    regex_replace('^[0-9]+-', '') | int) <= 65535))
-  remnawave_reality_server_name: "remnawave_reality_server_name is not defined or remnawave_reality_server_name is string"
-  remnawave_reality_short_id_count: >-
-    remnawave_reality_short_id_count is not defined or ((remnawave_reality_short_id_count is number) and not (remnawave_reality_short_id_count
-    is boolean))
-  remnawave_hy2_obfs_enabled: "remnawave_hy2_obfs_enabled is not defined or remnawave_hy2_obfs_enabled is boolean"
-  remnawave_hy2_obfs_packet_size: "remnawave_hy2_obfs_packet_size is not defined or remnawave_hy2_obfs_packet_size is string"
-  borgui_api_run_after_configure: "borgui_api_run_after_configure is not defined or borgui_api_run_after_configure is boolean"
-  borgui_heartbeat_on_calendar: >-
-    borgui_heartbeat_on_calendar is not defined or (borgui_heartbeat_on_calendar | default('', true) | string | trim) == '' or
-    (borgui_heartbeat_on_calendar is string and borgui_heartbeat_on_calendar is match('^[A-Za-z0-9*][A-Za-z0-9*/:,.~ -]*$'))
-  borgui_backup_cron: >-
-    (borgui_backup_cron | default('', true) | string | trim) == '' or (borgui_backup_cron | string) is
-    match('^\s*\S+\s+\S+\s+\S+\s+\S+\s+\S+\s*$')
-  gitlab_puma_workers: "gitlab_puma_workers is not defined or ((gitlab_puma_workers is number) and not (gitlab_puma_workers is boolean))"
-  gitlab_sidekiq_max_concurrency: >-
-    gitlab_sidekiq_max_concurrency is not defined or ((gitlab_sidekiq_max_concurrency is number) and not (gitlab_sidekiq_max_concurrency is
-    boolean))
-  borgui_api_username: "borgui_api_username is not defined or borgui_api_username is string"
-  collabora_admin_username: "collabora_admin_username is not defined or collabora_admin_username is string"
-  grafana_contact_point_test_on_calendar: >-
-    grafana_contact_point_test_on_calendar is not defined or (grafana_contact_point_test_on_calendar | default('', true) | string |
-    trim) == '' or (grafana_contact_point_test_on_calendar is string and grafana_contact_point_test_on_calendar is
-    match('^[A-Za-z0-9*][A-Za-z0-9*/:,.~ -]*$'))
-  grafana_admin_username: "grafana_admin_username is not defined or grafana_admin_username is string"
   grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
-  netbox_admin_username: "netbox_admin_username is not defined or netbox_admin_username is string"
-  nextcloud_admin_username: "nextcloud_admin_username is not defined or nextcloud_admin_username is string"
-  ntfy_admin_username: "ntfy_admin_username is not defined or ntfy_admin_username is string"
-  qbittorrent_webui_username: "qbittorrent_webui_username is not defined or qbittorrent_webui_username is string"
-  remnawave_admin_username: "remnawave_admin_username is not defined or remnawave_admin_username is string"
-  traefik_api_username: "traefik_api_username is not defined or traefik_api_username is string"
-  searxng_engines: >-
-    searxng_engines is not defined or ((searxng_engines is sequence) and not (searxng_engines is string) and not (searxng_engines is mapping))

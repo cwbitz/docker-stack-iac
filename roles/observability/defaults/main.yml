@@ -16,8 +16,10 @@ netbird_exporter_api_url: >-
   {{ (netbird_management_url | default('', true) | string | trim)
      if (netbird_management_url | default('', true) | string | trim) | length > 0
      else 'https://api.netbird.io' }}
-grafana_admin_username: "admin"
-grafana_contact_point_test_on_calendar: "*-*-* 10:00:00"
+grafana_admin_username: "{{ (containers | default({})).get('observability', {}).get('grafana', {}).get('admin_username', 'admin') }}"
+grafana_contact_point_test_on_calendar: >-
+  {{ (containers | default({})).get('observability', {}).get('grafana', {})
+     .get('contact_point_test_on_calendar', '*-*-* 10:00:00') }}
 
 nvidia_gpu_exporter_enabled: >-
   {{ (containers | default({})).get('observability', {})
@@ -39,19 +41,19 @@ observability_enabled: >-
      or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool)
      or (netbird_exporter_enabled | bool) }}
 
-prometheus_extra_node_exporters_endpoint: []
-prometheus_extra_zfs_exporters_endpoint: []
-prometheus_extra_crowdsec_targets: []
-loki_publish_addr: ""
-alloy_syslog_publish: ""
-alloy_otlp_publish: ""
+prometheus_extra_node_exporters_endpoint: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('extra_node_exporters', []) }}"
+prometheus_extra_zfs_exporters_endpoint: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('extra_zfs_exporters', []) }}"
+prometheus_extra_crowdsec_targets: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('extra_crowdsec_targets', []) }}"
+loki_publish_addr: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('publish_addr', '') }}"
+alloy_syslog_publish: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"
+alloy_otlp_publish: "{{ (containers | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
 
 grafana_file_provisioning_enabled: true
 grafana_correlation_enabled: true
 grafana_correlation_label: "Logs"
 grafana_correlation_metrics_label: "Metrics"
 grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
-prometheus_retention: "30d"
-prometheus_retention_size: ""
-loki_retention: "720h"
-pyroscope_retention: "720h"
+prometheus_retention: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
+prometheus_retention_size: "{{ (containers | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"
+loki_retention: "{{ (containers | default({})).get('observability', {}).get('loki', {}).get('retention', '720h') }}"
+pyroscope_retention: "{{ (containers | default({})).get('observability', {}).get('pyroscope', {}).get('retention', '720h') }}"

@@ -49,3 +49,73 @@
       loop: "{{ operator_knob_schema | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+
+    - name: Load the container knob schema
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../inventory/containers_schema.yml"
+
+    - name: Load the example container switches
+      ansible.builtin.set_fact:
+        example_containers: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../inventory/host_vars/example/containers.yml') | from_yaml }}"
+
+    - name: Flatten the example container knobs
+      ansible.builtin.set_fact:
+        example_container_paths: >-
+          {%- set out = [] -%}
+          {%- for role, entries in (example_containers.containers | default({})).items() -%}
+            {%- if entries is mapping -%}
+              {%- for name, cfg in entries.items() -%}
+                {%- if cfg is mapping -%}
+                  {%- for attr, _unused in cfg.items() -%}
+                    {%- set _appended = out.append(role ~ '.' ~ name ~ '.' ~ attr) -%}
+                  {%- endfor -%}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Validate every container-scoped knob against the example values
+      ansible.builtin.assert:
+        that:
+          - "{{ item.value.check }}"
+        fail_msg: >-
+          inventory/host_vars/example/containers.yml: {{ item.key }} =
+          {{ v | to_json }} violates inventory/containers_schema.yml
+        quiet: true
+      vars:
+        p: "{{ item.key.split('.') }}"
+        v: "{{ example_containers.containers[p[0]][p[1]][p[2]] }}"
+      loop: "{{ containers_knob_schema | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Assert every example container knob is schema-checked
+      ansible.builtin.assert:
+        that:
+          - >-
+            example_container_paths | reject('in', containers_knob_schema.keys() | list)
+            | map('split', '.') | map('last') | unique | difference(container_generic_attrs) | length == 0
+        fail_msg: >-
+          inventory/host_vars/example/containers.yml declares attributes with no
+          inventory/containers_schema.yml entry and no generic type:
+          {{ example_container_paths | reject('in', containers_knob_schema.keys() | list)
+             | map('split', '.') | map('last') | unique | difference(container_generic_attrs) | sort | join(', ') }}
+        quiet: true
+      vars:
+        container_generic_attrs:
+          - enabled
+          - oidc_enabled
+          - mem_limit
+          - hwaccel_backend
+          - hwaccel_device
+          - backend
+          - use_macvlan
+          - ingress_ip
+          - macvlan_ip
+          - machine_learning_enabled
+          - sandbox_enabled
+          - cron_enabled
+          - imaginary_enabled
+          - push_enabled
+          - whiteboard_enabled

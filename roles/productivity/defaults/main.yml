@@ -20,15 +20,15 @@ nextcloud_whiteboard_enabled: >-
 
 obsidian_enabled: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
 obsidian_mem_limit: "{{ (containers | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
-nextcloud_admin_username: "admin"
-ntfy_admin_username: "admin"
+nextcloud_admin_username: "{{ (containers | default({})).get('productivity', {}).get('nextcloud', {}).get('admin_username', 'admin') }}"
+ntfy_admin_username: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('admin_username', 'admin') }}"
 ntfy_enabled: "{{ (containers | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 searxng_enabled: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
 apprise_enabled: "{{ (containers | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
 apprise_config_key: "{{ vault_apprise_config_key | default('', true) }}"
 collabora_enabled: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
 collabora_subdomain: "collabora"
-collabora_admin_username: "admin"
+collabora_admin_username: "{{ (containers | default({})).get('productivity', {}).get('collabora', {}).get('admin_username', 'admin') }}"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
 substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
 changedetection_enabled: "{{ (containers | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
@@ -38,8 +38,4 @@ mdd_sim_gateway_enabled: "{{ (containers | default({})).get('productivity', {}).
 mdd_sim_gateway_subdomain: "sim-gateway"
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 
-searxng_engines:
-  - duckduckgo
-  - brave
-  - mojeek
-  - wikipedia
+searxng_engines: "{{ (containers | default({})).get('productivity', {}).get('searxng', {}).get('engines', ['duckduckgo', 'brave', 'mojeek', 'wikipedia']) }}"

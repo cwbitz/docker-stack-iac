@@ -1,0 +1,155 @@
+---
+# Type/format gate for the knobs that live under `containers`
+# (inventory/host_vars/<host>/containers.yml). Each entry maps the
+# containers path to the variable it feeds, so the check runs against the
+# effective value (role default or the host's override) instead of
+# duplicating that default here. `playbooks/validate_knobs.yml` evaluates
+# every entry against a real host; `playbooks/validate_knob_schema.yml`
+# evaluates the example values, so CI needs no vault and no host.
+containers_knob_schema:
+  infra.traefik.dynamic_routers:
+    var: traefik_dynamic_routers
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  infra.traefik.api_username:
+    var: traefik_api_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.netbird.ip_forwarding:
+    var: netbird_ip_forwarding
+    check: "(v | string | trim) == '' or (v is mapping)"
+  infra.crowdsec_web_ui.remote_nodes:
+    var: crowdsec_web_ui_remote_nodes
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  infra.crowdsec_blocklist_import.decision_duration:
+    var: crowdsec_blocklist_import_decision_duration
+    check: "(v | string | trim) == '' or ((v | string | trim | length) > 0)"
+  infra.crowdsec_blocklist_import.preset:
+    var: crowdsec_blocklist_import_preset
+    check: "(v | string | trim) == '' or ((v | string) in ['embedded', 'server', 'max'])"
+  infra.crowdsec_blocklist_import.interval:
+    var: crowdsec_blocklist_import_interval
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  infra.crowdsec_blocklist_import.max_decisions:
+    var: crowdsec_blocklist_import_max_decisions
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  infra.crowdsec_blocklist_import.batch_size:
+    var: crowdsec_blocklist_import_batch_size
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  infra.remnawave.initial_username:
+    var: remnawave_initial_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.remnawave.admin_username:
+    var: remnawave_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.remnawave.reality_port:
+    var: remnawave_reality_port
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]{1,5}$'))"
+  infra.remnawave.reality_server_name:
+    var: remnawave_reality_server_name
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.remnawave.reality_short_id_count:
+    var: remnawave_reality_short_id_count
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  infra.remnawave.hy2_port:
+    var: remnawave_hy2_port
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]{1,5}(-[0-9]{1,5})?$'))"
+  infra.remnawave.hy2_server_name:
+    var: remnawave_hy2_server_name
+    check: "(v | string | trim) == '' or (v is string)"
+  infra.remnawave.hy2_obfs_enabled:
+    var: remnawave_hy2_obfs_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.remnawave.hy2_obfs_packet_size:
+    var: remnawave_hy2_obfs_packet_size
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  observability.prometheus.retention:
+    var: prometheus_retention
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  observability.prometheus.retention_size:
+    var: prometheus_retention_size
+    check: "(v | string | trim) == '' or ((v | string | trim | length) == 0 or (v | string) is match('^[1-9][0-9]*[KMGT]i?B?$'))"
+  observability.prometheus.extra_zfs_exporters:
+    var: prometheus_extra_zfs_exporters_endpoint
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  observability.prometheus.extra_node_exporters:
+    var: prometheus_extra_node_exporters_endpoint
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  observability.prometheus.extra_crowdsec_targets:
+    var: prometheus_extra_crowdsec_targets
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  observability.loki.retention:
+    var: loki_retention
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  observability.loki.publish_addr:
+    var: loki_publish_addr
+    check: "(v | string | trim) == '' or (v is string)"
+  observability.alloy.syslog_publish:
+    var: alloy_syslog_publish
+    check: "(v | string | trim) == '' or (v is string)"
+  observability.alloy.otlp_publish:
+    var: alloy_otlp_publish
+    check: "(v | string | trim) == '' or (v is string)"
+  observability.pyroscope.retention:
+    var: pyroscope_retention
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  observability.grafana.admin_username:
+    var: grafana_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  observability.grafana.contact_point_test_on_calendar:
+    var: grafana_contact_point_test_on_calendar
+    check: "(v | string | trim) == '' or (v is string)"
+  productivity.searxng.engines:
+    var: searxng_engines
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  productivity.ntfy.admin_username:
+    var: ntfy_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  productivity.nextcloud.admin_username:
+    var: nextcloud_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  productivity.collabora.admin_username:
+    var: collabora_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.qbittorrent.webui_username:
+    var: qbittorrent_webui_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.dispatcharr.install_plugins:
+    var: dispatcharr_install_plugins
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  hms.dispatcharr.plugins_provisioning_enabled:
+    var: dispatcharr_plugins_provisioning_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.epg.sites:
+    var: epg_sites
+    check: "(v | string | trim) == '' or (v is string)"
+  dev.gitlab.puma_workers:
+    var: gitlab_puma_workers
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  dev.gitlab.sidekiq_max_concurrency:
+    var: gitlab_sidekiq_max_concurrency
+    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
+  dev.netbox.admin_username:
+    var: netbox_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  backup.borgui.backup_cron:
+    var: borgui_backup_cron
+    check: "(v | string | trim) == '' or ((v | string | trim | length) > 0 and ((v | string).split() | length) == 5)"
+  backup.borgui.api_username:
+    var: borgui_api_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  backup.borgui.run_after_configure:
+    var: borgui_api_run_after_configure
+    check: "(v | string | trim) == '' or (v is boolean)"
+  backup.borgui.heartbeat_on_calendar:
+    var: borgui_heartbeat_on_calendar
+    check: "(v | string | trim) == '' or (v is string)"
+
+# Containers the deploy always runs. They may carry a configuration anchor in
+# containers.yml (traefik does, for its routers), but never an `enabled` switch:
+# a silent `enabled: false` would look like a teardown and do nothing.
+containers_mandatory:
+  - infra.socket_proxy
+  - infra.traefik
+  - infra.crowdsec
+  - infra.authentik
+  - db.postgres
+  - db.valkey
