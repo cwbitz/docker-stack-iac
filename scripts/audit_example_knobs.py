@@ -242,6 +242,8 @@ INTERNAL = {
     "alloy_user_config_dir",
     "traefik_user_config_dir",
     "crowdsec_user_config_dir",
+    "postgres_user_config_dir",
+    "valkey_user_config_dir",
     "loki_user_config_dir",
     "tempo_user_config_dir",
     "pyroscope_user_config_dir",

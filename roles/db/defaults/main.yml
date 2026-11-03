@@ -12,3 +12,7 @@ postgres_apps:
   - name: "vaultwarden"
   - name: "infisical"
   - name: "homarr"
+
+# Per-host database configuration fragments, appended after the required minimum.
+postgres_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/postgres"
+valkey_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/valkey"

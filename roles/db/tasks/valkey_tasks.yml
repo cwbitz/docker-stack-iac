@@ -1,4 +1,27 @@
 ---
+- name: "[DB-Valkey] Ensure the stack directory exists"
+  tags: [valkey]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/valkey"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[DB-Valkey] Append the per-host configuration fragments"
+  tags: [valkey]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: "valkey"
+    user_config_template: "valkey/valkey.conf.j2"
+    user_config_glob: "{{ valkey_user_config_dir }}/*.conf"
+    user_config_dest: "{{ default_app_config_root }}/valkey/valkey.conf"
+    user_config_mode: "0600"
+    user_config_owner: "999"
+    user_config_group: "999"
+
 - name: "[DB-Valkey] Deploy shared Valkey stack"
   tags: [valkey]
   ansible.builtin.include_role:
@@ -10,8 +33,3 @@
       - src: "valkey/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "valkey/valkey.conf.j2"
-        dest: "valkey.conf"
-        mode: "0600"
-        owner: "999"
-        group: "999"

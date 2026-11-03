@@ -1,4 +1,24 @@
 ---
+- name: "[DB-Postgres] Ensure the stack directory exists"
+  tags: [postgres]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/postgres"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[DB-Postgres] Append the per-host configuration fragments"
+  tags: [postgres]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: "postgres"
+    user_config_template: "postgres/postgresql.conf.j2"
+    user_config_glob: "{{ postgres_user_config_dir }}/*.conf"
+    user_config_dest: "{{ default_app_config_root }}/postgres/postgresql.conf"
+
 - name: "[DB-Postgres] Deploy shared Postgres stack"
   tags: [postgres]
   ansible.builtin.include_role:
@@ -12,9 +32,6 @@
       - src: "postgres/.env.j2"
         dest: ".env"
         mode: "0600"
-      - src: "postgres/postgresql.conf.j2"
-        dest: "postgresql.conf"
-        mode: "0644"
       - src: "postgres/initdb.sql.j2"
         dest: "initdb/00-create-apps.sql"
         mode: "0600"
