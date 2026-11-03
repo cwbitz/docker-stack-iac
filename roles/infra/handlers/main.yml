@@ -1,0 +1,8 @@
+---
+- name: "[CrowdSec] Restart CrowdSec"
+  ansible.builtin.command: docker restart crowdsec
+  changed_when: true
+
+- name: "[Traefik] Restart Traefik"
+  ansible.builtin.command: docker restart traefik
+  changed_when: true

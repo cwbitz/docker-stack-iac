@@ -7,9 +7,6 @@
 # every entry against a real host; `playbooks/validate_knob_schema.yml`
 # evaluates the example values, so CI needs no vault and no host.
 apps_knob_schema:
-  infra.traefik.dynamic_routers:
-    var: traefik_dynamic_routers
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
   infra.traefik.api_username:
     var: traefik_api_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

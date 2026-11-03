@@ -1,0 +1,15 @@
+http:
+  routers:
+    example-backend:
+      entryPoints: [websecure]
+      rule: "Host(`example-backend.example.com`)"
+      middlewares: ["chain-private@file"]
+      tls:
+        certResolver: "cloudflare"
+      service: "example-backend"
+  services:
+    example-backend:
+      loadBalancer:
+        serversTransport: "selfsigned"
+        servers:
+          - url: "http://192.0.2.20:8080"

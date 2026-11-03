@@ -67,7 +67,6 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
-- `traefik_dynamic_routers` — non-Docker core-infra routers (list of `name`/`url` + optional `host`/`middlewares`/`entrypoints`/`servers_transport`); empty = none.
 - `apps.backup.borgui` — the borg-ui backup scheme (its repositories and plans are configured in the UI; the passphrase stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/apps.yml`).
 

@@ -1,0 +1,4 @@
+filenames:
+  - /var/log/example-app/*.log
+labels:
+  type: example-app

@@ -187,7 +187,6 @@ DERIVED = {
     "tempo_enabled",
     "vaultwarden_enabled",
     "whisparr_enabled",
-    "traefik_dynamic_routers",
     "traefik_api_username",
     "netbird_ip_forwarding",
     "crowdsec_web_ui_remote_nodes",
@@ -241,6 +240,8 @@ TOOLING = {
 
 INTERNAL = {
     "alloy_user_config_dir",
+    "traefik_user_config_dir",
+    "crowdsec_user_config_dir",
     "loki_user_config_dir",
     "tempo_user_config_dir",
     "pyroscope_user_config_dir",

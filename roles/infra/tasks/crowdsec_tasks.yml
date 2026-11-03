@@ -33,6 +33,79 @@
     modification_time: preserve
     access_time: preserve
 
+- name: "[CrowdSec] Ensure the stack and acquisition directories exist"
+  tags: [crowdsec]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/crowdsec/{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - ""
+    - acquis.d
+
+- name: "[CrowdSec] Merge the configuration override (required minimum + user fragments)"
+  tags: [crowdsec]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "crowdsec"
+    user_config_template: "crowdsec/config.yaml.local.j2"
+    user_config_glob: "{{ crowdsec_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/crowdsec/config.yaml.local"
+    user_config_notify: "[CrowdSec] Restart CrowdSec"
+
+- name: "[CrowdSec] Assert the fragments keep the metrics wiring"
+  tags: [crowdsec]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.prometheus.enabled | default(false) | bool
+      - user_config_merged.prometheus.listen_port | default(0) == 6060
+    fail_msg: >-
+      The CrowdSec user fragments under {{ crowdsec_user_config_dir }} override
+      wiring the stack depends on: prometheus.enabled must stay true and the
+      metrics listener must stay on 6060 (the observability stack scrapes it).
+    quiet: true
+
+- name: "[CrowdSec] Resolve the per-host acquisition files"
+  tags: [crowdsec]
+  ansible.builtin.set_fact:
+    crowdsec_acquis_files: >-
+      {{ query('ansible.builtin.fileglob', crowdsec_user_config_dir ~ '/acquis.d/*.yaml') | sort }}
+
+- name: "[CrowdSec] Copy the per-host acquisition files"
+  tags: [crowdsec]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/crowdsec/acquis.d/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ crowdsec_acquis_files }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: "[CrowdSec] Find the applied acquisition files"
+  tags: [crowdsec]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/crowdsec/acquis.d"
+    patterns: "*.yaml"
+  register: crowdsec_acquis_files_applied
+
+- name: "[CrowdSec] Remove acquisition files no longer declared"
+  tags: [crowdsec]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ crowdsec_acquis_files_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    (item.path | basename) not in
+    (crowdsec_acquis_files | map('basename') | list)
+
 - name: "[CrowdSec] Deploy CrowdSec security stack"
   tags: [crowdsec]
   ansible.builtin.include_role:
@@ -43,9 +116,6 @@
     infra_stack_files:
       - src: "crowdsec/acquis.yaml.j2"
         dest: "acquis.yaml"
-        mode: "0644"
-      - src: "crowdsec/config.yaml.local.j2"
-        dest: "config.yaml.local"
         mode: "0644"
       - src: "crowdsec/profiles.yaml.j2"
         dest: "profiles.yaml"

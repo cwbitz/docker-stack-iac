@@ -117,6 +117,83 @@
     hash_password_tag: "traefik"
   when: vault_traefik_api_password | default('', true) | length > 0
 
+- name: "[Traefik] Ensure the stack and dynamic configuration directories exist"
+  tags: [traefik]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/traefik/{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - ""
+    - dynamic
+
+- name: "[Traefik] Merge the static configuration (required minimum + user fragments)"
+  tags: [traefik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: merge_user_config
+  vars:
+    user_config_tag: "traefik"
+    user_config_template: "traefik/traefik.yml.j2"
+    user_config_glob: "{{ traefik_user_config_dir }}/*.yml"
+    user_config_dest: "{{ default_app_config_root }}/traefik/traefik.yml"
+
+- name: "[Traefik] Assert the static fragments keep the edge wiring"
+  tags: [traefik]
+  ansible.builtin.assert:
+    that:
+      - user_config_merged.entryPoints.web.address | default('') == ':80'
+      - user_config_merged.entryPoints.websecure.address | default('') == ':443'
+      - user_config_merged.providers.docker.endpoint | default('') == 'tcp://socket_proxy:2375'
+      - user_config_merged.providers.file.directory | default('') == '/etc/traefik/dynamic'
+      - user_config_merged.certificatesResolvers.cloudflare.acme.email | default('') | length > 0
+    fail_msg: >-
+      The Traefik static fragments under {{ traefik_user_config_dir }} override
+      wiring the edge depends on: the web/websecure entrypoints (:80/:443), the
+      docker provider through socket_proxy, the dynamic file provider directory
+      (/etc/traefik/dynamic), and the Cloudflare ACME resolver must all stay
+      declared.
+    quiet: true
+
+- name: "[Traefik] Resolve the per-host dynamic configuration files"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    traefik_dynamic_files: >-
+      {{ query('ansible.builtin.fileglob', traefik_user_config_dir ~ '/dynamic/*.yml') | sort }}
+
+- name: "[Traefik] Copy the per-host dynamic configuration files"
+  tags: [traefik]
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ default_app_config_root }}/traefik/dynamic/{{ item | basename }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop: "{{ traefik_dynamic_files }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: "[Traefik] Find the applied dynamic configuration files"
+  tags: [traefik]
+  ansible.builtin.find:
+    paths: "{{ default_app_config_root }}/traefik/dynamic"
+    patterns: "*.yml"
+  register: traefik_dynamic_files_applied
+
+- name: "[Traefik] Remove dynamic configuration files no longer declared"
+  tags: [traefik]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ traefik_dynamic_files_applied.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when:
+    - (item.path | basename) not in (traefik_dynamic_files | map('basename') | list)
+    - (item.path | basename) not in ['middlewares.yml', 'tls.yml']
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
@@ -127,14 +204,8 @@
     infra_stack_subdirs:
       - "dynamic"
     infra_stack_files:
-      - src: "traefik/traefik.yml.j2"
-        dest: "traefik.yml"
-        mode: "0644"
       - src: "traefik/dynamic/middlewares.yml.j2"
         dest: "dynamic/middlewares.yml"
-        mode: "0644"
-      - src: "traefik/dynamic/routers.yml.j2"
-        dest: "dynamic/routers.yml"
         mode: "0644"
       - src: "traefik/dynamic/tls.yml.j2"
         dest: "dynamic/tls.yml"

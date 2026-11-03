@@ -21,6 +21,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - ./acquis.d:/etc/crowdsec/acquis.d:ro
       - ./profiles.yaml:/etc/crowdsec/profiles.yaml:ro
       - ./notifications.yaml:/etc/crowdsec/notifications/crowdsec_alerts.yaml:ro
       # Merged over the image default; enables /metrics for observability.

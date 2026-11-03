@@ -54,7 +54,13 @@ traefik_crowdsec_plugin_url: >-
 
 traefik_plugin_src_dir: "{{ default_app_config_root }}/traefik/plugins-local/src/{{ traefik_crowdsec_plugin_module }}"
 traefik_plugin_cache_dir: "{{ default_app_config_root }}/traefik/.plugin-cache"
-traefik_dynamic_routers: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('dynamic_routers', []) }}"
+# Per-host CrowdSec content: `*.yml` merged over the config override and
+# `acquis.d/*.yaml` copied into the acquisition directory.
+crowdsec_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/crowdsec"
+
+# Per-host Traefik content: `*.yml` merged over the static configuration and
+# `dynamic/*.yml` copied into the file provider directory.
+traefik_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/traefik"
 traefik_api_username: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('api_username', 'admin') }}"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 crowdsec_metrics_listen_addr: "0.0.0.0"

@@ -31,7 +31,6 @@
 apps:
   infra:
     traefik:
-      dynamic_routers: []
       api_username: "admin"
     netbird:
       enabled: false
