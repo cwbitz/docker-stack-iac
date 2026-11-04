@@ -115,6 +115,27 @@
     - dashboards
     - alerting
 
+- name: "[Observability] Copy the per-host Grafana provisioning files"
+  tags: [observability]
+  when: grafana_file_provisioning_enabled | bool
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/{{ item.dest }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  loop:
+    - {src: "{{ grafana_user_config_dir }}/datasources.yml", dest: "datasources/datasources.yml"}
+    - {src: "{{ grafana_user_config_dir }}/dashboards.yml", dest: "dashboards/dashboards.yml"}
+    - {src: "{{ grafana_user_config_dir }}/alerting/contact-points.yml", dest: "alerting/contact-points.yml"}
+    - {src: "{{ grafana_user_config_dir }}/alerting/notification-policies.yml", dest: "alerting/notification-policies.yml"}
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: "[Observability] Restart Grafana"
+  # a host that has not written one of the files yet simply has no such
+  # provisioning: the copy is skipped instead of failing the deploy
+  failed_when: false
+
 - name: "[Observability] Find the file-provisioned Grafana dashboards"
   tags: [observability]
   when: not (grafana_file_provisioning_enabled | bool)
@@ -436,15 +457,7 @@
     infra_stack_files: "{{ observability_stack_files }}"
     observability_stack_files: >-
       {{ observability_base_stack_files + observability_grafana_provisioning_files }}
-    observability_grafana_provisioning_files: >-
-      {{ [] if not (grafana_file_provisioning_enabled | bool) else [
-           {'src': 'observability/grafana/datasources.yml.j2',
-            'dest': 'grafana/provisioning/datasources/datasources.yml',
-            'mode': '0644'},
-           {'src': 'observability/grafana/dashboards.yml.j2',
-            'dest': 'grafana/provisioning/dashboards/dashboards.yml',
-            'mode': '0644'},
-         ] }}
+    observability_grafana_provisioning_files: []
     observability_base_stack_files:
       - src: "observability/.env.j2"
         dest: ".env"
@@ -612,33 +625,6 @@
     infra_stack_name: "netbird-exporter"
     infra_stack_tag: "netbird_exporter"
   when: not (netbird_exporter_enabled | bool)
-
-- name: "[Observability] Remove the alerting receiver files when ntfy is disabled"
-  tags: [observability]
-  when: not (ntfy_enabled | bool)
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/{{ item }}"
-    state: absent
-  loop:
-    - contact-points.yml
-    - notification-policies.yml
-  notify: "[Observability] Restart Grafana"
-
-- name: "[Observability] Render the ntfy alerting provisioning files"
-  tags: [observability]
-  when:
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
-  ansible.builtin.template:
-    src: "observability/grafana/alerting/{{ item }}.yml.j2"
-    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/{{ item }}.yml"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop:
-    - contact-points
-    - notification-policies
-  notify: "[Observability] Restart Grafana"
 
 - name: "[Observability] Apply pending Grafana restarts"
   tags: [observability]
