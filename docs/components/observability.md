@@ -11,6 +11,13 @@ within 24h" (measured: 65% free, prediction swept to −94 GB). Free-space and
 inode ratios stay the always-on capacity alarms; the prediction adds lead time
 for a disk that is genuinely running out.
 
+A host whose usage genuinely swings (a build host staging tens of gigabytes at a
+time) gets its own instance-pinned capacity rule at a stricter threshold (85%
+instead of 90%), and the generic rule excludes that instance so one host never
+carries two overlapping disk alerts. The pin lives in the per-host rules file, so
+adding another host with a different budget is a copy of that rule with its
+`instance` label and threshold.
+
 ## Per-host configuration (required minimum + user fragments)
 
 Every component that reads a configuration file follows one model: the role
