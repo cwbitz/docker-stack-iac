@@ -1,0 +1,12 @@
+# Owned by the operator: this is the whole runtime configuration of Pyroscope.
+# The role renders only the minimum that lets the container start, so
+# whatever this file does not declare is simply absent.
+
+server:
+  http_listen_port: 4040
+storage:
+  filesystem:
+    dir: /var/lib/pyroscope
+limits:
+  max_flamegraph_nodes_default: 8192
+  compactor_blocks_retention_period: 720h

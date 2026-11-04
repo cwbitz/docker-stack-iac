@@ -1,9 +1,7 @@
-# Required minimum for Tempo to start and to serve the wiring the stack relies
-# on: the HTTP port Grafana's datasource addresses, the OTLP receivers Alloy
-# forwards to, and the local storage under the mounted volume. The
-# metrics-generator block is derived from whether Prometheus is deployed (its
-# remote-write target only exists then). Everything else is a per-host user
-# fragment under .config/tempo/*.yml (merged over this file).
+# Required minimum for Tempo to start (the upstream monolithic example): the HTTP
+# port the datasource addresses, the OTLP receivers, and local trace storage under
+# the mounted volume. The metrics generator, overrides and reporting are operator
+# content under .config/tempo/.
 server:
   http_listen_port: 3200
 distributor:
@@ -21,25 +19,3 @@ storage:
       path: /var/tempo/traces
     wal:
       path: /var/tempo/wal
-{% if prometheus_enabled | bool %}
-metrics_generator:
-  registry:
-    external_labels:
-      source: tempo
-  storage:
-    path: /var/tempo/generator/wal
-    remote_write:
-      - url: http://prometheus:9090/api/v1/write
-        send_exemplars: true
-  processor:
-    service_graphs:
-      histogram_buckets: [0.1, 0.5, 1, 2, 5, 10]
-    span_metrics:
-      histogram_buckets: [0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
-overrides:
-  defaults:
-    metrics_generator:
-      processors: [service-graphs, span-metrics]
-{% endif %}
-usage_report:
-  reporting_enabled: false

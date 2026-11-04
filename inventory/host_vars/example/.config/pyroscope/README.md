@@ -1,13 +1,12 @@
 # Pyroscope per-host content
 
-The role renders the required minimum (HTTP port 4040, the data directory under
-the mounted volume, and the retention floor) and merges the `*.yml` files of this
-directory over it in filename order.
+The role renders only the startup minimum (HTTP port, data directory).
+`00-config.yml` is the reference for the rest — limits and retention:
 
 ```yaml
 limits:
-  compactor_blocks_retention_period: 2160h
+  max_flamegraph_nodes_default: 8192
+  compactor_blocks_retention_period: 720h
 ```
 
-The role asserts the wiring afterwards (port, storage directory), so a fragment
-cannot silently move the data out of the mounted volume.
+Fragments are merged in filename order over the startup minimum.

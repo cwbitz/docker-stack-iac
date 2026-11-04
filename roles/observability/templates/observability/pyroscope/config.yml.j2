@@ -1,13 +1,8 @@
-# Required minimum for Pyroscope to start and to serve the wiring the stack
-# relies on: the HTTP port Grafana's datasource and the SDK push endpoint
-# address, and the data directory under the mounted volume. Everything else
-# (limits, retention) is a per-host user fragment under
-# .config/pyroscope/*.yml (merged over this file).
+# Required minimum for Pyroscope to start: the HTTP port the datasource and the
+# SDK push endpoint address, and the data directory under the mounted volume.
+# Limits and retention are operator content under .config/pyroscope/.
 server:
   http_listen_port: 4040
 storage:
   filesystem:
     dir: /var/lib/pyroscope
-limits:
-  max_flamegraph_nodes_default: 8192
-  compactor_blocks_retention_period: {{ pyroscope_retention }}

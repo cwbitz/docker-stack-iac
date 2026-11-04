@@ -1,0 +1,163 @@
+// Owned by the operator: this is the whole runtime configuration of Alloy.
+// The role renders only the minimum that lets the container start, so
+// whatever this file does not declare is simply absent.
+
+discovery.docker "containers" {
+  host = sys.env("DOCKER_HOST")
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_labels_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "docker_logs" {
+  host       = sys.env("DOCKER_HOST")
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.write.endpoint.receiver]
+}
+
+// Host SSH/auth events from the systemd journal. Debian 13 has no
+// /var/log/auth.log or /var/log/syslog by default (journald only), so the
+// journal is the source of truth. The `job="host"` label matches the dashboard.
+loki.relabel "host_journal" {
+  forward_to = []
+
+  rule {
+    target_label = "job"
+    replacement  = "host"
+  }
+
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "os_hostname"
+  }
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+}
+
+loki.source.journal "host_logs" {
+  path          = "/var/log/journal"
+  matches       = "_SYSTEMD_UNIT=ssh.service"
+  relabel_rules = loki.relabel.host_journal.rules
+  forward_to    = [loki.write.endpoint.receiver]
+  // `host` must equal the Prometheus `instance` label (the inventory name), not
+  // the OS hostname, so Grafana's metrics -> logs correlation resolves.
+  labels        = { host = "example-host" }
+}
+
+// Traefik writes its JSON access log to a file (CrowdSec tails the same file),
+// so the docker log collector never sees it. Tail it here and keep the labels
+// the dashboards and correlations expect.
+loki.source.file "traefik_access" {
+  targets       = [{ __path__ = "/var/log/traefik/access.log", job = "traefik", host = "example-host" }]
+  tail_from_end = true
+  forward_to    = [loki.write.endpoint.receiver]
+}
+
+loki.write "endpoint" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+// Syslog receiver for devices that cannot run Alloy (the OpenWrt routers): the
+// device forwards its logd output here and this listener turns it into Loki
+// streams. `host` comes from the syslog HOSTNAME field, lowercased so it matches
+// the inventory/peer name (`RT-Main-1` -> `router-1`).
+loki.relabel "syslog_hosts" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__syslog_message_hostname"]
+    target_label  = "host"
+    action        = "lowercase"
+  }
+
+  rule {
+    target_label = "source"
+    replacement  = "syslog"
+  }
+}
+
+loki.source.syslog "devices" {
+  relabel_rules = loki.relabel.syslog_hosts.rules
+  forward_to    = [loki.write.endpoint.receiver]
+
+  // OpenWrt's busybox logd sends RFC3164 (the component defaults to RFC5424).
+  // The incoming timestamp is NOT used: RFC3164 carries no year and the device's
+  // timezone can differ, which makes Loki reject the entry as "timestamp too new"
+  // — Alloy's processing time is used instead.
+  listener {
+    address                         = "0.0.0.0:5514"
+    protocol                        = "udp"
+    syslog_format                   = "rfc3164"
+    labels                          = { job = "syslog" }
+  }
+
+  listener {
+    address                         = "0.0.0.0:5514"
+    protocol                        = "tcp"
+    syslog_format                   = "rfc3164"
+    labels                          = { job = "syslog" }
+  }
+}
+// OpenTelemetry trace ingestion -> forwarded to Tempo.
+otelcol.receiver.otlp "traces" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    // Tempo's OTLP gRPC receiver is plaintext; without this the exporter tries
+    // TLS and every batch fails ("first record does not look like a TLS handshake").
+    tls {
+      insecure = true
+    }
+  }
+}
+// Continuous profiling: Alloy scrapes the pprof endpoints of the stack's own Go
+// services and remote-writes them to Pyroscope, so the host's central stack
+// profiles itself out of the box. Applications on OTHER nodes push profiles
+// directly to Pyroscope over the overlay (SDK -> pyroscope:4040); they do not go
+// through Alloy.
+pyroscope.scrape "local" {
+  targets = [
+    {"__address__" = "alloy:12345", "service_name" = "alloy"},
+    {"__address__" = "pyroscope:4040", "service_name" = "pyroscope"},
+    {"__address__" = "grafana:3000", "service_name" = "grafana"},
+    {"__address__" = "prometheus:9090", "service_name" = "prometheus"},
+    {"__address__" = "loki:3100", "service_name" = "loki"},
+    {"__address__" = "tempo:3200", "service_name" = "tempo"},
+  ]
+  forward_to = [pyroscope.write.local.receiver]
+}
+
+pyroscope.write "local" {
+  endpoint {
+    url = "http://pyroscope:4040"
+  }
+}

@@ -1,3 +1,0 @@
-# Keep three months of logs instead of the 30 days the role ships.
-limits_config:
-  retention_period: 2160h

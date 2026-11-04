@@ -1,8 +1,7 @@
-# Required minimum for Loki to start and to serve the wiring the stack relies on:
-# the HTTP port Grafana's datasource and Alloy's push endpoint address, the
-# filesystem storage under the mounted volume, and the schema every stream is
-# written with. Everything else is a per-host user fragment under
-# .config/loki/*.yml (merged over this file).
+# Required minimum for Loki to start: the HTTP port the datasource addresses,
+# the filesystem storage under the mounted volume, and the schema every stream is
+# written with (Loki refuses to start without it). Everything else - retention,
+# limits, the compactor - is operator content under .config/loki/.
 auth_enabled: false
 server:
   http_listen_port: 3100
@@ -25,12 +24,3 @@ schema_config:
       index:
         prefix: index_
         period: 24h
-limits_config:
-  retention_period: {{ loki_retention }}
-  reject_old_samples: true
-  reject_old_samples_max_age: 168h
-compactor:
-  working_directory: /loki/compactor
-  retention_enabled: true
-  delete_request_store: filesystem
-  compaction_interval: 10m

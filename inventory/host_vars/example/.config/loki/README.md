@@ -1,16 +1,17 @@
 # Loki per-host content
 
-The role renders the required minimum (HTTP port 3100, filesystem storage under
-`/loki`, the tsdb/v13 schema, and the retention floor plus the compactor that
-enforces it) and merges the `*.yml` files of this directory over it in filename
-order. A host needs no file here until it wants to differ from that.
+The role renders only what Loki needs to start (auth off, the HTTP port,
+filesystem storage under `/loki`, the tsdb/v13 schema). `00-loki.yml` is the
+reference for the rest — retention and the compactor that enforces it:
 
 ```yaml
-# keep three months instead of the shipped 30 days
 limits_config:
-  retention_period: 2160h
+  retention_period: 720h
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
 ```
 
-The role asserts the wiring afterwards (`server.http_listen_port`,
-`common.path_prefix`, a non-empty `schema_config`), so a fragment cannot silently
-point Grafana or the Alloy push endpoint at nothing.
+Without a retention block Loki keeps every stream forever. Fragments are merged
+in filename order over the startup minimum.

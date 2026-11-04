@@ -289,22 +289,6 @@
     user_config_list_key: "job_name"
     user_config_list_path: "scrape_configs"
 
-- name: "[Observability] Assert the Prometheus fragments keep its stack wiring"
-  tags: [observability]
-  ansible.builtin.assert:
-    that:
-      - user_config_merged.global.scrape_interval | default('') == prometheus_scrape_interval
-      - user_config_merged.rule_files | default([]) | length > 0
-      - (user_config_merged.scrape_configs | default([]) | map(attribute='job_name') | list)
-        is superset(['prometheus', 'node-exporter', 'traefik', 'crowdsec'])
-    fail_msg: >-
-      The Prometheus user fragments under {{ prometheus_user_config_dir }} override
-      wiring the stack depends on: global.scrape_interval stays
-      {{ prometheus_scrape_interval }} (every exporter and the remote agents sample
-      at that cadence), rule_files stays non-empty, and the prometheus/node-exporter/
-      traefik/crowdsec jobs stay declared.
-    quiet: true
-
 - name: "[Observability] Resolve the per-host Prometheus target files"
   tags: [observability]
   ansible.builtin.set_fact:
@@ -356,20 +340,6 @@
     user_config_dest: "{{ default_app_config_root }}/observability/loki/loki.yml"
     user_config_notify: "[Observability] Restart Loki"
 
-- name: "[Observability] Assert the Loki fragments keep its stack wiring"
-  tags: [observability]
-  ansible.builtin.assert:
-    that:
-      - user_config_merged.server.http_listen_port | default(0) == 3100
-      - user_config_merged.common.path_prefix | default('') == '/loki'
-      - user_config_merged.schema_config.configs | default([]) | length > 0
-    fail_msg: >-
-      The Loki user fragments under {{ loki_user_config_dir }} override wiring the
-      stack depends on: server.http_listen_port must stay 3100 (Grafana datasource,
-      Alloy push endpoint), common.path_prefix must stay /loki, and schema_config
-      must keep at least one schema period.
-    quiet: true
-
 - name: "[Observability] Render the Tempo configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
@@ -380,21 +350,6 @@
     user_config_template: "observability/tempo/tempo.yml.j2"
     user_config_glob: "{{ tempo_user_config_dir }}/*.yml"
     user_config_dest: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
-
-- name: "[Observability] Assert the Tempo fragments keep its stack wiring"
-  tags: [observability]
-  ansible.builtin.assert:
-    that:
-      - user_config_merged.server.http_listen_port | default(0) == 3200
-      - user_config_merged.distributor.receivers.otlp.protocols.grpc.endpoint | default('') == '0.0.0.0:4317'
-      - user_config_merged.distributor.receivers.otlp.protocols.http.endpoint | default('') == '0.0.0.0:4318'
-      - user_config_merged.storage.trace.local.path | default('') == '/var/tempo/traces'
-    fail_msg: >-
-      The Tempo user fragments under {{ tempo_user_config_dir }} override wiring the
-      stack depends on: the HTTP API stays on 3200 (Grafana datasource), the OTLP
-      receivers stay on 0.0.0.0:4317/4318 (Alloy forwards there), and trace storage
-      stays under the mounted volume (/var/tempo/traces).
-    quiet: true
 
 - name: "[Observability] Render the Pyroscope configuration (required minimum + user fragments)"
   tags: [observability]
@@ -407,19 +362,6 @@
     user_config_glob: "{{ pyroscope_user_config_dir }}/*.yml"
     user_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
     user_config_notify: "[Observability] Restart Pyroscope"
-
-- name: "[Observability] Assert the Pyroscope fragments keep its stack wiring"
-  tags: [observability]
-  ansible.builtin.assert:
-    that:
-      - user_config_merged.server.http_listen_port | default(0) == 4040
-      - user_config_merged.storage.filesystem.dir | default('') == '/var/lib/pyroscope'
-    fail_msg: >-
-      The Pyroscope user fragments under {{ pyroscope_user_config_dir }} override
-      wiring the stack depends on: the HTTP API stays on 4040 (Grafana datasource,
-      SDK push endpoint) and storage stays under the mounted volume
-      (/var/lib/pyroscope).
-    quiet: true
 
 - name: "[Observability] Render the Alloy required base configuration"
   tags: [observability]
