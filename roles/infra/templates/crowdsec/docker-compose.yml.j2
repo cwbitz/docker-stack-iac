@@ -9,6 +9,9 @@ services:
       # Log acquisition via the GET-only Docker API through socket_proxy.
       - DOCKER_HOST=tcp://socket_proxy:2375
       - GID={{ data_pgid }}
+      # Basic auth for the ntfy notification plugin: the operator's notifications.yaml
+      # references ${NTFY_ALERT_AUTH}, so the file carries no credential.
+      - NTFY_ALERT_AUTH={{ (ntfy_admin_username | default("admin", true) ~ ":" ~ (vault_ntfy_admin_password | default("", true))) | b64encode }}
       - TZ={{ timezone }}
       # BOUNCER_KEY_<name> (CrowdSec convention: prefix + bouncer name)
       # auto-registers the "traefik" bouncer; the same key is consumed by the
