@@ -34,12 +34,6 @@ grafana_builtin_receiver_uid: "ZW1wdHk"
 # renovate: datasource=docker depName=ghcr.io/matanbaruch/netbird-api-exporter
 netbird_exporter_version: "v0.2.20"
 
-# The exporter refetches all nine management-API endpoints on every scrape (no
-# cache, no timeout knob), so it is sampled on its own cadence instead of the
-# global one: the API answers in 1-3s, which the default 15s/10s pair reads as a
-# down target.
-netbird_exporter_scrape_interval: "60s"
-netbird_exporter_scrape_timeout: "45s"
 
 # renovate: datasource=docker depName=gcr.io/cadvisor/cadvisor
 cadvisor_version: "v0.55.1"

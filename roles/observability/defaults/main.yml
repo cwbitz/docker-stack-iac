@@ -57,3 +57,12 @@ prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get
 # that can actually delete. Override in .config/loki|pyroscope/*.yml.
 loki_retention: "720h"
 pyroscope_retention: "720h"
+
+# The NetBird API exporter refetches all nine management-API endpoints on every
+# scrape (no cache, no timeout knob) and that API answers in 1-3s, so the global
+# 15s/10s pair reads as a down target. It is sampled on its own cadence; override
+# in host_vars/<hostname>/main.yml when a host needs a different one (a scrape job
+# cannot be redefined from a .config fragment: Prometheus rejects duplicate
+# job names).
+netbird_exporter_scrape_interval: "60s"
+netbird_exporter_scrape_timeout: "45s"

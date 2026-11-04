@@ -361,6 +361,8 @@ INTERNAL = {
     "node_exporter_enabled",
     "notify_push_version",
     "ntfy_version",
+    "netbird_exporter_scrape_interval",
+    "netbird_exporter_scrape_timeout",
     "nvidia_gpu_exporter_backend",
     "nvidia_gpu_exporter_enabled",
     "nvidia_gpu_exporter_version",
