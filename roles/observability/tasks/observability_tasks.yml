@@ -284,6 +284,10 @@
     user_config_template: "observability/prometheus.yml.j2"
     user_config_glob: "{{ prometheus_user_config_dir }}/*.yml"
     user_config_dest: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
+    # A fragment that restates a job replaces it, so a host tunes a scrape job
+    # (its interval, its targets) without two entries of the same job_name.
+    user_config_list_key: "job_name"
+    user_config_list_path: "scrape_configs"
 
 - name: "[Observability] Assert the Prometheus fragments keep its stack wiring"
   tags: [observability]
