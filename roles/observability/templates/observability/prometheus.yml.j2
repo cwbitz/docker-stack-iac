@@ -70,6 +70,13 @@ scrape_configs:
 
 {% if netbird_exporter_enabled | bool %}
   - job_name: netbird-api
+    # The exporter keeps no cache and has no timeout knob: every scrape fetches
+    # all nine management-API endpoints, which answer in 1-3s (worse while the
+    # management server is busy). The default 15s interval / 10s timeout pair
+    # turns that latency into a flapping target, so sample it less often and let
+    # the whole batch finish.
+    scrape_interval: {{ netbird_exporter_scrape_interval }}
+    scrape_timeout: {{ netbird_exporter_scrape_timeout }}
     static_configs:
       - targets: ["netbird-exporter:8080"]
         labels:
