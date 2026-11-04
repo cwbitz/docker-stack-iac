@@ -32,6 +32,17 @@
   loop_control:
     label: "{{ item | basename }}"
 
+- name: "[UserConfig] Replace the base list entries the fragments restate"
+  tags: "{{ user_config_tag | default('config') }}"
+  when:
+    - user_config_list_key | default('') | length > 0
+    - user_config_list_path | default('') | length > 0
+    - user_config_merged[user_config_list_path] | default([]) | length > 0
+  ansible.builtin.set_fact:
+    user_config_merged: >-
+      {{ user_config_merged | combine({user_config_list_path:
+           (user_config_merged[user_config_list_path] | dedupe_by_key(user_config_list_key))}) }}
+
 - name: "[UserConfig] Write the merged configuration"
   tags: "{{ user_config_tag | default('config') }}"
   ansible.builtin.copy:
