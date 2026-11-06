@@ -94,8 +94,7 @@
       ansible.builtin.shell: |
         set -euo pipefail
         docker exec -e BORG_PASSPHRASE borgui sh -c '
-          rm -rf {{ restore_workdir_in_container }} &&
-          mkdir -p {{ restore_workdir_in_container }} &&
+          rm -rf {{ restore_workdir_in_container }}/* {{ restore_workdir_in_container }}/.[!.]* 2>/dev/null || true &&
           cd {{ restore_workdir_in_container }} &&
           borg extract "{{ restore_borgui_repo }}::{{ restore_archive_name }}"'
       environment:
@@ -111,7 +110,13 @@
         src="$(find {{ restore_workdir }} -type f -name "${name}.tar.gz" | head -1)"
         if [ -z "$src" ]; then echo "skip $name (no archive)"; exit 0; fi
         docker run --rm -v "${name}:/v" -v "$(dirname "$src"):/in:ro" alpine:{{ alpine_version }} \
-          sh -c 'rm -rf /v/* /v/.[!.]* 2>/dev/null || true; tar xzf "/in/'"$(basename "$src")"'" -C /v'
+          sh -c '
+          set -e
+          tmp=$(mktemp -d)
+          tar xzf "/in/'"$(basename "$src")"'" -C "$tmp"
+          rm -rf /v/* /v/.[!.]* 2>/dev/null || true
+          cp -a "$tmp"/. /v/
+          rm -rf "$tmp"'
         echo "restored $name"
       loop: "{{ backup_named_volumes }}"
       when: >-
@@ -151,9 +156,23 @@
         if [ -z "$src" ]; then echo "skip ${db} (no dump)"; exit 0; fi
         docker cp "$src" "${server}:/tmp/restore-${db}.dump"
         if [ "{{ item.format }}" = "custom" ]; then
+          docker exec "${server}" pg_restore -l "/tmp/restore-${db}.dump" >/dev/null
           docker exec "${server}" pg_restore -U "{{ item.username }}" -d "$db" --clean --if-exists --no-owner "/tmp/restore-${db}.dump"
         else
           docker exec "${server}" psql -U "{{ item.username }}" -d "$db" -f "/tmp/restore-${db}.dump"
+        fi
+        if [ "{{ item.username }}" != "{{ item.db }}" ]; then
+          sql="select format('ALTER TABLE %I.%I OWNER TO %I;', schemaname, tablename, '{{ item.db }}')
+               from pg_tables where schemaname='public' and tableowner='{{ item.username }}'
+               union all
+               select format('ALTER SEQUENCE %I.%I OWNER TO %I;', n.nspname, c.relname, '{{ item.db }}')
+               from pg_class c join pg_namespace n on n.oid=c.relnamespace
+               where n.nspname='public' and c.relkind='S'
+                 and pg_get_userbyid(c.relowner)='{{ item.username }}';"
+          docker exec "${server}" psql -U "{{ item.username }}" -d "$db" -Atc "$sql" \
+            | docker exec -i "${server}" psql -U "{{ item.username }}" -d "$db" -v ON_ERROR_STOP=1
+          docker exec "${server}" psql -U "{{ item.username }}" -d "$db" \
+            -c "GRANT ALL ON SCHEMA public TO \"{{ item.db }}\";"
         fi
         docker exec "${server}" rm -f "/tmp/restore-${db}.dump"
         echo "restored ${db} on ${server}"
