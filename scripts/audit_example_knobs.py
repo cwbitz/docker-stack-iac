@@ -211,7 +211,6 @@ DERIVED = {
     "alloy_syslog_publish",
     "alloy_otlp_publish",
     "grafana_admin_username",
-    "grafana_contact_point_test_on_calendar",
     "ntfy_admin_username",
     "nextcloud_admin_username",
     "collabora_admin_username",
@@ -223,7 +222,6 @@ DERIVED = {
     "borgui_backup_cron",
     "borgui_api_username",
     "borgui_api_run_after_configure",
-    "borgui_heartbeat_on_calendar",
 }
 
 VAULT_BOUND = {
@@ -253,6 +251,10 @@ INTERNAL = {
     "pyroscope_user_config_dir",
     "searxng_user_config_dir",
     "vaultwarden_user_config_dir",
+    "borgui_user_config_dir",
+    "remnawave_user_config_dir",
+    "observability_user_config_dir",
+    "qbittorrent_user_config_dir",
     "n8n_user_config_dir",
     "alloy_otlp_publish",
     "alloy_syslog_publish",
@@ -384,7 +386,6 @@ INTERNAL = {
     "remnawave_cert_container_dir",
     "remnawave_cert_root",
     "remnawave_certbot_dir",
-    "remnawave_certbot_version",
     "remnawave_db_version",
     "remnawave_hy2_enabled",
     "remnawave_initial_user_expire_at",

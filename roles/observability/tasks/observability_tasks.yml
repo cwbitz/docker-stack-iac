@@ -382,57 +382,56 @@
         group: "{{ data_pgid }}"
         secret: true
 
-- name: "[Observability] Resolve containers published on the NetBird overlay"
+- name: "[Observability] Check for the operator's overlay-publish unit"
   tags: [observability]
-  ansible.builtin.set_fact:
-    observability_overlay_publish_containers: >-
-      {{ (['prometheus'] if (prometheus_enabled | bool)
-            and ((prometheus_publish_addr_final | default('', true) | length) > 0) else [])
-         + (['loki'] if (loki_enabled | bool)
-            and ((loki_publish_addr_final | default('', true) | length) > 0) else []) }}
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ observability_user_config_dir }}/overlay-publish-wait.service"
+  register: observability_overlay_wait_source
 
-- name: "[Observability] Render the overlay-publish wait unit"
+- name: "[Observability] Install the operator's overlay-publish unit"
   tags: [observability]
-  ansible.builtin.template:
-    src: "observability/overlay-publish-wait.service.j2"
-    dest: "/etc/systemd/system/observability-overlay-publish.service"
+  when: observability_overlay_wait_source.stat.exists | default(false)
+  ansible.builtin.copy:
+    src: "{{ observability_user_config_dir }}/overlay-publish-wait.service"
+    dest: /etc/systemd/system/observability-overlay-publish.service
     owner: root
     group: root
     mode: "0644"
-  when: (observability_overlay_publish_containers | length) > 0
 
 - name: "[Observability] Enable and start the overlay-publish wait unit"
   tags: [observability]
+  when: observability_overlay_wait_source.stat.exists | default(false)
   ansible.builtin.systemd:
     name: observability-overlay-publish.service
     enabled: true
     state: started
     daemon_reload: true
-  when: (observability_overlay_publish_containers | length) > 0
 
 - name: "[Observability] Stat the overlay-publish wait unit"
   tags: [observability]
   ansible.builtin.stat:
-    path: "/etc/systemd/system/observability-overlay-publish.service"
+    path: /etc/systemd/system/observability-overlay-publish.service
   register: observability_overlay_wait_unit
 
 - name: "[Observability] Disable the overlay-publish wait unit when unused"
   tags: [observability]
+  when:
+    - not (observability_overlay_wait_source.stat.exists | default(false))
+    - observability_overlay_wait_unit.stat.exists
   ansible.builtin.systemd:
     name: observability-overlay-publish.service
     enabled: false
     state: stopped
     daemon_reload: true
-  when:
-    - (observability_overlay_publish_containers | length) == 0
-    - observability_overlay_wait_unit.stat.exists
 
 - name: "[Observability] Remove the overlay-publish wait unit when unused"
   tags: [observability]
+  when: not (observability_overlay_wait_source.stat.exists | default(false))
   ansible.builtin.file:
-    path: "/etc/systemd/system/observability-overlay-publish.service"
+    path: /etc/systemd/system/observability-overlay-publish.service
     state: absent
-  when: (observability_overlay_publish_containers | length) == 0
 
 - name: "[Observability] Deploy the NetBird API exporter"
   tags: [observability]
@@ -521,63 +520,95 @@
       that the ntfy notification policy is applied (Grafana applies alerting
       provisioning at startup).
 
-- name: "[Observability] Validate the contact point self-test schedule"
+- name: "[Observability] Stop the superseded contact point self-test timer"
   tags: [observability]
-  when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
-    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.command:
-    argv:
-      - systemd-analyze
-      - calendar
-      - "{{ grafana_contact_point_test_on_calendar }}"
-  changed_when: false
-  check_mode: false
+  ansible.builtin.systemd:
+    name: grafana-contact-point-test.timer
+    enabled: false
+    state: stopped
   failed_when: false
-  register: grafana_contact_point_test_calendar
 
-- name: "[Observability] Fail on an invalid contact point self-test schedule"
+- name: "[Observability] Remove the superseded contact point self-test units and script"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/grafana-contact-point-test.service
+    - /etc/systemd/system/grafana-contact-point-test.timer
+    - "{{ default_app_config_root }}/observability/contact-point-test.sh"
+  register: observability_contact_point_superseded
+
+- name: "[Observability] Reload systemd after removing the superseded units"  # noqa: no-handler
+  tags: [observability]
+  when: observability_contact_point_superseded.changed | default(false)
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: "[Observability] Resolve the operator's contact point heartbeat files"
   tags: [observability]
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
     - grafana_file_provisioning_enabled | bool
-    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ grafana_user_config_dir }}/contact-point-heartbeat.{{ item }}"
+  loop:
+    - sh
+    - service
+    - timer
+  register: grafana_heartbeat_files
+
+- name: "[Observability] Resolve the contact point heartbeat state"
+  tags: [observability]
+  ansible.builtin.set_fact:
+    grafana_heartbeat_count: >-
+      {{ (grafana_heartbeat_files.results | default([])
+          | selectattr('stat.exists') | list | length)
+         if (grafana_heartbeat_files.results is defined) else 0 }}
+
+- name: "[Observability] Require either all or none of the contact point heartbeat files"
+  tags: [observability]
+  when:
+    - grafana_enabled | bool
+    - ntfy_enabled | bool
+    - grafana_file_provisioning_enabled | bool
   ansible.builtin.assert:
     that:
-      - grafana_contact_point_test_calendar.rc | default(1) == 0
+      - grafana_heartbeat_count | int in [0, 3]
     fail_msg: >-
-      grafana_contact_point_test_on_calendar is not a valid systemd OnCalendar
-      expression ({{ grafana_contact_point_test_on_calendar | to_json }}, see
-      systemd.time(7)); set it to "" to disable the self-test.
+      The contact point heartbeat needs all three operator files under
+      {{ grafana_user_config_dir }}: contact-point-heartbeat.sh,
+      contact-point-heartbeat.service and contact-point-heartbeat.timer.
+      Add the missing ones, or remove all three to disable the heartbeat.
     quiet: true
 
-- name: "[Observability] Render the contact point self-test script"
+- name: "[Observability] Install the contact point heartbeat script"
   tags: [observability]
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
     - grafana_file_provisioning_enabled | bool
-    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.template:
-    src: "observability/grafana/contact-point-test.sh.j2"
-    dest: "{{ default_app_config_root }}/observability/contact-point-test.sh"
+    - grafana_heartbeat_count | int == 3
+  ansible.builtin.copy:
+    src: "{{ grafana_user_config_dir }}/contact-point-heartbeat.sh"
+    dest: /usr/local/bin/grafana-contact-point-heartbeat.sh
     owner: root
     group: root
     mode: "0700"
 
-- name: "[Observability] Install the contact point self-test unit and timer"
+- name: "[Observability] Install the contact point heartbeat unit and timer"
   tags: [observability]
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
     - grafana_file_provisioning_enabled | bool
-    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.template:
-    src: "observability/grafana/contact-point-test.{{ item }}.j2"
-    dest: "/etc/systemd/system/grafana-contact-point-test.{{ item }}"
+    - grafana_heartbeat_count | int == 3
+  ansible.builtin.copy:
+    src: "{{ grafana_user_config_dir }}/contact-point-heartbeat.{{ item }}"
+    dest: "/etc/systemd/system/grafana-contact-point-heartbeat.{{ item }}"
     owner: root
     group: root
     mode: "0644"
@@ -585,42 +616,45 @@
     - service
     - timer
 
-- name: "[Observability] Schedule the contact point self-test"
+- name: "[Observability] Schedule the contact point heartbeat"
   tags: [observability]
   when:
     - grafana_enabled | bool
     - ntfy_enabled | bool
     - grafana_file_provisioning_enabled | bool
-    - grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0
+    - grafana_heartbeat_count | int == 3
   ansible.builtin.systemd:
-    name: grafana-contact-point-test.timer
+    name: grafana-contact-point-heartbeat.timer
     enabled: true
     state: started
     daemon_reload: true
 
-- name: "[Observability] Stop the contact point self-test timer"
+- name: "[Observability] Stop the contact point heartbeat timer"
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
          and grafana_file_provisioning_enabled | bool
-         and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
+         and (grafana_heartbeat_count | int == 3))
   ansible.builtin.systemd:
-    name: grafana-contact-point-test.timer
+    name: grafana-contact-point-heartbeat.timer
     enabled: false
     state: stopped
     daemon_reload: true
   failed_when: false
 
-- name: "[Observability] Remove the contact point self-test units and script"
+- name: "[Observability] Remove the contact point heartbeat units and script"
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
          and grafana_file_provisioning_enabled | bool
-         and grafana_contact_point_test_on_calendar | default('', true) | string | trim | length > 0)
+         and (grafana_heartbeat_count | int == 3))
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop:
+    - /etc/systemd/system/grafana-contact-point-heartbeat.service
+    - /etc/systemd/system/grafana-contact-point-heartbeat.timer
+    - /usr/local/bin/grafana-contact-point-heartbeat.sh
     - /etc/systemd/system/grafana-contact-point-test.service
     - /etc/systemd/system/grafana-contact-point-test.timer
     - "{{ default_app_config_root }}/observability/contact-point-test.sh"

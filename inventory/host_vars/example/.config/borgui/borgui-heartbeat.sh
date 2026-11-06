@@ -1,9 +1,11 @@
 #!/bin/sh
+# Publish the last completed borg-ui backup run as a node_exporter textfile.
+# Replace the repository, borg-ui database and textfile paths with this host's.
 set -eu
 
-REPO="{{ backup_root }}/borgui"
-DB="{{ borgui_db_path }}"
-OUT="{{ backup_node_exporter_textfile_dir }}/borgui.prom"
+REPO="/home/<data-user>/backups/borgui"
+DB="/var/lib/docker/volumes/borgui_data/_data/borg.db"
+OUT="/var/lib/prometheus/node-exporter/borgui.prom"
 
 latest="$(python3 - "$DB" <<'PY'
 import datetime

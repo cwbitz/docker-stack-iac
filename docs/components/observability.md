@@ -116,12 +116,13 @@ template, so alerts still arrive.
 `ntfy_enabled` is off no contact point or policy is provisioned, and Grafana's
 built-in `empty` contact point is deleted so an unrouted alert cannot vanish.
 
-A timer (`grafana-contact-point-test.service`, scheduled by
-`grafana_contact_point_test_on_calendar`, default `*-*-* 10:00:00`) exercises the
-`ntfy-warning` receiver through Grafana's notification test API, so a broken
-contact point surfaces as a failed unit instead of a silent gap.
-An empty `grafana_contact_point_test_on_calendar` stops the timer and removes
-its units and script, so `""` is the way to turn the self-test off.
+The optional contact point heartbeat is **operator content**: put
+`contact-point-heartbeat.sh`, `.service` and `.timer` under `.config/grafana/`
+(the committed reference files carry the schedule, the stack `.env` path and the
+test logic). The script reads the Grafana/ntfy credentials from the stack `.env`,
+so the operator files carry no secret. Grafana file provisioning + ntfy must be
+on, and either all three files are present (the role installs and enables the
+timer) or none (it removes the units); an incomplete set fails the deploy.
 
 ## Grafana dashboards
 

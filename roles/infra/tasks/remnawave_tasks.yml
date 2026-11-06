@@ -326,11 +326,36 @@
     mode: "0600"
   no_log: true
 
+- name: "[Remnawave] Resolve the operator's certificate renewal files"
+  tags: [remnawave]
+  when: remnawave_hy2_enabled | bool
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ remnawave_user_config_dir }}/{{ item }}"
+  loop:
+    - remnawave-cert.sh
+    - remnawave-cert-renew.service
+    - remnawave-cert-renew.timer
+  register: remnawave_cert_files
+
+- name: "[Remnawave] Require the certificate renewal files when HY2 is enabled"
+  tags: [remnawave]
+  when: remnawave_hy2_enabled | bool
+  ansible.builtin.assert:
+    that:
+      - remnawave_cert_files.results | selectattr('stat.exists') | list | length == 3
+    fail_msg: >-
+      Hysteria2 is enabled and needs the operator's renewal files under
+      {{ remnawave_user_config_dir }}: remnawave-cert.sh,
+      remnawave-cert-renew.service and remnawave-cert-renew.timer.
+    quiet: true
+
 - name: "[Remnawave] Install the certificate renewal script"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
-  ansible.builtin.template:
-    src: "remnawave/remnawave-cert.sh.j2"
+  ansible.builtin.copy:
+    src: "{{ remnawave_user_config_dir }}/remnawave-cert.sh"
     dest: /usr/local/bin/remnawave-cert.sh
     owner: root
     group: root
@@ -347,25 +372,18 @@
   retries: 5
   delay: 15
 
-- name: "[Remnawave] Install the certificate renewal systemd service"
+- name: "[Remnawave] Install the certificate renewal systemd units"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
-  ansible.builtin.template:
-    src: "remnawave/remnawave-cert-renew.service.j2"
-    dest: /etc/systemd/system/remnawave-cert-renew.service
+  ansible.builtin.copy:
+    src: "{{ remnawave_user_config_dir }}/remnawave-cert-renew.{{ item }}"
+    dest: "/etc/systemd/system/remnawave-cert-renew.{{ item }}"
     owner: root
     group: root
     mode: "0644"
-
-- name: "[Remnawave] Install the certificate renewal systemd timer"
-  tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
-  ansible.builtin.template:
-    src: "remnawave/remnawave-cert-renew.timer.j2"
-    dest: /etc/systemd/system/remnawave-cert-renew.timer
-    owner: root
-    group: root
-    mode: "0644"
+  loop:
+    - service
+    - timer
 
 - name: "[Remnawave] Enable the certificate renewal timer"
   tags: [remnawave]

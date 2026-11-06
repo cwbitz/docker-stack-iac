@@ -1,15 +1,14 @@
 #!/bin/sh
-# ==============================================================================
 # Issue/renew the Remnawave HY2 TLS certificate via the Cloudflare DNS-01
 # challenge, then publish the PEM files into the directory mounted into the
-# panel container. Managed by Ansible - do NOT edit on the target host.
-# ==============================================================================
+# panel container. Replace the paths, domain, e-mail and image tag below.
 set -eu
 
-CERTBOT_DIR="{{ remnawave_certbot_dir }}"
-CERT_ROOT="{{ remnawave_cert_root }}"
-DOMAIN="{{ remnawave_hy2_server_name }}"
-IMAGE="certbot/dns-cloudflare:{{ remnawave_certbot_version }}"
+CERTBOT_DIR="/home/<data-user>/stacks/remnawave/certbot"
+CERT_ROOT="/home/<data-user>/stacks/remnawave/ssl"
+DOMAIN="hy2.example.com"
+EMAIL="admin@example.com"
+IMAGE="certbot/dns-cloudflare:v5.8.0"
 
 mkdir -p "$CERTBOT_DIR/letsencrypt" "$CERT_ROOT"
 
@@ -21,11 +20,10 @@ docker run --rm --name remnawave-certbot \
   "$IMAGE" \
   certonly --non-interactive --agree-tos --keep-until-expiring \
   --dns-cloudflare --dns-cloudflare-credentials /cloudflare.ini \
-  -m "{{ remnawave_acme_email }}" \
+  -m "$EMAIL" \
   -d "$DOMAIN"
 
 # Publish real files (dereference the live/ symlinks) for the panel mount.
 cp -L "$CERTBOT_DIR/letsencrypt/live/$DOMAIN/fullchain.pem" "$CERT_ROOT/fullchain.pem"
 cp -L "$CERTBOT_DIR/letsencrypt/live/$DOMAIN/privkey.pem" "$CERT_ROOT/privkey.pem"
 chmod 0644 "$CERT_ROOT/fullchain.pem"
-chmod 0600 "$CERT_ROOT/privkey.pem"

@@ -51,6 +51,7 @@ cadvisor_disable_metrics: >-
 # "no user content". The hidden .config/ directory keeps Ansible's host_vars
 # loader from reading these files as inventory variables.
 grafana_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/grafana"
+observability_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/observability"
 
 # Per-host Prometheus content (rules/*.yml, targets.d/*.yml), bind-mounted into
 # the stack through ./prometheus. Absent means no user rules/targets.

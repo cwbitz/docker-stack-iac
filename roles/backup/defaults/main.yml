@@ -21,4 +21,4 @@ backup_sqlite_helper: /usr/local/bin/backup-sqlite-volume.sh
 backup_dumps_dir: "{{ backup_root }}/dumps"
 backup_work_dir: "{{ backup_root }}/restore"
 borgui_db_path: "/var/lib/docker/volumes/borgui_data/_data/borg.db"
-borgui_heartbeat_on_calendar: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('heartbeat_on_calendar', '*-*-* 04:00:00') }}"
+borgui_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/borgui"

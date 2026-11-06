@@ -79,43 +79,48 @@
   vars:
     borgui_api_password: "{{ admin_secret }}"
 
-- name: "[BorgUI] Validate the backup heartbeat schedule"
+- name: "[BorgUI] Resolve the operator's backup heartbeat files"
   tags: [borgui]
-  when:
-    - borgui_enabled | bool
-    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.command:
-    argv:
-      - systemd-analyze
-      - calendar
-      - "{{ borgui_heartbeat_on_calendar }}"
-  changed_when: false
-  check_mode: false
-  failed_when: false
-  register: borgui_heartbeat_calendar
+  when: borgui_enabled | bool
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ borgui_user_config_dir }}/borgui-heartbeat.{{ item }}"
+  loop:
+    - sh
+    - service
+    - timer
+  register: borgui_heartbeat_files
 
-- name: "[BorgUI] Fail on an invalid backup heartbeat schedule"
+- name: "[BorgUI] Resolve the backup heartbeat state"
   tags: [borgui]
-  when:
-    - borgui_enabled | bool
-    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+  ansible.builtin.set_fact:
+    borgui_heartbeat_count: >-
+      {{ (borgui_heartbeat_files.results | default([])
+          | selectattr('stat.exists') | list | length)
+         if (borgui_heartbeat_files.results is defined) else 0 }}
+
+- name: "[BorgUI] Require either all or none of the backup heartbeat files"
+  tags: [borgui]
+  when: borgui_enabled | bool
   ansible.builtin.assert:
     that:
-      - borgui_heartbeat_calendar.rc | default(1) == 0
+      - borgui_heartbeat_count | int in [0, 3]
     fail_msg: >-
-      borgui_heartbeat_on_calendar is not a valid systemd OnCalendar expression
-      ({{ borgui_heartbeat_on_calendar | to_json }}, see systemd.time(7)); set it
-      to "" to disable the backup heartbeat.
+      The backup heartbeat needs all three operator files under
+      {{ borgui_user_config_dir }}: borgui-heartbeat.sh,
+      borgui-heartbeat.service and borgui-heartbeat.timer. Add the missing
+      ones, or remove all three to disable the heartbeat.
     quiet: true
 
-- name: "[BorgUI] Render the backup heartbeat script"
+- name: "[BorgUI] Install the backup heartbeat script"
   tags: [borgui]
   when:
     - borgui_enabled | bool
-    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.template:
-    src: "borgui-heartbeat.sh.j2"
-    dest: "/usr/local/bin/borgui-heartbeat.sh"
+    - borgui_heartbeat_count | int == 3
+  ansible.builtin.copy:
+    src: "{{ borgui_user_config_dir }}/borgui-heartbeat.sh"
+    dest: /usr/local/bin/borgui-heartbeat.sh
     owner: root
     group: root
     mode: "0755"
@@ -124,9 +129,9 @@
   tags: [borgui]
   when:
     - borgui_enabled | bool
-    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
-  ansible.builtin.template:
-    src: "borgui-heartbeat.{{ item }}.j2"
+    - borgui_heartbeat_count | int == 3
+  ansible.builtin.copy:
+    src: "{{ borgui_user_config_dir }}/borgui-heartbeat.{{ item }}"
     dest: "/etc/systemd/system/borgui-heartbeat.{{ item }}"
     owner: root
     group: root
@@ -139,7 +144,7 @@
   tags: [borgui]
   when:
     - borgui_enabled | bool
-    - borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0
+    - borgui_heartbeat_count | int == 3
   ansible.builtin.systemd:
     name: borgui-heartbeat.timer
     enabled: true
@@ -149,8 +154,7 @@
 - name: "[BorgUI] Stop the backup heartbeat timer"
   tags: [borgui]
   when: >-
-    not (borgui_enabled | bool
-         and borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0)
+    not (borgui_enabled | bool and borgui_heartbeat_count | int == 3)
   ansible.builtin.systemd:
     name: borgui-heartbeat.timer
     enabled: false
@@ -161,8 +165,7 @@
 - name: "[BorgUI] Remove the backup heartbeat units, script and metric"
   tags: [borgui]
   when: >-
-    not (borgui_enabled | bool
-         and borgui_heartbeat_on_calendar | default('', true) | string | trim | length > 0)
+    not (borgui_enabled | bool and borgui_heartbeat_count | int == 3)
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent

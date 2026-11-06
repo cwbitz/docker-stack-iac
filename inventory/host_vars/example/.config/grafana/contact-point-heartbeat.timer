@@ -1,0 +1,9 @@
+[Unit]
+Description=Grafana alerting contact point heartbeat
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

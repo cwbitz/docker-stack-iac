@@ -99,7 +99,6 @@ apps:
       enabled: false
       oidc_enabled: false
       admin_username: "admin"
-      contact_point_test_on_calendar: "*-*-* 10:00:00"
   db:
   productivity:
     ntfy:
@@ -238,4 +237,3 @@ apps:
       backup_cron: "0 3 * * *"
       api_username: "admin"
       run_after_configure: false
-      heartbeat_on_calendar: "*-*-* 04:00:00"

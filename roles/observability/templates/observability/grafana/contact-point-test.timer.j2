@@ -1,9 +1,0 @@
-[Unit]
-Description=Grafana alerting contact point self-test
-
-[Timer]
-OnCalendar={{ grafana_contact_point_test_on_calendar }}
-Persistent=true
-
-[Install]
-WantedBy=timers.target

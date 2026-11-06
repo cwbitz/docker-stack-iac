@@ -79,9 +79,6 @@ apps_knob_schema:
   observability.grafana.admin_username:
     var: grafana_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  observability.grafana.contact_point_test_on_calendar:
-    var: grafana_contact_point_test_on_calendar
-    check: "(v | string | trim) == '' or (v is string)"
   productivity.ntfy.admin_username:
     var: ntfy_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
@@ -115,9 +112,6 @@ apps_knob_schema:
   backup.borgui.run_after_configure:
     var: borgui_api_run_after_configure
     check: "(v | string | trim) == '' or (v is boolean)"
-  backup.borgui.heartbeat_on_calendar:
-    var: borgui_heartbeat_on_calendar
-    check: "(v | string | trim) == '' or (v is string)"
 
 # Containers the deploy always runs. They may carry a configuration anchor in
 # apps.yml (traefik does, for its routers), but never an `enabled` switch:

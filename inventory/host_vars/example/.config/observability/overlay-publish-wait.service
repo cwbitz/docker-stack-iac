@@ -11,8 +11,8 @@ RemainAfterExit=yes
 # wt0 is created by the netbird container. A container that publishes on that
 # address fails to start when Docker beats the interface ("bind: cannot assign
 # requested address"), and Docker does not retry a failed start. Wait for the
-# address, then start the containers (a no-op when they are already running).
-ExecStart=/bin/sh -c 'for i in $(seq 1 150); do ip -4 -o addr show dev wt0 2>/dev/null | grep -q "inet " && break; sleep 2; done; for c in {{ observability_overlay_publish_containers | join(' ') }}; do docker start "$c" >/dev/null 2>&1 || true; done'
+# address, then start the listed containers (a no-op when already running).
+ExecStart=/bin/sh -c 'for i in $(seq 1 150); do ip -4 -o addr show dev wt0 2>/dev/null | grep -q "inet " && break; sleep 2; done; for c in prometheus loki; do docker start "$c" >/dev/null 2>&1 || true; done'
 
 [Install]
 WantedBy=multi-user.target

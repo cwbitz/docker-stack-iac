@@ -157,5 +157,6 @@ remnawave_hy2_obfs_enabled: "{{ (apps | default({})).get('infra', {}).get('remna
 remnawave_hy2_obfs_packet_size: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('hy2_obfs_packet_size', '512-1200') }}"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
+remnawave_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/remnawave"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
 remnawave_acme_email: "{{ acme_email }}"

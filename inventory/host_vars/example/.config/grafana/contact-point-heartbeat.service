@@ -1,0 +1,10 @@
+[Unit]
+Description=Grafana alerting contact point heartbeat
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# The stack .env carries GF_SECURITY_ADMIN_USER/PASSWORD and NTFY_ALERT_PASSWORD.
+EnvironmentFile=/home/<data-user>/stacks/observability/.env
+ExecStart=/usr/local/bin/grafana-contact-point-heartbeat.sh

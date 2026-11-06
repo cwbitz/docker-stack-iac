@@ -2,7 +2,7 @@
 Description=Refresh the Borg UI backup heartbeat
 
 [Timer]
-OnCalendar={{ borgui_heartbeat_on_calendar }}
+OnCalendar=*-*-* 04:00:00
 Persistent=true
 
 [Install]

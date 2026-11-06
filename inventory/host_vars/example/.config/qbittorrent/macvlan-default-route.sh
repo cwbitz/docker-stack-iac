@@ -1,8 +1,11 @@
 #!/bin/sh
+# Set the container's default route through the macvlan gateway. The linuxserver
+# container runs this from /custom-cont-init.d when qBittorrent uses macvlan.
+# Replace the address and gateway with this host's macvlan subnet values.
 set -eu
 
-ip_addr="{{ qbittorrent_macvlan_ip }}"
-gateway="{{ docker_network_macvlan_gateway }}"
+ip_addr="192.0.2.50"
+gateway="192.0.2.1"
 
 [ -n "$ip_addr" ] || exit 0
 

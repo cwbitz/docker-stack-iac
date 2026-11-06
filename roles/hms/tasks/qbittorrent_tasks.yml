@@ -94,6 +94,46 @@
         mode: "0600"
       no_log: true
 
+- name: "[qBittorrent] Check for the operator's macvlan default-route script"
+  tags: [qbittorrent]
+  when: qbittorrent_use_macvlan
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ qbittorrent_user_config_dir }}/macvlan-default-route.sh"
+  register: qbittorrent_macvlan_route
+
+- name: "[qBittorrent] Require the macvlan default-route script"
+  tags: [qbittorrent]
+  when: qbittorrent_use_macvlan
+  ansible.builtin.assert:
+    that:
+      - qbittorrent_macvlan_route.stat.exists | default(false)
+    fail_msg: >-
+      macvlan is enabled but {{ qbittorrent_user_config_dir }}/macvlan-default-route.sh
+      is missing; add it (see the committed example) or turn use_macvlan off.
+    quiet: true
+
+- name: "[qBittorrent] Ensure the custom-init directory exists"
+  tags: [qbittorrent]
+  when: qbittorrent_use_macvlan
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/qbittorrent/custom-init"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[qBittorrent] Install the macvlan default-route script"
+  tags: [qbittorrent]
+  when: qbittorrent_use_macvlan
+  ansible.builtin.copy:
+    src: "{{ qbittorrent_user_config_dir }}/macvlan-default-route.sh"
+    dest: "{{ default_app_config_root }}/qbittorrent/custom-init/10-macvlan-default-route.sh"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
 - name: "[qBittorrent] Deploy qBittorrent stack"
   tags: [qbittorrent]
   ansible.builtin.include_role:
@@ -102,7 +142,3 @@
   vars:
     infra_stack_name: "qbittorrent"
     infra_stack_subdirs: "{{ ['custom-init'] if qbittorrent_use_macvlan else [] }}"
-    infra_stack_files: >-
-      {{ [{'src': 'qbittorrent/macvlan-default-route.sh.j2',
-           'dest': 'custom-init/10-macvlan-default-route.sh',
-           'mode': '0755'}] if qbittorrent_use_macvlan else [] }}
