@@ -24,6 +24,7 @@
     label: "{{ item.0 }}"
   when: (item.0.split('.') | length) > (item.1 + 1)
 
+  no_log: true
 - name: "[ZoneAccess] Resolve candidate zones with the API token"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.uri:
@@ -34,6 +35,9 @@
     status_code: [200]
     return_content: true
   register: dns_zone_query
+  until: dns_zone_query.status | default(0) == 200
+  retries: 3
+  delay: 2
   loop: "{{ dns_zone_candidates }}"
   loop_control:
     label: "{{ item.host }} -> {{ item.zone }}"
