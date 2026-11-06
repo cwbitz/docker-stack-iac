@@ -11,3 +11,32 @@
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: absent
   when: teardown_compose_file.stat.exists
+
+- name: "[ComposeStack] Find orphaned containers for the disabled stack {{ infra_stack_name }}"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - -aq
+      - --filter
+      - "label=com.docker.compose.project={{ infra_stack_name }}"
+  register: teardown_orphan_containers
+  changed_when: false
+  when: not teardown_compose_file.stat.exists
+
+- name: "[ComposeStack] Remove orphaned containers for the disabled stack {{ infra_stack_name }}"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - rm
+      - -f
+      - "{{ item }}"
+  loop: "{{ teardown_orphan_containers.stdout_lines | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  changed_when: true
+  when:
+    - not teardown_compose_file.stat.exists
+    - (teardown_orphan_containers.stdout_lines | default([])) | length > 0
