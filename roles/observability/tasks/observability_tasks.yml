@@ -330,15 +330,6 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
     seed_config_restart_container: "pyroscope"
 
-- name: "[Observability] Render the Alloy required base configuration"
-  tags: [observability]
-  ansible.builtin.template:
-    src: "observability/alloy/base.alloy.j2"
-    dest: "{{ default_app_config_root }}/observability/alloy/10-base.alloy"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-
 - name: "[Observability] Remove the retired single-file Alloy configuration"
   tags: [observability]
   ansible.builtin.file:
@@ -357,7 +348,6 @@
     seed_config_fragments_glob: "{{ alloy_user_config_dir }}/*.alloy"
     seed_config_dest: "{{ default_app_config_root }}/observability/alloy"
     seed_config_prune: true
-    seed_config_exclude: ["10-base.alloy"]
     seed_config_prune_pattern: "*.alloy"
     seed_config_restart_container: "alloy"
 
