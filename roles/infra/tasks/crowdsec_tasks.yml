@@ -381,6 +381,8 @@
     label: "{{ item.item }}"
   changed_when: true
   when:
-    - item.container is defined
+    - item.exists | default(false)
+    - item.container is not none
     - item.item != 'crowdsec'
     - (item.container.State.StartedAt | default('')) < (crowdsec_started | default(''))
+  no_log: true
