@@ -8,5 +8,8 @@ netbox_version: "v4.7.3-5.1.1"
 # renovate: datasource=docker depName=infisical/infisical
 infisical_version: "v0.167.0"
 
+# renovate: datasource=docker depName=corentinth/it-tools
+it_tools_version: "2024.10.22-7ca5933"
+
 # renovate: datasource=docker depName=redis
 infisical_redis_version: "8-alpine"

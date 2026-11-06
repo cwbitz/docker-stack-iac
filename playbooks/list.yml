@@ -40,6 +40,7 @@
       - gitlab
       - netbox
       - infisical
+      - it_tools
       - prowlarr
       - autobrr
       - qbittorrent
@@ -179,6 +180,11 @@
         path: /
         user: "<first signup>"
         note: ""
+      it_tools:
+        role: dev
+        path: /
+        user: "-"
+        note: "stateless; LAN/VPN only"
       seerr:
         role: hms
         path: /

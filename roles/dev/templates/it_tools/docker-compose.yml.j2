@@ -1,0 +1,19 @@
+services:
+  it_tools:
+    image: {{ ('corentinth/it-tools:' ~ it_tools_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: it_tools
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.it_tools.rule=Host(`it-tools.{{ domain_name }}`)"
+      - "traefik.http.routers.it_tools.entrypoints=websecure"
+      - "traefik.http.routers.it_tools.middlewares=chain-private@file"
+      - "traefik.http.services.it_tools.loadbalancer.server.port=80"
+    networks:
+      - ingress_net
+
+networks:
+  ingress_net:
+    external: true

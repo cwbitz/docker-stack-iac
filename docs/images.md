@@ -53,6 +53,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | gitlab-ce | dockerhub | `gitlab_version` |
 | infisical | dockerhub | `infisical_version` |
 | infisical-redis | dockerhub | `infisical_redis_version` |
+| it-tools | dockerhub | `it_tools_version` |
 | qbittorrent | ghcr | `qbittorrent_version` |
 | sabnzbd | ghcr | `sabnzbd_version` |
 | prowlarr | ghcr | `prowlarr_version` |

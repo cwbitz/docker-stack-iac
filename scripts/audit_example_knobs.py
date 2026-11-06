@@ -139,6 +139,7 @@ DERIVED = {
     "immich_hwaccel_device",
     "immich_ml_enabled",
     "infisical_enabled",
+    "it_tools_enabled",
     "jellyfin_enabled",
     "jellyfin_hwaccel_backend",
     "jellyfin_hwaccel_device",

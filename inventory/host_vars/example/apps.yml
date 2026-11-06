@@ -224,6 +224,8 @@ apps:
       admin_username: "admin"
     infisical:
       enabled: false
+    it_tools:
+      enabled: false
   backup:
     # borg-ui is the backup backend; its repositories and plans are configured in
     # the UI, and it archives the host-side staging + dump artifacts read-only.

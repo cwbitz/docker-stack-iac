@@ -40,3 +40,17 @@
     infra_stack_name: "infisical"
   tags: [infisical]
   when: not infisical_enabled
+
+- name: "[Dev] Deploy it-tools"
+  ansible.builtin.include_tasks: it_tools_tasks.yml
+  tags: [it_tools]
+  when: it_tools_enabled
+
+- name: "[Dev] Remove it-tools (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "it_tools"
+  tags: [it_tools]
+  when: not it_tools_enabled
