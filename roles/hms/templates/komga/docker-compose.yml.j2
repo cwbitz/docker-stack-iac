@@ -9,6 +9,8 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
+      KOMGA_DATABASE_CHECKLOCALFILESYSTEM: "false"
+      KOMGA_TASKSDB_CHECKLOCALFILESYSTEM: "false"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.komga.rule=Host(`{{ komga_subdomain }}.{{ domain_name }}`)"
