@@ -8,20 +8,31 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[DB-Valkey] Append the per-host configuration fragments"
+- name: "[DB-Valkey] Seed the configuration (startup minimum + user fragments)"
   tags: [valkey]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: append_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "valkey"
-    user_config_template: "valkey/valkey.conf.j2"
-    user_config_glob: "{{ valkey_user_config_dir }}/*.conf"
-    user_config_dest: "{{ default_app_config_root }}/valkey/valkey.conf"
-    user_config_mode: "0600"
-    user_config_no_log: true
-    user_config_owner: "999"
-    user_config_group: "999"
+    seed_config_tag: "valkey"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "valkey/valkey.conf.j2"
+    seed_config_fragments_glob: "{{ valkey_user_config_dir }}/*.conf"
+    seed_config_dest: "{{ default_app_config_root }}/valkey/valkey.conf"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_owner: "999"
+    seed_config_group: "999"
+    seed_config_restart_container: "valkey"
+    seed_config_wait_argv:
+      - "docker"
+      - "exec"
+      - "valkey"
+      - "sh"
+      - "-c"
+      - 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli ping'
+    seed_config_wait_stdout: "PONG"
 
 - name: "[DB-Valkey] Deploy shared Valkey stack"
   tags: [valkey]
@@ -35,57 +46,3 @@
         dest: ".env"
         mode: "0600"
         secret: true
-
-- name: "[DB-Valkey] Read the rendered configuration checksum"
-  tags: [valkey]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/valkey/valkey.conf"
-    checksum_algorithm: sha256
-  register: valkey_config
-
-- name: "[DB-Valkey] Read the last applied configuration checksum"
-  tags: [valkey]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/valkey/.valkey-conf.sha256"
-  register: valkey_config_applied
-  failed_when: false
-
-- name: "[DB-Valkey] Restart Valkey to apply configuration changes"
-  tags: [valkey]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - restart
-      - valkey
-  changed_when: true
-  when: >-
-    (valkey_config.stat.checksum | default(''))
-    != (valkey_config_applied.content | default('') | b64decode | trim)
-
-- name: "[DB-Valkey] Wait for Valkey to answer PING after the configuration step"
-  tags: [valkey]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - exec
-      - valkey
-      - sh
-      - -c
-      - 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli ping'
-  register: valkey_ping_after_restart
-  retries: 30
-  delay: 2
-  until: valkey_ping_after_restart.stdout | default('') is search('PONG')
-  changed_when: false
-
-- name: "[DB-Valkey] Record the applied configuration checksum"
-  tags: [valkey]
-  ansible.builtin.copy:
-    content: "{{ valkey_config.stat.checksum }}\n"
-    dest: "{{ default_app_config_root }}/valkey/.valkey-conf.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: >-
-    (valkey_config.stat.checksum | default(''))
-    != (valkey_config_applied.content | default('') | b64decode | trim)

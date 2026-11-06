@@ -45,17 +45,19 @@
     state: absent
   when: obsidian_local_ini.stat.isdir | default(false)
 
-- name: "[Obsidian] Render the required minimum followed by the per-host fragments"
+- name: "[Obsidian] Seed the configuration (startup minimum + user fragments)"
   tags: [obsidian]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: append_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: obsidian
-    user_config_glob: "{{ obsidian_user_config_dir }}/*.ini"
-    user_config_dest: "{{ default_app_config_root }}/obsidian/local.ini"
-    user_config_comment: ";"
-    user_config_mode: "0644"
+    seed_config_tag: "obsidian"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_fragments_glob: "{{ obsidian_user_config_dir }}/*.ini"
+    seed_config_dest: "{{ default_app_config_root }}/obsidian/local.ini"
+    seed_config_comment: ";"
+    seed_config_file_mode: "0644"
 
 - name: "[Obsidian] Deploy CouchDB stack"
   tags: [obsidian]

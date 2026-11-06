@@ -45,64 +45,37 @@
     - ""
     - acquis.d
 
-- name: "[CrowdSec] Resolve the per-host acquisition files"
+- name: "[CrowdSec] Seed the per-host acquisition files"
   tags: [crowdsec]
-  ansible.builtin.set_fact:
-    crowdsec_acquis_files: >-
-      {{ query('ansible.builtin.fileglob', crowdsec_user_config_dir ~ '/acquis.d/*.yaml') | sort }}
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "crowdsec"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ crowdsec_user_config_dir }}/acquis.d/*.yaml"
+    seed_config_dest: "{{ default_app_config_root }}/crowdsec/acquis.d"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.yaml"
+    seed_config_restart_container: "crowdsec"
 
-- name: "[CrowdSec] Copy the per-host acquisition files"
+- name: "[CrowdSec] Seed the operator's configuration files"
   tags: [crowdsec]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/crowdsec/acquis.d/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ crowdsec_acquis_files }}"
-  loop_control:
-    label: "{{ item | basename }}"
-
-- name: "[CrowdSec] Find the applied acquisition files"
-  tags: [crowdsec]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/crowdsec/acquis.d"
-    patterns: "*.yaml"
-  register: crowdsec_acquis_files_applied
-
-- name: "[CrowdSec] Remove acquisition files no longer declared"
-  tags: [crowdsec]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ crowdsec_acquis_files_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (item.path | basename) not in
-    (crowdsec_acquis_files | map('basename') | list)
-
-- name: "[CrowdSec] Look for the operator's configuration files"
-  tags: [crowdsec]
-  ansible.builtin.stat:
-    path: "{{ crowdsec_user_config_dir }}/{{ item }}"
-  loop: [acquis.yaml, config.yaml.local, profiles.yaml, notifications.yaml]
-  register: crowdsec_user_files
-  delegate_to: localhost
-  become: false
-
-- name: "[CrowdSec] Copy the operator's configuration files"
-  tags: [crowdsec]
-  ansible.builtin.copy:
-    src: "{{ item.stat.path }}"
-    dest: "{{ default_app_config_root }}/crowdsec/{{ item.stat.path | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ crowdsec_user_files.results }}"
-  loop_control:
-    label: "{{ item.item }}"
-  when: item.stat.exists
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "crowdsec"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_sources:
+      - "{{ crowdsec_user_config_dir }}/acquis.yaml"
+      - "{{ crowdsec_user_config_dir }}/config.yaml.local"
+      - "{{ crowdsec_user_config_dir }}/profiles.yaml"
+      - "{{ crowdsec_user_config_dir }}/notifications.yaml"
+    seed_config_dest: "{{ default_app_config_root }}/crowdsec"
+    seed_config_restart_container: "crowdsec"
 
 - name: "[CrowdSec] Deploy CrowdSec security stack"
   tags: [crowdsec]
@@ -116,78 +89,6 @@
         dest: ".env"
         mode: "0600"
         secret: true
-
-- name: "[CrowdSec] Stat the rendered acquisition file"
-  tags: [crowdsec]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/crowdsec/acquis.yaml"
-    checksum_algorithm: sha256
-  register: crowdsec_acquis
-
-- name: "[CrowdSec] Read the last applied acquisition checksum"
-  tags: [crowdsec]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/crowdsec/.acquis.sha256"
-  register: crowdsec_acquis_applied
-  failed_when: false
-
-- name: "[CrowdSec] Restart CrowdSec after an acquisition change"
-  tags: [crowdsec]
-  community.docker.docker_container:
-    name: crowdsec
-    state: started
-    restart: true
-  when: >-
-    (crowdsec_acquis.stat.checksum | default(''))
-    != (crowdsec_acquis_applied.content | default('') | b64decode | trim)
-
-- name: "[CrowdSec] Stat the rendered profile and notification files"
-  tags: [crowdsec]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/crowdsec/{{ item }}"
-    checksum_algorithm: sha256
-  loop:
-    - profiles.yaml
-    - notifications.yaml
-  register: crowdsec_profiles_files
-
-- name: "[CrowdSec] Read the last applied profile checksum"
-  tags: [crowdsec]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/crowdsec/.profiles.sha256"
-  register: crowdsec_profiles_applied
-  failed_when: false
-
-- name: "[CrowdSec] Restart CrowdSec after a profile change"
-  tags: [crowdsec]
-  community.docker.docker_container:
-    name: crowdsec
-    state: started
-    restart: true
-  when: >-
-    (crowdsec_profiles_files.results | map(attribute='stat.checksum') | join(',') )
-    != (crowdsec_profiles_applied.content | default('') | b64decode | trim)
-
-- name: "[CrowdSec] Record the applied profile checksum"
-  tags: [crowdsec]
-  ansible.builtin.copy:
-    content: "{{ crowdsec_profiles_files.results | map(attribute='stat.checksum') | join(',') }}"
-    dest: "{{ default_app_config_root }}/crowdsec/.profiles.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-
-- name: "[CrowdSec] Record the applied acquisition checksum"
-  tags: [crowdsec]
-  ansible.builtin.copy:
-    content: "{{ crowdsec_acquis.stat.checksum }}"
-    dest: "{{ default_app_config_root }}/crowdsec/.acquis.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: >-
-    (crowdsec_acquis.stat.checksum | default(''))
-    != (crowdsec_acquis_applied.content | default('') | b64decode | trim)
 
 - name: "[CrowdSec] List the LAPI machine accounts"
   tags: [crowdsec]

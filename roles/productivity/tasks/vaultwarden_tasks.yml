@@ -39,18 +39,20 @@
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
-- name: "[Vaultwarden] Render the required environment followed by the per-host fragments"
+- name: "[Vaultwarden] Seed the environment (startup minimum + user fragments)"
   tags: [vaultwarden]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: append_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "vaultwarden"
-    user_config_template: "vaultwarden/.env.j2"
-    user_config_glob: "{{ vaultwarden_user_config_dir }}/*.env"
-    user_config_dest: "{{ default_app_config_root }}/vaultwarden/.env"
-    user_config_mode: "0600"
-    user_config_no_log: true
+    seed_config_tag: "vaultwarden"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "vaultwarden/.env.j2"
+    seed_config_fragments_glob: "{{ vaultwarden_user_config_dir }}/*.env"
+    seed_config_dest: "{{ default_app_config_root }}/vaultwarden/.env"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
 
 - name: "[Vaultwarden] Deploy Vaultwarden stack"
   tags: [vaultwarden]

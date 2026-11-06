@@ -130,26 +130,29 @@
     - ""
     - dynamic
 
-- name: "[Traefik] Merge the static configuration (required minimum + user fragments)"
+- name: "[Traefik] Seed the static configuration (startup minimum + user fragments)"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "traefik"
-    user_config_template: "traefik/traefik.yml.j2"
-    user_config_glob: "{{ traefik_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/traefik/traefik.yml"
+    seed_config_tag: "traefik"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "traefik/traefik.yml.j2"
+    seed_config_fragments_glob: "{{ traefik_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/traefik/traefik.yml"
+    seed_config_restart_container: "traefik"
 
 - name: "[Traefik] Assert the static fragments keep the edge wiring"
   tags: [traefik]
   ansible.builtin.assert:
     that:
-      - user_config_merged.entryPoints.web.address | default('') == ':80'
-      - user_config_merged.entryPoints.websecure.address | default('') == ':443'
-      - user_config_merged.providers.docker.endpoint | default('') == 'tcp://socket_proxy:2375'
-      - user_config_merged.providers.file.directory | default('') == '/etc/traefik/dynamic'
-      - user_config_merged.certificatesResolvers.cloudflare.acme.email | default('') | length > 0
+      - seed_config_yaml.entryPoints.web.address | default('') == ':80'
+      - seed_config_yaml.entryPoints.websecure.address | default('') == ':443'
+      - seed_config_yaml.providers.docker.endpoint | default('') == 'tcp://socket_proxy:2375'
+      - seed_config_yaml.providers.file.directory | default('') == '/etc/traefik/dynamic'
+      - seed_config_yaml.certificatesResolvers.cloudflare.acme.email | default('') | length > 0
     fail_msg: >-
       The Traefik static fragments under {{ traefik_user_config_dir }} override
       wiring the edge depends on: the web/websecure entrypoints (:80/:443), the
@@ -158,42 +161,20 @@
       declared.
     quiet: true
 
-- name: "[Traefik] Resolve the per-host dynamic configuration files"
+- name: "[Traefik] Seed the per-host dynamic configuration"
   tags: [traefik]
-  ansible.builtin.set_fact:
-    traefik_dynamic_files: >-
-      {{ query('ansible.builtin.fileglob', traefik_user_config_dir ~ '/dynamic/*.yml') | sort }}
-
-- name: "[Traefik] Copy the per-host dynamic configuration files"
-  tags: [traefik]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/traefik/dynamic/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ traefik_dynamic_files }}"
-  loop_control:
-    label: "{{ item | basename }}"
-
-- name: "[Traefik] Find the applied dynamic configuration files"
-  tags: [traefik]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/traefik/dynamic"
-    patterns: "*.yml"
-  register: traefik_dynamic_files_applied
-
-- name: "[Traefik] Remove dynamic configuration files no longer declared"
-  tags: [traefik]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ traefik_dynamic_files_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when:
-    - (item.path | basename) not in (traefik_dynamic_files | map('basename') | list)
-    - (item.path | basename) not in ['middlewares.yml', 'tls.yml']
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "traefik"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ traefik_user_config_dir }}/dynamic/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/traefik/dynamic"
+    seed_config_prune: true
+    seed_config_exclude: ["middlewares.yml", "tls.yml"]
+    seed_config_prune_pattern: "*.yml"
 
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
@@ -222,41 +203,3 @@
     infra_stack_files: >-
       {{ traefik_stack_files
          + (traefik_crowdsec_stack_files if crowdsec_plugin_enabled | bool else []) }}
-
-- name: "[Traefik] Read the rendered static configuration checksum"
-  tags: [traefik]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/traefik/traefik.yml"
-    checksum_algorithm: sha256
-  register: traefik_config
-
-- name: "[Traefik] Read the last applied static configuration checksum"
-  tags: [traefik]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/traefik/.traefik-yml.sha256"
-  register: traefik_config_applied
-  failed_when: false
-
-- name: "[Traefik] Restart Traefik to apply static configuration changes"
-  tags: [traefik]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - restart
-      - traefik
-  changed_when: true
-  when: >-
-    (traefik_config.stat.checksum | default(''))
-    != (traefik_config_applied.content | default('') | b64decode | trim)
-
-- name: "[Traefik] Record the applied static configuration checksum"
-  tags: [traefik]
-  ansible.builtin.copy:
-    content: "{{ traefik_config.stat.checksum }}"
-    dest: "{{ default_app_config_root }}/traefik/.traefik-yml.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: >-
-    (traefik_config.stat.checksum | default(''))
-    != (traefik_config_applied.content | default('') | b64decode | trim)

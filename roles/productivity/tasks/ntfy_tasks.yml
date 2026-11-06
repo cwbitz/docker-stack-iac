@@ -67,26 +67,30 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[ntfy] Merge the server configuration (required minimum + user fragments)"
+- name: "[ntfy] Seed the server configuration (startup minimum + user fragments)"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "ntfy"
-    user_config_template: "ntfy/server.yml.j2"
-    user_config_glob: "{{ ntfy_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/ntfy/server.yml"
-    user_config_mode: "0600"
+    seed_config_tag: "ntfy"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "ntfy/server.yml.j2"
+    seed_config_fragments_glob: "{{ ntfy_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/ntfy/server.yml"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_restart_container: "ntfy"
 
 - name: "[ntfy] Assert the fragments keep the stack wiring"
   tags: [ntfy]
   ansible.builtin.assert:
     that:
-      - user_config_merged['base-url'] | default('') == 'https://ntfy.' ~ domain_name
-      - user_config_merged['listen-http'] | default('') == ':80'
-      - user_config_merged['auth-file'] | default('') == '/var/lib/ntfy/user.db'
-      - user_config_merged['require-login'] | default(false) | bool
+      - seed_config_yaml['base-url'] | default('') == 'https://ntfy.' ~ domain_name
+      - seed_config_yaml['listen-http'] | default('') == ':80'
+      - seed_config_yaml['auth-file'] | default('') == '/var/lib/ntfy/user.db'
+      - seed_config_yaml['require-login'] | default(false) | bool
     fail_msg: >-
       The ntfy user fragments under {{ ntfy_user_config_dir }} override wiring the
       stack depends on: base-url stays https://ntfy.{{ domain_name }}, the listener
@@ -103,69 +107,20 @@
     infra_stack_subdirs:
       - templates
 
-- name: "[ntfy] Check for a per-host Grafana template"
+- name: "[ntfy] Seed the Grafana message template (per-host override or fallback)"
   tags: [ntfy]
-  delegate_to: localhost
-  ansible.builtin.stat:
-    path: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
-  register: ntfy_grafana_override_file
-
-- name: "[ntfy] Apply the per-host Grafana template"
-  tags: [ntfy]
-  ansible.builtin.copy:
-    src: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
-    dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: ntfy_grafana_override_file.stat.exists
-
-- name: "[ntfy] Render the minimal Grafana template fallback"
-  tags: [ntfy]
-  ansible.builtin.template:
-    src: "ntfy/grafana-fallback.yml.j2"
-    dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: not ntfy_grafana_override_file.stat.exists
-
-- name: "[ntfy] Read the Grafana template checksum"
-  tags: [ntfy]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
-    checksum_algorithm: sha256
-  register: ntfy_grafana_template
-
-- name: "[ntfy] Read the last applied Grafana template checksum"
-  tags: [ntfy]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/ntfy/.grafana-template.sha256"
-  register: ntfy_grafana_template_applied
-  failed_when: false
-
-- name: "[ntfy] Restart ntfy to apply Grafana template changes"
-  tags: [ntfy]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - restart
-      - ntfy
-  changed_when: true
-  when: >-
-    (ntfy_grafana_template.stat.checksum | default(''))
-    != (ntfy_grafana_template_applied.content | default('') | b64decode | trim)
-
-- name: "[ntfy] Record the applied Grafana template checksum"
-  tags: [ntfy]
-  ansible.builtin.copy:
-    content: "{{ ntfy_grafana_template.stat.checksum }}\n"
-    dest: "{{ default_app_config_root }}/ntfy/.grafana-template.sha256"
-    mode: "0644"
-  changed_when: false
-  when: >-
-    (ntfy_grafana_template.stat.checksum | default(''))
-    != (ntfy_grafana_template_applied.content | default('') | b64decode | trim)
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "ntfy"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "ntfy/grafana-fallback.yml.j2"
+    seed_config_override: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
+    seed_config_comment: ""
+    seed_config_dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
+    seed_config_restart_container: "ntfy"
 
 - name: "[ntfy] Read the rendered server config checksum"
   tags: [ntfy]

@@ -8,18 +8,21 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[GitLab] Append the per-host configuration fragments"
+- name: "[GitLab] Seed the configuration (startup minimum + user fragments)"
   tags: [gitlab]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: append_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "gitlab"
-    user_config_template: "gitlab/gitlab.rb.j2"
-    user_config_glob: "{{ gitlab_user_config_dir }}/*.rb"
-    user_config_dest: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
-    user_config_mode: "0600"
-    user_config_no_log: true
+    seed_config_tag: "gitlab"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "gitlab/gitlab.rb.j2"
+    seed_config_fragments_glob: "{{ gitlab_user_config_dir }}/*.rb"
+    seed_config_dest: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_restart_container: "gitlab"
 
 - name: "[GitLab] Deploy GitLab CE stack"
   tags: [gitlab]
@@ -30,42 +33,3 @@
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
       - path: "etc"
-
-- name: "[GitLab] Read the rendered configuration checksum"
-  tags: [gitlab]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
-    checksum_algorithm: sha256
-  register: gitlab_config
-
-- name: "[GitLab] Read the last applied configuration checksum"
-  tags: [gitlab]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
-  register: gitlab_config_applied
-  failed_when: false
-
-- name: "[GitLab] Restart GitLab to apply configuration changes"
-  tags: [gitlab]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - restart
-      - gitlab
-  changed_when: true
-  when: >-
-    (gitlab_config_applied.content is defined)
-    and ((gitlab_config.stat.checksum | default(''))
-         != (gitlab_config_applied.content | b64decode | trim))
-
-- name: "[GitLab] Record the applied configuration checksum"
-  tags: [gitlab]
-  ansible.builtin.copy:
-    content: "{{ gitlab_config.stat.checksum }}"
-    dest: "{{ default_app_config_root }}/gitlab/.gitlab-rb.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: >-
-    (gitlab_config.stat.checksum | default(''))
-    != (gitlab_config_applied.content | default('') | b64decode | trim)

@@ -8,17 +8,20 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Recyclarr] Merge the configuration (required minimum + user fragments)"
+- name: "[Recyclarr] Merge the configuration (startup minimum + user fragments)"
   tags: [recyclarr]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "recyclarr"
-    user_config_template: "recyclarr/recyclarr.yml.j2"
-    user_config_glob: "{{ recyclarr_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/recyclarr/recyclarr.yml"
-    user_config_mode: "0600"
+    seed_config_tag: "recyclarr"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "recyclarr/recyclarr.yml.j2"
+    seed_config_fragments_glob: "{{ recyclarr_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/recyclarr/recyclarr.yml"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
 
 - name: "[Recyclarr] Deploy Recyclarr stack"
   tags: [recyclarr]

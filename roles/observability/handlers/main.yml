@@ -3,18 +3,6 @@
   ansible.builtin.command: docker restart grafana
   changed_when: true
 
-- name: "[Observability] Restart Loki"
-  ansible.builtin.command: docker restart loki
-  changed_when: true
-
-- name: "[Observability] Restart Tempo"
-  ansible.builtin.command: docker restart tempo
-  changed_when: true
-
-- name: "[Observability] Restart Pyroscope"
-  ansible.builtin.command: docker restart pyroscope
-  changed_when: true
-
 - name: "[Observability] Reload Prometheus"
   ansible.builtin.command: docker kill -s HUP prometheus
   changed_when: true

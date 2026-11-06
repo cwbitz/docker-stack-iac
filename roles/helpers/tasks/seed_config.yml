@@ -1,0 +1,434 @@
+---
+# Seed one configuration artifact from the control node.
+#
+# mode=converge  The control node owns the artifact: rebuild it from the role's
+#                startup minimum plus the per-host fragments and write it on
+#                every run. format=yaml merges (recursive, filename order),
+#                format=text appends, format=copy copies the operator files
+#                into a directory and prunes the ones no longer declared.
+# mode=seed_once The device/app owns the artifact: write it only when the
+#                destination is absent, or still carries the package default
+#                recorded in seed_config_package_stamp. An edited file is never
+#                overwritten.
+#
+# Both modes record the applied content fingerprint and expose
+# `seed_config_changed`, so the caller can restart the owning container (or
+# notify a handler) exactly when the content changed.
+
+- name: "[SeedConfig] Validate the contract"
+  tags: "{{ seed_config_tag | default('config') }}"
+  ansible.builtin.assert:
+    that:
+      - seed_config_dest | default('', true) | length > 0
+      - (seed_config_mode | default('converge')) in ['converge', 'seed_once']
+      - (seed_config_format | default('yaml')) in ['yaml', 'text', 'copy']
+      - (seed_config_mode | default('converge')) != 'seed_once' or (seed_config_source | default('', true) | length > 0)
+      - (seed_config_format | default('yaml')) != 'copy'
+        or (seed_config_fragments_glob | default('', true) | length > 0)
+        or (seed_config_sources | default([]) | length > 0)
+    fail_msg: >-
+      seed_config needs seed_config_dest and a supported mode
+      (converge|seed_once) / format (yaml|text|copy). seed_once also needs
+      seed_config_source; copy also needs seed_config_fragments_glob or
+      seed_config_sources.
+    quiet: true
+
+- name: "[SeedConfig] Resolve the caller role's templates directory"
+  tags: "{{ seed_config_tag | default('config') }}"
+  ansible.builtin.set_fact:
+    seed_config_templates_dir: "{{ (ansible_parent_role_paths | default([role_path]))[0] }}/templates"
+
+- name: "[SeedConfig] Resolve ownership defaults"
+  tags: "{{ seed_config_tag | default('config') }}"
+  ansible.builtin.set_fact:
+    seed_config_owner_final: >-
+      {{ seed_config_owner | default(data_user if data_user is defined else '', true) }}
+    seed_config_group_final: >-
+      {{ seed_config_group | default(data_user if data_user is defined else '', true) }}
+    seed_config_stamp_owner: "{{ data_user if data_user is defined else '' }}"
+
+- name: "[SeedConfig] Reset the per-call facts"
+  tags: "{{ seed_config_tag | default('config') }}"
+  ansible.builtin.set_fact:
+    seed_config_payload: ""
+    seed_config_fingerprint: ""
+    seed_config_changed: false
+    seed_config_override_exists: false
+    seed_config_fragments: []
+    seed_config_copy_parts: []
+
+- name: "[SeedConfig] Resolve the per-host fragments"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - seed_config_sources | default([]) | length == 0
+  ansible.builtin.set_fact:
+    seed_config_fragments: >-
+      {{ query('ansible.builtin.fileglob', seed_config_fragments_glob) | sort
+         if (seed_config_fragments_glob | default('', true) | length > 0) else [] }}
+
+- name: "[SeedConfig] Check the explicit sources"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - seed_config_sources | default([]) | length > 0
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ seed_config_sources }}"
+  register: seed_config_source_stats
+
+- name: "[SeedConfig] Resolve the explicit sources"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - seed_config_sources | default([]) | length > 0
+  ansible.builtin.set_fact:
+    seed_config_fragments: >-
+      {{ seed_config_source_stats.results | selectattr('stat.exists') | map(attribute='item') | list }}
+
+- name: "[SeedConfig] Check the override file"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - seed_config_override | default('', true) | length > 0
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ seed_config_override }}"
+  register: seed_config_override_stat
+
+- name: "[SeedConfig] Resolve the override"
+  tags: "{{ seed_config_tag | default('config') }}"
+  ansible.builtin.set_fact:
+    seed_config_override_exists: "{{ seed_config_override_stat.stat.exists | default(false) }}"
+
+- name: "[SeedConfig] Render the header"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) in ['yaml', 'text']
+  ansible.builtin.set_fact:
+    seed_config_header: |
+      {% if (seed_config_comment | default('#')) | length > 0 %}
+      {{ seed_config_comment | default('#') }} Rendered by Ansible - do NOT edit on the target host.
+      {{ seed_config_comment | default('#') }} Startup minimum plus the per-host fragments, in this order:
+      {% for fragment in seed_config_fragments | default([]) %}
+      {{ seed_config_comment | default('#') }}   {{ fragment | basename }}
+      {% endfor %}
+      {{ seed_config_comment | default('#') }} The fragments live in .config/{{ seed_config_fragments_glob | dirname | basename }}/; this file is overwritten.
+      {% endif %}
+
+# --- converge: build the content -------------------------------------------
+
+- name: "[SeedConfig] Read the startup minimum"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'yaml'
+  ansible.builtin.set_fact:
+    seed_config_yaml: >-
+      {{ (lookup('ansible.builtin.template',
+                 seed_config_template if seed_config_template is match('^/')
+                 else seed_config_templates_dir ~ '/' ~ seed_config_template) | from_yaml | default({}, true))
+         if (seed_config_template | default('', true) | length > 0) else {} }}
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Merge the fragments over the startup minimum"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'yaml'
+  ansible.builtin.set_fact:
+    seed_config_yaml: >-
+      {{ seed_config_yaml | combine(lookup('ansible.builtin.file', item) | from_yaml | default({}, true),
+                                    recursive=True,
+                                    list_merge=seed_config_list_merge | default('append_rp')) }}
+  loop: "{{ seed_config_fragments | default([]) }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Replace the list entries a fragment restates"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'yaml'
+    - seed_config_list_key | default('', true) | length > 0
+    - seed_config_list_path | default('', true) | length > 0
+    - seed_config_yaml[seed_config_list_path] | default([]) | length > 0
+  ansible.builtin.set_fact:
+    seed_config_yaml: >-
+      {{ seed_config_yaml | combine({seed_config_list_path:
+           (seed_config_yaml[seed_config_list_path] | dedupe_by_key(seed_config_list_key))}) }}
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Render the yaml payload"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'yaml'
+  ansible.builtin.set_fact:
+    seed_config_payload: |
+      {{ seed_config_header }}
+      {{ seed_config_yaml | to_nice_yaml(indent=2, sort_keys=false) }}
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Render the text payload"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'text'
+  ansible.builtin.set_fact:
+    seed_config_payload: |
+      {% if seed_config_override_exists | bool %}
+      {{ lookup('ansible.builtin.file', seed_config_override) }}
+      {% else %}
+      {{ seed_config_header }}
+      {% if seed_config_template | default('', true) | length > 0 %}
+      {{ lookup('ansible.builtin.template',
+                seed_config_template if seed_config_template is match('^/')
+                else seed_config_templates_dir ~ '/' ~ seed_config_template) }}
+      {% endif %}
+      {% for fragment in seed_config_fragments | default([]) %}
+      {{ lookup('ansible.builtin.file', fragment) }}
+      {% endfor %}
+      {% endif %}
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+# --- converge: fingerprint -------------------------------------------------
+
+- name: "[SeedConfig] Fingerprint the payload"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) in ['yaml', 'text']
+  ansible.builtin.set_fact:
+    seed_config_fingerprint: "{{ seed_config_payload | hash('sha256') }}"
+
+- name: "[SeedConfig] Fingerprint the copied operator files"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+  ansible.builtin.set_fact:
+    seed_config_copy_parts: >-
+      {{ (seed_config_copy_parts | default([]))
+         + [item | basename ~ ':' ~ (lookup('ansible.builtin.file', item) | hash('sha256'))] }}
+  loop: "{{ seed_config_fragments | default([]) }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: "[SeedConfig] Fingerprint the operator file set"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+  ansible.builtin.set_fact:
+    seed_config_fingerprint: "{{ seed_config_copy_parts | default([]) | join('\n') | hash('sha256') }}"
+
+# --- seed_once: decide -----------------------------------------------------
+
+- name: "[SeedConfig] Check the destination"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when: (seed_config_mode | default('converge')) == 'seed_once'
+  ansible.builtin.stat:
+    path: "{{ seed_config_dest }}"
+    checksum_algorithm: sha256
+  register: seed_config_dest_stat
+
+- name: "[SeedConfig] Read the package-default checksum"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'seed_once'
+    - seed_config_package_stamp | default('', true) | length > 0
+  ansible.builtin.slurp:
+    src: "{{ seed_config_package_stamp }}"
+  register: seed_config_package_default
+  failed_when: false
+
+- name: "[SeedConfig] Decide whether the device file may be seeded"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when: (seed_config_mode | default('converge')) == 'seed_once'
+  ansible.builtin.set_fact:
+    seed_config_seed_required: >-
+      {{ not (seed_config_dest_stat.stat.exists | default(false))
+         or (seed_config_package_stamp | default('', true) | length > 0
+             and (seed_config_dest_stat.stat.checksum | default(''))
+                 == (seed_config_package_default.content | default('') | b64decode | trim)) }}
+    seed_config_fingerprint: "{{ lookup('ansible.builtin.file', seed_config_source) | hash('sha256') }}"
+    seed_config_changed: >-
+      {{ (not (seed_config_dest_stat.stat.exists | default(false))
+          or (seed_config_package_stamp | default('', true) | length > 0
+              and (seed_config_dest_stat.stat.checksum | default(''))
+                  == (seed_config_package_default.content | default('') | b64decode | trim)))
+         and (seed_config_dest_stat.stat.checksum | default(''))
+             != (lookup('ansible.builtin.file', seed_config_source) | hash('sha256')) }}
+
+# --- applied fingerprint ---------------------------------------------------
+
+- name: "[SeedConfig] Read the applied fingerprint"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when: (seed_config_mode | default('converge')) == 'converge'
+  ansible.builtin.slurp:
+    src: "{{ seed_config_stamp | default(seed_config_dest ~ '.sha256') }}"
+  register: seed_config_applied
+  failed_when: false
+
+- name: "[SeedConfig] Decide whether the converged content changed"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when: (seed_config_mode | default('converge')) == 'converge'
+  ansible.builtin.set_fact:
+    seed_config_changed: >-
+      {{ (seed_config_fingerprint | default(''))
+         != (seed_config_applied.content | default('') | b64decode | trim) }}
+
+# --- write ----------------------------------------------------------------
+
+- name: "[SeedConfig] Write the converged configuration"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) in ['yaml', 'text']
+  ansible.builtin.copy:
+    content: "{{ seed_config_payload }}"
+    dest: "{{ seed_config_dest }}"
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "{{ seed_config_file_mode | default('0644') }}"
+  notify: "{{ seed_config_notify | default(omit) }}"
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Ensure the copy destination exists"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+  ansible.builtin.file:
+    path: "{{ seed_config_dest }}"
+    state: directory
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "0755"
+
+- name: "[SeedConfig] Copy the declared operator files"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ seed_config_dest }}/{{ item | basename }}"
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "{{ seed_config_file_mode | default('0644') }}"
+  loop: "{{ seed_config_fragments | default([]) }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  notify: "{{ seed_config_notify | default(omit) }}"
+
+- name: "[SeedConfig] Find the applied operator files"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+    - seed_config_prune | default(false) | bool
+  ansible.builtin.find:
+    paths: "{{ seed_config_dest }}"
+    patterns: "{{ seed_config_prune_pattern | default('*') }}"
+    file_type: file
+    recurse: false
+  register: seed_config_applied_files
+
+- name: "[SeedConfig] Remove operator files no longer declared"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'copy'
+    - seed_config_prune | default(false) | bool
+    - (item.path | basename) not in (seed_config_fragments | default([]) | map('basename') | list)
+    - (item.path | basename) not in (seed_config_exclude | default([]))
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ seed_config_applied_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  notify: "{{ seed_config_notify | default(omit) }}"
+
+- name: "[SeedConfig] Seed the device-owned file"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'seed_once'
+    - seed_config_seed_required | default(false) | bool
+  ansible.builtin.copy:
+    src: "{{ seed_config_source }}"
+    dest: "{{ seed_config_dest }}"
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "{{ seed_config_file_mode | default('0644') }}"
+  notify: "{{ seed_config_notify | default(omit) }}"
+
+- name: "[SeedConfig] Clear the package-default checksum after seeding"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'seed_once'
+    - seed_config_seed_required | default(false) | bool
+    - seed_config_package_stamp | default('', true) | length > 0
+  ansible.builtin.file:
+    path: "{{ seed_config_package_stamp }}"
+    state: absent
+
+# --- applied fingerprint: record + restart ---------------------------------
+
+- name: "[SeedConfig] Record the applied fingerprint"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - seed_config_changed | default(false) | bool
+    - (seed_config_mode | default('converge')) == 'converge'
+      or (seed_config_stamp | default('', true) | length > 0)
+  ansible.builtin.copy:
+    content: "{{ seed_config_fingerprint }}\n"
+    dest: "{{ seed_config_stamp | default(seed_config_dest ~ '.sha256') }}"
+    owner: "{{ seed_config_stamp_owner | default(omit, true) }}"
+    group: "{{ seed_config_stamp_owner | default(omit, true) }}"
+    mode: "0644"
+
+- name: "[SeedConfig] Check the restart target"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - seed_config_changed | default(false) | bool
+    - seed_config_restart_container | default('', true) | length > 0
+  community.docker.docker_container_info:
+    name: "{{ seed_config_restart_container }}"
+  register: seed_config_restart_info
+
+- name: "[SeedConfig] Restart the container after a configuration change"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - seed_config_changed | default(false) | bool
+    - seed_config_restart_container | default('', true) | length > 0
+    - seed_config_restart_info.exists | default(false)
+  community.docker.docker_container:
+    name: "{{ seed_config_restart_container }}"
+    state: started
+    restart: true
+
+- name: "[SeedConfig] Wait for the restarted service"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - seed_config_changed | default(false) | bool
+    - seed_config_restart_container | default('', true) | length > 0
+    - seed_config_restart_info.exists | default(false)
+    - seed_config_wait_argv | default([]) | length > 0
+  ansible.builtin.command:
+    argv: "{{ seed_config_wait_argv }}"
+  register: seed_config_wait
+  until: >-
+    (seed_config_wait.rc | default(1)) == 0
+    and ((seed_config_wait_stdout | default('', true) | length == 0)
+         or (seed_config_wait.stdout | default('') is search(seed_config_wait_stdout)))
+  retries: "{{ seed_config_wait_retries | default(30) }}"
+  delay: "{{ seed_config_wait_delay | default(2) }}"
+  changed_when: false

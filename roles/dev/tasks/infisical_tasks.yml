@@ -27,20 +27,22 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Infisical] Append the per-host Redis configuration fragments"
+- name: "[Infisical] Seed the Redis configuration (startup minimum + user fragments)"
   tags: [infisical]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: append_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "infisical"
-    user_config_template: "infisical/redis.conf.j2"
-    user_config_glob: "{{ infisical_user_config_dir }}/*.conf"
-    user_config_dest: "{{ default_app_config_root }}/infisical/redis.conf"
-    user_config_mode: "0600"
-    user_config_no_log: true
-    user_config_owner: "999"
-    user_config_group: "999"
+    seed_config_tag: "infisical"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "infisical/redis.conf.j2"
+    seed_config_fragments_glob: "{{ infisical_user_config_dir }}/*.conf"
+    seed_config_dest: "{{ default_app_config_root }}/infisical/redis.conf"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_owner: "999"
+    seed_config_group: "999"
 
 - name: "[Infisical] Deploy Infisical stack"
   tags: [infisical]

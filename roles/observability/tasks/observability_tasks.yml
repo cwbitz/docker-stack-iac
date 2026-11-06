@@ -163,47 +163,21 @@
        ] }}
   notify: "[Observability] Restart Grafana"
 
-- name: "[Observability] Resolve the per-host Grafana dashboards"
-  tags: [observability]
-  ansible.builtin.set_fact:
-    observability_grafana_dashboards: >-
-      {{ query('ansible.builtin.fileglob', grafana_user_config_dir ~ '/dashboards/*.json') }}
-
-- name: "[Observability] Copy the per-host Grafana dashboards"
-  tags: [observability]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ observability_grafana_dashboards }}"
-  loop_control:
-    label: "{{ item | basename }}"
-  when: grafana_file_provisioning_enabled | bool
-  notify: "[Observability] Restart Grafana"
-
-- name: "[Observability] Find the provisioned Grafana dashboards"
+- name: "[Observability] Seed the per-host Grafana dashboards"
   tags: [observability]
   when: grafana_file_provisioning_enabled | bool
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
-    patterns: "*.json"
-  register: observability_grafana_dashboards_applied
-
-- name: "[Observability] Remove Grafana dashboards no longer declared"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ observability_grafana_dashboards_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (grafana_file_provisioning_enabled | bool) and
-    ((item.path | basename) not in
-     (observability_grafana_dashboards | map('basename') | list))
-  notify: "[Observability] Restart Grafana"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ grafana_user_config_dir }}/dashboards/*.json"
+    seed_config_dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.json"
+    seed_config_notify: "[Observability] Restart Grafana"
 
 - name: "[Observability] Resolve the per-host Grafana alert rules"
   tags: [observability]
@@ -234,12 +208,6 @@
     - (observability_grafana_rules | length) == 0
   notify: "[Observability] Restart Grafana"
 
-- name: "[Observability] Resolve the per-host Prometheus rules"
-  tags: [observability]
-  ansible.builtin.set_fact:
-    observability_prometheus_rules: >-
-      {{ query('ansible.builtin.fileglob', prometheus_user_config_dir ~ '/rules/*.yml') }}
-
 - name: "[Observability] Ensure the Prometheus rules directory exists"
   tags: [observability]
   ansible.builtin.file:
@@ -249,38 +217,20 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Observability] Copy the per-host Prometheus rules"
+- name: "[Observability] Seed the per-host Prometheus rules"
   tags: [observability]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/observability/prometheus/rules/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ observability_prometheus_rules }}"
-  loop_control:
-    label: "{{ item | basename }}"
-  notify: "[Observability] Reload Prometheus"
-
-- name: "[Observability] Find the applied Prometheus rules"
-  tags: [observability]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/prometheus/rules"
-    patterns: "*.yml"
-  register: observability_prometheus_rules_applied
-
-- name: "[Observability] Remove Prometheus rules no longer declared"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ observability_prometheus_rules_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (item.path | basename) not in
-    (observability_prometheus_rules | map('basename') | list)
-  notify: "[Observability] Reload Prometheus"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ prometheus_user_config_dir }}/rules/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/rules"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.yml"
+    seed_config_notify: "[Observability] Reload Prometheus"
 
 - name: "[Observability] Ensure the signal-store configuration directories exist"
   tags: [observability]
@@ -300,16 +250,19 @@
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "observability"
-    user_config_template: "observability/prometheus.yml.j2"
-    user_config_glob: "{{ prometheus_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "observability/prometheus.yml.j2"
+    seed_config_fragments_glob: "{{ prometheus_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
     # A fragment that restates a job replaces it, so a host tunes a scrape job
     # (its interval, its targets) without two entries of the same job_name.
-    user_config_list_key: "job_name"
-    user_config_list_path: "scrape_configs"
+    seed_config_list_key: "job_name"
+    seed_config_list_path: "scrape_configs"
+    seed_config_notify: "[Observability] Reload Prometheus"
 
 - name: "[Observability] Ensure the Prometheus targets directory exists"
   tags: [observability]
@@ -320,79 +273,62 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Observability] Resolve the per-host Prometheus target files"
+- name: "[Observability] Seed the per-host Prometheus target files"
   tags: [observability]
-  ansible.builtin.set_fact:
-    observability_prometheus_targets: >-
-      {{ query('ansible.builtin.fileglob', prometheus_user_config_dir ~ '/targets.d/*.yml') | sort }}
-
-- name: "[Observability] Copy the per-host Prometheus target files"
-  tags: [observability]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/observability/prometheus/targets.d/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ observability_prometheus_targets }}"
-  loop_control:
-    label: "{{ item | basename }}"
-  notify: "[Observability] Reload Prometheus"
-
-- name: "[Observability] Find the applied Prometheus target files"
-  tags: [observability]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/prometheus/targets.d"
-    patterns: "*.yml"
-  register: observability_prometheus_targets_applied
-
-- name: "[Observability] Remove Prometheus target files no longer declared"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ observability_prometheus_targets_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (item.path | basename) not in
-    (observability_prometheus_targets | map('basename') | list)
-  notify: "[Observability] Reload Prometheus"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ prometheus_user_config_dir }}/targets.d/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/targets.d"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.yml"
+    seed_config_notify: "[Observability] Reload Prometheus"
 
 - name: "[Observability] Render the Loki configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "observability"
-    user_config_template: "observability/loki/loki.yml.j2"
-    user_config_glob: "{{ loki_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/observability/loki/loki.yml"
-    user_config_notify: "[Observability] Restart Loki"
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "observability/loki/loki.yml.j2"
+    seed_config_fragments_glob: "{{ loki_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/loki/loki.yml"
+    seed_config_restart_container: "loki"
 
 - name: "[Observability] Render the Tempo configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "observability"
-    user_config_template: "observability/tempo/tempo.yml.j2"
-    user_config_glob: "{{ tempo_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "observability/tempo/tempo.yml.j2"
+    seed_config_fragments_glob: "{{ tempo_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
+    seed_config_restart_container: "tempo"
 
 - name: "[Observability] Render the Pyroscope configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
-    tasks_from: merge_user_config
+    tasks_from: seed_config
   vars:
-    user_config_tag: "observability"
-    user_config_template: "observability/pyroscope/config.yml.j2"
-    user_config_glob: "{{ pyroscope_user_config_dir }}/*.yml"
-    user_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
-    user_config_notify: "[Observability] Restart Pyroscope"
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "observability/pyroscope/config.yml.j2"
+    seed_config_fragments_glob: "{{ pyroscope_user_config_dir }}/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
+    seed_config_restart_container: "pyroscope"
 
 - name: "[Observability] Render the Alloy required base configuration"
   tags: [observability]
@@ -409,43 +345,21 @@
     path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
     state: absent
 
-- name: "[Observability] Resolve the per-host Alloy fragments"
+- name: "[Observability] Seed the per-host Alloy fragments"
   tags: [observability]
-  ansible.builtin.set_fact:
-    observability_alloy_fragments: >-
-      {{ query('ansible.builtin.fileglob', alloy_user_config_dir ~ '/*.alloy') | sort }}
-
-- name: "[Observability] Copy the per-host Alloy fragments"
-  tags: [observability]
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ default_app_config_root }}/observability/alloy/{{ item | basename }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  loop: "{{ observability_alloy_fragments }}"
-  loop_control:
-    label: "{{ item | basename }}"
-
-- name: "[Observability] Find the applied Alloy fragments"
-  tags: [observability]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/alloy"
-    patterns: "*.alloy"
-    excludes: ["10-base.alloy"]
-  register: observability_alloy_fragments_applied
-
-- name: "[Observability] Remove Alloy fragments no longer declared"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ observability_alloy_fragments_applied.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: >-
-    (item.path | basename) not in
-    (observability_alloy_fragments | map('basename') | list)
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "observability"
+    seed_config_mode: "converge"
+    seed_config_format: "copy"
+    seed_config_fragments_glob: "{{ alloy_user_config_dir }}/*.alloy"
+    seed_config_dest: "{{ default_app_config_root }}/observability/alloy"
+    seed_config_prune: true
+    seed_config_exclude: ["10-base.alloy"]
+    seed_config_prune_pattern: "*.alloy"
+    seed_config_restart_container: "alloy"
 
 - name: "[Observability] Deploy the observability compose stack"
   tags: [observability]
@@ -508,60 +422,6 @@
     ((observability_datasources_applied.content | default('', true) | b64decode | trim)
      != (observability_datasources_stat.stat.checksum | default('')))
   notify: "[Observability] Restart Grafana"
-
-- name: "[Observability] Read the rendered Prometheus configuration checksum"
-  tags: [observability]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
-    checksum_algorithm: sha256
-  register: observability_prometheus_config
-
-- name: "[Observability] Read the applied Prometheus configuration checksum"
-  tags: [observability]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/observability/prometheus/.prometheus.sha256"
-  register: observability_prometheus_config_applied
-  failed_when: false
-
-- name: "[Observability] Reload Prometheus when its configuration changed"
-  tags: [observability]
-  ansible.builtin.copy:
-    content: "{{ observability_prometheus_config.stat.checksum | default('') }}"
-    dest: "{{ default_app_config_root }}/observability/prometheus/.prometheus.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-  when: >-
-    (observability_prometheus_config_applied.content | default('', true) | b64decode | trim)
-    != (observability_prometheus_config.stat.checksum | default(''))
-  notify: "[Observability] Reload Prometheus"
-
-- name: "[Observability] Read the rendered Tempo configuration checksum"
-  tags: [observability]
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
-    checksum_algorithm: sha256
-  register: observability_tempo_config
-
-- name: "[Observability] Read the applied Tempo configuration checksum"
-  tags: [observability]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/observability/tempo/.tempo.sha256"
-  register: observability_tempo_config_applied
-  failed_when: false
-
-- name: "[Observability] Restart Tempo when its configuration changed"
-  tags: [observability]
-  ansible.builtin.copy:
-    content: "{{ observability_tempo_config.stat.checksum | default('') }}"
-    dest: "{{ default_app_config_root }}/observability/tempo/.tempo.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-  when: >-
-    (observability_tempo_config_applied.content | default('', true) | b64decode | trim)
-    != (observability_tempo_config.stat.checksum | default(''))
-  notify: "[Observability] Restart Tempo"
 
 - name: "[Observability] Resolve containers published on the NetBird overlay"
   tags: [observability]
@@ -806,28 +666,6 @@
     - /etc/systemd/system/grafana-contact-point-test.timer
     - "{{ default_app_config_root }}/observability/contact-point-test.sh"
 
-- name: "[Observability] Read the rendered Alloy configuration checksums"
-  tags: [observability]
-  ansible.builtin.find:
-    paths: "{{ default_app_config_root }}/observability/alloy"
-    patterns: "*.alloy"
-    get_checksum: true
-  register: alloy_config
-
-- name: "[Observability] Compute the rendered Alloy configuration fingerprint"
-  tags: [observability]
-  ansible.builtin.set_fact:
-    alloy_config_fingerprint: >-
-      {{ alloy_config.files | default([]) | sort(attribute='path')
-         | map(attribute='checksum') | join(',') | hash('sha256') }}
-
-- name: "[Observability] Read the last applied Alloy configuration checksum"
-  tags: [observability]
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/observability/.alloy-config.sha256"
-  register: alloy_config_applied
-  failed_when: false
-
 - name: "[Observability] Check the rendered Alloy configuration (advisory)"
   tags: [observability]
   ansible.builtin.command:
@@ -862,30 +700,6 @@
     - alloy_enabled | bool
     - not ansible_check_mode
     - observability_alloy_validate.rc | default(0) != 0
-
-- name: "[Observability] Restart Alloy to apply configuration changes"
-  tags: [observability]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - restart
-      - alloy
-  changed_when: true
-  when: >-
-    (alloy_config_fingerprint | default(''))
-    != (alloy_config_applied.content | default('') | b64decode | trim)
-
-- name: "[Observability] Record the applied Alloy configuration fingerprint"
-  tags: [observability]
-  ansible.builtin.copy:
-    content: "{{ alloy_config_fingerprint }}"
-    dest: "{{ default_app_config_root }}/observability/.alloy-config.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0644"
-  when: >-
-    (alloy_config_fingerprint | default(''))
-    != (alloy_config_applied.content | default('') | b64decode | trim)
 
 - name: "[Observability] Remove the retired discovery cron entry"
   tags: [observability]
