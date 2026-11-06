@@ -176,6 +176,72 @@
     seed_config_exclude: ["middlewares.yml", "tls.yml"]
     seed_config_prune_pattern: "*.yml"
 
+- name: "[Traefik] Seed the dynamic middlewares (startup minimum + user fragments)"
+  tags: [traefik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "traefik"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "traefik/dynamic/middlewares.yml.j2"
+    seed_config_fragments_glob: "{{ traefik_user_config_dir }}/middlewares/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/traefik/dynamic/middlewares.yml"
+    seed_config_stamp: "{{ default_app_config_root }}/traefik/.middlewares.sha256"
+    seed_config_list_merge: "replace"
+
+- name: "[Traefik] Assert the dynamic fragments keep the edge wiring"
+  tags: [traefik]
+  ansible.builtin.assert:
+    that:
+      - "'ip-allowlist-private' in (_traefik_chain_private)"
+      - "'secure-headers' in (_traefik_chain_private)"
+      - "'secure-headers' in (_traefik_chain_public)"
+      - (crowdsec_plugin_enabled | bool) == ('auth-crowdsec' in _traefik_chain_private)
+      - _traefik_authentik_address == 'http://authentik_server:9000/outpost.goauthentik.io/auth/traefik'
+      - _traefik_api_users | length > 0
+    vars:
+      _traefik_middlewares: "{{ seed_config_yaml.get('http', {}).get('middlewares', {}) }}"
+      _traefik_chain_private: "{{ _traefik_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []) }}"
+      _traefik_chain_public: "{{ _traefik_middlewares.get('chain-public', {}).get('chain', {}).get('middlewares', []) }}"
+      _traefik_authentik_address: "{{ _traefik_middlewares.get('auth-authentik', {}).get('forwardAuth', {}).get('address', '') }}"
+      _traefik_api_users: "{{ _traefik_middlewares.get('api-basicauth', {}).get('basicAuth', {}).get('users', []) }}"
+    fail_msg: >-
+      The Traefik middleware fragments under {{ traefik_user_config_dir }}/middlewares/
+      override wiring the edge depends on: chain-private must keep the private
+      allowlist and secure-headers, chain-public the security headers,
+      auth-crowdsec must follow crowdsec_plugin_enabled, the Authentik
+      forward-auth address stays pointable, and api-basicauth keeps a user.
+    quiet: true
+
+- name: "[Traefik] Seed the dynamic TLS options (startup minimum + user fragments)"
+  tags: [traefik]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "traefik"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "traefik/dynamic/tls.yml.j2"
+    seed_config_fragments_glob: "{{ traefik_user_config_dir }}/tls/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/traefik/dynamic/tls.yml"
+    seed_config_stamp: "{{ default_app_config_root }}/traefik/.tls.sha256"
+    seed_config_list_merge: "replace"
+
+- name: "[Traefik] Assert the TLS fragments keep the edge wiring"
+  tags: [traefik]
+  ansible.builtin.assert:
+    that:
+      - seed_config_yaml.get('tls', {}).get('options', {}).get('default', {}).get('minVersion', '') | length > 0
+      - seed_config_yaml.get('http', {}).get('serversTransports', {}).get('selfsigned', {}).get('insecureSkipVerify', false) | bool
+    fail_msg: >-
+      The Traefik TLS fragments under {{ traefik_user_config_dir }}/tls/ must
+      keep a default TLS option (a minimum version) and the self-signed backend
+      transport used by non-Docker core-infra routers.
+    quiet: true
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
@@ -190,12 +256,6 @@
         dest: ".env"
         mode: "0600"
         secret: true
-      - src: "traefik/dynamic/middlewares.yml.j2"
-        dest: "dynamic/middlewares.yml"
-        mode: "0644"
-      - src: "traefik/dynamic/tls.yml.j2"
-        dest: "dynamic/tls.yml"
-        mode: "0644"
     traefik_crowdsec_stack_files:
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"

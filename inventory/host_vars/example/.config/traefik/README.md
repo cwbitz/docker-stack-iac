@@ -33,8 +33,16 @@ http:
           - url: "https://192.0.2.20:5001"
 ```
 
-The role owns `dynamic/middlewares.yml` and `dynamic/tls.yml` (they are
-re-rendered on every run); any other `*.yml` there is operator content and is
-removed when the matching file disappears from this directory. The role asserts
-the edge wiring after the static merge (the :80/:443 entrypoints, the docker
-provider endpoint, the dynamic directory and the ACME resolver).
+- `middlewares/*.yml` are merged over the role's dynamic middlewares in
+  filename order: add an allowlist range, change the rate limit, tune the
+  security headers or extend a chain. A list you declare replaces the base
+  list (`list_merge: replace`), so a fragment can narrow an allowlist.
+- `tls/*.yml` are merged over the role's TLS options (minimum version, cipher
+  suites, curve preferences, extra options).
+
+The rendered `dynamic/middlewares.yml` and `dynamic/tls.yml` stay role-owned;
+any other `*.yml` in `dynamic/` is operator content and is removed when the
+matching file disappears from this directory. The role asserts the edge wiring
+after each merge: the :80/:443 entrypoints, the docker provider endpoint, the
+dynamic directory, the ACME resolver, the private/public chains, the
+CrowdSec-gated `auth-crowdsec` middleware and the TLS default option.
