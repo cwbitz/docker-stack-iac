@@ -32,6 +32,7 @@ apps:
   infra:
     traefik:
       api_username: "admin"
+      crowdsec_plugin_enabled: false
     netbird:
       enabled: false
       ip_forwarding: {"v4": true, "v6": false}
@@ -42,6 +43,8 @@ apps:
       enabled: false
       oidc_enabled: false
     dockhand:
+      enabled: false
+    crowdsec:
       enabled: false
     crowdsec_web_ui:
       enabled: false

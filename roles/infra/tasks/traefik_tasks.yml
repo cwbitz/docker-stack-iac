@@ -56,7 +56,7 @@
   retries: 8
   delay: 5
   until: traefik_plugin_archive is succeeded
-  when: traefik_plugin_needs_install | bool
+  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
 
 - name: "[Traefik] Unpack the CrowdSec bouncer plugin source"
   tags: [traefik]
@@ -76,7 +76,7 @@
   args:
     executable: /bin/bash
   changed_when: true
-  when: traefik_plugin_needs_install | bool
+  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
 
 - name: "[Traefik] Validate Cloudflare access to the wildcard zone"
   tags: [traefik]
@@ -204,16 +204,24 @@
     infra_stack_name: "traefik"
     infra_stack_subdirs:
       - "dynamic"
-    infra_stack_files:
+    traefik_stack_files:
+      - src: "traefik/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
       - src: "traefik/dynamic/middlewares.yml.j2"
         dest: "dynamic/middlewares.yml"
         mode: "0644"
       - src: "traefik/dynamic/tls.yml.j2"
         dest: "dynamic/tls.yml"
         mode: "0644"
+    traefik_crowdsec_stack_files:
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
+    infra_stack_files: >-
+      {{ traefik_stack_files
+         + (traefik_crowdsec_stack_files if crowdsec_plugin_enabled | bool else []) }}
 
 - name: "[Traefik] Read the rendered static configuration checksum"
   tags: [traefik]

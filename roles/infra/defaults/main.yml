@@ -4,12 +4,15 @@ dockhand_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).
 arcane_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
 netbird_enabled: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
 remnawave_enabled: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
+crowdsec_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('enabled', true) | bool }}"
+crowdsec_plugin_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('crowdsec_plugin_enabled', crowdsec_enabled) | bool }}"
 crowdsec_web_ui_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool }}"
 crowdsec_web_ui_remote_nodes: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('remote_nodes', []) }}"
 crowdsec_web_ui_oidc_enabled: >-
   {{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enabled', false) | bool }}
 crowdsec_blocklist_import_enabled: >-
-  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool }}
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool
+     and crowdsec_enabled | bool }}
 crowdsec_blocklist_import_preset: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('preset', 'server') }}"
 crowdsec_blocklist_import_interval: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('interval', 3600) }}"
 crowdsec_blocklist_import_max_decisions: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('max_decisions', 15000) }}"

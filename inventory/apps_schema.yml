@@ -10,6 +10,9 @@ apps_knob_schema:
   infra.traefik.api_username:
     var: traefik_api_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.traefik.crowdsec_plugin_enabled:
+    var: crowdsec_plugin_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
   infra.netbird.ip_forwarding:
     var: netbird_ip_forwarding
     check: "(v | string | trim) == '' or (v is mapping)"
@@ -122,7 +125,6 @@ apps_knob_schema:
 apps_mandatory:
   - infra.socket_proxy
   - infra.traefik
-  - infra.crowdsec
   - infra.authentik
   - db.postgres
   - db.valkey

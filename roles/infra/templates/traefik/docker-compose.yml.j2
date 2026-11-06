@@ -15,18 +15,15 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    environment:
-      - CF_DNS_API_TOKEN={{ vault_cloudflare_api_token | default('', true) }}
+    env_file: .env
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic:/etc/traefik/dynamic:ro
-      # CrowdSec bouncer LAPI key, rendered from the per-host vault by
-      # traefik_tasks.yml (deployed after crowdsec, which provisions the key).
+{% if crowdsec_plugin_enabled | bool %}
       - ./crowdsec_bouncer_key:/etc/traefik/crowdsec/bouncer_key:ro
-      # Pre-fetched CrowdSec bouncer source, loaded as a local plugin from
-      # Traefik's fixed local-plugin root (./plugins-local = /plugins-local).
       - ./plugins-local:/plugins-local:ro
+{% endif %}
       - ./logs:/var/log/traefik
       - traefik_acme:/etc/traefik/acme
     tmpfs:

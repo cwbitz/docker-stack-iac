@@ -117,13 +117,13 @@
           - not (item.value.enabled is defined)
         fail_msg: >-
           The mandatory container '{{ item.key }}' must not carry `enabled`:
-          socket_proxy/traefik/crowdsec/authentik and postgres/valkey are always
+          socket_proxy/traefik/authentik and postgres/valkey are always
           deployed. Use `enabled: false` only for optional containers.
         quiet: true
       loop: >-
         {{ (apps | default({})) | dict2items | map(attribute='value')
            | map('dict2items') | flatten(levels=1)
-           | selectattr('key', 'in', ['socket_proxy', 'traefik', 'crowdsec', 'authentik', 'postgres', 'valkey'])
+           | selectattr('key', 'in', ['socket_proxy', 'traefik', 'authentik', 'postgres', 'valkey'])
            | list }}
       loop_control:
         label: "{{ item.key }}"

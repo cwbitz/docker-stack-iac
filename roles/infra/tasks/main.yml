@@ -6,6 +6,16 @@
 - name: "[Infra] Deploy CrowdSec Security & LAPI"
   ansible.builtin.include_tasks: crowdsec_tasks.yml
   tags: [crowdsec]
+  when: crowdsec_enabled | bool
+
+- name: "[Infra] Remove CrowdSec Security & LAPI (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "crowdsec"
+  tags: [crowdsec]
+  when: not crowdsec_enabled | bool
 
 - name: "[Infra] Deploy Traefik Proxy"
   ansible.builtin.include_tasks: traefik_tasks.yml
@@ -26,6 +36,7 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "crowdsec-web-ui"
+    infra_stack_tag: "crowdsec_web_ui"
   tags: [crowdsec_web_ui]
   when: not crowdsec_web_ui_enabled | bool
 
@@ -40,6 +51,7 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "crowdsec-blocklist-import"
+    infra_stack_tag: "crowdsec_blocklist_import"
   tags: [crowdsec_blocklist_import]
   when: not crowdsec_blocklist_import_enabled | bool
 

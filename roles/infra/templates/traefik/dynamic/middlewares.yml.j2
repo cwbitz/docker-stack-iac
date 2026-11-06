@@ -1,22 +1,7 @@
-# ==============================================================================
-# Dynamic Middleware Chains
-# Managed by Ansible - Do NOT edit directly on target host
-# ==============================================================================
-# Middlewares in a chain execute in listed order (allowlist first, then
-# threat/rate limiting, auth, headers).
-
 http:
   middlewares:
-    # --------------------------------------------------------------------------
-    # 1. Base Security Headers
-    # --------------------------------------------------------------------------
-    # Security headers. CSP is limited to frame-ancestors (clickjacking); apps
-    # may still define their own full CSP.
     secure-headers:
       headers:
-        # No X-Frame-Options, and a frame-ancestors allowlist for this domain
-        # family: services are LAN/VPN-only and some (Collabora, dashboards) are
-        # framed by another of our own sites.
         contentSecurityPolicy: "frame-ancestors 'self' https://*.{{ domain_name }}"
         referrerPolicy: "strict-origin-when-cross-origin"
         permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
@@ -26,19 +11,14 @@ http:
         stsPreload: true
         stsSeconds: 63072000
 
-    # --------------------------------------------------------------------------
-    # 2. IP Allowlist Controls
-    # --------------------------------------------------------------------------
-    # Private network allowlist (RFC 1918 LAN + RFC 6598 VPN/Overlay virtual networks)
     ip-allowlist-private:
       ipAllowList:
         sourceRange:
-          - "10.0.0.0/8" # RFC 1918 Private Class A
-          - "172.16.0.0/12" # RFC 1918 Private Class B / Docker Networks
-          - "192.168.0.0/16" # RFC 1918 Private Class C
-          - "100.64.0.0/10" # RFC 6598 CGNAT / Shared Address Space (NetBird/Tailscale)
+          - "10.0.0.0/8"
+          - "172.16.0.0/12"
+          - "192.168.0.0/16"
+          - "100.64.0.0/10"
 
-    # Physical LAN strict allowlist (Excludes VPN virtual subnets, physical LAN access only)
     ip-allowlist-physical:
       ipAllowList:
         sourceRange:
@@ -46,21 +26,12 @@ http:
           - "172.16.0.0/12"
           - "192.168.0.0/16"
 
-    # --------------------------------------------------------------------------
-    # 3. Traffic Control & Rate Limiting
-    # --------------------------------------------------------------------------
     rate-limit-strict:
       rateLimit:
-        average: 10 # Average 10 requests per second allowed
-        burst: 20 # Allow burst up to 20 requests
+        average: 10
+        burst: 20
 
-    # --------------------------------------------------------------------------
-    # 4. Auth Middlewares
-    # --------------------------------------------------------------------------
-    # CrowdSec bouncer, in-process via the Traefik plugin (stream mode): decisions
-    # synced from LAPI every 60s into a local cache, no per-request calls. Client
-    # IP is the TCP peer (Traefik is the edge, no proxy in front), so no
-    # forwarded-header trust. LAPI key read from a mounted file.
+{% if crowdsec_plugin_enabled | bool %}
     auth-crowdsec:
       plugin:
         bouncer:
@@ -70,8 +41,7 @@ http:
           crowdsecLapiHost: crowdsec-lapi:8080
           crowdsecLapiKeyFile: /etc/traefik/crowdsec/bouncer_key
 
-    # Authentik IdP (SSO). The Authorization header is not forwarded to backends;
-    # add X-authentik-jwt per app only if the backend verifies it.
+{% endif %}
     auth-authentik:
       forwardAuth:
         address: "http://authentik_server:9000/outpost.goauthentik.io/auth/traefik"
@@ -83,65 +53,57 @@ http:
           - "X-authentik-name"
           - "X-authentik-uid"
 
-    # Basic-auth for the internal Traefik API entrypoint (entryPoints.api). The
-    # port is unpublished, so only containers on the Traefik networks reach it;
-    # this is the credential Homarr uses (http://traefik:8081).
     api-basicauth:
       basicAuth:
         users:
           - "{{ traefik_api_username }}:{{ traefik_api_password_hash }}"
 
-    # --------------------------------------------------------------------------
-    # 5. Middleware Chains
-    # --------------------------------------------------------------------------
-    # [Chain 1] Private: core infra routers + Traefik dashboard; LAN/VPN only,
-    # services with their own auth (PVE, OpenWrt).
     chain-private:
       chain:
         middlewares:
           - "ip-allowlist-private"
+{% if crowdsec_plugin_enabled | bool %}
           - "auth-crowdsec"
+{% endif %}
           - "secure-headers"
 
-    # [Chain 2] SSO: services behind unified Authentik SSO (Dockhand, Arcane);
-    # LAN/VPN only.
     chain-sso:
       chain:
         middlewares:
           - "ip-allowlist-private"
+{% if crowdsec_plugin_enabled | bool %}
           - "auth-crowdsec"
+{% endif %}
           - "auth-authentik"
           - "secure-headers"
 
-    # [Chain 3] Public: internet-exposed (blogs, Nextcloud shares); no allowlist.
     chain-public:
       chain:
         middlewares:
+{% if crowdsec_plugin_enabled | bool %}
           - "auth-crowdsec"
+{% endif %}
           - "secure-headers"
 
-    # [Chain 4] Anti-brute-force: sensitive login/sync (Vaultwarden); LAN/VPN
-    # only, rate limited.
     chain-rate-limit:
       chain:
         middlewares:
           - "ip-allowlist-private"
           - "rate-limit-strict"
+{% if crowdsec_plugin_enabled | bool %}
           - "auth-crowdsec"
+{% endif %}
           - "secure-headers"
 
-    # [Chain 5] Physical-LAN isolated: unreachable even via VPN (IPMI, core
-    # routers); physical LAN only.
     chain-strict-lan:
       chain:
         middlewares:
           - "ip-allowlist-physical"
+{% if crowdsec_plugin_enabled | bool %}
           - "auth-crowdsec"
+{% endif %}
           - "secure-headers"
 
-  # Transport for backends that terminate TLS with their own self-signed
-  # certificate: the certificate chain and host name are not verified.
   serversTransports:
     insecure-backend:
       insecureSkipVerify: true
-
