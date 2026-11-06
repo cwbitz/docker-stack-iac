@@ -116,7 +116,7 @@
     seed_config_tag: "ntfy"
     seed_config_mode: "converge"
     seed_config_format: "text"
-    seed_config_template: "ntfy/grafana-fallback.yml.j2"
+    seed_config_template: "ntfy/grafana.yml.j2"
     seed_config_override: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
     seed_config_comment: ""
     seed_config_dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
