@@ -311,6 +311,15 @@
     user_config_list_key: "job_name"
     user_config_list_path: "scrape_configs"
 
+- name: "[Observability] Ensure the Prometheus targets directory exists"
+  tags: [observability]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/observability/prometheus/targets.d"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
 - name: "[Observability] Resolve the per-host Prometheus target files"
   tags: [observability]
   ansible.builtin.set_fact:
