@@ -33,7 +33,7 @@
       - sabnzbd
       - grep
       - -E
-      - "^(host_whitelist|local_ranges) ="
+      - "^(host_whitelist|local_ranges|url_base) ="
       - /config/sabnzbd.ini
   register: sabnzbd_ini
   changed_when: false
@@ -46,6 +46,7 @@
       {{ ('sabnzbd.' ~ domain_name) not in (sabnzbd_ini.stdout | default(''))
          or ',sabnzbd,' not in (sabnzbd_ini.stdout | default('')) }}
     sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (sabnzbd_ini.stdout | default('')) }}"
+    sabnzbd_url_missing: "{{ ('url_base = /sabnzbd') not in (sabnzbd_ini.stdout | default('')) }}"
 
 - name: "[SABnzbd] Stop the container to edit its config safely"
   tags: [sabnzbd]
@@ -56,7 +57,7 @@
       - sabnzbd
   register: sabnzbd_stop
   changed_when: sabnzbd_stop.rc == 0
-  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool
+  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool or sabnzbd_url_missing | bool
 
 - name: "[SABnzbd] Whitelist the public hostname"
   tags: [sabnzbd]
@@ -99,6 +100,25 @@
   changed_when: true
   when: sabnzbd_ranges_missing | bool
 
+- name: "[SABnzbd] Pin the URL base"
+  tags: [sabnzbd]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - -v
+      - "sabnzbd_config:/config"
+      - "{{ ('ghcr.io/linuxserver/sabnzbd:' ~ sabnzbd_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+      - -c
+      - |
+        sed -i -E -e 's|^url_base = .*|url_base = /sabnzbd|' /config/sabnzbd.ini
+        grep -q '^url_base = ' /config/sabnzbd.ini || sed -i '/^\[misc\]/a url_base = /sabnzbd' /config/sabnzbd.ini
+  changed_when: true
+  when: sabnzbd_url_missing | bool
+
 - name: "[SABnzbd] Start the container with the updated config"
   tags: [sabnzbd]
   ansible.builtin.command:
@@ -108,7 +128,7 @@
       - sabnzbd
   register: sabnzbd_start
   changed_when: sabnzbd_start.rc == 0
-  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool
+  when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool or sabnzbd_url_missing | bool
 
 - name: "[Sabnzbd] Adopt the API key into the vault"
   tags: [sabnzbd]
