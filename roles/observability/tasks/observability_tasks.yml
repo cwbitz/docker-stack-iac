@@ -254,7 +254,7 @@
     seed_config_tag: "observability"
     seed_config_mode: "converge"
     seed_config_format: "yaml"
-    seed_config_template: "observability/prometheus.yml.j2"
+    seed_config_template: "observability/prometheus/prometheus.yml.j2"
     seed_config_fragments_glob: "{{ prometheus_user_config_dir }}/*.yml"
     seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/prometheus.yml"
     # A fragment that restates a job replaces it, so a host tunes a scrape job
