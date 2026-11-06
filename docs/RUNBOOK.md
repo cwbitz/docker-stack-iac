@@ -58,8 +58,8 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 
 ### Backup and restore
 
-- [ ] `make backup` (both backends) produces an archive that can be fetched off
-      the host, and the containers are running afterwards.
+- [ ] The daily `backup-staging.timer` + borg-ui plan produce an archive (check
+      borg-ui → repository → archives) and the containers are running afterwards.
 - [ ] Restore one named volume and one database from that archive; the app reads
       its old data and the rest of the stack is untouched.
 - [ ] A truncated archive fails before stopping anything.

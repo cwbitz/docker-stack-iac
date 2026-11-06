@@ -261,6 +261,15 @@
   register: borgui_api_plan_updated
   no_log: true
 
+- name: "[BorgUI-API] Produce fresh staging artifacts before the validation run"
+  tags: [borgui]
+  ansible.builtin.systemd:
+    name: backup-staging.service
+    state: started
+  when:
+    - borgui_api_run_after_configure | bool
+    - backup_needs_staging | bool
+
 - name: "[BorgUI-API] Run the plan now"
   tags: [borgui]
   ansible.builtin.uri:

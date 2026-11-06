@@ -78,3 +78,4 @@ if docker container inspect postgres >/dev/null 2>&1; then
 fi
 
 chmod 0640 "$DUMPS"/* "$STAGING"/*.tar.gz 2>/dev/null || true
+chown -R {{ data_puid }}:{{ data_pgid }} "$STAGING" "$DUMPS" 2>/dev/null || true
