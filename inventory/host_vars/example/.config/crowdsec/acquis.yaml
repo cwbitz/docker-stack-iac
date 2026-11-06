@@ -1,0 +1,13 @@
+# Host syslog (SSH and similar signals via the crowdsecurity/linux collection).
+filenames:
+  - /var/log/auth.log
+labels:
+  type: syslog
+---
+# Traefik access log written by the traefik stack. File acquisition sees the
+# bare JSON line; the docker datasource would wrap it and leave it unparsed by
+# the traefik parser.
+filenames:
+  - /var/lib/crowdsec/traefik-access.log
+labels:
+  type: traefik

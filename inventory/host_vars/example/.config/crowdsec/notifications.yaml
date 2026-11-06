@@ -1,0 +1,14 @@
+# CrowdSec HTTP notification plugin: every remediation alert goes to ntfy on
+# the crowdsec_alerts topic with the highest priority. The basic-auth header is
+# read from the container environment, so this file carries no credential.
+type: http
+name: crowdsec_alerts
+log_level: info
+format: '{{range .}}{{.Type}} {{.Value}} | {{.Scenario}} | {{.Source.IP}} ({{.Source.Country}}){{"\n"}}{{end}}'
+url: "http://ntfy/crowdsec_alerts"
+method: POST
+headers:
+  Title: "CrowdSec alert"
+  Priority: "5"
+  Tags: "crowdsec,rotating_light"
+  Authorization: "Basic ${NTFY_ALERT_AUTH}"
