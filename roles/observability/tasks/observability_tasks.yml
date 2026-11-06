@@ -155,7 +155,6 @@
     {{ (observability_grafana_provisioned_files.files | default([]) | map(attribute='path') | list)
        + [
          default_app_config_root ~ '/observability/grafana/provisioning/datasources/datasources.yml',
-         default_app_config_root ~ '/observability/grafana/provisioning/datasources/.datasources.sha256',
          default_app_config_root ~ '/observability/grafana/provisioning/dashboards/dashboards.yml',
          default_app_config_root ~ '/observability/grafana/provisioning/alerting/rules.yml',
          default_app_config_root ~ '/observability/grafana/provisioning/alerting/contact-points.yml',
@@ -382,36 +381,6 @@
         mode: "0640"
         group: "{{ data_pgid }}"
         secret: true
-
-- name: "[Observability] Read the datasource provisioning checksum"
-  tags: [observability]
-  when: grafana_file_provisioning_enabled | bool
-  ansible.builtin.stat:
-    path: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/datasources.yml"
-    checksum_algorithm: sha256
-  register: observability_datasources_stat
-
-- name: "[Observability] Read the applied datasource provisioning checksum"
-  tags: [observability]
-  when: grafana_file_provisioning_enabled | bool
-  ansible.builtin.slurp:
-    src: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/.datasources.sha256"
-  register: observability_datasources_applied
-  failed_when: false
-
-- name: "[Observability] Restart Grafana when the datasource provisioning changed"
-  tags: [observability]
-  ansible.builtin.copy:
-    content: "{{ observability_datasources_stat.stat.checksum | default('') }}"
-    dest: "{{ default_app_config_root }}/observability/grafana/provisioning/datasources/.datasources.sha256"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-  when: >-
-    (grafana_file_provisioning_enabled | bool) and
-    ((observability_datasources_applied.content | default('', true) | b64decode | trim)
-     != (observability_datasources_stat.stat.checksum | default('')))
-  notify: "[Observability] Restart Grafana"
 
 - name: "[Observability] Resolve containers published on the NetBird overlay"
   tags: [observability]
