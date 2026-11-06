@@ -5,11 +5,11 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    env_file: .env
     environment:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
-      SONARR__AUTH__APIKEY: "{{ vault_sonarr_api_key }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sonarr.rule=Host(`sonarr.{{ domain_name }}`)"

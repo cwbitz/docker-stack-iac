@@ -16,6 +16,7 @@
   ansible.builtin.set_fact:
     substore_backend_path: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[SubStore] Fail when the backend path is missing"
   tags: [sub_store]
   ansible.builtin.assert:
@@ -36,4 +37,5 @@
     infra_stack_files:
       - src: "sub_store/.env.j2"
         dest: ".env"
-        mode: "0644"
+        mode: "0600"
+        secret: true
