@@ -103,7 +103,7 @@
         role: infra
         path: /
         user: "-"
-        note: "SSO"
+        note: "first-run admin; configure SSO in the UI"
       grafana:
         role: observability
         path: /login

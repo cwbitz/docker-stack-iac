@@ -7,9 +7,6 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
-    environment:
-      # No error reporting (usage data) uploads.
-      - AUTHENTIK_ERROR_REPORTING__ENABLED=false
     volumes:
       - ./media:/media
       - ./custom-templates:/templates
@@ -31,9 +28,6 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file: .env
-    environment:
-      # No error reporting (usage data) uploads.
-      - AUTHENTIK_ERROR_REPORTING__ENABLED=false
     volumes:
       - ./media:/media
       - ./custom-templates:/templates
