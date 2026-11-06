@@ -528,38 +528,6 @@
   delay: 10
   when: nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
-- name: "[Nextcloud] Read the maintenance window start"
-  tags: [nextcloud]
-  community.docker.docker_container_exec:
-    container: nextcloud_app
-    user: "{{ data_puid }}:{{ data_pgid }}"
-    argv:
-      - php
-      - occ
-      - "config:system:get"
-      - maintenance_window_start
-  register: nextcloud_cfg_maintenance_window
-  check_mode: false
-  changed_when: false
-  failed_when: false
-
-- name: "[Nextcloud] Set the maintenance window start"
-  tags: [nextcloud]
-  community.docker.docker_container_exec:
-    container: nextcloud_app
-    user: "{{ data_puid }}:{{ data_pgid }}"
-    argv:
-      - php
-      - occ
-      - "config:system:set"
-      - maintenance_window_start
-      - --type=integer
-      - --value=1
-      - --no-interaction
-  register: nextcloud_occ_maintenance_window
-  changed_when: nextcloud_occ_maintenance_window.rc == 0
-  when: (nextcloud_cfg_maintenance_window.stdout | trim) != '1'
-
 - name: "[Nextcloud] Read allow_local_remote_servers"
   tags: [nextcloud]
   community.docker.docker_container_exec:
