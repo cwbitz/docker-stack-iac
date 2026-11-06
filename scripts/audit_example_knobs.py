@@ -310,7 +310,7 @@ INTERNAL = {
     "default_app_config_root",
     "dispatcharr_plugins_config_dir",
     "dispatcharr_version",
-    "epg_channels",
+    "epg_user_config_dir",
     "epg_cron",
     "epg_days",
     "epg_lang",

@@ -9,7 +9,7 @@ services:
       TZ: "{{ timezone }}"
       CRON_SCHEDULE: "{{ epg_cron }}"
       RUN_AT_STARTUP: "true"
-{% if epg_channels | length == 0 %}
+{% if epg_channels_resolved | length == 0 %}
       SITES: "{{ epg_sites }}"
 {% endif %}
 {% if epg_lang | length > 0 %}
@@ -25,7 +25,7 @@ services:
       - "traefik.http.services.epg.loadbalancer.server.port=3000"
     volumes:
       - epg_public:/epg/public
-{% if epg_channels | length > 0 %}
+{% if epg_channels_resolved | length > 0 %}
       - ./channels.xml:/epg/public/channels.xml:ro
 {% endif %}
     networks:

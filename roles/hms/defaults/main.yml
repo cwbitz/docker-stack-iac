@@ -97,11 +97,11 @@ epg_enabled: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('enabled
 epg_subdomain: "epg"
 epg_cron: "0 0 * * *"
 # Grab every channel the listed iptv-org/epg sites publish (see SITES.md).
-# Ignored when epg_channels is non-empty: the explicit list wins.
-# Empty + empty epg_channels aborts the deploy (the grab has no source).
+# Ignored when .config/epg/channels.yml declares an explicit list.
+# Empty + empty channel list aborts the deploy (the grab has no source).
 epg_sites: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('sites', '') }}"
 epg_lang: ""
 epg_days: 7
 epg_max_connections: 2
-# Explicit grab list: [{xmltv_id, site, url, lang?}]. Empty = use epg_sites.
-epg_channels: []
+# Per-host channel list: [{xmltv_id, site, url, lang?}] in channels.yml.
+epg_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/epg"

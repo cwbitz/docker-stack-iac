@@ -1,0 +1,7 @@
+# Explicit grab list: one entry per channel the guide should carry. The
+# `site` is an iptv-org/epg site name (see its SITES.md), `xmltv_id` must match
+# the playlist's tvg-id so Dispatcharr auto-matches it.
+- xmltv_id: "Example.us"
+  site: "example.us"
+  lang: "en"
+  url: "https://example.com/example.us"
