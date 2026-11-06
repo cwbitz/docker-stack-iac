@@ -62,6 +62,7 @@
       - src: "borgui/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
 
 - name: "[BorgUI] New installation hint"
   tags: [borgui]

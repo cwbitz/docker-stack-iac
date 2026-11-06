@@ -12,6 +12,7 @@
   ansible.builtin.set_fact:
     collabora_admin_password: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Collabora] Deploy Collabora stack"
   tags: [collabora]
   ansible.builtin.include_role:
@@ -19,6 +20,11 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "collabora"
+    infra_stack_files:
+      - src: "collabora/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[Collabora] Resolve whether the Nextcloud wiring applies"
   tags: [collabora]

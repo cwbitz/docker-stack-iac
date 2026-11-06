@@ -26,6 +26,7 @@
   ansible.builtin.set_fact:
     apprise_config_key: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Apprise] Fail when the config key is invalid"
   tags: [apprise]
   ansible.builtin.assert:
@@ -44,6 +45,7 @@
     group: "{{ data_user }}"
     mode: "0600"
 
+  no_log: true
 - name: "[Apprise] Deploy Apprise stack"
   tags: [apprise]
   ansible.builtin.include_role:
@@ -60,3 +62,4 @@
       in the UI) — send with
       POST https://apprise.{{ domain_name }}/notify/{{ apprise_config_key }}
       {"title":"...","body":"...","type":"info"}.
+  no_log: true

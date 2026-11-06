@@ -8,10 +8,12 @@
   tags: "{{ user_config_tag | default('config') }}"
   ansible.builtin.set_fact:
     user_config_base: >-
-      {{ lookup('ansible.builtin.template',
-                user_config_template if user_config_template is match('^/')
-                else user_config_templates_dir ~ '/' ~ user_config_template) | from_yaml | default({}, true) }}
+      {{ (lookup('ansible.builtin.template',
+                 user_config_template if user_config_template is match('^/')
+                 else user_config_templates_dir ~ '/' ~ user_config_template) | from_yaml | default({}, true))
+         if (user_config_template | default('') | length > 0) else {} }}
 
+  no_log: true
 - name: "[UserConfig] Resolve the per-host user fragments"
   tags: "{{ user_config_tag | default('config') }}"
   ansible.builtin.set_fact:
@@ -22,6 +24,7 @@
   ansible.builtin.set_fact:
     user_config_merged: "{{ user_config_base }}"
 
+  no_log: true
 - name: "[UserConfig] Merge the user fragments over the base"
   tags: "{{ user_config_tag | default('config') }}"
   ansible.builtin.set_fact:
@@ -32,6 +35,7 @@
   loop_control:
     label: "{{ item | basename }}"
 
+  no_log: true
 - name: "[UserConfig] Replace the base list entries the fragments restate"
   tags: "{{ user_config_tag | default('config') }}"
   when:
@@ -43,6 +47,7 @@
       {{ user_config_merged | combine({user_config_list_path:
            (user_config_merged[user_config_list_path] | dedupe_by_key(user_config_list_key))}) }}
 
+  no_log: true
 - name: "[UserConfig] Write the merged configuration"
   tags: "{{ user_config_tag | default('config') }}"
   ansible.builtin.copy:
@@ -57,3 +62,4 @@
     group: "{{ user_config_group | default(data_user) }}"
     mode: "{{ user_config_mode | default('0644') }}"
   notify: "{{ user_config_notify | default(omit) }}"
+  no_log: true

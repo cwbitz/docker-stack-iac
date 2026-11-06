@@ -19,6 +19,7 @@
     user_config_glob: "{{ gitlab_user_config_dir }}/*.rb"
     user_config_dest: "{{ default_app_config_root }}/gitlab/etc/gitlab.rb"
     user_config_mode: "0600"
+    user_config_no_log: true
 
 - name: "[GitLab] Deploy GitLab CE stack"
   tags: [gitlab]

@@ -35,6 +35,7 @@
   ansible.builtin.set_fact:
     nextcloud_admin_password: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Nextcloud] Deploy Nextcloud stack"
   tags: [nextcloud]
   ansible.builtin.include_role:
@@ -46,6 +47,7 @@
       - src: "nextcloud/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
       - src: "nextcloud/entrypoint-wrapper.sh.j2"
         dest: "entrypoint-wrapper.sh"
         mode: "0700"
@@ -501,6 +503,7 @@
   failed_when: false
   when: nextcloud_whiteboard_enabled
 
+  no_log: true
 - name: "[Nextcloud] Set whiteboard JWT secret"
   tags: [nextcloud]
   community.docker.docker_container_exec:

@@ -37,7 +37,19 @@
     group: "{{ item.get('group', data_user) }}"
     mode: "{{ item.mode }}"
   when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
-  loop: "{{ infra_stack_files | default([]) }}"
+  loop: "{{ infra_stack_files | default([]) | rejectattr('secret', 'defined') | list }}"
+
+- name: "[ComposeStack] Render secret auxiliary stack configuration files"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.template:
+    src: "{{ infra_stack_templates_dir }}/{{ item.src }}"
+    dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.dest }}"
+    owner: "{{ item.get('owner', data_user) }}"
+    group: "{{ item.get('group', data_user) }}"
+    mode: "{{ item.mode }}"
+  when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
+  loop: "{{ infra_stack_files | default([]) | selectattr('secret', 'defined') | list }}"
+  no_log: true
 
 - name: "[ComposeStack] Render docker-compose.yml"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
@@ -48,9 +60,46 @@
     group: "{{ data_user }}"
     mode: "0644"
 
+- name: "[ComposeStack] Read the rendered environment file checksum"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/{{ infra_stack_name }}/.env"
+    checksum_algorithm: sha256
+  register: infra_stack_env_file
+  failed_when: false
+
+- name: "[ComposeStack] Read the last applied environment file checksum"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/{{ infra_stack_name }}/.env.sha256"
+  register: infra_stack_env_file_applied
+  failed_when: false
+
+- name: "[ComposeStack] Decide whether the stack must be recreated for its environment"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.set_fact:
+    infra_stack_env_recreate: >-
+      {{ 'always'
+         if (infra_stack_env_file.stat.exists | default(false)
+             and (infra_stack_env_file.stat.checksum | default(''))
+                 != (infra_stack_env_file_applied.content | default('') | b64decode | trim))
+         else 'auto' }}
+
 - name: "[ComposeStack] Deploy stack via Docker Compose"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
     state: present
     remove_orphans: true
+    recreate: "{{ infra_stack_env_recreate }}"
+
+- name: "[ComposeStack] Record the applied environment file checksum"
+  tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
+  ansible.builtin.copy:
+    content: "{{ infra_stack_env_file.stat.checksum }}\n"
+    dest: "{{ default_app_config_root }}/{{ infra_stack_name }}/.env.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: infra_stack_env_file.stat.exists | default(false)
+  changed_when: false

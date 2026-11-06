@@ -49,6 +49,7 @@
     hash_password_group: "{{ data_user }}"
     hash_password_tag: "ntfy"
   when: admin_secret | default('', true) | length > 0
+  no_log: true
 
 - name: "[ntfy] Set the admin bcrypt hash fact"
   tags: [ntfy]
@@ -76,6 +77,7 @@
     user_config_template: "ntfy/server.yml.j2"
     user_config_glob: "{{ ntfy_user_config_dir }}/*.yml"
     user_config_dest: "{{ default_app_config_root }}/ntfy/server.yml"
+    user_config_mode: "0600"
 
 - name: "[ntfy] Assert the fragments keep the stack wiring"
   tags: [ntfy]

@@ -38,6 +38,7 @@
     user_config_glob: "{{ infisical_user_config_dir }}/*.conf"
     user_config_dest: "{{ default_app_config_root }}/infisical/redis.conf"
     user_config_mode: "0600"
+    user_config_no_log: true
     user_config_owner: "999"
     user_config_group: "999"
 
@@ -52,3 +53,4 @@
       - src: "infisical/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true

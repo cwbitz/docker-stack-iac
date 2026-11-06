@@ -1,3 +1,4 @@
+{% set remote_offset = 1 if crowdsec_enabled | bool else 0 %}
 services:
   crowdsec_web_ui:
     image: {{ ('ghcr.io/theduffman85/crowdsec-web-ui:' ~ crowdsec_web_ui_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
@@ -5,24 +6,23 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    env_file: .env
     environment:
-      # Instance 0 is the local LAPI. Remote nodes are added with the next
-      # CONFIG_INSTANCES_<n>_* indexes and a restart (the UI cannot add them).
+{% if crowdsec_enabled | bool %}
       - CONFIG_INSTANCES_0_ID=central
       - CONFIG_INSTANCES_0_NAME={{ inventory_hostname }}
       - CONFIG_INSTANCES_0_LAPI_URL=http://crowdsec:8080
       - CONFIG_INSTANCES_0_LAPI_AUTH_USERNAME=crowdsec-web-ui
-      - CONFIG_INSTANCES_0_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password[inventory_hostname] }}
       - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
+{% endif %}
 {% for n in crowdsec_web_ui_remote_nodes | default([]) %}
-      - CONFIG_INSTANCES_{{ loop.index }}_ID={{ n.id }}
-      - CONFIG_INSTANCES_{{ loop.index }}_NAME={{ n.name }}
-      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_URL={{ n.url }}
-      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
-      - CONFIG_INSTANCES_{{ loop.index }}_LAPI_AUTH_PASSWORD={{ vault_crowdsec_webui_machine_password[n.name] }}
-      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_ID=lapi
-      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_NAME={{ n.name }}
-      - CONFIG_INSTANCES_{{ loop.index }}_METRICS_0_URL={{ n.metrics_url | default((n.url | regex_replace(':8080', ':6060')) ~ '/metrics') }}
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_ID={{ n.id }}
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_NAME={{ n.name }}
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_LAPI_URL={{ n.url }}
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_ID=lapi
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_NAME={{ n.name }}
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_URL={{ n.metrics_url | default((n.url | regex_replace(':8080', ':6060')) ~ '/metrics') }}
 {% endfor %}
       - CONFIG_SERVER_PORT=3000
       - CONFIG_STORAGE_DATA_DIR=/app/data
@@ -34,8 +34,6 @@ services:
       - CONFIG_STORAGE_QUERY_TIMEOUT=60s
 {% if crowdsec_web_ui_oidc_enabled | bool %}
       - CONFIG_AUTH_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/crowdsec_web_ui/
-      - CONFIG_AUTH_OIDC_CLIENT_ID={{ vault_crowdsec_web_ui_oidc_client_id | default('', true) }}
-      - CONFIG_AUTH_OIDC_CLIENT_SECRET={{ vault_crowdsec_web_ui_oidc_client_secret | default('', true) }}
       - CONFIG_AUTH_OIDC_SCOPE=openid profile email
       - CONFIG_AUTH_OIDC_GROUPS_CLAIM=groups
       - 'CONFIG_AUTH_OIDC_ADMIN_GROUPS=["app-users"]'

@@ -22,3 +22,8 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "arcane"
+    infra_stack_files:
+      - src: "arcane/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true

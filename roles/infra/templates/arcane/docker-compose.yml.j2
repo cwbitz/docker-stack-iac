@@ -9,19 +9,15 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - arcane_data:/app/data
+    env_file: .env
     environment:
       - APP_URL=https://arcane.{{ domain_name }}
       - PUID={{ data_puid }}
       - PGID={{ data_pgid }}
-      - ENCRYPTION_KEY={{ vault_arcane_encryption_key }}
-      - JWT_SECRET={{ vault_arcane_jwt_secret }}
       - TZ={{ timezone }}
 {% if arcane_oidc_enabled | bool %}
       # App-level SSO alongside the built-in login (route is chain-private@file).
-      # The client id/secret must match the Authentik OAuth2 Provider for Arcane.
       - OIDC_ENABLED=true
-      - OIDC_CLIENT_ID={{ vault_arcane_oidc_client_id }}
-      - OIDC_CLIENT_SECRET={{ vault_arcane_oidc_client_secret }}
       - OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/
       - OIDC_PROVIDER_NAME=authentik
       - OIDC_SCOPES=openid email profile

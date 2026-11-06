@@ -103,6 +103,7 @@
   ansible.builtin.set_fact:
     grafana_secret_key: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Observability] Ensure the Grafana provisioning directories exist"
   tags: [observability]
   ansible.builtin.file:
@@ -462,9 +463,12 @@
       - src: "observability/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
       - src: "observability/remnawave-metrics-password.j2"
         dest: "prometheus/remnawave_metrics_password"
-        mode: "0644"
+        mode: "0640"
+        group: "{{ data_pgid }}"
+        secret: true
 
 - name: "[Observability] Read the datasource provisioning checksum"
   tags: [observability]
@@ -614,6 +618,7 @@
       - src: "netbird-exporter/env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
   when: netbird_exporter_enabled | bool
 
 - name: "[Observability] Tear down the NetBird API exporter when disabled"
@@ -640,6 +645,7 @@
     name: grafana
   register: grafana_container_info
 
+  no_log: true
 - name: "[Observability] Resolve the Grafana API base URL"
   tags: [observability]
   when:

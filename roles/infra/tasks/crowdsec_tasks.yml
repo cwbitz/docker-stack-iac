@@ -111,7 +111,11 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "crowdsec"
-    infra_stack_files: []
+    infra_stack_files:
+      - src: "crowdsec/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[CrowdSec] Stat the rendered acquisition file"
   tags: [crowdsec]
@@ -360,6 +364,7 @@
   register: crowdsec_dependents
   failed_when: false
 
+  no_log: true
 - name: "[CrowdSec] Record when the LAPI started"
   tags: [crowdsec]
   ansible.builtin.set_fact:

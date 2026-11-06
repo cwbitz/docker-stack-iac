@@ -19,6 +19,11 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "homarr"
+    infra_stack_files:
+      - src: "homarr/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[Homarr] Report the dashboard"
   tags: [homarr]

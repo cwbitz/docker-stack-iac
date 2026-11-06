@@ -5,22 +5,12 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    env_file: .env
     environment:
       # Log acquisition via the GET-only Docker API through socket_proxy.
       - DOCKER_HOST=tcp://socket_proxy:2375
       - GID={{ data_pgid }}
-      # Basic auth for the ntfy notification plugin: the operator's notifications.yaml
-      # references ${NTFY_ALERT_AUTH}, so the file carries no credential.
-      - NTFY_ALERT_AUTH={{ (ntfy_admin_username | default("admin", true) ~ ":" ~ (vault_ntfy_admin_password | default("", true))) | b64encode }}
       - TZ={{ timezone }}
-      # BOUNCER_KEY_<name> (CrowdSec convention: prefix + bouncer name)
-      # auto-registers the "traefik" bouncer; the same key is consumed by the
-      # Traefik bouncer plugin (crowdsec_bouncer_key).
-      - BOUNCER_KEY_traefik={{ vault_crowdsec_traefik_bouncer_key }}
-{% if crowdsec_blocklist_import_enabled | bool %}
-      # Bouncer for the blocklist importer's decision reads (deduplication).
-      - BOUNCER_KEY_blocklist_import={{ vault_crowdsec_blacklist_import_bouncer_key }}
-{% endif %}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro

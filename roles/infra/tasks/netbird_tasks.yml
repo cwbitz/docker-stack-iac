@@ -32,3 +32,4 @@
       - src: "netbird/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true

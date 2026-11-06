@@ -36,6 +36,9 @@ services:
 {% endif %}
     security_opt:
       - no-new-privileges:true
+    # Reads the basic-auth password file (0640, gid data_pgid) as `nobody`.
+    group_add:
+      - "{{ data_pgid }}"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"

@@ -7,3 +7,8 @@
   vars:
     infra_stack_name: "crowdsec-blocklist-import"
     infra_stack_tag: "crowdsec_blocklist_import"
+    infra_stack_files:
+      - src: "crowdsec-blocklist-import/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true

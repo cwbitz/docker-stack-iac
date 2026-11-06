@@ -32,9 +32,11 @@
       - src: "postgres/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
       - src: "postgres/initdb.sql.j2"
         dest: "initdb/00-create-apps.sql"
         mode: "0600"
+        secret: true
 
 - name: "[DB-Postgres] Wait for Postgres to accept connections"
   tags: [postgres]

@@ -30,6 +30,7 @@
     hash_password_group: "{{ data_user }}"
     hash_password_tag: "vaultwarden"
   when: admin_secret | default('', true) | length > 0
+  no_log: true
 
 - name: "[Vaultwarden] Set the admin token hash fact"
   tags: [vaultwarden]

@@ -50,6 +50,7 @@
       - var: "vault_crowdsec_web_ui_oidc_client_secret"
         type: "base64"
         length: 32
+  no_log: true
 
 - name: "[Authentik] Provide the initial akadmin password"
   tags: [authentik]
@@ -65,6 +66,7 @@
   ansible.builtin.set_fact:
     authentik_admin_password: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Authentik] Deploy Authentik IdP stack"
   tags: [authentik]
   ansible.builtin.include_role:
@@ -79,6 +81,7 @@
       - src: "authentik/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
 
 - name: "[Authentik] Select the enabled forward-auth apps"
   tags: [authentik]
@@ -120,6 +123,7 @@
   delay: 5
   when: authentik_sso_active | length > 0
 
+  no_log: true
 - name: "[Authentik] List forward-auth providers to prune"
   tags: [authentik]
   ansible.builtin.uri:
@@ -130,6 +134,7 @@
   register: authentik_proxy_prune
   check_mode: false
   when: authentik_sso_stale_slugs | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Delete stale forward-auth applications"
   tags: [authentik]
@@ -144,6 +149,7 @@
   loop_control:
     label: "{{ item }}"
   when: authentik_sso_stale_slugs | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Delete stale forward-auth providers"
   tags: [authentik]
@@ -160,6 +166,7 @@
   loop_control:
     label: "{{ item.name }}"
   when: authentik_sso_stale_slugs | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Look up the default provider flows"
   tags: [authentik]
@@ -175,6 +182,7 @@
   check_mode: false
   when: authentik_sso_active | length > 0
 
+  no_log: true
 - name: "[Authentik] Record the default provider flow ids"
   tags: [authentik]
   ansible.builtin.set_fact:
@@ -199,6 +207,7 @@
   check_mode: false
   when: authentik_sso_active | length > 0
 
+  no_log: true
 - name: "[Authentik] Create missing forward-auth providers"
   tags: [authentik]
   ansible.builtin.uri:
@@ -217,6 +226,7 @@
   loop: "{{ authentik_sso_active }}"
   when: item.slug not in (authentik_providers.json.results | map(attribute='name') | list)
   register: authentik_provider_created
+  no_log: true
 
 - name: "[Authentik] Look up existing SSO applications by slug"
   tags: [authentik]
@@ -234,6 +244,7 @@
   check_mode: false
   when: authentik_sso_active | length > 0
 
+  no_log: true
 - name: "[Authentik] List forward-auth providers with final ids"
   tags: [authentik]
   ansible.builtin.uri:
@@ -245,6 +256,7 @@
   check_mode: false
   when: authentik_sso_active | length > 0
 
+  no_log: true
 - name: "[Authentik] Create missing applications"
   tags: [authentik]
   ansible.builtin.uri:
@@ -266,6 +278,7 @@
     label: "{{ app_lookup.sso_app.slug }}"
   when: app_lookup.status == 404
   register: authentik_application_created
+  no_log: true
 
 - name: "[Authentik] Find the embedded outpost"
   tags: [authentik]
@@ -277,6 +290,7 @@
   register: authentik_outposts
   check_mode: false
   when: authentik_sso_active | length > 0
+  no_log: true
 
 - name: "[Authentik] Record the embedded outpost id and desired config"
   tags: [authentik]
@@ -318,6 +332,7 @@
                       | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).providers | default([]))
          | length) > 0)
   when: authentik_sso_active | length > 0
+  no_log: true
 
 - name: "[Authentik] Select the apps that use app-level OIDC"
   tags: [authentik]
@@ -347,6 +362,7 @@
   register: authentik_scope_mappings
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Look up the default signing certificate"
   tags: [authentik]
@@ -358,6 +374,7 @@
   register: authentik_certs
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] List existing OAuth2 providers"
   tags: [authentik]
@@ -370,6 +387,7 @@
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
 
+  no_log: true
 - name: "[Authentik] Create missing app-level OAuth2 providers"
   tags: [authentik]
   ansible.builtin.uri:
@@ -422,6 +440,7 @@
   when: >-
     authentik_oidc_catalog[item].provider_name
     not in (authentik_oauth2_providers.json.results | map(attribute='name') | list)
+  no_log: true
 
 - name: "[Authentik] List OAuth2 providers with final ids"
   tags: [authentik]
@@ -434,6 +453,7 @@
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
 
+  no_log: true
 - name: "[Authentik] Ensure catalog OAuth2 providers allow authorization_code"
   tags: [authentik]
   vars:
@@ -463,6 +483,7 @@
            | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
            | first).grant_types | default([])))
   changed_when: true
+  no_log: true
 
 - name: "[Authentik] Look up the OIDC applications by slug"
   tags: [authentik]
@@ -479,6 +500,7 @@
   register: authentik_oidc_app_lookup
   check_mode: false
   when: authentik_oidc_active | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Create missing OIDC applications"
   tags: [authentik]
@@ -501,6 +523,7 @@
     loop_var: oidc_app
     label: "{{ oidc_app.oidc_slug }}"
   when: oidc_app.status == 404
+  no_log: true
 
 - name: "[Authentik] Point existing OIDC applications at their OAuth2 provider"
   tags: [authentik]
@@ -531,6 +554,7 @@
           | selectattr('name', 'equalto', authentik_oidc_catalog[oidc_app.oidc_slug].provider_name)
           | first).pk | string)
         != (oidc_app.json.provider | default('') | string)
+  no_log: true
 
 - name: "[Authentik] List OAuth2 providers to prune"
   tags: [authentik]
@@ -543,6 +567,7 @@
   check_mode: false
   when: authentik_oidc_stale | default([]) | length > 0
 
+  no_log: true
 - name: "[Authentik] Delete stale app-level OIDC applications"
   tags: [authentik]
   ansible.builtin.uri:
@@ -556,6 +581,7 @@
   loop_control:
     label: "{{ item }}"
   when: authentik_oidc_stale | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Delete stale app-level OIDC providers"
   tags: [authentik]
@@ -575,6 +601,7 @@
   loop_control:
     label: "{{ item.name }}"
   when: authentik_oidc_stale | default([]) | length > 0
+  no_log: true
 
 - name: "[Authentik] Resolve the SSO normal user settings"
   tags: [authentik]
@@ -607,6 +634,7 @@
   register: authentik_sso_group_lookups
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Create missing SSO normal user groups"
   tags: [authentik]
@@ -628,6 +656,7 @@
   when:
     - authentik_sso_username | length > 0
     - (group_lookup.json.results | default([]) | length) == 0
+  no_log: true
 
 - name: "[Authentik] List SSO normal user groups with final ids"
   tags: [authentik]
@@ -639,6 +668,7 @@
   register: authentik_sso_groups_final
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Look up the SSO normal user"
   tags: [authentik]
@@ -650,6 +680,7 @@
   register: authentik_sso_user_lookup
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Create the SSO normal user"
   tags: [authentik]
@@ -678,6 +709,7 @@
   when:
     - authentik_sso_username | length > 0
     - (authentik_sso_user_lookup.json.results | default([]) | length) == 0
+  no_log: true
 
 - name: "[Authentik] Set the SSO normal user password"
   tags: [authentik]
@@ -695,6 +727,7 @@
     - authentik_sso_username | length > 0
     - authentik_sso_user_created.json is defined
     - authentik_sso_user_created.json.pk is defined
+  no_log: true
 
 - name: "[Authentik] Update the SSO normal user email and groups"
   tags: [authentik]
@@ -722,6 +755,7 @@
   when:
     - authentik_sso_username | length > 0
     - (authentik_sso_user_lookup.json.results | default([]) | length) > 0
+  no_log: true
 
 - name: "[Authentik] Collect the SSO group ids"
   tags: [authentik]
@@ -742,6 +776,7 @@
   register: authentik_apps_all
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Read policy bindings for the applications"
   tags: [authentik]
@@ -757,6 +792,7 @@
   register: authentik_app_bindings
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Restrict every application to the SSO group"
   tags: [authentik]
@@ -782,6 +818,7 @@
     - authentik_sso_username | length > 0
     - authentik_sso_group_pks | length > 0
     - (app_binding.json.results | default([]) | length) == 0
+  no_log: true
 
 - name: "[Authentik] List users to find orphaned SSO accounts"
   tags: [authentik]
@@ -793,6 +830,7 @@
   register: authentik_users_all
   check_mode: false
   when: authentik_sso_username | length > 0
+  no_log: true
 
 - name: "[Authentik] Delete orphaned SSO accounts"
   tags: [authentik]
@@ -814,3 +852,4 @@
   when:
     - authentik_sso_username | length > 0
     - authentik_users_all.json.results is defined
+  no_log: true

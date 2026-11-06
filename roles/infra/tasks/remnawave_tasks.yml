@@ -39,6 +39,7 @@
   ansible.builtin.set_fact:
     remnawave_admin_password: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Remnawave] Resolve the superadmin username"
   tags: [remnawave]
   ansible.builtin.set_fact:
@@ -61,6 +62,7 @@
   ansible.builtin.set_fact:
     remnawave_reality_privkey: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[Remnawave] Provide the Hysteria2 obfuscation password"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
@@ -77,6 +79,7 @@
     remnawave_hy2_obfs_password: >-
       {{ admin_secret | default('', true) if remnawave_hy2_enabled | bool else '' }}
 
+  no_log: true
 - name: "[Remnawave] Warn when the Hysteria2 inbound is disabled"
   tags: [remnawave]
   ansible.builtin.debug:
@@ -164,9 +167,11 @@
       - src: "remnawave/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
       - src: "remnawave/sub-page.env.j2"
         dest: "sub-page.env"
         mode: "0600"
+        secret: true
 
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
@@ -277,9 +282,11 @@
       - src: "remnawave/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
       - src: "remnawave/sub-page.env.j2"
         dest: "sub-page.env"
         mode: "0600"
+        secret: true
   when: remnawave_needs_bootstrap | bool
 
 - name: "[Remnawave] Ensure the certificate directories exist"

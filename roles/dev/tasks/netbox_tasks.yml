@@ -26,6 +26,7 @@
   ansible.builtin.set_fact:
     netbox_superuser_password: "{{ admin_secret | default('', true) }}"
 
+  no_log: true
 - name: "[NetBox] Deploy NetBox stack"
   tags: [netbox]
   ansible.builtin.include_role:
@@ -37,3 +38,4 @@
       - src: "netbox/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true

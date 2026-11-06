@@ -19,9 +19,11 @@
       {% for fragment in user_config_fragments %}{{ user_config_comment | default('#') }}   {{ fragment | basename }}
       {% endfor %}{{ user_config_comment | default('#') }} The fragments live in .config/{{ user_config_glob | dirname | basename }}/; this file is overwritten.
       {% endif %}
+      {% if user_config_template | default('') | length > 0 %}
       {{ lookup('ansible.builtin.template',
                 user_config_template if user_config_template is match('^/')
                 else user_config_templates_dir ~ '/' ~ user_config_template) }}
+      {% endif %}
       {% for fragment in user_config_fragments %}
       {{ lookup('ansible.builtin.file', fragment) }}
       {% endfor %}
@@ -30,3 +32,4 @@
     group: "{{ user_config_group | default(data_user) }}"
     mode: "{{ user_config_mode | default('0644') }}"
   notify: "{{ user_config_notify | default(omit) }}"
+  no_log: "{{ user_config_no_log | default(false) }}"

@@ -16,7 +16,7 @@ services:
         --o:ssl.enable=false
         --o:ssl.termination=true
         --o:admin_console.username={{ collabora_admin_username }}
-        --o:admin_console.password={{ collabora_admin_password }}
+        --o:admin_console.password=${COLLABORA_ADMIN_PASSWORD}
       # WOPI hosts allowed to embed this server (host:port form, space separated).
       aliasgroup1: "{{ collabora_aliasgroups }}"
       TZ: "{{ timezone }}"

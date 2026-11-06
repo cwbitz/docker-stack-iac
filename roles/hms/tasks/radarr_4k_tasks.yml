@@ -32,6 +32,11 @@
   vars:
     infra_stack_name: "radarr-4k"
     infra_stack_tag: "radarr_4k"
+    infra_stack_files:
+      - src: "radarr-4k/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[Radarr4k] Require the Forms WebUI login"
   tags: [radarr, radarr_4k]

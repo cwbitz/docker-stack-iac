@@ -32,6 +32,11 @@
   vars:
     infra_stack_name: "sonarr-4k"
     infra_stack_tag: "sonarr_4k"
+    infra_stack_files:
+      - src: "sonarr-4k/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[Sonarr4k] Require the Forms WebUI login"
   tags: [sonarr, sonarr_4k]
