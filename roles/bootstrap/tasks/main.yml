@@ -89,6 +89,7 @@
     bootstrap_admin: "{{ ssh_identities.admin }}"
     bootstrap_admin_defined: "{{ create_admin_account | default(false) | bool }}"
 
+  no_log: true
 - name: "[Bootstrap] Provision the admin password (enabled, none supplied)"
   ansible.builtin.include_role:
     name: helpers
