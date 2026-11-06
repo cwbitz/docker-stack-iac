@@ -1,0 +1,19 @@
+title: |
+  {{- $alertname := .commonLabels.alertname | default "Grafana alert" -}}
+  {{- if eq .status "resolved" -}}
+  ✅ [Resolved] {{ $alertname }}
+  {{- else if eq .commonLabels.severity "critical" -}}
+  🚨 [Firing] {{ $alertname }}
+  {{- else if or (eq .commonLabels.severity "none") (eq .commonLabels.severity "info") -}}
+  ℹ️ [Firing] {{ $alertname }}
+  {{- else -}}
+  ⚠️ [Firing] {{ $alertname }}
+  {{- end -}}
+message: |
+  {{- range .alerts }}
+  {{- $summary := .annotations.summary | default .labels.alertname }}
+  Summary: {{ $summary }}{{ if .generatorURL }}
+  [View]({{ .generatorURL }}){{ end }}
+  {{- else }}
+  Summary: {{ .commonAnnotations.summary | default "Grafana alert" }}
+  {{- end }}

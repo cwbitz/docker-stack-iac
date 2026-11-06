@@ -1,7 +1,7 @@
 # Pyroscope per-host content
 
 The role renders only the startup minimum (HTTP port, data directory).
-`00-config.yml` is the reference for the rest — limits and retention:
+`config.yml` is the reference for the rest — limits and retention:
 
 ```yaml
 limits:

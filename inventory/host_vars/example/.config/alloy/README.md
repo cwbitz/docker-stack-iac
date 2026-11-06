@@ -2,7 +2,7 @@
 
 Alloy runs this directory (every `*.alloy` file, non-recursive) and the role
 contributes no component of its own: the collection pipelines are operator
-content. `00-collection.alloy` is the reference set — docker and journal logs into
+content. `collection.alloy` is the reference set — docker and journal logs into
 Loki, the Traefik access log, the syslog receiver, OTLP into Tempo and the
 self-scrape into Pyroscope.
 

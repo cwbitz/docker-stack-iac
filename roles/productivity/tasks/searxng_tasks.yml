@@ -28,7 +28,6 @@
     tasks_from: merge_user_config
   vars:
     user_config_tag: "searxng"
-    user_config_template: "searxng/settings.yml.j2"
     user_config_glob: "{{ searxng_user_config_dir }}/*.yml"
     user_config_dest: "{{ default_app_config_root }}/searxng/settings.yml"
 
@@ -36,13 +35,11 @@
   tags: [searxng]
   ansible.builtin.assert:
     that:
-      - user_config_merged.server.base_url | default('') == 'https://searxng.' ~ domain_name ~ '/'
       - "'json' in (user_config_merged.search.formats | default([]))"
     fail_msg: >-
-      The SearXNG user fragments under {{ searxng_user_config_dir }} override wiring
-      the stack depends on: server.base_url must stay
-      https://searxng.{{ domain_name }}/ (Traefik router) and search.formats must
-      keep `json` (the n8n Assistant searches through it).
+      The SearXNG user fragments under {{ searxng_user_config_dir }} must keep
+      `json` in search.formats (the n8n Assistant searches through it). The
+      public base URL is rendered into .env as SEARXNG_BASE_URL.
     quiet: true
 
 - name: "[SearXNG] Deploy SearXNG stack"
@@ -56,6 +53,7 @@
       - src: "searxng/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
 
 - name: "[SearXNG] Read the rendered config checksums"
   tags: [searxng]

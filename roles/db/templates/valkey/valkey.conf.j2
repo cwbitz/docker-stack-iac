@@ -1,4 +1,1 @@
-# Valkey config mounted read-only at /etc/valkey/valkey.conf (first command
-# argument; the entrypoint prepends `valkey-server` for a *.conf argument). The
-# requirepass secret lives only here (0600) — never on the command line.
 requirepass {{ vault_valkey_password }}

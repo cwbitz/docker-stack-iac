@@ -1,6 +1,3 @@
-# Required minimum: the scrape/evaluation cadence the shipped dashboards derive
-# their rate windows from. Every job, target list and rule file is operator
-# content under .config/prometheus/.
 global:
   scrape_interval: {{ prometheus_scrape_interval }}
   evaluation_interval: 15s

@@ -63,6 +63,19 @@
   changed_when: true
   when: n8n_sandbox_enabled and n8n_tls_check.rc != 0
 
+- name: "[n8n] Render the required environment followed by the per-host fragments"
+  tags: [n8n]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: "n8n"
+    user_config_template: "n8n/.env.j2"
+    user_config_glob: "{{ n8n_user_config_dir }}/*.env"
+    user_config_dest: "{{ default_app_config_root }}/n8n/.env"
+    user_config_mode: "0600"
+    user_config_no_log: true
+
 - name: "[n8n] Deploy n8n stack"
   tags: [n8n]
   ansible.builtin.include_role:
@@ -71,9 +84,7 @@
   vars:
     infra_stack_name: "n8n"
     infra_stack_files:
-      - src: "n8n/.env.j2"
-        dest: ".env"
-        mode: "0600"
       - src: "n8n/sandbox.env.j2"
         dest: "sandbox.env"
         mode: "0600"
+        secret: true

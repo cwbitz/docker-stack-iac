@@ -1,7 +1,7 @@
 # Loki per-host content
 
 The role renders only what Loki needs to start (auth off, the HTTP port,
-filesystem storage under `/loki`, the tsdb/v13 schema). `00-loki.yml` is the
+filesystem storage under `/loki`, the tsdb/v13 schema). `loki.yml` is the
 reference for the rest — retention and the compactor that enforces it:
 
 ```yaml

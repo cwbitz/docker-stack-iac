@@ -1,6 +1,1 @@
-# Shared Postgres tuning overrides, mounted read-only at
-# /etc/postgresql/postgresql.conf (selected via `-c config_file=...`). Only
-# deviations from the image defaults appear here; no secrets (0644).
-max_connections = {{ postgres_max_connections }}
-shared_buffers = {{ postgres_shared_buffers }}
 listen_addresses = '*'

@@ -39,6 +39,19 @@
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
+- name: "[Vaultwarden] Render the required environment followed by the per-host fragments"
+  tags: [vaultwarden]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: "vaultwarden"
+    user_config_template: "vaultwarden/.env.j2"
+    user_config_glob: "{{ vaultwarden_user_config_dir }}/*.env"
+    user_config_dest: "{{ default_app_config_root }}/vaultwarden/.env"
+    user_config_mode: "0600"
+    user_config_no_log: true
+
 - name: "[Vaultwarden] Deploy Vaultwarden stack"
   tags: [vaultwarden]
   ansible.builtin.include_role:
@@ -46,7 +59,3 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "vaultwarden"
-    infra_stack_files:
-      - src: "vaultwarden/.env.j2"
-        dest: ".env"
-        mode: "0600"

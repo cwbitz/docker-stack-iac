@@ -19,6 +19,7 @@
     user_config_glob: "{{ valkey_user_config_dir }}/*.conf"
     user_config_dest: "{{ default_app_config_root }}/valkey/valkey.conf"
     user_config_mode: "0600"
+    user_config_no_log: true
     user_config_owner: "999"
     user_config_group: "999"
 
@@ -33,3 +34,58 @@
       - src: "valkey/.env.j2"
         dest: ".env"
         mode: "0600"
+        secret: true
+
+- name: "[DB-Valkey] Read the rendered configuration checksum"
+  tags: [valkey]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/valkey/valkey.conf"
+    checksum_algorithm: sha256
+  register: valkey_config
+
+- name: "[DB-Valkey] Read the last applied configuration checksum"
+  tags: [valkey]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/valkey/.valkey-conf.sha256"
+  register: valkey_config_applied
+  failed_when: false
+
+- name: "[DB-Valkey] Restart Valkey to apply configuration changes"
+  tags: [valkey]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - valkey
+  changed_when: true
+  when: >-
+    (valkey_config.stat.checksum | default(''))
+    != (valkey_config_applied.content | default('') | b64decode | trim)
+
+- name: "[DB-Valkey] Wait for Valkey to answer PING after the configuration step"
+  tags: [valkey]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - valkey
+      - sh
+      - -c
+      - 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli ping'
+  register: valkey_ping_after_restart
+  retries: 30
+  delay: 2
+  until: valkey_ping_after_restart.stdout | default('') is search('PONG')
+  changed_when: false
+
+- name: "[DB-Valkey] Record the applied configuration checksum"
+  tags: [valkey]
+  ansible.builtin.copy:
+    content: "{{ valkey_config.stat.checksum }}\n"
+    dest: "{{ default_app_config_root }}/valkey/.valkey-conf.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (valkey_config.stat.checksum | default(''))
+    != (valkey_config_applied.content | default('') | b64decode | trim)

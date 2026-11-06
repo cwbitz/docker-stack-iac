@@ -1,0 +1,11 @@
+# Prometheus file_sd targets: CrowdSec LAPI metrics on the remote nodes. Each
+# remote LAPI exposes its Prometheus endpoint on :6060; the `crowdsec-remote`
+# job in prometheus.yml loads this file.
+- targets: ["192.0.2.21:6060"]
+  labels:
+    instance: "crowdsec-remote-1"
+    source: "scrape"
+- targets: ["192.0.2.22:6060"]
+  labels:
+    instance: "crowdsec-remote-2"
+    source: "scrape"

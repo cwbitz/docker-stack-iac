@@ -1,13 +1,16 @@
 # Traefik per-host content
 
-The role renders the edge wiring — entrypoints, the internal `ping`/`metrics`/`api`
-entrypoints, the docker provider through `socket_proxy`, the dynamic file
-provider, the in-process CrowdSec bouncer plugin and the Cloudflare ACME
-resolver — and merges the `*.yml` files of this directory over the static
-`traefik.yml` in filename order.
+The role renders the edge wiring — the `web`/`websecure` entrypoints, the
+docker provider through `socket_proxy`, the dynamic file provider and the
+in-process CrowdSec bouncer plugin while `crowdsec_plugin_enabled` is on — and
+merges the `*.yml` files of this directory over that static `traefik.yml` in
+filename order. TLS/ACME resolvers, log/access-log policy, metrics, the API and
+tracing are operator content and belong in these fragments (the role asserts
+the Cloudflare ACME resolver exists after the merge).
 
 - `*.yml` (this directory) tune the static configuration:
-  `log.level`, extra `accessLog` filters, `serversTransport` defaults, ...
+  `certificatesResolvers`, `entryPoints`, `log.level`, extra `accessLog`
+  filters, `serversTransport` defaults, ...
 - `dynamic/*.yml` are copied into the file provider's directory
   (`/etc/traefik/dynamic`) and loaded as Traefik dynamic configuration. This is
   where non-Docker core-infra routers belong:

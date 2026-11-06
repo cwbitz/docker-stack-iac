@@ -1,21 +1,11 @@
-# ntfy server configuration: the public base URL, listener, template directory,
-# cache location and limits, the auth database with its admin user, and the iOS
-# upstream relay while its token is set. Per-host tuning is merged from
-# .config/ntfy/*.yml.
 base-url: "https://ntfy.{{ domain_name }}"
 behind-proxy: true
 listen-http: ":80"
 template-dir: "/etc/ntfy/templates"
 
 cache-file: "/var/lib/ntfy/cache.db"
-cache-duration: "12h"
 
 attachment-cache-dir: "/var/lib/ntfy/attachments"
-attachment-total-size-limit: "5G"
-attachment-file-size-limit: "15M"
-attachment-expiry-duration: "3h"
-visitor-attachment-total-size-limit: "100M"
-visitor-attachment-daily-bandwidth-limit: "500M"
 
 auth-file: "/var/lib/ntfy/user.db"
 auth-default-access: "deny-all"
@@ -26,9 +16,6 @@ enable-login: true
 require-login: true
 enable-signup: false
 
-# Forward poll requests to ntfy.sh so the official iOS app gets instant pushes.
-# iOS derives the upstream topic from base-url, so the app's Default Server must
-# match base-url exactly. upstream-access-token is only needed on HTTP 429 rate-limit.
 upstream-base-url: "https://ntfy.sh"
 {% if vault_ntfy_upstream_access_token | default('', true) | length > 0 %}
 upstream-access-token: "{{ vault_ntfy_upstream_access_token }}"

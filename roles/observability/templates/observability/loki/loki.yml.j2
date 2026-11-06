@@ -1,7 +1,3 @@
-# Required minimum for Loki to start: the HTTP port the datasource addresses,
-# the filesystem storage under the mounted volume, and the schema every stream is
-# written with (Loki refuses to start without it). Everything else - retention,
-# limits, the compactor - is operator content under .config/loki/.
 auth_enabled: false
 server:
   http_listen_port: 3100

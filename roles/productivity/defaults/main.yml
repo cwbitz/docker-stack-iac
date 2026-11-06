@@ -46,3 +46,5 @@ ntfy_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.c
 
 # Per-host SearXNG content (settings fragments), merged over the required minimum.
 searxng_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/searxng"
+vaultwarden_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/vaultwarden"
+n8n_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/n8n"

@@ -47,6 +47,53 @@
   until: postgres_pg_isready.rc == 0
   changed_when: false
 
+- name: "[DB-Postgres] Read the rendered configuration checksum"
+  tags: [postgres]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/postgres/postgresql.conf"
+    checksum_algorithm: sha256
+  register: postgres_config
+
+- name: "[DB-Postgres] Read the last applied configuration checksum"
+  tags: [postgres]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/postgres/.postgresql-conf.sha256"
+  register: postgres_config_applied
+  failed_when: false
+
+- name: "[DB-Postgres] Restart Postgres to apply configuration changes"
+  tags: [postgres]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - postgres
+  changed_when: true
+  when: >-
+    (postgres_config.stat.checksum | default(''))
+    != (postgres_config_applied.content | default('') | b64decode | trim)
+
+- name: "[DB-Postgres] Wait for Postgres to accept connections after the configuration step"
+  tags: [postgres]
+  ansible.builtin.command: "docker exec postgres pg_isready -U postgres -d postgres"
+  register: postgres_pg_isready_after_restart
+  retries: 30
+  delay: 2
+  until: postgres_pg_isready_after_restart.rc == 0
+  changed_when: false
+
+- name: "[DB-Postgres] Record the applied configuration checksum"
+  tags: [postgres]
+  ansible.builtin.copy:
+    content: "{{ postgres_config.stat.checksum }}\n"
+    dest: "{{ default_app_config_root }}/postgres/.postgresql-conf.sha256"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: >-
+    (postgres_config.stat.checksum | default(''))
+    != (postgres_config_applied.content | default('') | b64decode | trim)
+
 - name: "[DB-Postgres] Ensure app roles and databases exist (idempotent)"
   tags: [postgres]
   ansible.builtin.shell: >-

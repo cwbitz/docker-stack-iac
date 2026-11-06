@@ -21,6 +21,41 @@
   tags: [obsidian]
   ansible.builtin.set_fact:
     obsidian_couchdb_password: "{{ admin_secret | default('', true) }}"
+  no_log: true
+
+- name: "[Obsidian] Ensure the stack directory exists"
+  tags: [obsidian]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/obsidian"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[Obsidian] Check for a directory at the local.ini path"
+  tags: [obsidian]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/obsidian/local.ini"
+  register: obsidian_local_ini
+
+- name: "[Obsidian] Remove a directory at the local.ini path"
+  tags: [obsidian]
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/obsidian/local.ini"
+    state: absent
+  when: obsidian_local_ini.stat.isdir | default(false)
+
+- name: "[Obsidian] Render the required minimum followed by the per-host fragments"
+  tags: [obsidian]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: append_user_config
+  vars:
+    user_config_tag: obsidian
+    user_config_glob: "{{ obsidian_user_config_dir }}/*.ini"
+    user_config_dest: "{{ default_app_config_root }}/obsidian/local.ini"
+    user_config_comment: ";"
+    user_config_mode: "0644"
 
 - name: "[Obsidian] Deploy CouchDB stack"
   tags: [obsidian]

@@ -102,10 +102,70 @@
     infra_stack_name: "ntfy"
     infra_stack_subdirs:
       - templates
-    infra_stack_files:
-      - src: "ntfy/grafana.yml.j2"
-        dest: "templates/grafana.yml"
-        mode: "0644"
+
+- name: "[ntfy] Check for a per-host Grafana template"
+  tags: [ntfy]
+  delegate_to: localhost
+  ansible.builtin.stat:
+    path: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
+  register: ntfy_grafana_override_file
+
+- name: "[ntfy] Apply the per-host Grafana template"
+  tags: [ntfy]
+  ansible.builtin.copy:
+    src: "{{ ntfy_user_config_dir }}/templates/grafana.yml"
+    dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: ntfy_grafana_override_file.stat.exists
+
+- name: "[ntfy] Render the minimal Grafana template fallback"
+  tags: [ntfy]
+  ansible.builtin.template:
+    src: "ntfy/grafana-fallback.yml.j2"
+    dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: not ntfy_grafana_override_file.stat.exists
+
+- name: "[ntfy] Read the Grafana template checksum"
+  tags: [ntfy]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
+    checksum_algorithm: sha256
+  register: ntfy_grafana_template
+
+- name: "[ntfy] Read the last applied Grafana template checksum"
+  tags: [ntfy]
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/ntfy/.grafana-template.sha256"
+  register: ntfy_grafana_template_applied
+  failed_when: false
+
+- name: "[ntfy] Restart ntfy to apply Grafana template changes"
+  tags: [ntfy]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - ntfy
+  changed_when: true
+  when: >-
+    (ntfy_grafana_template.stat.checksum | default(''))
+    != (ntfy_grafana_template_applied.content | default('') | b64decode | trim)
+
+- name: "[ntfy] Record the applied Grafana template checksum"
+  tags: [ntfy]
+  ansible.builtin.copy:
+    content: "{{ ntfy_grafana_template.stat.checksum }}\n"
+    dest: "{{ default_app_config_root }}/ntfy/.grafana-template.sha256"
+    mode: "0644"
+  changed_when: false
+  when: >-
+    (ntfy_grafana_template.stat.checksum | default(''))
+    != (ntfy_grafana_template_applied.content | default('') | b64decode | trim)
 
 - name: "[ntfy] Read the rendered server config checksum"
   tags: [ntfy]

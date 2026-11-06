@@ -65,9 +65,10 @@ command-line arguments rather than configuration-file content.
 Alert rules are per-host files: `inventory/host_vars/<hostname>/.config/grafana/alerting/rules.yml`
 (copied to `grafana/provisioning/alerting/rules.yml`; the committed reference set
 lives in `inventory/host_vars/example/.config/grafana/alerting/rules.yml`). Contact
-points and notification policies stay role-rendered from
-`templates/observability/grafana/alerting/` (`contact-points.yml.j2`,
-`notification-policies.yml.j2`) because the ntfy wiring is generated. When the
+points and notification policies are per-host files too
+(`inventory/host_vars/<hostname>/.config/grafana/alerting/contact-points.yml`,
+`.../notification-policies.yml`): the role copies them, provisions/deletes the
+built-in `empty` contact point and removes the policy when ntfy is disabled. When the
 rule file changes the role restarts Grafana so it is re-read. The rules cover
 target health, disk and inode capacity (usage and growth prediction),
 CPU/memory/load, clock drift, TLS expiry, ZFS pool state, OOM kills, Traefik 5xx
