@@ -1,88 +1,64 @@
 ---
-- name: "[Servarr] Read the current authentication config ({{ servarr_container }})"
+- name: "[Servarr] Read the authentication config ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
-  ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - --entrypoint
-      - sh
-      - -v
-      - "{{ servarr_volume }}:/config"
-      - "{{ servarr_image }}"
-      - -c
-      - "grep -E '<AuthenticationMethod>|<AuthenticationRequired>' /config/config.xml"
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
+    headers:
+      X-Api-Key: "{{ servarr_api_key }}"
+    validate_certs: true
+    status_code: [200, 401]
   register: servarr_auth_current
-  changed_when: false
-  failed_when: false
-  retries: 12
+  until: (servarr_auth_current.status | default(0)) == 200
+  retries: 24
   delay: 5
-  until: "servarr_auth_current.stdout is search('AuthenticationMethod')"
+  failed_when: false
   check_mode: false
+  no_log: true
+
+- name: "[Servarr] Fail when the API key is rejected ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.assert:
+    that:
+      - (servarr_auth_current.status | default(0)) == 200
+    fail_msg: >-
+      {{ servarr_api_url }} rejected the API key for {{ servarr_container }}
+      (HTTP {{ servarr_auth_current.status | default('no response') }}); check
+      the instance's API key in the vault.
 
 - name: "[Servarr] Decide whether the app is already configured ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.set_fact:
     servarr_auth_configured: >-
-      {{ (servarr_auth_current.stdout | default(''))
-         is search('<AuthenticationMethod>(?!None</AuthenticationMethod>)') }}
+      {{ ((servarr_auth_current.json.authenticationMethod | default('none') | string) | lower) != 'none' }}
     servarr_auth_enforced: >-
-      {{ ('<AuthenticationMethod>Forms</AuthenticationMethod>' in (servarr_auth_current.stdout | default('')))
-         and ('<AuthenticationRequired>Enabled</AuthenticationRequired>' in (servarr_auth_current.stdout | default(''))) }}
+      {{ ((servarr_auth_current.json.authenticationMethod | default('none') | string) | lower) == 'forms'
+         and ((servarr_auth_current.json.authenticationRequired | default('') | string) | lower) == 'enabled' }}
 
 - name: "[Servarr] Keep the first-run setup open ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.debug:
     msg: >-
-      [{{ servarr_container }}] is not configured yet (AuthenticationMethod=None);
+      [{{ servarr_container }}] is not configured yet (authenticationMethod=none);
       leaving it open so the first-run wizard can create the admin user. Complete
       the setup in the Web UI — the Forms login is enforced on a later deploy.
   when: not (servarr_auth_configured | bool)
 
-- name: "[Servarr] Stop the container to edit config.xml safely ({{ servarr_container }})"
-  tags: "{{ servarr_tag | default(servarr_container) }}"
-  ansible.builtin.command:
-    argv:
-      - docker
-      - stop
-      - "{{ servarr_container }}"
-  changed_when: true
-  when:
-    - servarr_auth_configured | bool
-    - not (servarr_auth_enforced | bool)
-
 - name: "[Servarr] Require the Forms login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
-  ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - --entrypoint
-      - sh
-      - -v
-      - "{{ servarr_volume }}:/config"
-      - "{{ servarr_image }}"
-      - -c
-      - >-
-        sed -i
-        -e 's#<AuthenticationMethod>.*</AuthenticationMethod>#<AuthenticationMethod>Forms</AuthenticationMethod>#'
-        -e 's#<AuthenticationRequired>.*</AuthenticationRequired>#<AuthenticationRequired>Enabled</AuthenticationRequired>#'
-        /config/config.xml
-  changed_when: true
   when:
     - servarr_auth_configured | bool
     - not (servarr_auth_enforced | bool)
-
-- name: "[Servarr] Start the container ({{ servarr_container }})"
-  tags: "{{ servarr_tag | default(servarr_container) }}"
-  ansible.builtin.command:
-    argv:
-      - docker
-      - start
-      - "{{ servarr_container }}"
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ servarr_api_key }}"
+    body_format: json
+    body: >-
+      {{ servarr_auth_current.json
+         | combine({'authenticationMethod': 'forms',
+                    'authenticationRequired': 'enabled'}) }}
+    validate_certs: true
+    status_code: [200, 202]
   changed_when: true
-  when:
-    - servarr_auth_configured | bool
-    - not (servarr_auth_enforced | bool)
+  no_log: true

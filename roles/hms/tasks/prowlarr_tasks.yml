@@ -1,4 +1,17 @@
 ---
+- name: "[Prowlarr] Provision per-host API key in the encrypted vault"
+  tags: [prowlarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "prowlarr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      - var: "vault_prowlarr_api_key"
+        type: "base64"
+        length: 32
+
 - name: "[Prowlarr] Deploy Prowlarr stack"
   tags: [prowlarr]
   ansible.builtin.include_role:
@@ -6,15 +19,8 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "prowlarr"
-
-- name: "[Prowlarr] Adopt the API key into the vault"
-  tags: [prowlarr]
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: adopt_api_key
-  vars:
-    adopt_api_key_var: "vault_prowlarr_api_key"
-    adopt_api_key_container: "prowlarr"
-    adopt_api_key_command: >-
-      sed -n 's/.*<ApiKey>\(.*\)<\/ApiKey>.*/\1/p' /config/config.xml | head -1
-    adopt_api_key_tag: "prowlarr"
+    infra_stack_files:
+      - src: "prowlarr/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true

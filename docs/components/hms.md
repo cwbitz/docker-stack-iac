@@ -1,6 +1,6 @@
 # hms
 
-`roles/hms/` (`hms` tag, `roles/hms/tasks/main.yml`): flat per-app task files — `seerr_tasks.yml`, `radarr_tasks.yml`, `sonarr_tasks.yml`, `whisparr_tasks.yml`, `lidarr_tasks.yml`, `prowlarr_tasks.yml`, `bazarr_tasks.yml`, `recyclarr_tasks.yml`, `cleanuparr_tasks.yml`, `flaresolverr_tasks.yml`, `qbittorrent_tasks.yml`, `sabnzbd_tasks.yml`, `jellyfin_tasks.yml`, `audiobookshelf_tasks.yml`, `storyteller_tasks.yml`, `calibre_web_automated_tasks.yml`, `bindery_cwa_tasks.yml`/`bindery_abs_tasks.yml`, `kapowarr_tasks.yml`, `komga_tasks.yml`, `autobrr_tasks.yml`, `navidrome_tasks.yml`, `feishin_tasks.yml`, `subgen_tasks.yml`, `dispatcharr_tasks.yml`, `epg_tasks.yml`, `immich_tasks.yml` (+ optional `sonarr_4k_tasks.yml`/`radarr_4k_tasks.yml`, see the 4K convention in `AGENTS.md`). Linuxserver apps run as `data_puid`/`data_pgid` with named `/config` volumes and mount the shared data root once as `{{ data_path }}:/data` (`/data/media/...`, `/data/downloads/...` — see [Shared data root](#shared-data-root-hardlinks-and-4k-roots)); all attach `hms_net` (+`ingress_net` for Traefik-exposed UIs). Each arr app (sonarr/radarr/lidarr/whisparr) creates its own `media/<type>` + `downloads/<type>` subdirs (tvshows/movies/music/nsfw) in its task before deploy. `seerr` consumes the shared Postgres (`vault_postgres_seerr_password`; TMDB metadata uses Seerr's built-in API key, no user credential needed). sonarr/radarr each provision their own API key (in `vault.yml`) injected via the `SONARR__AUTH__APIKEY` / `RADARR__AUTH__APIKEY` env var (Servarr reads it from the environment, overriding config.xml — no manual paste needed; the UI field is read-only), and recyclarr renders the same keys into its config. `navidrome` (Subsonic-compatible music server, scans `media/music` read-only, `/data` volume, routed at `https://navidrome.<domain>`) and `feishin` (stateless music-player web client pre-wired to navidrome via `SERVER_URL=https://navidrome.<domain>`) form the music streaming tier. `subgen` (mccloud/subgen, Whisper transcription) generates subtitles for media with no external subs (e.g. `media/nsfw`) in folder-watch mode (`TRANSCRIBE_FOLDERS`, `MONITOR=true`). `dispatcharr` (IPTV & stream management backend, AIO image bundling its own Postgres/Redis, `/data` volume, Traefik UI) imports M3U/Xtream sources and can feed Jellyfin as a live-TV source via HDHomeRun emulation. `immich` is a 4-service stack (server + machine-learning + **in-stack valkey Redis**, `REDIS_HOSTNAME=immich-redis` + **dedicated** vectorchord postgres, NOT the shared db layer; uploads mount at `/data`). `storyteller` requires `STORYTELLER_SECRET_KEY` (generated per host into `vault.yml`, absent env otherwise aborts startup). `sabnzbd`'s public hostname is added to `[misc] host_whitelist` (it refuses proxied requests otherwise) and `[misc] local_ranges` is set to the private ranges plus the CGNAT `100.64.0.0/10` (defining `local_ranges` replaces SABnzbd's RFC1918 auto-detection, and without it SABnzbd treats NetBird/Tailscale peers as external internet access and refuses them). The arr UIs require their own Forms login (`ensure_servarr_auth` sets `<AuthenticationMethod>Forms</AuthenticationMethod>` + `<AuthenticationRequired>Enabled</AuthenticationRequired>` in `config.xml` while the container is stopped; a fresh install is left open (`AuthenticationMethod=None`) until the first-run wizard has created the admin user, after which Forms is enforced). `Enabled` (not `DisabledForLocalAddresses`) is required because every request arrives from the private reverse-proxy network, which `DisabledForLocalAddresses` treats as local and skips auth for — no session is enforced and logout has no effect. Their API key is still injected from the vault. Hardware-accelerated components (jellyfin, subgen, immich machine-learning, storyteller) are gated by the **single global `hwaccel_enabled`** switch: when on, each auto-detects the host backend by priority (NVIDIA→AMD→Intel→none) and pulls the matching image variant + device mounts, falling back to the CPU image when no device is found. Per-component `*_hwaccel_backend` / `*_hwaccel_device` overrides support multi-GPU hosts (see [gpu.md](../gpu.md)). qBittorrent may join `macvlan_net` (`qbittorrent_use_macvlan`, default false); when enabled it gets a real LAN IP, so its WebUI is bound to a static ingress_net address (`qbittorrent_ingress_ip`, rendered into `qBittorrent.conf` via `WebUI\Address`) to keep the WebUI Traefik-only and off the LAN. The macvlan LAN address is auto-assigned by Docker from the macvlan subnet unless pinned with `qbittorrent_macvlan_ip` (containers `macvlan_ip`); pin it to an address reserved outside the router's DHCP pool / static assignments to avoid collisions with fixed LAN devices. With macvlan enabled the container also gets `NET_ADMIN` and an operator-owned `.config/qbittorrent/macvlan-default-route.sh` copied to `/custom-cont-init.d/10-macvlan-default-route.sh` (the operator fills the address and gateway) to point the default route at the macvlan gateway, so all egress leaves with the LAN address (the container's `dns` is set to that gateway); a router rule can then keep that address entirely off a transparent proxy. Docker's declarative `gw_priority` network option expresses the same default-gateway choice, but it needs Engine ≥ 28 and a Compose that understands it, so the hook covers older engines. Its WebUI login is a user-overridable vault credential (`vault_qbittorrent_admin_password`, hashed by `roles/helpers/tasks/hash_qbittorrent_password.yml` and rendered as `WebUI\Password_PBKDF2`); because a single-file bind mount breaks qBittorrent's atomic `qBittorrent_new.conf` → `qBittorrent.conf` rename, the rendered config is seeded INTO the `qbittorrent_config` named volume (while the container is stopped, tracked by a checksum marker) rather than bind-mounted, and `[Meta] MigrationVersion` (`qbittorrent_migration_version`) is pinned so a config migration doesn't clear the WebUI credentials. Wired into `playbooks/site.yml` as **Phase 7**.
+`roles/hms/` (`hms` tag, `roles/hms/tasks/main.yml`): flat per-app task files — `seerr_tasks.yml`, `radarr_tasks.yml`, `sonarr_tasks.yml`, `whisparr_tasks.yml`, `lidarr_tasks.yml`, `prowlarr_tasks.yml`, `bazarr_tasks.yml`, `recyclarr_tasks.yml`, `cleanuparr_tasks.yml`, `flaresolverr_tasks.yml`, `qbittorrent_tasks.yml`, `sabnzbd_tasks.yml`, `jellyfin_tasks.yml`, `audiobookshelf_tasks.yml`, `storyteller_tasks.yml`, `calibre_web_automated_tasks.yml`, `bindery_cwa_tasks.yml`/`bindery_abs_tasks.yml`, `kapowarr_tasks.yml`, `komga_tasks.yml`, `autobrr_tasks.yml`, `navidrome_tasks.yml`, `feishin_tasks.yml`, `subgen_tasks.yml`, `dispatcharr_tasks.yml`, `epg_tasks.yml`, `immich_tasks.yml` (+ optional `sonarr_4k_tasks.yml`/`radarr_4k_tasks.yml`, see the 4K convention in `AGENTS.md`). Linuxserver apps run as `data_puid`/`data_pgid` with named `/config` volumes and mount the shared data root once as `{{ data_path }}:/data` (`/data/media/...`, `/data/downloads/...` — see [Shared data root](#shared-data-root-hardlinks-and-4k-roots)); all attach `hms_net` (+`ingress_net` for Traefik-exposed UIs). Each arr app (sonarr/radarr/lidarr/whisparr) creates its own `media/<type>` + `downloads/<type>` subdirs (tvshows/movies/music/nsfw) in its task before deploy. `seerr` consumes the shared Postgres (`vault_postgres_seerr_password`; TMDB metadata uses Seerr's built-in API key, no user credential needed). sonarr/radarr/lidarr/prowlarr/whisparr each provision their own API key (in `vault.yml`) injected as `<APP>__AUTH__APIKEY` (Servarr reads it from the environment, overriding config.xml — no manual paste needed; the UI field is read-only), and recyclarr renders the same keys into its config. Jellyfin's transcoding baseline (`nvenc`/`qsv`/`vaapi` per detected backend, HDR tone mapping, segment deletion) is rendered into `config/config/encoding.xml` from `inventory/host_vars/<host>/.config/jellyfin/encoding.yml`, and the `iac` admin API key is created once from `vault_jellyfin_admin_password` and stored in `vault_jellyfin_api_key`. `navidrome` (Subsonic-compatible music server, scans `media/music` read-only, `/data` volume, routed at `https://navidrome.<domain>`) and `feishin` (stateless music-player web client pre-wired to navidrome via `SERVER_URL=https://navidrome.<domain>`) form the music streaming tier. `subgen` (mccloud/subgen, Whisper transcription) generates subtitles for media with no external subs (e.g. `media/nsfw`) in folder-watch mode (`TRANSCRIBE_FOLDERS`, `MONITOR=true`). `dispatcharr` (IPTV & stream management backend, AIO image bundling its own Postgres/Redis, `/data` volume, Traefik UI) imports M3U/Xtream sources and can feed Jellyfin as a live-TV source via HDHomeRun emulation. `immich` is a 4-service stack (server + machine-learning + **in-stack valkey Redis**, `REDIS_HOSTNAME=immich-redis` + **dedicated** vectorchord postgres, NOT the shared db layer; uploads mount at `/data`). `storyteller` requires `STORYTELLER_SECRET_KEY` (generated per host into `vault.yml`, absent env otherwise aborts startup). `sabnzbd`'s public hostname is added to `[misc] host_whitelist` (it refuses proxied requests otherwise) and `[misc] local_ranges` is set to the private ranges plus the CGNAT `100.64.0.0/10` (defining `local_ranges` replaces SABnzbd's RFC1918 auto-detection, and without it SABnzbd treats NetBird/Tailscale peers as external internet access and refuses them). The arr UIs require their own Forms login (`ensure_servarr_auth` reads and PUTs the instance's `/api/<version>/config/host` with its `X-Api-Key` — `v3` for sonarr/radarr/whisparr, `v1` for lidarr — so nothing is stopped and no file is edited; a fresh install is left open (`authenticationMethod: none`) until the first-run wizard has created the admin user, after which `forms` + `enabled` is enforced). `Enabled` (not `DisabledForLocalAddresses`) is required because every request arrives from the private reverse-proxy network, which `DisabledForLocalAddresses` treats as local and skips auth for — no session is enforced and logout has no effect. Their API key is still injected from the vault. Hardware-accelerated components (jellyfin, subgen, immich machine-learning, storyteller) are gated by the **single global `hwaccel_enabled`** switch: when on, each auto-detects the host backend by priority (NVIDIA→AMD→Intel→none) and pulls the matching image variant + device mounts, falling back to the CPU image when no device is found. Per-component `*_hwaccel_backend` / `*_hwaccel_device` overrides support multi-GPU hosts (see [gpu.md](../gpu.md)). qBittorrent may join `macvlan_net` (`qbittorrent_use_macvlan`, default false); when enabled it gets a real LAN IP, so its WebUI is bound to a static ingress_net address (`qbittorrent_ingress_ip`, rendered into `qBittorrent.conf` via `WebUI\Address`) to keep the WebUI Traefik-only and off the LAN. The macvlan LAN address is auto-assigned by Docker from the macvlan subnet unless pinned with `qbittorrent_macvlan_ip` (containers `macvlan_ip`); pin it to an address reserved outside the router's DHCP pool / static assignments to avoid collisions with fixed LAN devices. With macvlan enabled the container also gets `NET_ADMIN` and an operator-owned `.config/qbittorrent/macvlan-default-route.sh` copied to `/custom-cont-init.d/10-macvlan-default-route.sh` (the operator fills the address and gateway) to point the default route at the macvlan gateway, so all egress leaves with the LAN address (the container's `dns` is set to that gateway); a router rule can then keep that address entirely off a transparent proxy. Docker's declarative `gw_priority` network option expresses the same default-gateway choice, but it needs Engine ≥ 28 and a Compose that understands it, so the hook covers older engines. Its WebUI login is a user-overridable vault credential (`vault_qbittorrent_admin_password`, hashed by `roles/helpers/tasks/hash_qbittorrent_password.yml` and rendered as `WebUI\Password_PBKDF2`); because a single-file bind mount breaks qBittorrent's atomic `qBittorrent_new.conf` → `qBittorrent.conf` rename, the rendered config is seeded INTO the `qbittorrent_config` named volume (while the container is stopped, tracked by a checksum marker) rather than bind-mounted, and `[Meta] MigrationVersion` (`qbittorrent_migration_version`) is pinned so a config migration doesn't clear the WebUI credentials. Wired into `playbooks/site.yml` as **Phase 7**.
 
 
 **Whisparr ecosystem notes**: Recyclarr only supports `sonarr`/`radarr` service types — a `whisparr:` config section is **invalid** (fails the whole config); Whisparr quality sync would require Configarr (experimental, and quality-definition sync unavailable). Cleanuparr **does** support Whisparr v2/v3 (add it in the Cleanuparr UI at `http://whisparr:6969`). Bazarr does **not** support Whisparr and no fork adds it, so Whisparr subtitles are handled by **SubGen** (see above), not Bazarr.
@@ -46,59 +46,99 @@ Prowlarr manages indexers for the arr family and the two Bindery instances; it r
 - `autobrr` watches indexer IRC announce channels (and Torznab/RSS feeds) and pushes matching releases into qBittorrent/SABnzbd or the arr apps by container name over `hms_net`; state lives in the `autobrr_config` volume, and it is routed at `https://autobrr.<domain>`.
 - `storyteller` runs standalone: it keeps its state (library DB, uploads) in the `storyteller_data` volume and mounts `media/storyteller` at `/media/storyteller` and `downloads/storyteller` at `/downloads/storyteller` for books uploaded from the UI or copied onto the host, so there is no Bindery instance driving it. The image's file-writing worker runs as uid `storyteller_uid` (1000), so both host folders are owned by that uid with the data group (`data_pgid`) and mode `2770`: the worker can read/write them and the shared data identity keeps group access, with new files inheriting the data group.
 
-## Dispatcharr: adding an iptv-org playlist and the guide
+## Dispatcharr: playlists, the guide and reproducible channel state
 
-Dispatcharr's `/data/m3us` and `/data/epgs` auto-import only opens when
-**Settings → System Settings → Auto-Import Mapped Files** is on; the UI path is
-**M3U & EPG Manager** (sidebar) with two panels, *M3U Accounts* and *EPGs*.
+The deploy provisions Dispatcharr's sources through its API; the UI path
+(**M3U & EPG Manager**, with *M3U Accounts* and *EPGs* panels) remains for
+inspection and manual overrides. An iptv-org playlist is a **plain `.m3u` file
+URL**, not an Xtream Codes server (`Account Type: STD`); choosing `XC` makes
+Dispatcharr call `<url>/player_api.php`, which a static playlist answers with
+404.
 
-An iptv-org playlist is a **plain `.m3u` file URL**, not an Xtream Codes server:
+**Playlists and profiles.** `.config/dispatcharr/playlists.yml` declares one M3U
+account per playlist. Each entry names a `playlist` file, the `profile` that
+receives its auto-synced channels, and an optional `auto_sync` flag. The deploy
+renders each playlist to a static M3U, creates or updates the account, ensures
+the profile exists, enables auto channel sync on the account's groups, assigns
+those groups to the profile, and refreshes the account. Unchanged content is not
+re-uploaded, and profile membership is reconciled on refresh.
 
-| Field | Value |
-|---|---|
-| Name | anything (e.g. `iptv-org-animation`) |
-| Account Type | **STD** |
-| URL | `https://iptv-org.github.io/iptv/categories/animation.m3u` |
-| Username / Password | empty (XC only) |
-| Max Streams | `0` = unlimited |
-| Expiration Date | empty |
-| User-Agent | empty (default) |
-| Hash Key Override | empty |
-| Stale Stream Retention | default |
-| Is Active | on |
+The account carries **one base playlist** (`iptv-org/playlist-all.yml`) and a
+set of **lineup profiles** generated per country and category, in a directory
+per provider (`.config/dispatcharr/<provider>/`). Jellyfin consumes the
+profile it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News`
+and `http://dispatcharr:9191/output/epg/iptv-org.US.News` (same `hms_net`), or the
+equivalent Traefik URLs; `iptv-org` serves the full base set (the dot separator
+needs no percent-encoding).
+`.config/dispatcharr/<provider>/catalog.yml` and
+`<provider>/playlist-policy.yml` are the offline generator inputs
+(country buckets and excluded categories); regenerate them
+with `make iptv-playlists HOST=<host>`. The generator follows the iptv-org
+categories: every country bucket (`lineup_countries`, everything else in
+`Others`) gets `playlist-<country>.yml`, and each non-empty category inside it
+gets `playlist-<country>-<category>.yml`, next to the base `playlist-all.yml`, the
+`lineups.yml` manifest and the guide list. `lineups_file` on the account in
+`playlists.yml` maps a lineup key to each playlist; the deploy prefixes the key
+with the account name and dots (`iptv-org.US.News`), enables exactly those channels in the
+profile, and recreates the profiles in name order when the set changes so
+Dispatcharr lists them alphabetically. A profile is a filtered view over the
+same channels (numbers and guide shared, no duplicate streams); loading a lineup
+as its own M3U account would import nothing because Dispatcharr keys a stream by
+its URL. Every channel name carries its country code (`Aneflix Live (US)`),
+taken from a country named at the start or end of the channel name
+(`NTD TV Canada` → `(CA)`), then the channel id's feed (`RTRPlaneta.ru@US` →
+`(US)`), and otherwise the catalog country, with upstream names left untouched;
+the generated playlists are sorted
+alphabetically with a matching `chno` so Dispatcharr numbers the channels 1..N
+in that order. Jellyfin has no channel-group or country filter, so the profile
+its tuner points at is the filter. A stack rebuilt
+without its `dispatcharr_data` volume converges the accounts, profiles and
+channels from these files without re-adding channels one by one.
 
-Choosing `XC` makes Dispatcharr call `<url>/player_api.php?username=…&password=…`,
-which a static playlist answers with 404 — the account then shows
-`Failed to get categories from XC server: 404`.
+**Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
+source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
+accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates an
+empty `noguide` XMLTV source (a channel declaration, no programmes) and points
+every channel the guide does not cover at it, so those channels show no data
+instead of Dispatcharr's built-in dummy programmes.
+Dispatcharr only parses programme data for guide entries already mapped to a
+channel, so a fresh source starts empty: the deploy then matches the guide to
+channels that existed without an assignment, restricted to the guide's known
+channel ids, and points every remaining channel at the empty `noguide` source so
+no channel renders dummy programmes. A fresh host needs a second run because the
+grab fills the source asynchronously. The guide's channel list is
+`.config/epg/channels.yml`; without it
+the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's
+`SITES.md`, optionally narrowed by `epg_lang`). A non-empty list renders
+`channels.xml` into the stack directory, mounts it read-only at
+`/epg/public/channels.xml`, and drops `SITES`.
 
-The guide is a separate *EPGs* entry, **not** part of the M3U account:
+**Manual fallback.** If a channel is added in the UI instead, mirror it back
+into the matching playlist; otherwise it disappears when the stack is rebuilt
+from scratch. Exact channel numbering, per-profile overrides and manual EPG
+overrides are UI-owned state in the `dispatcharr_data` volume, which the backup
+scheme archives. Streams are regenerable from the playlists; the volume is what
+preserves hand-tuned lineup metadata.
 
-| Field | Value |
-|---|---|
-| Name | anything (e.g. `epg`) |
-| Source Type | **XMLTV** |
-| URL | `http://epg:3000/guide.xml` (same `hms_net`; or `https://epg.<domain>/guide.xml`) |
-
-Adding an XMLTV URL that does not exist (e.g. `iptv-org.github.io/xmltv/...`)
-leaves the source in `URL not found (404)`. After both panels are green, map
-channels on **Channels**; ids match when the playlist's `tvg-id` equals the
-guide's `channel id` (iptv-org playlists and this guide share the id space, so
-only the sites in `epg_sites` are covered).
 
 ## Dispatcharr plugins: provisioning and the recommended set
 
-Plugin **code** is installed by Dispatcharr's own manager (Plugins -> Find
-Plugins); it downloads a release, extracts it to `/data/plugins/<slug>` and
-registers it in the `plugins_pluginconfig` table. A repository file cannot
-install code, but the **settings** live in that table (`settings` JSONB, keyed by
-the plugin slug), so they can be enforced declaratively.
+`apps.hms.dispatcharr.install_plugins` is the install list. While it is non-empty,
+the deploy creates/updates a dedicated `api` service account, generates
+its API key once into `vault_dispatcharr_api_key`, sends it as `X-API-Key`, resolves
+each declared slug from the enabled plugin repositories, installs (or
+downgrades to) the exact `version` pinned in `plugins.yml`, verifies the SHA256
+from that release's per-plugin manifest, reloads the plugin registry and applies
+the optional `enabled` switch for each plugin. An empty list leaves plugin
+management alone.
 
-`dispatcharr_plugins_provisioning_enabled` (default `false`) makes the deploy read
-`host_vars/<hostname>/.config/dispatcharr/plugins/plugins.yml`, verify every
-listed slug is installed (fail with the missing names otherwise) and merge its
-`settings` block into the plugin row. Only plugins whose `plugin.json` declares
-`fields` can be provisioned this way; the others keep their own storage and are
-listed with `settings: {}`.
+The optional `host_vars/<hostname>/.config/dispatcharr/plugins.yml` supplies the
+settings to merge into the plugin rows (`settings` JSONB, keyed by the plugin
+slug). Its absence means the app defaults stay untouched; a malformed manifest,
+or a settings entry for a plugin that is not in `install_plugins`, fails the
+deploy with the offending key. Only plugins whose `plugin.json` declares `fields`
+can be provisioned this way; the others keep their own storage and are listed
+with `settings: {}`.
 
 Recommended set for an iptv-org/IPTV deployment (the rest duplicate each other or
 target paid providers):

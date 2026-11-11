@@ -45,6 +45,6 @@
     tasks_from: ensure_servarr_auth
   vars:
     servarr_container: "sonarr-4k"
-    servarr_volume: "sonarr_4k_config"
+    servarr_api_url: "https://sonarr-4k.{{ domain_name }}"
+    servarr_api_key: "{{ vault_sonarr_4k_api_key }}"
     servarr_tag: ["sonarr", "sonarr_4k"]
-    servarr_image: "{{ ('ghcr.io/linuxserver/sonarr:' ~ sonarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"

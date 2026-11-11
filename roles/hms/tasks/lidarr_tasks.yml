@@ -11,6 +11,19 @@
     - "{{ media_storage_root }}/music"
     - "{{ downloads_storage_root }}/music"
 
+- name: "[Lidarr] Provision per-host API key in the encrypted vault"
+  tags: [lidarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "lidarr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      - var: "vault_lidarr_api_key"
+        type: "base64"
+        length: 32
+
 - name: "[Lidarr] Deploy Lidarr stack"
   tags: [lidarr]
   ansible.builtin.include_role:
@@ -18,6 +31,11 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "lidarr"
+    infra_stack_files:
+      - src: "lidarr/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true
 
 - name: "[Lidarr] Require the Forms WebUI login"
   tags: [lidarr]
@@ -26,18 +44,7 @@
     tasks_from: ensure_servarr_auth
   vars:
     servarr_container: "lidarr"
-    servarr_volume: "lidarr_config"
+    servarr_api_url: "https://lidarr.{{ domain_name }}"
+    servarr_api_key: "{{ vault_lidarr_api_key }}"
+    servarr_api_version: "v1"
     servarr_tag: "lidarr"
-    servarr_image: "{{ ('ghcr.io/linuxserver/lidarr:' ~ lidarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
-
-- name: "[Lidarr] Adopt the API key into the vault"
-  tags: [lidarr]
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: adopt_api_key
-  vars:
-    adopt_api_key_var: "vault_lidarr_api_key"
-    adopt_api_key_container: "lidarr"
-    adopt_api_key_command: >-
-      sed -n 's/.*<ApiKey>\(.*\)<\/ApiKey>.*/\1/p' /config/config.xml | head -1
-    adopt_api_key_tag: "lidarr"
