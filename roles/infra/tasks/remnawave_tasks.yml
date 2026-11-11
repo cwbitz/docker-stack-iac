@@ -80,6 +80,45 @@
       {{ admin_secret | default('', true) if remnawave_hy2_enabled | bool else '' }}
 
   no_log: true
+- name: "[Remnawave] Look for the topology file"
+  tags: [remnawave]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ remnawave_nodes_config }}"
+  register: remnawave_topology_stat
+
+# The profile (ports, camouflage SNI, shortIds, HY2 domain) belongs to the
+# topology file, not to apps.yml: one file describes the whole proxy service.
+- name: "[Remnawave] Load the topology and apply its profile settings"
+  tags: [remnawave]
+  when: remnawave_topology_stat.stat.exists | default(false)
+  vars:
+    remnawave_topology_raw: >-
+      {{ lookup('ansible.builtin.file', remnawave_nodes_config) | from_yaml | default({}, true) }}
+    remnawave_profile_raw: "{{ (remnawave_topology_raw.profile | default({}, true)) }}"
+    remnawave_profile_inbounds: "{{ remnawave_profile_raw.inbounds | default({}, true) }}"
+    remnawave_reality_raw: "{{ remnawave_profile_inbounds['vless-reality'] | default({}, true) }}"
+    remnawave_hy2_raw: "{{ remnawave_profile_inbounds['hysteria2'] | default({}, true) }}"
+  ansible.builtin.set_fact:
+    remnawave_topology_doc: "{{ remnawave_topology_raw }}"
+    remnawave_profile_name: "{{ remnawave_profile_raw.name | default(remnawave_profile_name) }}"
+    remnawave_reality_port: "{{ remnawave_reality_raw.port | default(remnawave_reality_port) }}"
+    remnawave_reality_server_name: >-
+      {{ remnawave_reality_raw.server_name | default(remnawave_reality_server_name) }}
+    remnawave_reality_shortid_count: >-
+      {{ remnawave_reality_raw.shortid_count | default(remnawave_reality_shortid_count) }}
+    remnawave_reality_min_client_ver: >-
+      {{ remnawave_reality_raw.min_client_ver | default(remnawave_reality_min_client_ver) }}
+    remnawave_hy2_port: "{{ remnawave_hy2_raw.port | default(remnawave_hy2_port) }}"
+    remnawave_hy2_server_name: "{{ remnawave_hy2_raw.server_name | default(remnawave_hy2_server_name) }}"
+    remnawave_hy2_obfs_enabled: "{{ remnawave_hy2_raw.obfs_enabled | default(remnawave_hy2_obfs_enabled) }}"
+    remnawave_hy2_obfs_packet_size: >-
+      {{ remnawave_hy2_raw.obfs_packet_size | default(remnawave_hy2_obfs_packet_size) }}
+    remnawave_hy2_enabled: >-
+      {{ (remnawave_hy2_raw.server_name | default(remnawave_hy2_server_name, true)
+          | string | trim) | length > 0 }}
+
 - name: "[Remnawave] Warn when the Hysteria2 inbound is disabled"
   tags: [remnawave]
   ansible.builtin.debug:
@@ -102,17 +141,17 @@
   tags: [remnawave]
   ansible.builtin.assert:
     that:
-      - (remnawave_reality_short_id_count | int) >= 1
-      - (remnawave_reality_short_id_count | int) <= 16
-    fail_msg: "remnawave_reality_short_id_count must be between 1 and 16."
+      - (remnawave_reality_shortid_count | int) >= 1
+      - (remnawave_reality_shortid_count | int) <= 16
+    fail_msg: "remnawave_reality_shortid_count must be between 1 and 16."
 
 - name: "[Remnawave] Generate the missing REALITY shortIds"
   tags: [remnawave]
   ansible.builtin.command:
     argv: ["openssl", "rand", "-hex", "8"]
   loop: >-
-    {{ range((remnawave_reality_short_id_count | int)
-             - ((remnawave_vault_data.get('vault_remnawave_reality_short_ids', [])
+    {{ range((remnawave_reality_shortid_count | int)
+             - ((remnawave_vault_data.get('vault_remnawave_reality_shortids', [])
                  | default([], true) | length) | int)) | list }}
   loop_control:
     label: "shortId"
@@ -130,8 +169,8 @@
     remnawave_short_ids_new: >-
       {{ remnawave_short_ids_generated.results | default([])
          | selectattr('stdout', 'defined') | map(attribute='stdout') | map('trim') | list }}
-    remnawave_reality_short_ids: >-
-      {{ (remnawave_vault_data.get('vault_remnawave_reality_short_ids', []) | default([], true))
+    remnawave_reality_shortids: >-
+      {{ (remnawave_vault_data.get('vault_remnawave_reality_shortids', []) | default([], true))
          + (remnawave_short_ids_generated.results | default([])
             | selectattr('stdout', 'defined') | map(attribute='stdout') | map('trim') | list) }}
 
@@ -145,7 +184,7 @@
     _remnawave_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
     _remnawave_vault_merged: >-
       {{ remnawave_vault_data
-         | combine({'vault_remnawave_reality_short_ids': remnawave_reality_short_ids}) }}
+         | combine({'vault_remnawave_reality_shortids': remnawave_reality_shortids}) }}
   block:
     - name: "[Remnawave] Write the merged vault"
       ansible.builtin.include_role:
@@ -156,6 +195,21 @@
         write_vault_file: "vault.yml"
         write_vault_data: "{{ _remnawave_vault_merged }}"
 
+- name: "[Remnawave] Merge the panel environment (startup minimum + user fragments)"
+  tags: [remnawave]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "remnawave"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "remnawave/.env.j2"
+    seed_config_fragments_glob: "{{ remnawave_user_config_dir }}/*.env"
+    seed_config_dest: "{{ default_app_config_root }}/remnawave/.env"
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+
 - name: "[Remnawave] Deploy Remnawave stack"
   tags: [remnawave]
   ansible.builtin.include_role:
@@ -164,19 +218,53 @@
   vars:
     infra_stack_name: "remnawave"
     infra_stack_files:
-      - src: "remnawave/.env.j2"
-        dest: ".env"
-        mode: "0600"
-        secret: true
       - src: "remnawave/sub-page.env.j2"
         dest: "sub-page.env"
         mode: "0600"
         secret: true
 
+- name: "[Remnawave] Wait for the panel API to answer"
+  tags: [remnawave]
+  ansible.builtin.uri:
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
+    validate_certs: true
+    status_code: [200]
+  register: remnawave_status
+  check_mode: false
+  until: remnawave_status.status | default(0) == 200
+  retries: 60
+  delay: 5
+
+- name: "[Remnawave] Probe the existing API token"
+  tags: [remnawave]
+  when: (vault_remnawave_api_token | default('', true) | length) > 0
+  ansible.builtin.uri:
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vault_remnawave_api_token }}"
+    validate_certs: true
+    status_code: [200, 401, 403]
+  register: remnawave_token_probe
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "[Remnawave] Determine whether the configured API token is usable"
+  tags: [remnawave]
+  ansible.builtin.set_fact:
+    remnawave_token_invalid: >-
+      {{ (vault_remnawave_api_token | default('', true) | length) > 0
+         and (remnawave_token_probe.status | default(200)) != 200 }}
+  no_log: true
+
 - name: "[Remnawave] Determine whether the API token must be bootstrapped"
   tags: [remnawave]
   ansible.builtin.set_fact:
-    remnawave_needs_bootstrap: "{{ (vault_remnawave_api_token | default('', true) | length) == 0 }}"
+    remnawave_needs_bootstrap: >-
+      {{ (vault_remnawave_api_token | default('', true) | length) == 0
+         or (remnawave_token_invalid | bool)
+         or (remnawave_status.json.response.isRegisterAllowed | default(false) | bool) }}
 
 - name: "[Remnawave] Bootstrap the superadmin account and API token"
   tags: [remnawave]
@@ -191,17 +279,6 @@
           contain an uppercase letter, a lowercase letter and a digit. Set
           vault_remnawave_admin_password accordingly, or leave it empty to
           auto-generate a compliant one.
-
-    - name: "[Remnawave] Wait for the panel API to answer"
-      ansible.builtin.uri:
-        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
-        validate_certs: true
-        status_code: [200]
-      register: remnawave_status
-      check_mode: false
-      until: remnawave_status.status | default(0) == 200
-      retries: 60
-      delay: 5
 
     - name: "[Remnawave] Register the first superadmin"
       ansible.builtin.uri:
@@ -264,6 +341,7 @@
         secret_store_file: "vault.yml"
         secret_store_var: "vault_remnawave_api_token"
         secret_store_value: "{{ remnawave_api_token_created.json.response.token }}"
+        secret_store_force: "{{ remnawave_token_invalid | bool }}"
       no_log: true
 
     - name: "[Remnawave] Expose the created API token to this run"
@@ -279,10 +357,6 @@
   vars:
     infra_stack_name: "remnawave"
     infra_stack_files:
-      - src: "remnawave/.env.j2"
-        dest: ".env"
-        mode: "0600"
-        secret: true
       - src: "remnawave/sub-page.env.j2"
         dest: "sub-page.env"
         mode: "0600"
@@ -326,36 +400,11 @@
     mode: "0600"
   no_log: true
 
-- name: "[Remnawave] Resolve the operator's certificate renewal files"
-  tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
-  delegate_to: localhost
-  become: false
-  ansible.builtin.stat:
-    path: "{{ remnawave_user_config_dir }}/{{ item }}"
-  loop:
-    - remnawave-cert.sh
-    - remnawave-cert-renew.service
-    - remnawave-cert-renew.timer
-  register: remnawave_cert_files
-
-- name: "[Remnawave] Require the certificate renewal files when HY2 is enabled"
-  tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
-  ansible.builtin.assert:
-    that:
-      - remnawave_cert_files.results | selectattr('stat.exists') | list | length == 3
-    fail_msg: >-
-      Hysteria2 is enabled and needs the operator's renewal files under
-      {{ remnawave_user_config_dir }}: remnawave-cert.sh,
-      remnawave-cert-renew.service and remnawave-cert-renew.timer.
-    quiet: true
-
 - name: "[Remnawave] Install the certificate renewal script"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
-  ansible.builtin.copy:
-    src: "{{ remnawave_user_config_dir }}/remnawave-cert.sh"
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert.sh.j2"
     dest: /usr/local/bin/remnawave-cert.sh
     owner: root
     group: root
@@ -363,7 +412,9 @@
 
 - name: "[Remnawave] Issue/renew the HY2 TLS certificate"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when:
+    - not ansible_check_mode
+    - remnawave_hy2_enabled | bool
   ansible.builtin.command:
     argv: ["/usr/local/bin/remnawave-cert.sh"]
   register: remnawave_cert_run
@@ -372,22 +423,31 @@
   retries: 5
   delay: 15
 
-- name: "[Remnawave] Install the certificate renewal systemd units"
+- name: "[Remnawave] Install the certificate renewal systemd service"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
-  ansible.builtin.copy:
-    src: "{{ remnawave_user_config_dir }}/remnawave-cert-renew.{{ item }}"
-    dest: "/etc/systemd/system/remnawave-cert-renew.{{ item }}"
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert-renew.service.j2"
+    dest: /etc/systemd/system/remnawave-cert-renew.service
     owner: root
     group: root
     mode: "0644"
-  loop:
-    - service
-    - timer
+
+- name: "[Remnawave] Install the certificate renewal systemd timer"
+  tags: [remnawave]
+  when: remnawave_hy2_enabled | bool
+  ansible.builtin.template:
+    src: "remnawave/remnawave-cert-renew.timer.j2"
+    dest: /etc/systemd/system/remnawave-cert-renew.timer
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: "[Remnawave] Enable the certificate renewal timer"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when:
+    - not ansible_check_mode
+    - remnawave_hy2_enabled | bool
   ansible.builtin.systemd:
     name: remnawave-cert-renew.timer
     enabled: true
@@ -523,67 +583,805 @@
     - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) == 0
 
-- name: "[Remnawave] Look up the initial subscription user"
-  tags: [remnawave]
-  when: (remnawave_initial_username | default('', true) | length) > 0
-  ansible.builtin.uri:
-    url: >-
-      https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users/by-username/{{
-      remnawave_initial_username | urlencode }}
-    headers:
-      Authorization: "Bearer {{ vault_remnawave_api_token }}"
-    validate_certs: true
-    status_code: [200, 404]
-  register: remnawave_initial_user_lookup
-  changed_when: false
-  no_log: true
+# --- Declarative proxy topology ----------------------------------------------
+# Nodes and subscription hosts are database state in the panel; declaring them
+# in `.config/remnawave/{nodes,hosts}.yml` makes a batch of proxy servers a
+# single deploy instead of a form per node.
 
-- name: "[Remnawave] Read the internal squads"
+- name: "[Remnawave] Load the declared nodes"
+  tags: [remnawave]
+  when: remnawave_topology_doc is defined
+  ansible.builtin.set_fact:
+    remnawave_nodes_declared: "{{ remnawave_topology_doc.nodes | default([], true) }}"
+
+- name: "[Remnawave] Read the panel topology"
+  tags: [remnawave]
+  when: (remnawave_nodes_declared | default([]) | length) > 0
+  block:
+    - name: "[Remnawave] Read the config profiles and nodes"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        validate_certs: true
+        status_code: [200]
+      loop:
+        - { path: "config-profiles" }
+        - { path: "nodes" }
+        - { path: "node-plugins" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: remnawave_topology
+      no_log: true
+
+    - name: "[Remnawave] Build the node plan"
+      ansible.builtin.set_fact:
+        remnawave_nodes_plan: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- set profiles = remnawave_topology.results[0].json.response.configProfiles -%}
+          {%- set current = remnawave_topology.results[1].json.response -%}
+          {%- for decl in remnawave_nodes_declared -%}
+          {%-   set pname = decl.config_profile | default(remnawave_profile_name) -%}
+          {%-   set prof = profiles | selectattr('name', 'equalto', pname) | first -%}
+          {%-   if prof is not defined -%}
+          {%-     set _ = ns.items.append({'name': decl.name, 'error': 'unknown config profile ' ~ pname}) -%}
+          {%-   else -%}
+          {%-     set inbound_decl = decl.inbounds | default({}, true) -%}
+          {%-     set wanted_tags = (inbound_decl.keys() | list) if inbound_decl is mapping
+                                    else inbound_decl -%}
+          {%-     set inbounds = (prof.inbounds | selectattr('tag', 'in', wanted_tags) | list
+                                   if wanted_tags | length > 0 else prof.inbounds) -%}
+          {%-     set inb_uuids = inbounds | map(attribute='uuid') | list -%}
+          {%-     set cur = current | selectattr('name', 'equalto', decl.name) | first -%}
+          {%-     if cur is not defined -%}
+          {%-       set cur = current | selectattr('address', 'equalto', decl.address) | first -%}
+          {%-     endif -%}
+          {%-     set body = {'name': decl.name,
+                                'address': decl.address,
+                                'port': decl.port | default(2222) | int,
+                                'configProfile': {'activeConfigProfileUuid': prof.uuid,
+                                                  'activeInbounds': inb_uuids}} -%}
+          {%-     set plugins = remnawave_topology.results[2].json.response.nodePlugins | default([]) -%}
+          {%-     set aliases = {'country_code': 'countryCode',
+                                   'proxy_url': 'proxyUrl',
+                                   'traffic_tracking': 'isTrafficTrackingActive',
+                                   'consumption_multiplier': 'consumptionMultiplier',
+                                   'node_consumption_multiplier': 'nodeConsumptionMultiplier'} -%}
+          {%-     for key, value in decl.items()
+                    if key not in ['name', 'address', 'port', 'config_profile', 'inbounds'] -%}
+          {%-       set _ = body.update({aliases.get(key, key): value}) -%}
+          {%-     endfor -%}
+          {%-     if body.plugin is defined and body.plugin not in [none, ''] -%}
+          {%-       set plug = plugins | selectattr('name', 'equalto', body.plugin) | first -%}
+          {%-       set _ = body.update({'plugin': (plug.uuid if plug is defined else body.plugin)}) -%}
+          {%-     endif -%}
+          {%-     set drift = [] -%}
+          {%-     if cur is defined -%}
+          {%-       for key, value in body.items() -%}
+          {%-         if key == 'configProfile' -%}
+          {%-           if (cur.configProfile.activeConfigProfileUuid | default('')) != value.activeConfigProfileUuid
+                            or (cur.configProfile.activeInbounds | map(attribute='uuid') | sort)
+                               != (value.activeInbounds | sort) -%}
+          {%-             set _ = drift.append(key) -%}
+          {%-           endif -%}
+          {%-         elif key == 'ips' -%}
+          {%-           if (cur.ips | default([]) | map(attribute='ip') | sort)
+                            != (value | map(attribute='ip') | sort) -%}
+          {%-             set _ = drift.append(key) -%}
+          {%-           endif -%}
+          {%-         elif (cur[key] | default(none)) != value -%}
+          {%-           set _ = drift.append(key) -%}
+          {%-         endif -%}
+          {%-       endfor -%}
+          {%-     endif -%}
+          {%-     set _ = ns.items.append({'name': decl.name,
+                                             'body': body,
+                                             'exists': cur is defined,
+                                             'uuid': (cur.uuid if cur is defined else ''),
+                                             'drift': drift}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: "[Remnawave] Fail on an undecidable node declaration"
+      ansible.builtin.assert:
+        that:
+          - (remnawave_nodes_plan | rejectattr('error', 'defined') | list | length) == (remnawave_nodes_declared | length)
+        fail_msg: >-
+          {{ remnawave_nodes_plan | selectattr('error', 'defined')
+             | map(attribute='name') | zip(remnawave_nodes_plan | selectattr('error', 'defined') | map(attribute='error'))
+             | map('join', ': ') | join('; ') }}.
+          Declare a config profile that exists ({{ remnawave_profile_name }} is the managed one).
+
+    - name: "[Remnawave] Create the missing nodes"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body }}"
+        validate_certs: true
+        status_code: [201]
+      loop: "{{ remnawave_nodes_plan | rejectattr('exists') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: remnawave_nodes_created
+      no_log: true
+
+    - name: "[Remnawave] Update the drifted nodes"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body | combine({'uuid': item.uuid}) }}"
+        validate_certs: true
+        status_code: [200]
+      loop: "{{ remnawave_nodes_plan | selectattr('exists') | selectattr('drift') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: remnawave_nodes_updated
+      changed_when: true
+      no_log: true
+
+- name: "[Remnawave] Look for the squads file"
+  tags: [remnawave]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ remnawave_squads_config }}"
+  register: remnawave_squads_file
+
+- name: "[Remnawave] Load the declared squads"
+  tags: [remnawave]
+  when: remnawave_squads_file.stat.exists | default(false)
+  ansible.builtin.set_fact:
+    remnawave_internal_squads_declared: >-
+      {{ (lookup('ansible.builtin.file', remnawave_squads_config) | from_yaml | default({}, true)).internal_squads
+         | default([], true) }}
+    remnawave_external_squads_declared: >-
+      {{ (lookup('ansible.builtin.file', remnawave_squads_config) | from_yaml | default({}, true)).external_squads
+         | default([], true) }}
+
+# Only declared squads are touched: the panel's own Default-Squad is never
+# modified and no squad is created when the file is absent.
+- name: "[Remnawave] Apply the declared squads"
+  tags: [remnawave]
+  when: >-
+    (remnawave_internal_squads_declared | default([]) | length) > 0
+    or (remnawave_external_squads_declared | default([]) | length) > 0
+  block:
+    - name: "[Remnawave] Read the profiles, internal squads and external squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        validate_certs: true
+        status_code: [200]
+      loop:
+        - { path: "config-profiles" }
+        - { path: "internal-squads" }
+        - { path: "external-squads" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: remnawave_squad_topology
+      no_log: true
+
+    - name: "[Remnawave] Build the internal squad plan"
+      ansible.builtin.set_fact:
+        remnawave_internal_squads_plan: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- set profiles = remnawave_squad_topology.results[0].json.response.configProfiles -%}
+          {%- set current = remnawave_squad_topology.results[1].json.response.internalSquads -%}
+          {%- set all_inbounds = (profiles | first).inbounds | map(attribute='uuid') | list -%}
+          {%- for decl in remnawave_internal_squads_declared | default([], true) -%}
+          {%-   set wanted = decl.inbounds | default([], true) -%}
+          {%-   set uuids = [] -%}
+          {%-   for tag in wanted -%}
+          {%-     set inb = (profiles | first).inbounds | selectattr('tag', 'equalto', tag) | first -%}
+          {%-     if inb is defined -%}{%- set _ = uuids.append(inb.uuid) -%}{%- endif -%}
+          {%-   endfor -%}
+          {%-   if (uuids | length) == 0 -%}{%- set uuids = all_inbounds -%}{%- endif -%}
+          {%-   set cur = current | selectattr('name', 'equalto', decl.name) | first -%}
+          {%-   set drift = [] -%}
+          {%-   if cur is defined -%}
+          {%-     if (cur.inbounds | map(attribute='uuid') | sort) != (uuids | sort) -%}
+          {%-       set _ = drift.append('inbounds') -%}
+          {%-     endif -%}
+          {%-   endif -%}
+          {%-   set _ = ns.items.append({'name': decl.name,
+                                           'body': {'name': decl.name, 'inbounds': uuids},
+                                           'exists': cur is defined,
+                                           'uuid': (cur.uuid if cur is defined else ''),
+                                           'drift': drift}) -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: "[Remnawave] Build the external squad plan"
+      ansible.builtin.set_fact:
+        remnawave_external_squads_plan: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- set current = remnawave_squad_topology.results[2].json.response.externalSquads | default([], true) -%}
+          {%- for decl in remnawave_external_squads_declared | default([], true) -%}
+          {%-   set body = {'name': decl.name} -%}
+          {%-   for key in ['subscription_settings', 'host_overrides', 'hwid_settings', 'tags'] -%}
+          {%-     if decl[key] is defined -%}
+          {%-       set _ = body.update({key: decl[key]}) -%}
+          {%-     endif -%}
+          {%-   endfor -%}
+          {%-   set cur = current | selectattr('name', 'equalto', decl.name) | first -%}
+          {%-   set drift = [] -%}
+          {%-   if cur is defined -%}
+          {%-     for key, value in body.items() if key != 'name' -%}
+          {%-       if (cur[key] | default(none)) != value -%}{%- set _ = drift.append(key) -%}{%- endif -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%-   set _ = ns.items.append({'name': decl.name,
+                                           'body': body,
+                                           'exists': cur is defined,
+                                           'uuid': (cur.uuid if cur is defined else ''),
+                                           'drift': drift}) -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: "[Remnawave] Create the missing internal squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body }}"
+        validate_certs: true
+        status_code: [201]
+      loop: "{{ remnawave_internal_squads_plan | rejectattr('exists') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Update the drifted internal squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body | combine({'uuid': item.uuid}) }}"
+        validate_certs: true
+        status_code: [200]
+      loop: "{{ remnawave_internal_squads_plan | selectattr('exists') | selectattr('drift') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Create the missing external squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/external-squads"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body }}"
+        validate_certs: true
+        status_code: [201]
+      loop: "{{ remnawave_external_squads_plan | rejectattr('exists') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Update the drifted external squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/external-squads"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body | combine({'uuid': item.uuid}) }}"
+        validate_certs: true
+        status_code: [200]
+      loop: "{{ remnawave_external_squads_plan | selectattr('exists') | selectattr('drift') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+- name: "[Remnawave] Look for the subscribers file"
+  tags: [remnawave]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ remnawave_subscribers_config }}"
+  register: remnawave_subscribers_file
+
+- name: "[Remnawave] Load the declared subscribers"
+  tags: [remnawave]
+  when: remnawave_subscribers_file.stat.exists | default(false)
+  ansible.builtin.set_fact:
+    remnawave_subscribers: >-
+      {{ (lookup('ansible.builtin.file', remnawave_subscribers_config) | from_yaml | default({}, true)).subscribers
+         | default([], true) }}
+
+- name: "[Remnawave] Apply the declared subscribers"
+  tags: [remnawave]
+  when: (remnawave_subscribers | default([]) | length) > 0
+  block:
+    - name: "[Remnawave] Read the users, internal squads and external squads"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        validate_certs: true
+        status_code: [200]
+      loop:
+        - { path: "users" }
+        - { path: "internal-squads" }
+        - { path: "external-squads" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: remnawave_subscriber_topology
+      no_log: true
+
+    - name: "[Remnawave] Build the subscriber plan"
+      ansible.builtin.set_fact:
+        remnawave_subscribers_plan: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- set users = remnawave_subscriber_topology.results[0].json.response.users -%}
+          {%- set squads = remnawave_subscriber_topology.results[1].json.response.internalSquads -%}
+          {%- set ext_squads = remnawave_subscriber_topology.results[2].json.response.externalSquads | default([], true) -%}
+          {%- set default_squad = (squads | first).uuid if (squads | length) > 0 else '' -%}
+          {%- for decl in remnawave_subscribers -%}
+          {%-   set squad_names = decl.internal_squads | default([], true) -%}
+          {%-   set squad_uuids = [] -%}
+          {%-   set missing_squads = [] -%}
+          {%-   for name in squad_names -%}
+          {%-     set squad = squads | selectattr('name', 'equalto', name) | first -%}
+          {%-     if squad is defined -%}
+          {%-       set _ = squad_uuids.append(squad.uuid) -%}
+          {%-     else -%}
+          {%-       set _ = missing_squads.append(name) -%}
+          {%-     endif -%}
+          {%-   endfor -%}
+          {%-   set ext_name = decl.external_squad | default('', true) -%}
+          {%-   set ext_match = ext_squads | selectattr('name', 'equalto', ext_name) | first -%}
+          {%-   set body = {'username': decl.username,
+                            'trafficLimitBytes': ((decl.traffic_limit_gb | default(0) | float)
+                                                  * 1073741824) | int,
+                            'trafficLimitStrategy': decl.traffic_reset | default('NO_RESET'),
+                            'activeInternalSquads': squad_uuids} -%}
+          {%-   if (decl.expire_at | default('', true) | length) > 0 -%}
+          {%-     set _ = body.update({'expireAt': decl.expire_at}) -%}
+          {%-   endif -%}
+          {%-   if (decl.email | default('', true) | length) > 0 -%}
+          {%-     set _ = body.update({'email': decl.email}) -%}
+          {%-   endif -%}
+          {%-   if decl.telegram_id is defined and (decl.telegram_id | string | length) > 0 -%}
+          {%-     set _ = body.update({'telegramId': decl.telegram_id | int}) -%}
+          {%-   endif -%}
+          {%-   if (decl.description | default('', true) | length) > 0 -%}
+          {%-     set _ = body.update({'description': decl.description}) -%}
+          {%-   endif -%}
+          {%-   if (decl.tag | default('', true) | length) > 0 -%}
+          {%-     set _ = body.update({'tag': decl.tag | upper}) -%}
+          {%-   endif -%}
+          {%-   if decl.hwid_device_limit is defined and decl.hwid_device_limit is not none -%}
+          {%-     set _ = body.update({'hwidDeviceLimit': decl.hwid_device_limit | int}) -%}
+          {%-   endif -%}
+          {%-   if ext_name | length > 0 and ext_match is defined -%}
+          {%-     set _ = body.update({'externalSquadUuid': ext_match.uuid}) -%}
+          {%-   endif -%}
+          {%-   set cur = users | selectattr('username', 'equalto', decl.username) | first -%}
+          {%-   set drift = [] -%}
+          {%-   if cur is defined -%}
+          {%-     for key, value in body.items() -%}
+          {%-       if key == 'activeInternalSquads' -%}
+          {%-         if (cur.activeInternalSquads | default([]) | map(attribute='uuid') | sort) != (value | sort) -%}
+          {%-           set _ = drift.append(key) -%}
+          {%-         endif -%}
+          {%-       elif (cur[key] | default(none)) != value -%}
+          {%-         set _ = drift.append(key) -%}
+          {%-       endif -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%-   set _ = ns.items.append({'username': decl.username,
+                                           'missing_squads': missing_squads,
+                                           'body': body,
+                                           'exists': cur is defined,
+                                           'id': (cur.id if cur is defined else none),
+                                           'drift': drift}) -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: "[Remnawave] Fail when a subscriber references an unknown squad"
+      ansible.builtin.assert:
+        that:
+          - (remnawave_subscribers_plan | map(attribute='missing_squads') | flatten | length) == 0
+        fail_msg: >-
+          Unknown internal squad(s):
+          {{ remnawave_subscribers_plan | map(attribute='missing_squads') | flatten | unique | join(', ') }}.
+          Declare them in .config/remnawave/squads.yml or fix the spelling in
+          subscribers.yml.
+
+    - name: "[Remnawave] Create the missing subscribers"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: >-
+          {{ item.body
+             | combine({'status': 'ACTIVE',
+                        'expireAt': item.body.expireAt
+                                    | default(remnawave_subscriber_expire_at)}) }}
+        validate_certs: true
+        status_code: [201]
+      loop: "{{ remnawave_subscribers_plan | rejectattr('exists') | list }}"
+      loop_control:
+        label: "{{ item.username }}"
+      register: remnawave_subscribers_created
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Update the drifted subscribers"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body | combine({'id': item.id}) }}"
+        validate_certs: true
+        status_code: [200]
+      loop: "{{ remnawave_subscribers_plan | selectattr('exists') | selectattr('drift') | list }}"
+      loop_control:
+        label: "{{ item.username }}"
+      register: remnawave_subscribers_updated
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Report the subscribers"
+      ansible.builtin.debug:
+        msg: >-
+          Subscribers: {{ remnawave_subscribers | map(attribute='username') | join(', ') }}
+          (created {{ remnawave_subscribers_created.results | default([]) | length }}, updated
+          {{ remnawave_subscribers_updated.results | default([]) | length }}).
+          Each subscription is https://{{ remnawave_subscription_subdomain }}.{{ domain_name }}/<shortUuid>.
+
+- name: "[Remnawave] Decide whether the node key must be refreshed"
+  tags: [remnawave]
+  when: (remnawave_nodes_declared | default([]) | length) > 0
+  ansible.builtin.set_fact:
+    remnawave_nodes_need_secret: >-
+      {{ (remnawave_topology.results[1].json.response
+          | selectattr('isConnected') | list | length) < (remnawave_nodes_declared | length)
+         or ((lookup('vars', remnawave_node_secret_var, default='') | default('', true)) | string | trim | length) == 0 }}
+
+- name: "[Remnawave] Read the panel node key"
   tags: [remnawave]
   when:
-    - (remnawave_initial_username | default('', true) | length) > 0
-    - remnawave_initial_user_lookup.status == 404
+    - (remnawave_nodes_declared | default([]) | length) > 0
+    - remnawave_nodes_need_secret | default(false) | bool
   ansible.builtin.uri:
-    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
+    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/keygen"
     headers:
       Authorization: "Bearer {{ vault_remnawave_api_token }}"
     validate_certs: true
     status_code: [200]
-  register: remnawave_initial_user_squads
-  changed_when: false
+  register: remnawave_keygen
   no_log: true
 
-- name: "[Remnawave] Create the initial subscription user in the first internal squad"
+- name: "[Remnawave] Resolve the node secret"
+  tags: [remnawave]
+  when: remnawave_keygen is defined and remnawave_keygen.json is defined
+  ansible.builtin.set_fact:
+    remnawave_node_secret: "{{ remnawave_keygen.json.response.secretKey | default('', true) }}"
+  no_log: true
+
+- name: "[Remnawave] Read the panel vault before storing the node key"
   tags: [remnawave]
   when:
-    - (remnawave_initial_username | default('', true) | length) > 0
-    - remnawave_initial_user_lookup.status == 404
-    - (remnawave_initial_user_squads.json.response.internalSquads | default([]) | length) > 0
-  ansible.builtin.uri:
-    url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
-    method: POST
-    headers:
-      Authorization: "Bearer {{ vault_remnawave_api_token }}"
-    body_format: json
-    body:
-      username: "{{ remnawave_initial_username }}"
-      status: "ACTIVE"
-      expireAt: "{{ remnawave_initial_user_expire_at }}"
-      trafficLimitBytes: 0
-      trafficLimitStrategy: "NO_RESET"
-      activeInternalSquads:
-        - "{{ remnawave_initial_user_squads.json.response.internalSquads | map(attribute='uuid') | first }}"
-    validate_certs: true
-    status_code: [201]
-  register: remnawave_initial_user_created
+    - remnawave_nodes_need_secret | default(false) | bool
+    - remnawave_node_secret | default('', true) | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: read_vault
+  vars:
+    read_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    read_vault_file: "vault.yml"
+    read_vault_var: remnawave_panel_vault
+
+- name: "[Remnawave] Store the node key in the panel vault"
+  tags: [remnawave]
+  when:
+    - remnawave_nodes_need_secret | default(false) | bool
+    - remnawave_node_secret | default('', true) | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: write_vault
+  vars:
+    write_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    write_vault_file: "vault.yml"
+    write_vault_data: >-
+      {{ (remnawave_panel_vault | default({}, true))
+         | combine({remnawave_node_secret_var: remnawave_node_secret}) }}
   no_log: true
 
-- name: "[Remnawave] Report the initial subscription user"
+- name: "[Remnawave] Distribute the node key to the node project"
   tags: [remnawave]
-  when: (remnawave_initial_username | default('', true) | length) > 0
+  when:
+    - remnawave_nodes_need_secret | default(false) | bool
+    - remnawave_node_secret | default('', true) | length > 0
+    - (remnawave_nodes_declared | default([]) | length) > 0
+    - (remnawave_nodes_project_dir | default('', true) | string | trim) | length > 0
+  block:
+    - name: "[Remnawave] Read the node project vault ({{ item.name }})"
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+      ansible.builtin.command:
+        argv:
+          - "{{ (ansible_playbook_python | dirname) ~ '/ansible-vault' }}"
+          - view
+          - --vault-password-file
+          - "{{ remnawave_nodes_project_vault_password_file | expanduser }}"
+          - "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.name }}/vault.yml"
+      loop: "{{ remnawave_nodes_declared }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: remnawave_node_project_vault
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: "[Remnawave] Merge the node key into the node project vault ({{ item.item.name }})"
+      when:
+        - item.rc | default(1) == 0
+        - ((item.stdout | from_yaml | default({}, true)).get('vault_remnanode_secret_key') | default('', true)) != (remnawave_node_secret | default(''))
+      vars:
+        ansible_become: false
+        remnawave_node_project_vault_data: >-
+          {{ (item.stdout | from_yaml | default({}, true))
+             | combine({'vault_remnanode_secret_key': remnawave_node_secret}) }}
+      delegate_to: localhost
+      become: false
+      ansible.builtin.copy:
+        content: "{{ remnawave_node_project_vault_data | to_nice_yaml(sort_keys=true) }}"
+        dest: "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml.plain"
+        mode: "0600"
+      loop: "{{ remnawave_node_project_vault.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      no_log: true
+
+    - name: "[Remnawave] Encrypt the node project vault ({{ item.item.name }})"
+      when:
+        - item.rc | default(1) == 0
+        - ((item.stdout | from_yaml | default({}, true)).get('vault_remnanode_secret_key') | default('', true)) != (remnawave_node_secret | default(''))
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+      ansible.builtin.command:
+        argv:
+          - "{{ (ansible_playbook_python | dirname) ~ '/ansible-vault' }}"
+          - encrypt
+          - --vault-password-file
+          - "{{ remnawave_nodes_project_vault_password_file | expanduser }}"
+          - --encrypt-vault-id
+          - default
+          - --output
+          - "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml.new"
+          - "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml.plain"
+      loop: "{{ remnawave_node_project_vault.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Install the re-encrypted vault ({{ item.item.name }})"
+      when:
+        - item.rc | default(1) == 0
+        - ((item.stdout | from_yaml | default({}, true)).get('vault_remnanode_secret_key') | default('', true)) != (remnawave_node_secret | default(''))
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+      ansible.builtin.command:
+        argv:
+          - mv
+          - "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml.new"
+          - "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml"
+      loop: "{{ remnawave_node_project_vault.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: "[Remnawave] Remove the plaintext staging file ({{ item.item.name }})"
+      when:
+        - item.rc | default(1) == 0
+        - ((item.stdout | from_yaml | default({}, true)).get('vault_remnanode_secret_key') | default('', true)) != (remnawave_node_secret | default(''))
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+      ansible.builtin.file:
+        path: "{{ remnawave_nodes_project_dir }}/inventory/host_vars/{{ item.item.name }}/vault.yml.plain"
+        state: absent
+      loop: "{{ remnawave_node_project_vault.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+- name: "[Remnawave] Collect the declared hosts from the node inbounds"
+  tags: [remnawave]
+  when: (remnawave_nodes_declared | default([]) | length) > 0
+  ansible.builtin.set_fact:
+    remnawave_hosts_list: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for node in remnawave_nodes_declared -%}
+      {%-   set inbound_decl = node.inbounds | default({}, true) -%}
+      {%-   if inbound_decl is mapping -%}
+      {%-     for inbound_tag, attrs in inbound_decl.items() -%}
+      {%-       if attrs is mapping and (attrs | length) > 0 -%}
+      {%-         set _ = ns.items.append(attrs | combine({'node': node.name, 'inbound': inbound_tag})) -%}
+      {%-       endif -%}
+      {%-     endfor -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+
+- name: "[Remnawave] Apply the declared subscription hosts"
+  tags: [remnawave]
+  when: (remnawave_hosts_list | default([]) | length) > 0
+  block:
+    - name: "[Remnawave] Read the profiles, nodes and hosts"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        validate_certs: true
+        status_code: [200]
+      loop:
+        - { path: "config-profiles" }
+        - { path: "nodes" }
+        - { path: "hosts" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: remnawave_host_topology
+      no_log: true
+
+    - name: "[Remnawave] Build the host plan"
+      ansible.builtin.set_fact:
+        remnawave_hosts_plan: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- set profiles = remnawave_host_topology.results[0].json.response.configProfiles -%}
+          {%- set nodes = remnawave_host_topology.results[1].json.response -%}
+          {%- set current = remnawave_host_topology.results[2].json.response -%}
+          {%- for decl in remnawave_hosts_list -%}
+          {%-   set remark = decl.remark | default(decl.node ~ '-' ~ decl.inbound, true) -%}
+          {%-   set node = nodes | selectattr('name', 'equalto', decl.node) | first -%}
+          {%-   set pname = decl.config_profile | default(remnawave_profile_name) -%}
+          {%-   set prof = profiles | selectattr('name', 'equalto', pname) | first -%}
+          {%-   set inb = (prof.inbounds | selectattr('tag', 'equalto', decl.inbound) | first) if prof is defined else none -%}
+          {%-   if node is not defined or prof is not defined or inb is not defined -%}
+          {%-     set _ = ns.items.append({'remark': remark,
+                                             'error': ('unknown node ' ~ decl.node) if node is not defined
+                                                      else (('unknown profile ' ~ pname) if prof is not defined
+                                                            else ('unknown inbound ' ~ decl.inbound))}) -%}
+          {%-   else -%}
+          {%-     set extra = {} -%}
+          {%-     for k, v in decl.items()
+                    if k not in ['remark', 'node', 'inbound', 'config_profile', 'address', 'port'] -%}
+          {%-       set _ = extra.update({k: v}) -%}
+          {%-     endfor -%}
+          {%-     if 'sni' not in extra -%}
+          {%-       if (inb.security | default('')) == 'reality'
+                      and (remnawave_reality_server_name | default('', true) | length) > 0 -%}
+          {%-         set _ = extra.update({'sni': remnawave_reality_server_name}) -%}
+          {%-       elif (inb.security | default('')) == 'tls'
+                      and (remnawave_hy2_server_name | default('', true) | length) > 0 -%}
+          {%-         set _ = extra.update({'sni': remnawave_hy2_server_name}) -%}
+          {%-       endif -%}
+          {%-     endif -%}
+          {%-     set body = {'remark': remark,
+                                'address': decl.address,
+                                'port': decl.port | int,
+                                'inbound': {'configProfileUuid': prof.uuid,
+                                            'configProfileInboundUuid': inb.uuid},
+                                'nodes': [node.uuid]} -%}
+          {%-     set _ = body.update(extra) -%}
+          {%-     set cur = current | selectattr('remark', 'equalto', remark) | first -%}
+          {%-     if cur is not defined -%}
+          {%-       set nsc = namespace(match=none) -%}
+          {%-       for candidate in current -%}
+          {%-         if nsc.match is none
+                        and (candidate.inbound.configProfileInboundUuid | default('')) == inb.uuid
+                        and (node.uuid in (candidate.nodes | default([]))) -%}
+          {%-           set nsc.match = candidate -%}
+          {%-         endif -%}
+          {%-       endfor -%}
+          {%-       if nsc.match is not none -%}{%- set cur = nsc.match -%}{%- endif -%}
+          {%-     endif -%}
+          {%-     set drift = [] -%}
+          {%-     if cur is defined -%}
+          {%-       for k, v in body.items() -%}
+          {%-         if k == 'inbound' -%}
+          {%-           if (cur.inbound.configProfileUuid | default('')) != v.configProfileUuid
+                            or (cur.inbound.configProfileInboundUuid | default('')) != v.configProfileInboundUuid -%}
+          {%-             set _ = drift.append(k) -%}
+          {%-           endif -%}
+          {%-         elif k == 'nodes' -%}
+          {%-           if (cur.nodes | default([]) | sort) != (v | sort) -%}{%- set _ = drift.append(k) -%}{%- endif -%}
+          {%-         elif (cur[k] | default(none)) != v -%}
+          {%-           set _ = drift.append(k) -%}
+          {%-         endif -%}
+          {%-       endfor -%}
+          {%-     endif -%}
+          {%-     set _ = ns.items.append({'remark': remark,
+                                             'body': body,
+                                             'exists': cur is defined,
+                                             'uuid': (cur.uuid if cur is defined else ''),
+                                             'drift': drift}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: "[Remnawave] Fail on an undecidable host declaration"
+      ansible.builtin.assert:
+        that:
+          - (remnawave_hosts_plan | rejectattr('error', 'defined') | list | length) == (remnawave_hosts_list | length)
+        fail_msg: >-
+          {{ remnawave_hosts_plan | selectattr('error', 'defined')
+             | map(attribute='remark') | zip(remnawave_hosts_plan | selectattr('error', 'defined') | map(attribute='error'))
+             | map('join', ': ') | join('; ') }}.
+          Declare an existing node and inbound tag.
+
+    - name: "[Remnawave] Create the missing hosts"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/hosts"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body }}"
+        validate_certs: true
+        status_code: [201]
+      loop: "{{ remnawave_hosts_plan | rejectattr('exists') | list }}"
+      loop_control:
+        label: "{{ item.remark }}"
+      register: remnawave_hosts_created
+      no_log: true
+
+    - name: "[Remnawave] Update the drifted hosts"
+      ansible.builtin.uri:
+        url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/hosts"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ vault_remnawave_api_token }}"
+        body_format: json
+        body: "{{ item.body | combine({'uuid': item.uuid}) }}"
+        validate_certs: true
+        status_code: [200]
+      loop: "{{ remnawave_hosts_plan | selectattr('exists') | selectattr('drift') | list }}"
+      loop_control:
+        label: "{{ item.remark }}"
+      register: remnawave_hosts_updated
+      changed_when: true
+      no_log: true
+
+- name: "[Remnawave] Report the applied proxy topology"
+  tags: [remnawave]
   ansible.builtin.debug:
     msg: >-
-      Remnawave subscription user '{{ remnawave_initial_username }}'
-      {{ 'created' if (remnawave_initial_user_created is defined) else 'already present' }}; its
-      subscription is https://{{ remnawave_subscription_subdomain }}.{{ domain_name }}/<shortUuid>
-      (copy it from the user in the panel).
+      Nodes: {{ (remnawave_nodes_declared | default([])) | map(attribute='name') | join(', ') or 'none declared' }}
+      (created {{ remnawave_nodes_created.results | default([]) | length }}, updated
+      {{ remnawave_nodes_updated.results | default([]) | length }}).
+      Hosts: {{ (remnawave_hosts_plan | default([])) | map(attribute='remark') | join(', ') or 'none declared' }}
+      (created {{ remnawave_hosts_created.results | default([]) | length }}, updated
+      {{ remnawave_hosts_updated.results | default([]) | length }}).

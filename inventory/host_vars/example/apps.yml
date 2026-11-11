@@ -59,15 +59,7 @@ apps:
       decision_duration: "24h"
     remnawave:
       enabled: false
-      initial_username: "admin"
       admin_username: "admin"
-      reality_port: 443
-      reality_server_name: "www.cloudflare.com"
-      reality_short_id_count: 3
-      hy2_port: "20000-20019"
-      hy2_server_name: ""
-      hy2_obfs_enabled: false
-      hy2_obfs_packet_size: "512-1200"
   observability:
     cadvisor:
       enabled: false

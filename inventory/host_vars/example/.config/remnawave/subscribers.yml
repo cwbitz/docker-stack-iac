@@ -1,0 +1,38 @@
+# Subscription users (end users), distinct from the panel administrator
+# (`admin_username` stays in apps.yml). Upserted by `username`: missing users
+# are created, declared fields that drifted are patched, undeclared fields are
+# left alone and users are never deleted.
+#
+# Username cannot be changed later in the panel — pick the final name here.
+# The subscription link is https://<subscription-subdomain>.<domain>/<shortUuid>.
+subscribers:
+  - username: example-user-1
+    # Optional contact / metadata (all left untouched when omitted).
+    email: ""                 # used for expiry reminders when SMTP is on
+    telegram_id: ""           # numeric Telegram chat id, e.g. 123456789
+    description: ""
+    tag: ""                   # free grouping label shown in the user list
+
+    # Traffic & limits.
+    traffic_limit_gb: 0       # 0 = unlimited; stored as bytes (1 GB = 1024^3)
+    traffic_reset: NO_RESET   # NO_RESET | DAY | WEEK | MONTH | MONTH_ROLLING
+
+    # Access.
+    expire_at: ""             # ISO-8601, e.g. 2027-01-01T00:00:00.000Z;
+                              # empty = keep the current expiry (create: +10 years)
+    internal_squads: []       # squad names; empty = the managed Default-Squad
+    external_squad: ""        # external squad name (subscription appearance), optional
+
+    # Device limit: null = use the panel's fallback limit (Subscription →
+    # Settings → HWID), N = max devices. The global toggle lives in the panel.
+    hwid_device_limit: null
+
+  - username: example-user-2
+    email: ""
+    traffic_limit_gb: 100
+    traffic_reset: MONTH
+    expire_at: "2027-01-01T00:00:00.000Z"
+    internal_squads:
+      - Default-Squad
+    external_squad: ""
+    hwid_device_limit: 3

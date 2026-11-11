@@ -1,0 +1,64 @@
+# Remnawave proxy topology: the profile every node runs and the nodes themselves.
+#
+# `profile` (top level) is the single Xray config profile the role manages. Its
+# knobs live here instead of apps.yml: ports, the REALITY camouflage target
+# (`server_name` — pick a local TLS 1.3/HTTP-2 site, not a big-tech/CDN domain),
+# how many shortIds to generate, the minimum REALITY client version, and the
+# Hysteria2 domain/port/obfuscation. Empty `hy2.server_name` disables HY2.
+#
+# `nodes` — one entry per proxy server. `name` is the panel's internal node
+# identifier (users never see it); `address` is what the Panel dials, so it must
+# be reachable from the panel (the node's NetBird FQDN, not its public IP).
+# `inbounds` maps the profile's inbound tag to the client-facing endpoint of that
+# node: a host is one protocol endpoint, so REALITY + HY2 is two entries. The
+# host `remark` is what clients see after parsing the subscription (defaults to
+# `<node>-<inbound>`).
+#
+# Optional node attributes (aliases map to the panel's API fields):
+#   country_code [countryCode]   ISO-3166 alpha-2 shown in the node list
+#   plugin                       name of a node plugin (Tools → Node plugins)
+#   proxy_url [proxyUrl]         socks5://user:pass@host:port for the panel's
+#                                access to the node's internal API
+#   ips                          [{ip, status}] INBOUND|OUTBOUND|MANAGEMENT|
+#                                TRANSIT|MONITORING|RESERVE|BLOCKED|FLAGGED|
+#                                DEPRECATED|UNKNOWN
+#   tags                         uppercase, `A-Z0-9_:` only
+#   note, traffic_tracking [isTrafficTrackingActive],
+#   consumption_multiplier / node_consumption_multiplier
+profile:
+  name: reality-hy2
+  reality:
+    port: 443
+    server_name: www.example.com
+    shortid_count: 3
+    min_client_ver: "0.0.0"
+  hy2:
+    port: "20000-20019"
+    server_name: ""
+    obfs_enabled: false
+    obfs_packet_size: "512-1200"
+
+nodes:
+  - name: example-node-1
+    address: example-node-1.netbird.selfhosted
+    port: 2222
+    country_code: US
+    tags: [EXAMPLE]
+    note: ""
+    ips:
+      - ip: 192.0.2.10
+        status: INBOUND
+
+    inbounds:
+      vless-reality:
+        remark: Example-US-LA-1-Reality
+        address: 192.0.2.10
+        port: 443
+        alpn: "h2,http/1.1"
+        fingerprint: chrome
+
+      hysteria2:
+        remark: Example-US-LA-1-HY2
+        address: hy2.example.com
+        port: 20000
+        alpn: h3

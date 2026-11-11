@@ -20,9 +20,10 @@
           "show": false,
           "target": "{{ remnawave_reality_server_name }}:443",
           "xver": 0,
+          "minClientVer": "{{ remnawave_reality_min_client_ver }}",
           "serverNames": ["{{ remnawave_reality_server_name }}"],
           "privateKey": "{{ remnawave_reality_privkey }}",
-          "shortIds": {{ remnawave_reality_short_ids | to_json }}
+          "shortIds": {{ remnawave_reality_shortids | to_json }}
         }
       },
       "sniffing": {

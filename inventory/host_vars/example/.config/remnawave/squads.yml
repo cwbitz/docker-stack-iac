@@ -1,0 +1,28 @@
+# Squads group inbounds (and optionally shape the subscription appearance).
+#
+# Nothing happens when this file is absent: no squad is created and the panel's
+# own `Default-Squad` is left untouched. Only the squads declared here are
+# created/updated; squads are never deleted.
+#
+# internal_squads[].inbounds: profile inbound tags; empty = every inbound of the
+# profile. Subscribers reference these squads **by name** in subscribers.yml.
+#
+# external_squads apply subscription appearance/overrides to the users that
+# reference them. The JSON blobs are passed through to the panel as-is:
+#   subscription_settings, host_overrides, hwid_settings, tags
+internal_squads:
+  - name: All
+    inbounds:
+      - vless-reality
+      - hysteria2
+
+#  - name: Reality-Only
+#    inbounds:
+#      - vless-reality
+#
+# external_squads:
+#  - name: ExampleBrand
+#    subscription_settings: {}
+#    host_overrides: []
+#    hwid_settings: {}
+#    tags: [EXAMPLE]

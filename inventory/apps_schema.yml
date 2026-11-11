@@ -34,32 +34,8 @@ apps_knob_schema:
   infra.crowdsec_blocklist_import.batch_size:
     var: crowdsec_blocklist_import_batch_size
     check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
-  infra.remnawave.initial_username:
-    var: remnawave_initial_username
-    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   infra.remnawave.admin_username:
     var: remnawave_admin_username
-    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  infra.remnawave.reality_port:
-    var: remnawave_reality_port
-    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]{1,5}$'))"
-  infra.remnawave.reality_server_name:
-    var: remnawave_reality_server_name
-    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  infra.remnawave.reality_short_id_count:
-    var: remnawave_reality_short_id_count
-    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
-  infra.remnawave.hy2_port:
-    var: remnawave_hy2_port
-    check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]{1,5}(-[0-9]{1,5})?$'))"
-  infra.remnawave.hy2_server_name:
-    var: remnawave_hy2_server_name
-    check: "(v | string | trim) == '' or (v is string)"
-  infra.remnawave.hy2_obfs_enabled:
-    var: remnawave_hy2_obfs_enabled
-    check: "(v | string | trim) == '' or (v is boolean)"
-  infra.remnawave.hy2_obfs_packet_size:
-    var: remnawave_hy2_obfs_packet_size
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   observability.prometheus.retention:
     var: prometheus_retention
@@ -94,12 +70,15 @@ apps_knob_schema:
   hms.dispatcharr.install_plugins:
     var: dispatcharr_install_plugins
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
-  hms.dispatcharr.plugins_provisioning_enabled:
-    var: dispatcharr_plugins_provisioning_enabled
-    check: "(v | string | trim) == '' or (v is boolean)"
   hms.epg.sites:
     var: epg_sites
     check: "(v | string | trim) == '' or (v is string)"
+  hms.epg.days:
+    var: epg_days
+    check: "(v | string | trim) == '' or (v | int) >= 1"
+  hms.epg.max_connections:
+    var: epg_max_connections
+    check: "(v | string | trim) == '' or (v | int) >= 1"
   dev.netbox.admin_username:
     var: netbox_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

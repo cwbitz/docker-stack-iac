@@ -19,6 +19,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | remnawave-subscription-page | dockerhub | `remnawave_subscription_page_version` |
 | remnawave-db (postgres) | dockerhub | `remnawave_db_version` |
 | remnawave-redis (valkey) | dockerhub | `remnawave_valkey_version` |
+| certbot-dns-cloudflare (HY2 TLS) | dockerhub | `remnawave_certbot_version` |
 | grafana | dockerhub | `grafana_version` |
 | prometheus | ghcr | `prometheus_version` |
 | loki | dockerhub | `loki_version` |
