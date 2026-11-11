@@ -1,0 +1,120 @@
+---
+- name: "[JellyfinApi] Validate the bootstrap contract"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  ansible.builtin.assert:
+    that:
+      - jellyfin_api_url is defined and jellyfin_api_url | length > 0
+      - jellyfin_api_key_var is defined and jellyfin_api_key_var | length > 0
+    fail_msg: "ensure_jellyfin_api_key needs jellyfin_api_url and jellyfin_api_key_var."
+    quiet: true
+
+- name: "[JellyfinApi] Detect whether the key is already provisioned"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  ansible.builtin.set_fact:
+    jellyfin_api_key_present: >-
+      {{ ((lookup('vars', jellyfin_api_key_var, default='') | default('', true)) | string | trim) | length > 0 }}
+  no_log: true
+
+- name: "[JellyfinApi] Require the admin password for the one-time key creation"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.assert:
+    that:
+      - ((lookup('vars', jellyfin_api_admin_password_var, default='') | default('', true)) | string | trim) | length > 0
+    fail_msg: >-
+      {{ jellyfin_api_key_var }} is empty and no admin password is available. Add
+      {{ jellyfin_api_admin_password_var }} (the Jellyfin admin login) to the
+      encrypted vault once (`make vault-edit FILE=vault.yml`), or create a key in
+      Dashboard > API Keys and store it in {{ jellyfin_api_key_var }}.
+    quiet: true
+
+- name: "[JellyfinApi] Authenticate as the admin"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.uri:
+    url: "{{ jellyfin_api_url }}/Users/AuthenticateByName"
+    method: POST
+    body_format: json
+    body:
+      Username: "{{ jellyfin_api_admin_username | default('admin') }}"
+      Pw: "{{ lookup('vars', jellyfin_api_admin_password_var) }}"
+    headers:
+      X-Emby-Authorization: 'MediaBrowser Client="iac", Device="control-node", DeviceId="iac", Version="1.0"'
+    validate_certs: true
+    status_code: [200, 401]
+  register: jellyfin_api_auth
+  until: (jellyfin_api_auth.status | default(0)) == 200
+  retries: 12
+  delay: 5
+  failed_when: false
+  no_log: true
+
+- name: "[JellyfinApi] Fail when the admin login is rejected"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.assert:
+    that:
+      - (jellyfin_api_auth.status | default(0)) == 200
+    fail_msg: >-
+      Jellyfin rejected the admin login for
+      {{ jellyfin_api_admin_username | default('admin') }} (HTTP
+      {{ jellyfin_api_auth.status | default('no response') }}); fix
+      {{ jellyfin_api_admin_password_var }} or create the key in the UI and store
+      it in {{ jellyfin_api_key_var }}.
+
+- name: "[JellyfinApi] Create the admin API key"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.uri:
+    url: "{{ jellyfin_api_url }}/Auth/Keys?app={{ jellyfin_api_app_name | default('iac') }}"
+    method: POST
+    headers:
+      X-Emby-Token: "{{ jellyfin_api_auth.json.AccessToken }}"
+    validate_certs: true
+    status_code: [204]
+  no_log: true
+
+- name: "[JellyfinApi] Read back the created key"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.uri:
+    url: "{{ jellyfin_api_url }}/Auth/Keys"
+    headers:
+      X-Emby-Token: "{{ jellyfin_api_auth.json.AccessToken }}"
+    validate_certs: true
+    status_code: [200]
+  register: jellyfin_api_keys
+  no_log: true
+
+- name: "[JellyfinApi] Resolve the created key"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.set_fact:
+    jellyfin_api_created_key: >-
+      {{ (jellyfin_api_keys.json.Items | default([])
+          | selectattr('AppName', 'equalto', jellyfin_api_app_name | default('iac'))
+          | map(attribute='AccessToken') | select | list | first) | default('', true) }}
+  no_log: true
+
+- name: "[JellyfinApi] Fail when Jellyfin did not return the created key"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.assert:
+    that:
+      - jellyfin_api_created_key | length > 0
+    fail_msg: >-
+      Jellyfin created the key but did not return its value (the token is only
+      shown once). Create it in Dashboard > API Keys and store it in
+      {{ jellyfin_api_key_var }}.
+
+- name: "[JellyfinApi] Store the key in the vault"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  when: not (jellyfin_api_key_present | bool)
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: store_secret
+  vars:
+    secret_store_component: "jellyfin"
+    secret_store_file: "vault.yml"
+    secret_store_var: "{{ jellyfin_api_key_var }}"
+    secret_store_value: "{{ jellyfin_api_created_key }}"

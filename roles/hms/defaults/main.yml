@@ -21,6 +21,58 @@ dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"
 qbittorrent_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/qbittorrent"
+jellyfin_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/jellyfin"
+jellyfin_admin_username: "admin"
+
+# Jellyfin encoding settings (config/config/encoding.xml in the config volume).
+# The hardware block follows the backend gpu_detect selected for this host; the
+# rest is the transcoding baseline for live TV + a 1080p library.
+jellyfin_encoding_hwaccel: >-
+  {{ {'nvidia': 'nvenc', 'intel': 'qsv', 'amd': 'vaapi'}.get(jellyfin_hwaccel | default('none'), 'none') }}
+jellyfin_encoding:
+  EncodingThreadCount: -1
+  EnableFallbackFont: false
+  EnableAudioVbr: false
+  DownMixAudioBoost: 2
+  DownMixStereoAlgorithm: None
+  MaxMuxingQueueSize: 2048
+  EnableThrottling: true
+  ThrottleDelaySeconds: 180
+  EnableSegmentDeletion: true
+  SegmentKeepSeconds: 720
+  HardwareAccelerationType: "{{ jellyfin_encoding_hwaccel }}"
+  VaapiDevice: /dev/dri/renderD128
+  EnableTonemapping: "{{ jellyfin_encoding_hwaccel != 'none' }}"
+  EnableVppTonemapping: false
+  TonemappingAlgorithm: bt2390
+  TonemappingMode: auto
+  TonemappingRange: auto
+  TonemappingDesat: 0
+  TonemappingPeak: 100
+  H264Crf: 23
+  H265Crf: 28
+  DeinterlaceDoubleRate: false
+  DeinterlaceMethod: yadif
+  EnableDecodingColorDepth10Hevc: true
+  EnableDecodingColorDepth10Vp9: true
+  EnableDecodingColorDepth10HevcRext: false
+  EnableDecodingColorDepth12HevcRext: false
+  EnableEnhancedNvdecDecoder: true
+  PreferSystemNativeHwDecoder: true
+  EnableIntelLowPowerH264HwEncoder: false
+  EnableIntelLowPowerHevcHwEncoder: false
+  EnableHardwareEncoding: true
+  AllowHevcEncoding: true
+  AllowAv1Encoding: false
+  EnableSubtitleExtraction: true
+  HardwareDecodingCodecs:
+    - h264
+    - hevc
+    - vc1
+    - vp9
+    - mpeg2video
+  AllowOnDemandMetadataBasedKeyframeExtractionForExtensions:
+    - mkv
 
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
 # Multiple M3U accounts from .config/dispatcharr/playlists.yml. Each account

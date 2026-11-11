@@ -21,21 +21,36 @@ The image table in [images.md](images.md) pins the **CPU** tag (latest stable). 
 
 The Storyteller CUDA variant is **auto-selected** from the host CUDA driver version (detected via `nvidia-smi` when `hwaccel_enabled` and an NVIDIA GPU is present): `cuda-13.1.0` for CUDA 13.1+, `cuda-12.9.0` for 12.x/13.0.x, `cuda-11.8.0` for 11.x, else CPU fallback. Set `storyteller_cuda_variant` (e.g. `cuda-12.9.0`) to override — e.g. for an RTX 10-series GPU or a driver whose CUDA version the auto-match would misjudge. AMD (ROCm) uses `HSA_OVERRIDE_GFX_VERSION` for per-GPU-architecture driver overrides (not auto-detectable from device nodes); Intel (SYCL) has a single variant with no version matching.
 
-## After a GPU driver upgrade or reload
+## After a Docker or GPU driver upgrade
 
-The GPU is injected into a container's `/dev` when the container is created. After
-a host NVIDIA driver upgrade (or a driver module reload), the devices inside a
-long-running container go stale and the container can no longer initialise the GPU
-library — the nvidia-gpu-exporter logs `Failed to initialize NVML: Unknown Error`
-and the GPU dashboard panels show **No data** while `nvidia-smi` on the host works
-and a freshly started container works.
+The GPU is injected into a container's device cgroup and `/dev` when the container
+is **created**. After a host NVIDIA driver upgrade/reload or a Docker engine
+upgrade, a long-running container keeps the old rules and loses access even though
+the nodes are still present: opening `/dev/nvidiactl` inside it fails with
+`Operation not permitted`, `nvidia-smi` reports `Failed to initialize NVML:
+Unknown Error`, and the GPU dashboard panels show **No data** — while `nvidia-smi`
+on the host and a freshly created container both work.
 
-Recreate the GPU-consuming containers after such an upgrade:
+A restart is **not** enough, the container has to be recreated:
 
 ```
-docker restart nvidia_gpu_exporter
-make deploy TAGS=<every hwaccel component>   # e.g. immich,storyteller,subgen,jellyfin
+docker rm -f jellyfin subgen storyteller immich_ml nvidia_gpu_exporter
+make deploy TAGS=jellyfin,subgen,storyteller,immich,nvidia_gpu_exporter
 ```
 
-`make bench` exercises the same paths and fails loudly on a broken GPU.
+`make deploy` alone does not recreate a container whose compose file is unchanged,
+so remove it first (or run `docker compose up -d --force-recreate <service>` in the
+stack directory). `make bench` exercises the same paths and fails loudly on a
+broken GPU.
+
+Verify with `docker exec jellyfin nvidia-smi -L`, `docker exec subgen python3 -c
+"import torch;print(torch.cuda.is_available())"`, and the `nvidia_smi_*` series on
+the exporter's `/metrics`.
+
+Jellyfin's transcoding settings are managed from
+`inventory/host_vars/<host>/.config/jellyfin/encoding.yml` (merged over the role
+defaults and written into `config/config/encoding.xml` of the config volume while
+the container is stopped), so `HardwareAccelerationType` follows the detected
+backend automatically — no UI step. The other components pick the GPU up from the
+device alone.
 

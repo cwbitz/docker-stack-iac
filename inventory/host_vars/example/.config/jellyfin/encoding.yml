@@ -1,0 +1,18 @@
+# Jellyfin transcoding overrides, merged over the role defaults.
+# Both keys below are the defaults for a GPU host; they are listed because they
+# are the ones worth tuning per host (HEVC output halves the bitrate, the
+# segment lifetime bounds the live-TV transcode temp dir).
+AllowHevcEncoding: true
+SegmentKeepSeconds: 720
+
+# Software-encoder quality, used when no GPU is selected or the client forces it.
+H264Crf: 23
+H265Crf: 28
+
+# Hardware decoding per codec (IPTV channels are mostly H.264 and HEVC).
+HardwareDecodingCodecs:
+  - h264
+  - hevc
+  - vc1
+  - vp9
+  - mpeg2video

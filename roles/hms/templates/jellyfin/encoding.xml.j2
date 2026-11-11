@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EncodingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <EncodingThreadCount>{{ jellyfin_encoding.EncodingThreadCount }}</EncodingThreadCount>
+  <EnableFallbackFont>{{ jellyfin_encoding.EnableFallbackFont | lower }}</EnableFallbackFont>
+  <EnableAudioVbr>{{ jellyfin_encoding.EnableAudioVbr | lower }}</EnableAudioVbr>
+  <DownMixAudioBoost>{{ jellyfin_encoding.DownMixAudioBoost }}</DownMixAudioBoost>
+  <DownMixStereoAlgorithm>{{ jellyfin_encoding.DownMixStereoAlgorithm }}</DownMixStereoAlgorithm>
+  <MaxMuxingQueueSize>{{ jellyfin_encoding.MaxMuxingQueueSize }}</MaxMuxingQueueSize>
+  <EnableThrottling>{{ jellyfin_encoding.EnableThrottling | lower }}</EnableThrottling>
+  <ThrottleDelaySeconds>{{ jellyfin_encoding.ThrottleDelaySeconds }}</ThrottleDelaySeconds>
+  <EnableSegmentDeletion>{{ jellyfin_encoding.EnableSegmentDeletion | lower }}</EnableSegmentDeletion>
+  <SegmentKeepSeconds>{{ jellyfin_encoding.SegmentKeepSeconds }}</SegmentKeepSeconds>
+  <HardwareAccelerationType>{{ jellyfin_encoding.HardwareAccelerationType }}</HardwareAccelerationType>
+  <EncoderAppPathDisplay>/usr/lib/jellyfin-ffmpeg/ffmpeg</EncoderAppPathDisplay>
+  <VaapiDevice>{{ jellyfin_encoding.VaapiDevice }}</VaapiDevice>
+  <QsvDevice />
+  <EnableTonemapping>{{ jellyfin_encoding.EnableTonemapping | lower }}</EnableTonemapping>
+  <EnableVppTonemapping>{{ jellyfin_encoding.EnableVppTonemapping | lower }}</EnableVppTonemapping>
+  <EnableVideoToolboxTonemapping>false</EnableVideoToolboxTonemapping>
+  <TonemappingAlgorithm>{{ jellyfin_encoding.TonemappingAlgorithm }}</TonemappingAlgorithm>
+  <TonemappingMode>{{ jellyfin_encoding.TonemappingMode }}</TonemappingMode>
+  <TonemappingRange>{{ jellyfin_encoding.TonemappingRange }}</TonemappingRange>
+  <TonemappingDesat>{{ jellyfin_encoding.TonemappingDesat }}</TonemappingDesat>
+  <TonemappingPeak>{{ jellyfin_encoding.TonemappingPeak }}</TonemappingPeak>
+  <TonemappingParam>0</TonemappingParam>
+  <VppTonemappingBrightness>16</VppTonemappingBrightness>
+  <VppTonemappingContrast>1</VppTonemappingContrast>
+  <H264Crf>{{ jellyfin_encoding.H264Crf }}</H264Crf>
+  <H265Crf>{{ jellyfin_encoding.H265Crf }}</H265Crf>
+  <EncoderPreset xsi:nil="true" />
+  <DeinterlaceDoubleRate>{{ jellyfin_encoding.DeinterlaceDoubleRate | lower }}</DeinterlaceDoubleRate>
+  <DeinterlaceMethod>{{ jellyfin_encoding.DeinterlaceMethod }}</DeinterlaceMethod>
+  <EnableDecodingColorDepth10Hevc>{{ jellyfin_encoding.EnableDecodingColorDepth10Hevc | lower }}</EnableDecodingColorDepth10Hevc>
+  <EnableDecodingColorDepth10Vp9>{{ jellyfin_encoding.EnableDecodingColorDepth10Vp9 | lower }}</EnableDecodingColorDepth10Vp9>
+  <EnableDecodingColorDepth10HevcRext>{{ jellyfin_encoding.EnableDecodingColorDepth10HevcRext | lower }}</EnableDecodingColorDepth10HevcRext>
+  <EnableDecodingColorDepth12HevcRext>{{ jellyfin_encoding.EnableDecodingColorDepth12HevcRext | lower }}</EnableDecodingColorDepth12HevcRext>
+  <EnableEnhancedNvdecDecoder>{{ jellyfin_encoding.EnableEnhancedNvdecDecoder | lower }}</EnableEnhancedNvdecDecoder>
+  <PreferSystemNativeHwDecoder>{{ jellyfin_encoding.PreferSystemNativeHwDecoder | lower }}</PreferSystemNativeHwDecoder>
+  <EnableIntelLowPowerH264HwEncoder>{{ jellyfin_encoding.EnableIntelLowPowerH264HwEncoder | lower }}</EnableIntelLowPowerH264HwEncoder>
+  <EnableIntelLowPowerHevcHwEncoder>{{ jellyfin_encoding.EnableIntelLowPowerHevcHwEncoder | lower }}</EnableIntelLowPowerHevcHwEncoder>
+  <EnableHardwareEncoding>{{ jellyfin_encoding.EnableHardwareEncoding | lower }}</EnableHardwareEncoding>
+  <AllowHevcEncoding>{{ jellyfin_encoding.AllowHevcEncoding | lower }}</AllowHevcEncoding>
+  <AllowAv1Encoding>{{ jellyfin_encoding.AllowAv1Encoding | lower }}</AllowAv1Encoding>
+  <EnableSubtitleExtraction>{{ jellyfin_encoding.EnableSubtitleExtraction | lower }}</EnableSubtitleExtraction>
+  <HardwareDecodingCodecs>
+{% for codec in jellyfin_encoding.HardwareDecodingCodecs %}
+    <string>{{ codec }}</string>
+{% endfor %}
+  </HardwareDecodingCodecs>
+  <AllowOnDemandMetadataBasedKeyframeExtractionForExtensions>
+{% for ext in jellyfin_encoding.AllowOnDemandMetadataBasedKeyframeExtractionForExtensions %}
+    <string>{{ ext }}</string>
+{% endfor %}
+  </AllowOnDemandMetadataBasedKeyframeExtractionForExtensions>
+</EncodingOptions>
