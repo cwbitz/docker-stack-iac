@@ -1,11 +1,15 @@
 ---
-# The offline generator (`make iptv-playlists HOST=<host>`) follows the
-# iptv-org categories: every category except the excluded ones becomes one
-# playlist per country bucket, named playlist-<category>-<country>.yml and
-# declared in the generated lineups.yml.
+# The offline generator (`make iptv-playlists HOST=<host>`) derives the base
+# playlist plus the country, country/category and language lineups from
+# catalog.yml; every generated file is declared in lineups.yml.
 #
-# Countries that get their own lineups; every other country goes to `Others`.
-lineup_countries:
+# `all` derives one country profile per country code in the catalog; a list
+# keeps the named buckets and sends every other country to `Others`.
+lineup_countries: all
+
+# Country+category profiles are generated only for these buckets. Defaults to
+# the explicit lineup_countries list (plus Others); `all` generates none.
+lineup_category_countries:
   - AU
   - BE
   - CA
@@ -24,9 +28,22 @@ lineup_countries:
   - US
   - AE
 
+# One flat profile per language (`lang-<code>`), derived from the catalog's
+# `languages` list; `all` derives one per language in the catalog.
+lineup_languages: all
+
+# Skip a country/language/category lineup with fewer channels than this.
+lineup_min_channels: 5
+
 # iptv-org categories that are never imported or classified.
 exclude_categories:
   - Interactive
   - Religious
   - Shop
   - XXX
+
+# Stream hosts used by several countries keep honk's routing fallback. Pin one
+# to a honk group here when its channels need that egress anyway; the group must
+# exist in the honk configuration (the routing generator rejects unknown names).
+egress_overrides: {}
+#   shared-cdn.example: UK

@@ -55,36 +55,41 @@ URL**, not an Xtream Codes server (`Account Type: STD`); choosing `XC` makes
 Dispatcharr call `<url>/player_api.php`, which a static playlist answers with
 404.
 
-**Playlists and profiles.** `.config/dispatcharr/playlists.yml` declares one M3U
-account per playlist. Each entry names a `playlist` file, the `profile` that
-receives its auto-synced channels, and an optional `auto_sync` flag. The deploy
-renders each playlist to a static M3U, creates or updates the account, ensures
-the profile exists, enables auto channel sync on the account's groups, assigns
-those groups to the profile, and refreshes the account. Unchanged content is not
-re-uploaded, and profile membership is reconciled on refresh.
+**Sources, accounts and profiles.** `.config/dispatcharr/sources.yml` declares each
+M3U source account and its profile. Each entry names a `playlist` file (or a
+remote `url`), the `profile` that receives its auto-synced channels, and an
+optional `auto_sync` flag. The deploy renders each playlist to a static M3U,
+creates or updates the account, ensures the profile exists, enables auto channel
+sync on the account's groups, assigns those groups to the profile, and refreshes
+the account. Unchanged content is not re-uploaded, and profile membership is
+reconciled on refresh.
 
 The account carries **one base playlist** (`iptv-org/playlist-all.yml`) and a
-set of **lineup profiles** generated per country and category, in a directory
-per provider (`.config/dispatcharr/<provider>/`). Jellyfin consumes the
+set of **lineup profiles** generated per country, category and language, in a
+directory per provider (`.config/dispatcharr/<provider>/`). Jellyfin consumes the
 profile it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News`
-and `http://dispatcharr:9191/output/epg/iptv-org.US.News` (same `hms_net`), or the
-equivalent Traefik URLs; `iptv-org` serves the full base set (the dot separator
-needs no percent-encoding).
+or `http://dispatcharr:9191/output/m3u/iptv-org.lang-eng` and the matching
+`/output/epg/...` URL (same `hms_net`), or the equivalent Traefik URLs;
+`iptv-org` serves the full base set (the dot separator needs no
+percent-encoding).
 `.config/dispatcharr/<provider>/catalog.yml` and
-`<provider>/playlist-policy.yml` are the offline generator inputs
-(country buckets and excluded categories); regenerate them
-with `make iptv-playlists HOST=<host>`. The generator follows the iptv-org
-categories: every country bucket (`lineup_countries`, everything else in
-`Others`) gets `playlist-<country>.yml`, and each non-empty category inside it
-gets `playlist-<country>-<category>.yml`, next to the base `playlist-all.yml`, the
-`lineups.yml` manifest and the guide list. `lineups_file` on the account in
-`playlists.yml` maps a lineup key to each playlist; the deploy prefixes the key
-with the account name and dots (`iptv-org.US.News`), enables exactly those channels in the
-profile, and recreates the profiles in name order when the set changes so
+`<provider>/playlist-policy.yml` are the offline generator inputs;
+regenerate them with `make iptv-playlists HOST=<host>`. The generator follows the
+iptv-org categories: `lineup_countries` (`all` or a list, the rest in
+`Others`) selects the country profiles, `lineup_category_countries` narrows the
+country+category ones, `lineup_languages` adds a flat `playlist-lang-<code>.yml`
+per language code, and `lineup_min_channels` drops the long tail — next to the
+base `playlist-all.yml` and the `lineups.yml` manifest. `lineups_file` on the
+account in `sources.yml` maps a lineup key to each playlist; the deploy
+prefixes the key with the account name and dots (`iptv-org.US.News`,
+`iptv-org.lang-eng`), enables exactly those channels in the profile, and
+recreates the profiles in name order when the set changes so
 Dispatcharr lists them alphabetically. A profile is a filtered view over the
 same channels (numbers and guide shared, no duplicate streams); loading a lineup
 as its own M3U account would import nothing because Dispatcharr keys a stream by
-its URL. Every channel name carries its country code (`Aneflix Live (US)`),
+its URL. `iptv-org.usable` is the all-live view: `dead-channels.yml` (from the
+checker results) removes dead ids from it and from the country/language/category
+lineups, while `playlist-all.yml` keeps the full base for the next checker run. Every channel name carries its country code (`Aneflix Live (US)`),
 taken from a country named at the start or end of the channel name
 (`NTD TV Canada` → `(CA)`), then the channel id's feed (`RTRPlaneta.ru@US` →
 `(US)`), and otherwise the catalog country, with upstream names left untouched;
@@ -94,6 +99,16 @@ in that order. Jellyfin has no channel-group or country filter, so the profile
 its tuner points at is the filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the accounts, profiles and
 channels from these files without re-adding channels one by one.
+
+**Egress routing.** The router's `22-iptv-routing.dae` is derived from the same
+catalog plus the measured probe runs: measured hosts use their best egress, an
+unmeasured host owned by one country uses that country's group (`UK`, `HK`,
+`US`, ...), and every other host keeps honk's routing fallback. Only groups that
+exist are named, because honk rejects a configuration that references an unknown
+group. The fragment lives in the router's
+`inventory/host_vars/<router>/.config/honk/22-iptv-routing.dae`; its entry
+configuration loads `*-routing.dae`. The router-side details live in
+`openwrt-iac/docs/services.md`.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
