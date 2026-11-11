@@ -3,20 +3,16 @@ services:
     image: {{ ('ghcr.io/recyclarr/recyclarr:' ~ recyclarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: recyclarr
     restart: unless-stopped
+    user: "{{ data_puid }}:{{ data_pgid }}"
     security_opt:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
       CRON_SCHEDULE: "@daily"
     volumes:
-      - ./recyclarr.yml:/config/recyclarr.yml:ro
-      - recyclarr_cache:/data
+      - ./:/config
     networks:
       - hms_net
-
-volumes:
-  recyclarr_cache:
-    name: recyclarr_cache
 
 networks:
   hms_net:

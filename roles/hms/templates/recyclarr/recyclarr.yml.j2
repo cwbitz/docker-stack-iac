@@ -1,33 +1,26 @@
-# recyclarr configuration (rendered at deploy time)
-# Managed by Ansible - Do NOT edit directly on target host
-# API keys match sonarr/radarr's SONARR__AUTH__APIKEY / RADARR__AUTH__APIKEY
-# values (Servarr overrides config.xml), so no manual paste is needed.
-# Sections render only for enabled apps, leaving no dangling config when disabled.
-{% if sonarr_enabled %}
+{% if sonarr_enabled or 'sonarr' in arr_4k_enabled %}
 sonarr:
-  base_url: http://sonarr:8989
-  api_key: {{ vault_sonarr_api_key }}
-  quality_definition:
-    type: series
-{% endif %}
-{% if radarr_enabled %}
-radarr:
-  base_url: http://radarr:7878
-  api_key: {{ vault_radarr_api_key }}
-  quality_definition:
-    type: movie
+{% if sonarr_enabled %}
+  series_hd:
+    base_url: http://sonarr:8989
+    api_key: {{ vault_sonarr_api_key }}
 {% endif %}
 {% if 'sonarr' in arr_4k_enabled %}
-sonarr-4k:
-  base_url: http://sonarr-4k:8989
-  api_key: {{ vault_sonarr_4k_api_key }}
-  quality_definition:
-    type: series
+  series_4k:
+    base_url: http://sonarr-4k:8989
+    api_key: {{ vault_sonarr_4k_api_key }}
+{% endif %}
+{% endif %}
+{% if radarr_enabled or 'radarr' in arr_4k_enabled %}
+radarr:
+{% if radarr_enabled %}
+  movies_hd:
+    base_url: http://radarr:7878
+    api_key: {{ vault_radarr_api_key }}
 {% endif %}
 {% if 'radarr' in arr_4k_enabled %}
-radarr-4k:
-  base_url: http://radarr-4k:7878
-  api_key: {{ vault_radarr_4k_api_key }}
-  quality_definition:
-    type: movie
+  movies_4k:
+    base_url: http://radarr-4k:7878
+    api_key: {{ vault_radarr_4k_api_key }}
+{% endif %}
 {% endif %}

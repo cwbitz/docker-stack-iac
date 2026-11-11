@@ -1,0 +1,15 @@
+sonarr:
+  series_hd:
+    media_management:
+      propers_and_repacks: do_not_prefer
+  series_4k:
+    media_management:
+      propers_and_repacks: do_not_prefer
+
+radarr:
+  movies_hd:
+    media_management:
+      propers_and_repacks: do_not_prefer
+  movies_4k:
+    media_management:
+      propers_and_repacks: do_not_prefer

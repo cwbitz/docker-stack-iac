@@ -1,0 +1,33 @@
+sonarr:
+  series_hd:
+    media_naming:
+      series: default
+      season: default
+      episodes:
+        rename: true
+        standard: default
+        daily: default
+        anime: default
+  series_4k:
+    media_naming:
+      series: default
+      season: default
+      episodes:
+        rename: true
+        standard: default
+        daily: default
+        anime: default
+
+radarr:
+  movies_hd:
+    media_naming:
+      folder: default
+      movie:
+        rename: true
+        standard: standard
+  movies_4k:
+    media_naming:
+      folder: default
+      movie:
+        rename: true
+        standard: standard
