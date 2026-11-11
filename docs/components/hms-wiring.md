@@ -245,7 +245,7 @@ its in-memory options on shutdown, so an edit made while it runs is lost.
 
 Clients that speak Xtream Codes (most iOS/tvOS/Android IPTV apps) bypass Jellyfin:
 point them at `https://<dispatcharr host>` with an `xc_users` account declared in
-`.config/dispatcharr/playlists.yml` (username = Dispatcharr user, password =
+`.config/dispatcharr/sources.yml` (username = Dispatcharr user, password =
 `vault_dispatcharr_xc_password[<name>]`). Its profiles limit which channels the
 client can list and play; the category list is the channel groups (content type).
 

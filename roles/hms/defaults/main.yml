@@ -75,11 +75,11 @@ jellyfin_encoding:
     - mkv
 
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
-# Multiple M3U accounts from .config/dispatcharr/playlists.yml. Each account
+# Multiple M3U accounts from .config/dispatcharr/sources.yml. Each account
 # renders its own playlist, is assigned to a channel profile and is refreshed
 # independently.
-dispatcharr_playlists_config: "{{ dispatcharr_plugins_config_dir }}/playlists.yml"
-dispatcharr_playlist_config_dir: "{{ dispatcharr_plugins_config_dir }}"
+dispatcharr_sources_config: "{{ dispatcharr_plugins_config_dir }}/sources.yml"
+dispatcharr_sources_config_dir: "{{ dispatcharr_plugins_config_dir }}"
 dispatcharr_epg_source_name: "epg"
 dispatcharr_epg_source_url: "http://epg:3000/guide.xml"
 dispatcharr_epg_source_interval: 6

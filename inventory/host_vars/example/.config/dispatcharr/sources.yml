@@ -1,6 +1,6 @@
-# One Dispatcharr M3U account per playlist. `playlist` is resolved relative to
-# this directory unless absolute; `profile` is created when missing and receives
-# the account's auto-synced channels.
+# M3U source accounts, their profiles and the XC users. `playlist` is resolved
+# relative to this directory unless absolute; `profile` is created when missing
+# and receives the account's auto-synced channels.
 #
 # `lineups_file` names the generated manifest that maps a lineup key to a
 # playlist. The deploy prefixes each key with the account name and creates the

@@ -1,26 +1,26 @@
 ---
-- name: "[DispatcharrSources] Check the playlist manifest"
+- name: "[DispatcharrSources] Check the source manifest"
   tags: [dispatcharr]
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ dispatcharr_playlists_config }}"
-  register: dispatcharr_playlists_config_stat
+    path: "{{ dispatcharr_sources_config }}"
+  register: dispatcharr_sources_config_stat
 
-- name: "[DispatcharrSources] Load the playlist manifest"
+- name: "[DispatcharrSources] Load the source manifest"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_playlist_accounts: >-
-      {{ (lookup('ansible.builtin.file', dispatcharr_playlists_config) | from_yaml
+      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).accounts | default([], true) }}
     dispatcharr_xc_users: >-
-      {{ (lookup('ansible.builtin.file', dispatcharr_playlists_config) | from_yaml
+      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).xc_users | default([], true) }}
 
-- name: "[DispatcharrSources] Validate the playlist manifest"
+- name: "[DispatcharrSources] Validate the source manifest"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
       - dispatcharr_playlist_accounts is iterable
@@ -42,14 +42,14 @@
       - dispatcharr_playlist_accounts | map(attribute='name') | unique | list | length
         == dispatcharr_playlist_accounts | length
     fail_msg: >-
-      {{ dispatcharr_playlists_config }} must be a mapping with a non-empty
+      {{ dispatcharr_sources_config }} must be a mapping with a non-empty
       `accounts` list; every entry needs a unique `name`, a `profile`, and
       exactly one of `playlist` (a local file the deploy renders) or `url`
       (a remote M3U source).
 
 - name: "[DispatcharrSources] Validate the lineup declarations"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
       - dispatcharr_account.lineups | default({}, true) is mapping
@@ -61,7 +61,7 @@
       - dispatcharr_account.profile not in (dispatcharr_account.lineups | default({}, true) | list)
       - dispatcharr_account.lineups_file | default('', true) is string
     fail_msg: >-
-      `lineups` in {{ dispatcharr_playlists_config }} must map a profile name
+      `lineups` in {{ dispatcharr_sources_config }} must map a profile name
       (letters, digits, dot, dash, underscore) to a playlist file, must not reuse
       the account's own profile '{{ dispatcharr_account.profile }}', and
       `lineups_file` must name a generated lineup manifest.
@@ -73,12 +73,12 @@
 - name: "[DispatcharrSources] Resolve the lineup manifests"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - dispatcharr_playlist_accounts | selectattr('lineups_file', 'defined') | list | length > 0
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.lineups_file if item.lineups_file is match('^/') else dispatcharr_playlist_config_dir ~ '/' ~ item.lineups_file }}"
+    path: "{{ item.lineups_file if item.lineups_file is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.lineups_file }}"
   loop: "{{ dispatcharr_playlist_accounts | selectattr('lineups_file', 'defined') | list }}"
   loop_control:
     label: "{{ item.name }}"
@@ -87,7 +87,7 @@
 - name: "[DispatcharrSources] Fail when a lineup manifest is missing"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - dispatcharr_lineup_manifest_stats is defined
   ansible.builtin.assert:
     that:
@@ -100,7 +100,7 @@
 
 - name: "[DispatcharrSources] Resolve the lineup maps"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_account_lineups: >-
       {%- set ns = namespace(map={}) -%}
@@ -108,7 +108,7 @@
       {%-   set inline = account.lineups | default({}, true) -%}
       {%-   if account.lineups_file is defined -%}
       {%-     set manifest = account.lineups_file if account.lineups_file is match('^/')
-                           else dispatcharr_playlist_config_dir ~ '/' ~ account.lineups_file -%}
+                           else dispatcharr_sources_config_dir ~ '/' ~ account.lineups_file -%}
       {%-     set manifest_dir = manifest | dirname -%}
       {%-     set manifest_lineups = (lookup('ansible.builtin.file', manifest) | from_yaml
                                      | default({}, true)).lineups | default({}, true) -%}
@@ -131,7 +131,7 @@
 
 - name: "[DispatcharrSources] Resolve the lineup playlists"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_lineup_files: >-
       {%- set ns = namespace(files=[]) -%}
@@ -146,7 +146,7 @@
 
 - name: "[DispatcharrSources] Resolve the profile names"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_profile_names: >-
       {{ ((dispatcharr_playlist_accounts | map(attribute='profile') | list)
@@ -154,24 +154,24 @@
 
 - name: "[DispatcharrSources] Fail when a lineup profile is declared twice"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
       - dispatcharr_lineup_files | map(attribute='profile') | unique | list | length
         == dispatcharr_lineup_files | length
     fail_msg: >-
       A lineup profile may only be declared once across the accounts in
-      {{ dispatcharr_playlists_config }}.
+      {{ dispatcharr_sources_config }}.
 
 - name: "[DispatcharrSources] Resolve the lineup files"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - dispatcharr_lineup_files | length > 0
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_playlist_config_dir ~ '/' ~ item.playlist }}"
+    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.playlist }}"
   loop: "{{ dispatcharr_lineup_files }}"
   loop_control:
     label: "{{ item.account }}/{{ item.profile }}"
@@ -180,7 +180,7 @@
 - name: "[DispatcharrSources] Fail when a lineup playlist is missing"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - dispatcharr_lineup_files | length > 0
   ansible.builtin.assert:
     that:
@@ -193,11 +193,11 @@
 
 - name: "[DispatcharrSources] Resolve the playlist files"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_playlist_config_dir ~ '/' ~ item.playlist }}"
+    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.playlist }}"
   loop: "{{ dispatcharr_playlist_accounts | selectattr('playlist', 'defined') | list }}"
   loop_control:
     label: "{{ item.name }}"
@@ -205,7 +205,7 @@
 
 - name: "[DispatcharrSources] Fail when a playlist file is missing"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
       - dispatcharr_playlist_file_stats.results | rejectattr('stat.exists') | list | length == 0
@@ -216,7 +216,7 @@
 
 - name: "[DispatcharrSources] Resolve the channel profiles"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -227,7 +227,7 @@
 
 - name: "[DispatcharrSources] Decide whether the profiles must be rebuilt in name order"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_profiles_existing_names: >-
       {{ (dispatcharr_profiles.json.results | default(dispatcharr_profiles.json))
@@ -243,7 +243,7 @@
 - name: "[DispatcharrSources] Remove the channel profiles to rebuild them in name order"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - dispatcharr_profiles_rebuild | bool
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/{{ item.id }}/"
@@ -258,7 +258,7 @@
 
 - name: "[DispatcharrSources] Re-read the channel profiles"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -270,7 +270,7 @@
 - name: "[DispatcharrSources] Create missing channel profiles"
   tags: [dispatcharr]
   when:
-    - dispatcharr_playlists_config_stat.stat.exists
+    - dispatcharr_sources_config_stat.stat.exists
     - item not in (dispatcharr_profiles_existing.json.results | default(dispatcharr_profiles_existing.json)
                    | map(attribute='name') | list)
   ansible.builtin.uri:
@@ -289,7 +289,7 @@
 
 - name: "[DispatcharrSources] Read the channel profiles after creation"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -300,7 +300,7 @@
 
 - name: "[DispatcharrSources] Resolve the profile ids"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
     dispatcharr_profile_ids: >-
       {{ dict((dispatcharr_profiles_final.json.results | default(dispatcharr_profiles_final.json))
@@ -309,7 +309,7 @@
 
 - name: "[DispatcharrSources] Fail when a profile id is missing"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
       - item in dispatcharr_profile_ids
@@ -329,7 +329,7 @@
 
 - name: "[DispatcharrSources] Provision each playlist account"
   tags: [dispatcharr]
-  when: dispatcharr_playlists_config_stat.stat.exists
+  when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.include_tasks: dispatcharr_account_tasks.yml
   loop: "{{ dispatcharr_playlist_accounts }}"
   loop_control:
