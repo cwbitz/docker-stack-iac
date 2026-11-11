@@ -38,6 +38,12 @@
       - var: "vault_gitlab_oidc_client_secret"
         type: "base64"
         length: 32
+      - var: "vault_vaultwarden_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_vaultwarden_oidc_client_secret"
+        type: "base64"
+        length: 32
       - var: "vault_borgui_oidc_client_id"
         type: "base64"
         length: 16
@@ -364,6 +370,39 @@
   when: authentik_oidc_active | default([]) | length > 0
   no_log: true
 
+- name: "[Authentik] Create the email-verified scope mapping"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/propertymappings/provider/scope/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      name: "{{ authentik_email_verified_mapping_name }}"
+      scope_name: "email"
+      description: "Email claim with a verified status for clients that require one"
+      expression: "{{ authentik_email_verified_mapping_expression }}"
+    status_code: [200, 201]
+  when:
+    - authentik_oidc_active | default([]) | length > 0
+    - authentik_email_verified_mapping_name
+      not in (authentik_scope_mappings.json.results | map(attribute='name') | list)
+  no_log: true
+
+- name: "[Authentik] Reload the OIDC scope mappings"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/propertymappings/all/?page_size=200"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+  register: authentik_scope_mappings_final
+  check_mode: false
+  when: authentik_oidc_active | default([]) | length > 0
+  no_log: true
+
 - name: "[Authentik] Look up the default signing certificate"
   tags: [authentik]
   ansible.builtin.uri:
@@ -388,6 +427,29 @@
   when: authentik_oidc_active | default([]) | length > 0
 
   no_log: true
+- name: "[Authentik] Resolve the OIDC scope mappings per app"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    authentik_oidc_mapping_ids: >-
+      {{ authentik_oidc_mapping_ids | default({})
+         | combine({item.key: (authentik_scope_mappings_final.json.results
+             | selectattr('name', 'in',
+                 ["authentik default OAuth Mapping: OpenID 'openid'",
+                  "authentik default OAuth Mapping: OpenID 'profile'",
+                  (authentik_email_verified_mapping_name
+                   if item.value.email_verified_mapping | default(false)
+                   else "authentik default OAuth Mapping: OpenID 'email'")]
+                 + (["authentik default OAuth Mapping: OpenID 'offline_access'"]
+                    if 'offline_access' in (item.value.scopes | default(['openid', 'email', 'profile']))
+                    else []))
+             | map(attribute='pk') | list)}) }}
+  loop: "{{ authentik_oidc_catalog | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - authentik_oidc_active | default([]) | length > 0
+    - item.key in authentik_oidc_active | default([])
+
 - name: "[Authentik] Create missing app-level OAuth2 providers"
   tags: [authentik]
   ansible.builtin.uri:
@@ -418,16 +480,7 @@
            | default([{'matching_mode': 'strict',
                        'url': authentik_oidc_catalog[item].redirect_uri,
                        'redirect_uri_type': 'authorization'}]) }}
-      property_mappings: >-
-        {{ authentik_scope_mappings.json.results
-           | selectattr('name', 'in',
-               ["authentik default OAuth Mapping: OpenID 'openid'",
-                "authentik default OAuth Mapping: OpenID 'email'",
-                "authentik default OAuth Mapping: OpenID 'profile'"]
-               + (["authentik default OAuth Mapping: OpenID 'offline_access'"]
-                  if 'offline_access' in (authentik_oidc_catalog[item].scopes | default(['openid', 'email', 'profile']))
-                  else []))
-           | map(attribute='pk') | list }}
+      property_mappings: "{{ authentik_oidc_mapping_ids[item] }}"
       signing_key: >-
         {{ (authentik_certs.json.results
             | selectattr('name', 'equalto', 'authentik Self-signed Certificate')
@@ -482,6 +535,64 @@
          ((authentik_oauth2_final.json.results
            | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
            | first).grant_types | default([])))
+  changed_when: true
+  no_log: true
+
+- name: "[Authentik] Align the OAuth2 redirect URIs with the catalog"
+  tags: [authentik]
+  vars:
+    authentik_oidc_provider: >-
+      {{ authentik_oauth2_final.json.results
+         | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
+         | first }}
+    authentik_oidc_redirect_uris: >-
+      {{ authentik_oidc_catalog[item].redirect_uris
+         | default([{'matching_mode': 'strict',
+                     'url': authentik_oidc_catalog[item].redirect_uri,
+                     'redirect_uri_type': 'authorization'}]) }}
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ authentik_oidc_provider.pk }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      redirect_uris: "{{ authentik_oidc_redirect_uris }}"
+    status_code: [200]
+  loop: "{{ authentik_oidc_active | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  when: >-
+    (authentik_oidc_active | default([]) | length > 0)
+    and ((authentik_oidc_provider.redirect_uris | default([])) != authentik_oidc_redirect_uris)
+  changed_when: true
+  no_log: true
+
+- name: "[Authentik] Align the OAuth2 scope mappings with the catalog"
+  tags: [authentik]
+  vars:
+    authentik_oidc_provider: >-
+      {{ authentik_oauth2_final.json.results
+         | selectattr('name', 'equalto', authentik_oidc_catalog[item].provider_name)
+         | first }}
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ authentik_oidc_provider.pk }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      property_mappings: "{{ authentik_oidc_mapping_ids[item] }}"
+    status_code: [200]
+  loop: "{{ authentik_oidc_active | default([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  when: >-
+    (authentik_oidc_active | default([]) | length > 0)
+    and ((authentik_oidc_provider.property_mappings | default([]) | sort)
+         != (authentik_oidc_mapping_ids[item] | sort))
   changed_when: true
   no_log: true
 

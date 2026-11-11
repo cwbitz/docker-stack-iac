@@ -198,17 +198,30 @@ vault_apprise_config: ""
 vault_apprise_config_key: ""
 
 # Vaultwarden admin panel password — the plaintext token typed at /admin (NOT the
-# vault master password). With SIGNUPS_ALLOWED=false it is the only way to create
-# the first user, and the first registered account becomes the owner. Empty =
-# generated once into this key. Set it (e.g. openssl rand -base64 48) before the
-# first deploy, then log in at https://vault.<domain>/admin and invite the first
-# user; enable 2FA after.
+# vault master password). It opens the admin panel (users, diagnostics, backups);
+# normal accounts come from SSO provisioning or an invitation. Empty = generated
+# once into this key. Set it (e.g. openssl rand -base64 48) before the first
+# deploy, then log in at https://vaultwarden.<domain>/admin; enable 2FA after.
 vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
+
+# Vaultwarden OIDC client pair, generated once when the Authentik app is created.
+# Only used while apps.productivity.vaultwarden.oidc_enabled is true.
+vault_vaultwarden_oidc_client_id: ""
+vault_vaultwarden_oidc_client_secret: ""
 
 # Bazarr API key. Bazarr mints it in its own UI; the deploy adopts it into this
 # key while it is empty, so the dashboards/integrations can use it. Set it first
 # only if you want to pin a specific key.
 vault_bazarr_api_key: ""
+
+# Jellyfin admin login (username is `jellyfin_admin_username`, default "admin").
+# Only needed once: the deploy logs in, creates the "iac" API key and stores it in
+# vault_jellyfin_api_key below. Remove it afterwards if you prefer.
+vault_jellyfin_admin_password: ""
+
+# Jellyfin API key, generated once by the deploy from the admin login above (or
+# pasted from Dashboard > API Keys). Used by integrations and `make list`.
+vault_jellyfin_api_key: ""
 
 # Homarr dashboard secret encryption key: exactly 64 hex characters (32 bytes).
 # Empty = generated once into this key. Keep it with the vault — rotating it makes

@@ -44,3 +44,13 @@ crowdsec_web_ui_version: "2026.10.10"
 # renovate: datasource=docker depName=ghcr.io/wolffcatskyy/crowdsec-blocklist-import
 crowdsec_blocklist_import_version: "3.9.0"
 
+# Scope mapping that reports a verified email address. Authentik's built-in
+# email scope mapping always returns email_verified=false, which an SSO client
+# that requires a verified address rejects. The per-user attribute
+# `email_verified` overrides the default.
+authentik_email_verified_mapping_name: "Email (verified)"
+authentik_email_verified_mapping_expression: |
+  return {
+      "email": request.user.email,
+      "email_verified": bool(request.user.email) and request.user.attributes.get("email_verified", True),
+  }

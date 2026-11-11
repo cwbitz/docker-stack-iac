@@ -136,6 +136,15 @@ authentik_oidc_catalog:
     client_id_var: "vault_borgui_oidc_client_id"
     client_secret_var: "vault_borgui_oidc_client_secret"
     redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
+  vaultwarden:
+    name: "Vaultwarden"
+    provider_name: "vaultwarden"
+    oidc_enabled_var: "vaultwarden_oidc_enabled"
+    client_id_var: "vault_vaultwarden_oidc_client_id"
+    client_secret_var: "vault_vaultwarden_oidc_client_secret"
+    redirect_uri: "https://vaultwarden.{{ domain_name }}/identity/connect/oidc-signin"
+    scopes: ["openid", "email", "profile", "offline_access"]
+    email_verified_mapping: true
 
 homarr_subdomain: "homarr"
 remnawave_subdomain: "remnawave"

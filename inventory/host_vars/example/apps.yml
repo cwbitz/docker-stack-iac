@@ -98,6 +98,7 @@ apps:
       admin_username: "admin"
     vaultwarden:
       enabled: false
+      oidc_enabled: false
     n8n:
       enabled: false
       sandbox_enabled: false

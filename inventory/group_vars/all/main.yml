@@ -44,4 +44,5 @@ arcane_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {})
 dockhand_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
 grafana_oidc_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
 nextcloud_oidc_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
+vaultwarden_oidc_enabled: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('oidc_enabled', false) | bool }}"
 gitlab_oidc_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
