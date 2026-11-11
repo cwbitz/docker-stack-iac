@@ -11,6 +11,18 @@ the Cloudflare ACME resolver exists after the merge).
 - `*.yml` (this directory) tune the static configuration:
   `certificatesResolvers`, `entryPoints`, `log.level`, extra `accessLog`
   filters, `serversTransport` defaults, ...
+  Give the DNS-01 resolver a `dnsChallenge.propagation.delayBeforeChecks` (30 s
+  is a safe value): Cloudflare's authoritative nameservers can answer SERVFAIL
+  for the freshly created `_acme-challenge` record while it propagates, which
+  fails the issue even though the record is correct. When the host's DNS is
+  intercepted or split-horizon (a router proxying/caching :53, local overrides
+  for the public zone), the propagation probe sees that resolver instead of the
+  authoritative nameservers and can replay a cached failure; set
+  `dnsChallenge.propagation.disableChecks: true` there and keep
+  `dnsChallenge.propagation.delayBeforeChecks` (30 s): with the checks disabled
+  that delay is the only wait before the CA validates, and skipping it makes
+  Let's Encrypt query the TXT record before it has propagated. Let's Encrypt
+  still validates from its own network, which does not use the host's resolver.
 - `dynamic/*.yml` are copied into the file provider's directory
   (`/etc/traefik/dynamic`) and loaded as Traefik dynamic configuration. This is
   where non-Docker core-infra routers belong:
