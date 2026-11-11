@@ -143,6 +143,7 @@
 - name: "[BorgUI] Schedule the backup heartbeat"
   tags: [borgui]
   when:
+    - not ansible_check_mode
     - borgui_enabled | bool
     - borgui_heartbeat_count | int == 3
   ansible.builtin.systemd:

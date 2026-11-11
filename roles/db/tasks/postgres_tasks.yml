@@ -52,6 +52,7 @@
 
 - name: "[DB-Postgres] Wait for Postgres to accept connections"
   tags: [postgres]
+  when: not ansible_check_mode
   ansible.builtin.command: "docker exec postgres pg_isready -U postgres -d postgres"
   register: postgres_pg_isready
   retries: 30

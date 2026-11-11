@@ -300,6 +300,25 @@
 
 # --- write ----------------------------------------------------------------
 
+- name: "[SeedConfig] Stat the destination directory"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when: (seed_config_format | default('yaml')) in ['yaml', 'text']
+  ansible.builtin.stat:
+    path: "{{ seed_config_dest | dirname }}"
+  register: seed_config_dest_dir
+
+- name: "[SeedConfig] Ensure the destination directory exists"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_format | default('yaml')) in ['yaml', 'text']
+    - not seed_config_dest_dir.stat.exists
+  ansible.builtin.file:
+    path: "{{ seed_config_dest | dirname }}"
+    state: directory
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "0755"
+
 - name: "[SeedConfig] Write the converged configuration"
   tags: "{{ seed_config_tag | default('config') }}"
   when:
@@ -442,6 +461,7 @@
 - name: "[SeedConfig] Wait for the restarted service"
   tags: "{{ seed_config_tag | default('config') }}"
   when:
+    - not ansible_check_mode
     - seed_config_changed | default(false) | bool
     - seed_config_restart_container | default('', true) | length > 0
     - (seed_config_restart_target.rc | default(1)) == 0

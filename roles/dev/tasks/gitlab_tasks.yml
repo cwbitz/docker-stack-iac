@@ -4,9 +4,9 @@
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/gitlab/etc"
     state: directory
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0755"
+    owner: root
+    group: root
+    mode: "0775"
 
 - name: "[GitLab] Seed the configuration (startup minimum + user fragments)"
   tags: [gitlab]

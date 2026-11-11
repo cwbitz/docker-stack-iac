@@ -191,22 +191,34 @@
     seed_config_stamp: "{{ default_app_config_root }}/traefik/.middlewares.sha256"
     seed_config_list_merge: "replace"
 
+- name: "[Traefik] Resolve the rendered dynamic middlewares"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    traefik_rendered_middlewares: "{{ seed_config_yaml.get('http', {}).get('middlewares', {}) }}"
+
 - name: "[Traefik] Assert the dynamic fragments keep the edge wiring"
   tags: [traefik]
   ansible.builtin.assert:
     that:
-      - "'ip-allowlist-private' in (_traefik_chain_private)"
-      - "'secure-headers' in (_traefik_chain_private)"
-      - "'secure-headers' in (_traefik_chain_public)"
-      - (crowdsec_plugin_enabled | bool) == ('auth-crowdsec' in _traefik_chain_private)
-      - _traefik_authentik_address == 'http://authentik_server:9000/outpost.goauthentik.io/auth/traefik'
-      - _traefik_api_users | length > 0
-    vars:
-      _traefik_middlewares: "{{ seed_config_yaml.get('http', {}).get('middlewares', {}) }}"
-      _traefik_chain_private: "{{ _traefik_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []) }}"
-      _traefik_chain_public: "{{ _traefik_middlewares.get('chain-public', {}).get('chain', {}).get('middlewares', []) }}"
-      _traefik_authentik_address: "{{ _traefik_middlewares.get('auth-authentik', {}).get('forwardAuth', {}).get('address', '') }}"
-      _traefik_api_users: "{{ _traefik_middlewares.get('api-basicauth', {}).get('basicAuth', {}).get('users', []) }}"
+      - >-
+        'ip-allowlist-private' in
+        (traefik_rendered_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []))
+      - >-
+        'secure-headers' in
+        (traefik_rendered_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []))
+      - >-
+        'secure-headers' in
+        (traefik_rendered_middlewares.get('chain-public', {}).get('chain', {}).get('middlewares', []))
+      - >-
+        (crowdsec_plugin_enabled | bool) ==
+        ('auth-crowdsec' in
+         traefik_rendered_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []))
+      - >-
+        traefik_rendered_middlewares.get('auth-authentik', {}).get('forwardAuth', {}).get('address', '') ==
+        'http://authentik_server:9000/outpost.goauthentik.io/auth/traefik'
+      - >-
+        traefik_rendered_middlewares.get('api-basicauth', {}).get('basicAuth', {}).get('users', [])
+        | length > 0
     fail_msg: >-
       The Traefik middleware fragments under {{ traefik_user_config_dir }}/middlewares/
       override wiring the edge depends on: chain-private must keep the private
@@ -242,6 +254,78 @@
       transport used by non-Docker core-infra routers.
     quiet: true
 
+- name: "[Traefik] Ensure the ACME volume exists"
+  tags: [traefik]
+  community.docker.docker_volume:
+    name: "{{ traefik_acme_volume }}"
+    state: present
+
+- name: "[Traefik] Inspect both ACME volumes"
+  tags: [traefik]
+  ansible.builtin.command:
+    argv: ["docker", "volume", "inspect", "{{ item }}"]
+  loop:
+    - "{{ traefik_acme_volume }}"
+    - "{{ traefik_acme_legacy_volume }}"
+  register: traefik_acme_inspect
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "[Traefik] Resolve the ACME store mountpoints"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    traefik_acme_mountpoints: >-
+      {{ dict(traefik_acme_inspect.results | selectattr('rc', 'equalto', 0)
+              | map(attribute='item')
+              | zip(traefik_acme_inspect.results | selectattr('rc', 'equalto', 0)
+                    | map(attribute='stdout') | map('from_json') | map('first')
+                    | map(attribute='Mountpoint'))) }}
+
+- name: "[Traefik] Read the legacy ACME store"
+  tags: [traefik]
+  when: traefik_acme_mountpoints.get(traefik_acme_legacy_volume, '') | length > 0
+  ansible.builtin.slurp:
+    src: "{{ traefik_acme_mountpoints[traefik_acme_legacy_volume] }}/acme.json"
+  register: traefik_acme_legacy_store
+  failed_when: false
+  no_log: true
+
+- name: "[Traefik] Read the pinned ACME store"
+  tags: [traefik]
+  when: traefik_acme_mountpoints.get(traefik_acme_volume, '') | length > 0
+  ansible.builtin.slurp:
+    src: "{{ traefik_acme_mountpoints[traefik_acme_volume] }}/acme.json"
+  register: traefik_acme_current_store
+  failed_when: false
+  no_log: true
+
+- name: "[Traefik] Decide whether the legacy ACME store must be imported"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    traefik_acme_import: >-
+      {{ (traefik_acme_legacy_store.content | default('') | length > 0)
+         and (((traefik_acme_legacy_store.content | b64decode | from_json).values()
+               | selectattr('Certificates', 'defined')
+               | map(attribute='Certificates') | map('length') | sum) > 0)
+         and ((traefik_acme_current_store.content | default('') | length == 0)
+              or (((traefik_acme_current_store.content | b64decode | from_json).values()
+                   | selectattr('Certificates', 'defined')
+                   | map(attribute='Certificates') | map('length') | sum) == 0)) }}
+  no_log: true
+
+- name: "[Traefik] Import the legacy ACME store when the pinned volume has no certificate"
+  tags: [traefik]
+  when: traefik_acme_import | default(false) | bool
+  ansible.builtin.copy:
+    src: "{{ traefik_acme_mountpoints[traefik_acme_legacy_volume] }}/acme.json"
+    dest: "{{ traefik_acme_mountpoints[traefik_acme_volume] }}/acme.json"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
 - name: "[Traefik] Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
@@ -260,6 +344,7 @@
       - src: "traefik/crowdsec_bouncer_key.j2"
         dest: "crowdsec_bouncer_key"
         mode: "0600"
+        secret: true
     infra_stack_files: >-
       {{ traefik_stack_files
          + (traefik_crowdsec_stack_files if crowdsec_plugin_enabled | bool else []) }}

@@ -9,6 +9,7 @@
 
 - name: "[SABnzbd] Wait for the container config file to appear"
   tags: [sabnzbd]
+  when: not ansible_check_mode
   ansible.builtin.command:
     argv:
       - docker

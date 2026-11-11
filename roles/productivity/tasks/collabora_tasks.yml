@@ -70,9 +70,11 @@
   until: (collabora_app_install.rc | default(1)) == 0
   retries: 30
   delay: 10
-  when: >-
-    collabora_active | bool
-    and 'richdocuments' not in (collabora_nc_apps.stdout | default(''))
+  when:
+    - not ansible_check_mode
+    - >-
+      collabora_active | bool
+      and 'richdocuments' not in (collabora_nc_apps.stdout | default(''))
 
 - name: "[Collabora] Enable the richdocuments app"
   tags: [collabora]
@@ -128,9 +130,11 @@
   until: (collabora_wopi_apply.rc | default(1)) == 0
   retries: 30
   delay: 10
-  when: >-
-    collabora_active | bool
-    and (item.stdout | default('') | trim) != item.item.value
+  when:
+    - not ansible_check_mode
+    - >-
+      collabora_active | bool
+      and (item.stdout | default('') | trim) != item.item.value
 
 - name: "[Collabora] Read the allow_local_remote_servers setting"
   tags: [collabora]
@@ -164,9 +168,11 @@
   until: (collabora_allow_local_set.rc | default(1)) == 0
   retries: 30
   delay: 10
-  when: >-
-    collabora_active | bool
-    and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
+  when:
+    - not ansible_check_mode
+    - >-
+      collabora_active | bool
+      and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
 
 - name: "[Collabora] Fetch the WOPI discovery and apply the connector config"
   tags: [collabora]
@@ -182,7 +188,9 @@
   until: (collabora_activate_config.rc | default(1)) == 0
   retries: 30
   delay: 10
-  when: collabora_active | bool
+  when:
+    - not ansible_check_mode
+    - collabora_active | bool
 
 - name: "[Collabora] Report the document server"
   tags: [collabora]

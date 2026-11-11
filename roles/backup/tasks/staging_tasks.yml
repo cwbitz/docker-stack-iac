@@ -25,8 +25,8 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: root
-    group: root
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
     mode: "0750"
   loop:
     - "{{ backup_staging_dir }}"
@@ -75,6 +75,7 @@
 
 - name: "[Staging] Enable backup timer"
   tags: [staging]
+  when: not ansible_check_mode
   ansible.builtin.systemd:
     name: backup-staging.timer
     enabled: true

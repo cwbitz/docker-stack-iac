@@ -76,6 +76,7 @@
     enabled: true
     state: started
   when:
+    - not ansible_check_mode
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 

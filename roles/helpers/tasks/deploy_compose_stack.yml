@@ -92,6 +92,10 @@
     state: present
     remove_orphans: true
     recreate: "{{ infra_stack_env_recreate }}"
+  register: infra_stack_deploy
+  until: infra_stack_deploy is succeeded
+  retries: 3
+  delay: 10
 
 - name: "[ComposeStack] Record the applied environment file checksum"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"

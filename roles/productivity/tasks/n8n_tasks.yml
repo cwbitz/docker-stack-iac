@@ -63,6 +63,13 @@
   changed_when: true
   when: n8n_sandbox_enabled and n8n_tls_check.rc != 0
 
+- name: "[n8n] Ensure the sandbox TLS volume exists"
+  tags: [n8n]
+  community.docker.docker_volume:
+    name: n8n_sandbox_tls
+    state: present
+  when: n8n_sandbox_enabled
+
 - name: "[n8n] Seed the environment (startup minimum + user fragments)"
   tags: [n8n]
   ansible.builtin.include_role:

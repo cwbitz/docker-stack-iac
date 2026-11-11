@@ -106,7 +106,9 @@
       - backgroundjobs_mode
       - --value=cron
   register: nextcloud_occ_background_jobs
-  when: nextcloud_cron_enabled and (nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
+  when:
+    - not ansible_check_mode
+    - nextcloud_cron_enabled and (nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
     (nextcloud_occ_background_jobs is defined)
     and (nextcloud_occ_background_jobs.rc is defined)
@@ -142,10 +144,12 @@
       - --type=json
       - "--value={{ [docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | to_json }}"
   register: nextcloud_occ_trusted_proxies
-  when: >-
-    ((nextcloud_cfg_trusted_proxies.stdout | default('')).split('\n')
-     | map('trim') | reject('eq', '') | sort)
-    != ([docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | sort)
+  when:
+    - not ansible_check_mode
+    - >-
+      ((nextcloud_cfg_trusted_proxies.stdout | default('')).split('\n')
+       | map('trim') | reject('eq', '') | sort)
+      != ([docker_network_ingress_subnet, docker_network_backend_subnet, docker_network_egress_subnet] | sort)
   until: >-
     (nextcloud_occ_trusted_proxies is defined)
     and (nextcloud_occ_trusted_proxies.rc is defined)
@@ -181,10 +185,12 @@
       - --type=json
       - "--value={{ nextcloud_trusted_domains | to_json }}"
   register: nextcloud_occ_trusted_domains
-  when: >-
-    ((nextcloud_cfg_trusted_domains.stdout | default('')).split('\n')
-     | map('trim') | reject('eq', '') | sort)
-    != (nextcloud_trusted_domains | sort)
+  when:
+    - not ansible_check_mode
+    - >-
+      ((nextcloud_cfg_trusted_domains.stdout | default('')).split('\n')
+       | map('trim') | reject('eq', '') | sort)
+      != (nextcloud_trusted_domains | sort)
   until: >-
     (nextcloud_occ_trusted_domains is defined)
     and (nextcloud_occ_trusted_domains.rc is defined)
@@ -220,7 +226,9 @@
       - --type=json
       - '--value=["HTTP_X_FORWARDED_FOR"]'
   register: nextcloud_occ_forwarded_for
-  when: (nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
+  when:
+    - not ansible_check_mode
+    - (nextcloud_cfg_forwarded_for.stdout | trim) != 'HTTP_X_FORWARDED_FOR'
   until: >-
     (nextcloud_occ_forwarded_for is defined)
     and (nextcloud_occ_forwarded_for.rc is defined)
@@ -346,9 +354,11 @@
       - "notify_push:setup"
       - "https://nextcloud.{{ domain_name }}/push"
   register: nextcloud_occ_notify_push_setup
-  when: >-
-    nextcloud_push_enabled
-    and (nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
+  when:
+    - not ansible_check_mode
+    - >-
+      nextcloud_push_enabled
+      and (nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
   until: >-
     (nextcloud_occ_notify_push_setup is defined)
     and (nextcloud_occ_notify_push_setup.rc is defined)
@@ -476,9 +486,11 @@
       - collabBackendUrl
       - "--value=https://nextcloud.{{ domain_name }}/whiteboard"
   register: nextcloud_occ_whiteboard_backend
-  when: >-
-    nextcloud_whiteboard_enabled
-    and (nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
+  when:
+    - not ansible_check_mode
+    - >-
+      nextcloud_whiteboard_enabled
+      and (nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
   until: >-
     (nextcloud_occ_whiteboard_backend is defined)
     and (nextcloud_occ_whiteboard_backend.rc is defined)
@@ -526,7 +538,9 @@
     and nextcloud_occ_whiteboard_jwt.rc == 0
   retries: 30
   delay: 10
-  when: nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
+  when:
+    - not ansible_check_mode
+    - nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
 - name: "[Nextcloud] Read allow_local_remote_servers"
   tags: [nextcloud]
@@ -588,7 +602,9 @@
       - preview_imaginary_url
       - "--value=http://nextcloud-imaginary:9000"
   register: nextcloud_occ_preview_url
-  when: nextcloud_imaginary_enabled and (nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
+  when:
+    - not ansible_check_mode
+    - nextcloud_imaginary_enabled and (nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
   until: >-
     (nextcloud_occ_preview_url is defined)
     and (nextcloud_occ_preview_url.rc is defined)
@@ -625,11 +641,13 @@
       - 0
       - "--value=OC\\Preview\\Imaginary"
   register: nextcloud_occ_preview_provider
-  when: >-
-    nextcloud_imaginary_enabled | bool
-    and ((nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
-     | map('trim') | reject('eq', '') | list | first | default(''))
-    != 'OC\Preview\Imaginary'
+  when:
+    - not ansible_check_mode
+    - >-
+      nextcloud_imaginary_enabled | bool
+      and ((nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
+       | map('trim') | reject('eq', '') | list | first | default(''))
+      != 'OC\Preview\Imaginary'
   until: >-
     (nextcloud_occ_preview_provider is defined)
     and (nextcloud_occ_preview_provider.rc is defined)

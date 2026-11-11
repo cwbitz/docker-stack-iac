@@ -37,6 +37,7 @@ dump_modes:
   autobrr: {db: api, container: autobrr, volume: autobrr_config}
 
 backup_named_volumes:
+  - traefik_acme
   - arcane_data
   - dockhand_data
   - netbird_config

@@ -402,7 +402,9 @@
 
 - name: "[Observability] Enable and start the overlay-publish wait unit"
   tags: [observability]
-  when: observability_overlay_wait_source.stat.exists | default(false)
+  when:
+    - not ansible_check_mode
+    - observability_overlay_wait_source.stat.exists | default(false)
   ansible.builtin.systemd:
     name: observability-overlay-publish.service
     enabled: true
@@ -619,6 +621,7 @@
 - name: "[Observability] Schedule the contact point heartbeat"
   tags: [observability]
   when:
+    - not ansible_check_mode
     - grafana_enabled | bool
     - ntfy_enabled | bool
     - grafana_file_provisioning_enabled | bool
