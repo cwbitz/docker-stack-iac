@@ -359,7 +359,8 @@
 
 - name: "[DispatcharrAccount] Read the account before the channel sync"
   tags: [dispatcharr]
-  when: dispatcharr_account_group_settings | length > 0
+  when: (dispatcharr_account_group_settings | length > 0)
+        or (dispatcharr_account_upload | default(false) | bool)
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -368,9 +369,10 @@
   register: dispatcharr_account_before_sync
   no_log: true
 
-- name: "[DispatcharrAccount] Sync channels after the group changes"
+- name: "[DispatcharrAccount] Sync channels after the group changes or a playlist upload"
   tags: [dispatcharr]
-  when: dispatcharr_account_group_settings | length > 0
+  when: (dispatcharr_account_group_settings | length > 0)
+        or (dispatcharr_account_upload | default(false) | bool)
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/m3u/refresh/{{ dispatcharr_account_id }}/"
     method: POST
@@ -381,7 +383,8 @@
 
 - name: "[DispatcharrAccount] Wait for the channel sync"
   tags: [dispatcharr]
-  when: dispatcharr_account_group_settings | length > 0
+  when: (dispatcharr_account_group_settings | length > 0)
+        or (dispatcharr_account_upload | default(false) | bool)
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
     headers: "{{ dispatcharr_api_headers }}"
