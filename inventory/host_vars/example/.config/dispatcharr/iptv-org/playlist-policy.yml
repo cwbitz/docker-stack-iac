@@ -1,0 +1,32 @@
+---
+# The offline generator (`make iptv-playlists HOST=<host>`) follows the
+# iptv-org categories: every category except the excluded ones becomes one
+# playlist per country bucket, named playlist-<category>-<country>.yml and
+# declared in the generated lineups.yml.
+#
+# Countries that get their own lineups; every other country goes to `Others`.
+lineup_countries:
+  - AU
+  - BE
+  - CA
+  - CN
+  - FR
+  - DE
+  - HK
+  - IT
+  - JP
+  - NL
+  - KR
+  - ES
+  - TH
+  - TW
+  - UK
+  - US
+  - AE
+
+# iptv-org categories that are never imported or classified.
+exclude_categories:
+  - Interactive
+  - Religious
+  - Shop
+  - XXX

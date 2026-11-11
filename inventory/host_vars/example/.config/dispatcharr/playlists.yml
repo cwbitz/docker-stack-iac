@@ -1,0 +1,37 @@
+# One Dispatcharr M3U account per playlist. `playlist` is resolved relative to
+# this directory unless absolute; `profile` is created when missing and receives
+# the account's auto-synced channels.
+#
+# `lineups_file` names the generated manifest that maps a lineup key to a
+# playlist. The deploy prefixes each key with the account name and creates the
+# profile, enabling exactly that playlist's channels over the SAME channel rows:
+# channel numbers and guide entries stay shared, and no stream is imported twice
+# (Dispatcharr keys a stream by its URL).
+accounts:
+  - name: iptv-org
+    playlist: iptv-org/playlist-all.yml
+    profile: iptv-org
+    auto_sync: true
+    lineups_file: iptv-org/lineups.yml
+  # A small set can be declared inline instead of a manifest:
+  # lineups:
+  #   US-Kids: iptv-org/playlist-us-kids.yml
+  # A remote M3U source imports through `url` instead of a local playlist file:
+  # - name: provider-x
+  #   url: https://example.com/playlist.m3u
+  #   profile: Provider
+  #   auto_sync: true
+
+# Xtream Codes clients authenticate with a Dispatcharr user: the account name is
+# the XC username and its `xc_password` (API & XC tab) is the password. Access is
+# limited to the channels enabled in the listed profiles.
+# xc_users:
+#   - name: xc-all
+#   - name: xc-us
+#     profiles:
+#       - iptv-org.US
+#   - name: xc-kids
+#     profiles:
+#       - iptv-org.US.Animation
+#       - iptv-org.US.Family
+#     stream_limit: 2

@@ -7,7 +7,20 @@
   vars:
     infra_stack_name: "dispatcharr"
 
-- name: "[Dispatcharr] Provision the plugin settings"
+- name: "[Dispatcharr] Provision the API service account"
+  tags: [dispatcharr]
+  ansible.builtin.include_tasks: dispatcharr_api_tasks.yml
+
+- name: "[Dispatcharr] Provision the plugins"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml
-  when: dispatcharr_plugins_provisioning_enabled | bool
+  when: (dispatcharr_install_plugins | default([], true) | length) > 0
+
+- name: "[Dispatcharr] Provision the playlist and EPG sources"
+  tags: [dispatcharr]
+  ansible.builtin.include_tasks: dispatcharr_sources_tasks.yml
+
+- name: "[Dispatcharr] Provision the XC users"
+  tags: [dispatcharr]
+  when: (dispatcharr_xc_users | default([], true) | length) > 0
+  ansible.builtin.include_tasks: dispatcharr_xc_tasks.yml

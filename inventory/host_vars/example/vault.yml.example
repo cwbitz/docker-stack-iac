@@ -79,6 +79,17 @@ vault_sso_password: ""
 # generated once into this key. KEEP IT with the vault: without it the repository's
 # archives cannot be decrypted, even with the repository itself at hand.
 
+# Dispatcharr API service-account key (`X-API-Key`). Empty = generated once into
+# this key; the deploy creates/updates the `api` account with it and uses that
+# key for every API call, including the plugins declared in
+# apps.hms.dispatcharr.install_plugins. Clear install_plugins to skip plugin
+# management entirely.
+vault_dispatcharr_api_key: ""
+
+# XC client passwords keyed by xc user name (playlists.yml `xc_users`). Missing
+# entries are generated into this mapping on deploy; add an entry to pin one.
+vault_dispatcharr_xc_password: {}
+
 # GitLab root password. Empty = GitLab auto-generates one on first reconfigure
 # (exposed via the initial-password file on the host / docker logs); when set it
 # is written to gitlab.rb. Change it in the web UI after first login (GitLab does

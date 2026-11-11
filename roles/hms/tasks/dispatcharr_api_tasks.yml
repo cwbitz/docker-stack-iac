@@ -1,0 +1,88 @@
+---
+- name: "[DispatcharrApi] Provision the API service-account key"
+  tags: [dispatcharr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "dispatcharr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      - var: "vault_dispatcharr_api_key"
+        type: "hex"
+        length: 40
+
+- name: "[DispatcharrApi] Ensure the API service account exists"
+  tags: [dispatcharr]
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    chdir: /app
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - |
+        from apps.accounts.models import User
+
+        username = {{ dispatcharr_api_username | to_json }}
+        api_key = {{ vault_dispatcharr_api_key | to_json }}
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={"user_level": 10, "is_active": True},
+        )
+        changed = created
+        if user.user_level != 10:
+            user.user_level = 10
+            changed = True
+        if not user.is_active:
+            user.is_active = True
+            changed = True
+        if user.api_key != api_key:
+            user.api_key = api_key
+            changed = True
+        if user.has_usable_password():
+            user.set_unusable_password()
+            changed = True
+        if changed:
+            user.save()
+        print("RESULT", "changed" if changed else "unchanged")
+  register: dispatcharr_api_account
+  changed_when: "'RESULT changed' in (dispatcharr_api_account.stdout | default(''))"
+  no_log: true
+
+- name: "[DispatcharrApi] Fail when the key was not provisioned"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - (vault_dispatcharr_api_key | default('', true) | length) > 0
+    fail_msg: >-
+      vault_dispatcharr_api_key is empty after secret provisioning; cannot
+      create the Dispatcharr API service account.
+
+- name: "[DispatcharrApi] Set the API key request header"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_api_headers:
+      X-API-Key: "{{ vault_dispatcharr_api_key }}"
+
+- name: "[DispatcharrApi] Verify the API key"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 401, 403]
+  register: dispatcharr_api_probe
+  failed_when: false
+  no_log: true
+
+- name: "[DispatcharrApi] Fail when the API rejects the key"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - (dispatcharr_api_probe.status | default(0)) == 200
+    fail_msg: >-
+      Dispatcharr rejected the API key of '{{ dispatcharr_api_username }}'
+      (HTTP {{ dispatcharr_api_probe.status | default('no response') }}); check
+      vault_dispatcharr_api_key against the account's api_key.

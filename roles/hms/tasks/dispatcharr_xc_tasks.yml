@@ -1,0 +1,209 @@
+---
+- name: "[DispatcharrXC] Validate the XC user declarations"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_xc_users is iterable
+      - dispatcharr_xc_users | map(attribute='name') | unique | list | length
+        == dispatcharr_xc_users | length
+    fail_msg: >-
+      `xc_users` must be a list of unique entries; each entry needs a `name`
+      and may declare `profiles` and `stream_limit`.
+
+- name: "[DispatcharrXC] Validate each XC user"
+  tags: [dispatcharr]
+  loop: "{{ dispatcharr_xc_users }}"
+  loop_control:
+    loop_var: dispatcharr_xc_user
+    label: "{{ dispatcharr_xc_user.name | default('?') }}"
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_xc_user.name is string
+      - dispatcharr_xc_user.name is match('^[A-Za-z0-9._-]+$')
+      - dispatcharr_xc_user.name not in ['admin', dispatcharr_api_username]
+      - dispatcharr_xc_user.profiles | default([], true) is not string
+      - dispatcharr_xc_user.profiles | default([], true) | select('string') | list | length
+        == dispatcharr_xc_user.profiles | default([], true) | length
+      - dispatcharr_xc_user.profiles | default([], true)
+        | difference(dispatcharr_profile_ids.keys() | list) | length == 0
+      - (dispatcharr_xc_user.stream_limit | default(0) | int) >= 0
+    fail_msg: >-
+      XC user '{{ dispatcharr_xc_user.name | default('?') }}' is invalid: the
+      name must match ^[A-Za-z0-9._-]+$ and not be a human/admin account, every
+      `profiles` entry must be a profile created by this deploy, and
+      `stream_limit` must be >= 0.
+
+- name: "[DispatcharrXC] Read the vault"
+  tags: [dispatcharr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: read_vault
+  vars:
+    read_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    read_vault_file: "vault.yml"
+    read_vault_var: dispatcharr_xc_vault
+
+- name: "[DispatcharrXC] Resolve the stored XC passwords"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_passwords: >-
+      {{ dispatcharr_xc_vault.get('vault_dispatcharr_xc_password', {}) | default({}, true) }}
+    dispatcharr_xc_missing: >-
+      {%- set ns = namespace(names=[]) -%}
+      {%- for user in dispatcharr_xc_users -%}
+      {%-   if ((dispatcharr_xc_vault.get('vault_dispatcharr_xc_password', {})
+                 | default({}, true)).get(user.name) | default('', true)
+                | string | trim | length) == 0 -%}
+      {%-     set ns.names = ns.names + [user.name] -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.names }}
+  no_log: true
+
+- name: "[DispatcharrXC] Generate the missing XC passwords"
+  tags: [dispatcharr]
+  when: dispatcharr_xc_missing | length > 0
+  ansible.builtin.command: "openssl rand -hex 24"
+  register: dispatcharr_xc_generated
+  changed_when: false
+  loop: "{{ dispatcharr_xc_missing }}"
+  no_log: true
+
+- name: "[DispatcharrXC] Merge the generated XC passwords"
+  tags: [dispatcharr]
+  when: dispatcharr_xc_missing | length > 0
+  ansible.builtin.set_fact:
+    dispatcharr_xc_passwords: >-
+      {{ dispatcharr_xc_passwords
+         | combine(dict(dispatcharr_xc_generated.results | map(attribute='item') | list
+                        | zip(dispatcharr_xc_generated.results
+                              | map(attribute='stdout') | map('regex_replace', '\s', '') | list)
+                        | list)) }}
+  no_log: true
+
+- name: "[DispatcharrXC] Persist the XC passwords in the vault"
+  tags: [dispatcharr]
+  when: dispatcharr_xc_missing | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: write_vault
+  vars:
+    write_vault_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+    write_vault_file: "vault.yml"
+    write_vault_data: >-
+      {{ dispatcharr_xc_vault
+         | combine({'vault_dispatcharr_xc_password': dispatcharr_xc_passwords}) }}
+
+- name: "[DispatcharrXC] Resolve the XC user specs"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_users_resolved: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for user in dispatcharr_xc_users -%}
+      {%-   set _ = ns.items.append({'name': user.name,
+                                     'password': dispatcharr_xc_passwords.get(user.name),
+                                     'profile_ids': (user.profiles | default([], true)
+                                                     | map('extract', dispatcharr_profile_ids) | list),
+                                     'stream_limit': (user.stream_limit | default(0) | int)}) -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
+- name: "[DispatcharrXC] Read the existing users"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/accounts/users/?page_size=1000"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_xc_existing_users
+  no_log: true
+
+- name: "[DispatcharrXC] Plan the user operations"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_creates: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- set existing = dispatcharr_xc_existing_users.json.results | default(dispatcharr_xc_existing_users.json) -%}
+      {%- set by_name = dict(existing | map(attribute='username') | zip(existing)) -%}
+      {%- for spec in dispatcharr_xc_users_resolved -%}
+      {%-   if by_name.get(spec.name) is not defined -%}
+      {%-     set _ = ns.items.append(spec) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+    dispatcharr_xc_updates: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- set existing = dispatcharr_xc_existing_users.json.results | default(dispatcharr_xc_existing_users.json) -%}
+      {%- set by_name = dict(existing | map(attribute='username') | zip(existing)) -%}
+      {%- for spec in dispatcharr_xc_users_resolved -%}
+      {%-   set current = by_name.get(spec.name) -%}
+      {%-   if current is defined -%}
+      {%-     set wanted = spec.profile_ids | map('int') | sort -%}
+      {%-     set current_ids = (current.get('channel_profiles') or []) | map('int') | sort -%}
+      {%-     if (current.get('user_level') | default(0) | int) != 1
+                or ((current.get('stream_limit') | default(0) | int) != spec.stream_limit)
+                or (current_ids != wanted)
+                or ((((current.get('custom_properties') or {}).get('xc_password')) | default('')) != spec.password) -%}
+      {%-       set _ = ns.items.append({'id': current.id,
+                                           'name': spec.name,
+                                           'password': spec.password,
+                                           'profile_ids': spec.profile_ids,
+                                           'stream_limit': spec.stream_limit}) -%}
+      {%-     endif -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
+- name: "[DispatcharrXC] Create the missing XC users"
+  tags: [dispatcharr]
+  loop: "{{ dispatcharr_xc_creates }}"
+  loop_control:
+    label: "{{ item.name }}"
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/accounts/users/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      username: "{{ item.name }}"
+      password: "{{ lookup('pipe', 'openssl rand -hex 32') }}"
+      user_level: 1
+      stream_limit: "{{ item.stream_limit }}"
+      channel_profiles: "{{ item.profile_ids }}"
+      custom_properties:
+        xc_password: "{{ item.password }}"
+    validate_certs: true
+    status_code: [200, 201]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrXC] Update the declared XC users"
+  tags: [dispatcharr]
+  loop: "{{ dispatcharr_xc_updates }}"
+  loop_control:
+    label: "{{ item.name }}"
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/accounts/users/{{ item.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      user_level: 1
+      stream_limit: "{{ item.stream_limit }}"
+      channel_profiles: "{{ item.profile_ids }}"
+      custom_properties:
+        xc_password: "{{ item.password }}"
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrXC] Report the XC users"
+  tags: [dispatcharr]
+  ansible.builtin.debug:
+    msg: >-
+      XC users: {{ dispatcharr_xc_users | map(attribute='name') | list | join(', ') }}
+      (username = Dispatcharr user, password = vault_dispatcharr_xc_password[<name>],
+      access = the declared profiles).

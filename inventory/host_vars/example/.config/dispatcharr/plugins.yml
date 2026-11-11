@@ -1,13 +1,21 @@
-# Recommended Dispatcharr plugins and the settings the deploy enforces.
+# Settings for the Dispatcharr plugins listed in
+# apps.hms.dispatcharr.install_plugins.
 #
-# Read by roles/hms/tasks/dispatcharr_plugins_tasks.yml while
-# `dispatcharr_plugins_provisioning_enabled` is true. Plugin code is installed by
-# Dispatcharr's manager (Plugins -> Find Plugins); this file verifies the plugin
-# is present and merges the settings below into its stored configuration.
+# Every listed plugin needs an exact `version` pin here (e.g. `version: "1.2.3"`);
+# the deploy installs that release and verifies its SHA256. The optional
+# `enabled` boolean toggles the plugin after installation; when omitted the
+# plugin keeps its current state. The sample entries below omit both because the
+# example does not install plugins.
+#
+# Read by roles/hms/tasks/dispatcharr_plugins_tasks.yml whenever install_plugins
+# is non-empty. The plugin code is installed by the deploy through the
+# Dispatcharr API; this file only merges the settings below into the stored
+# plugin configuration.
 #
 # Keys are the plugin slug (/data/plugins/<slug>). `settings` is merged, so an
 # omitted key keeps its current value. Only plugins whose plugin.json declares
-# `fields` can be provisioned this way.
+# `fields` can be provisioned this way. The file is optional: without it the app
+# defaults stay untouched.
 plugins:
   iptv_checker:
     settings:

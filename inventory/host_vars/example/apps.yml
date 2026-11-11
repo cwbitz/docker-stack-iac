@@ -201,10 +201,11 @@ apps:
       enabled: false
       mem_limit: ""
       install_plugins: []
-      plugins_provisioning_enabled: false
     epg:
       enabled: false
       sites: ""
+      days: 7
+      max_connections: 2
     immich:
       enabled: false
       machine_learning_enabled: false

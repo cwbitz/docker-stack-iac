@@ -5,6 +5,7 @@ export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
 ANS_PLAY := ansible-playbook
+ANSIBLE_PYTHON := $(shell head -1 "$$(command -v $(ANS_PLAY) 2>/dev/null)" 2>/dev/null | sed -n 's/^#!//p')
 INV      := inventory/hosts.yml
 
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
@@ -21,17 +22,19 @@ FILE ?=
 
 TAGS ?=
 
+PROVIDER ?= iptv-org
+
 REFRESH ?=
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
-                dry-run deploy discovery list print check-cadence bench restore \
+                dry-run deploy discovery list print check-cadence bench restore iptv-playlists \
                 help
 
 .PHONY: help install \
         vault-init host-init hostkey-init vault-edit vault-view \
         dry-run deploy discovery host-bootstrap \
-        list print check-cadence bench restore
+        list print check-cadence bench restore iptv-playlists
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections \
@@ -370,6 +373,14 @@ check-cadence: vault-init agent-fallback ## Check every pushed exporter series i
 
 bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
 	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
+
+iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
+	$(HOST_GUARD)
+	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_playlists.py \
+		--catalog inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/catalog.yml \
+		--policy inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/playlist-policy.yml \
+		--out-dir inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER) \
+		--epg-out inventory/host_vars/$(EFFECTIVE_HOST)/.config/epg/channels.yml
 
 restore: vault-init agent-fallback ## Restore from a borg-ui archive (ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \

@@ -1,0 +1,56 @@
+---
+- name: "[DispatcharrEPG] Read the existing EPG sources"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/epg/sources/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_epg_sources
+  no_log: true
+
+- name: "[DispatcharrEPG] Resolve the managed EPG source"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_epg_source: >-
+      {{ (dispatcharr_epg_sources.json.results | default(dispatcharr_epg_sources.json))
+         | selectattr('name', 'equalto', dispatcharr_epg_source_name) | list | first | default({}, true) }}
+
+- name: "[DispatcharrEPG] Create the EPG source"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_source.id is not defined
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/epg/sources/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      name: "{{ dispatcharr_epg_source_name }}"
+      source_type: "xmltv"
+      url: "{{ dispatcharr_epg_source_url }}"
+      is_active: true
+      refresh_interval: "{{ dispatcharr_epg_source_interval }}"
+    validate_certs: true
+    status_code: [200, 201]
+  register: dispatcharr_epg_created
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrEPG] Point an existing EPG source at the guide"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_epg_source.id is defined
+    - dispatcharr_epg_source.url | default('', true) != dispatcharr_epg_source_url
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/epg/sources/{{ dispatcharr_epg_source.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      url: "{{ dispatcharr_epg_source_url }}"
+      is_active: true
+      refresh_interval: "{{ dispatcharr_epg_source_interval }}"
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true

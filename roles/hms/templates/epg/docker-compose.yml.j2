@@ -7,6 +7,7 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
+      NODE_OPTIONS: "{{ epg_node_options }}"
       CRON_SCHEDULE: "{{ epg_cron }}"
       RUN_AT_STARTUP: "true"
 {% if epg_channels_resolved | length == 0 %}
@@ -28,6 +29,7 @@ services:
 {% if epg_channels_resolved | length > 0 %}
       - ./channels.xml:/epg/public/channels.xml:ro
 {% endif %}
+      - ./noguide.xml:/epg/public/noguide.xml:ro
     networks:
       - hms_net
       - egress_net

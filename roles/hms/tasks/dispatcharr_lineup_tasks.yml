@@ -1,0 +1,77 @@
+---
+- name: "[DispatcharrLineup] Resolve the lineup inputs"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_lineup_path: >-
+      {{ dispatcharr_lineup.value if dispatcharr_lineup.value is match('^/')
+         else dispatcharr_playlist_config_dir ~ '/' ~ dispatcharr_lineup.value }}
+    dispatcharr_lineup_profile_id: "{{ dispatcharr_profile_ids[dispatcharr_lineup.key] }}"
+
+- name: "[DispatcharrLineup] Load the lineup playlist"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_lineup_channels: >-
+      {{ (lookup('ansible.builtin.file', dispatcharr_lineup_path) | from_yaml
+          | default({}, true)).channels | default([], true) }}
+
+- name: "[DispatcharrLineup] Resolve the desired channels"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_lineup_desired: >-
+      {{ dispatcharr_lineup_channels | map(attribute='tvg_id')
+         | select('in', dispatcharr_account_channel_ids)
+         | map('extract', dispatcharr_account_channel_ids)
+         | unique | list }}
+
+- name: "[DispatcharrLineup] Read the current membership"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/channels/?channel_profile_id={{ dispatcharr_lineup_profile_id }}&page_size=10000&visibility_filter=all"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_lineup_members
+  no_log: true
+
+- name: "[DispatcharrLineup] Resolve the membership changes"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_lineup_enable: >-
+      {{ dispatcharr_lineup_desired
+         | difference(dispatcharr_lineup_members.json.results | default([], true)
+                      | map(attribute='id') | list) }}
+    dispatcharr_lineup_disable: >-
+      {{ dispatcharr_lineup_members.json.results | default([], true)
+         | map(attribute='id') | list
+         | difference(dispatcharr_lineup_desired) }}
+
+- name: "[DispatcharrLineup] Reconcile the profile membership"
+  tags: [dispatcharr]
+  when: ((dispatcharr_lineup_enable | length) + (dispatcharr_lineup_disable | length)) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/{{ dispatcharr_lineup_profile_id }}/channels/bulk-update/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for channel_id in dispatcharr_lineup_enable -%}
+      {%-   set _ = ns.items.append({'channel_id': channel_id, 'enabled': true}) -%}
+      {%- endfor -%}
+      {%- for channel_id in dispatcharr_lineup_disable -%}
+      {%-   set _ = ns.items.append({'channel_id': channel_id, 'enabled': false}) -%}
+      {%- endfor -%}
+      {{ {'channels': ns.items} | to_json }}
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrLineup] Report the lineup"
+  tags: [dispatcharr]
+  ansible.builtin.debug:
+    msg: >-
+      Lineup {{ dispatcharr_lineup.key }} (profile {{ dispatcharr_lineup_profile_id }}):
+      {{ dispatcharr_lineup_desired | length }} channels in
+      {{ dispatcharr_lineup.value | basename }}; enabled {{ dispatcharr_lineup_enable | length }},
+      disabled {{ dispatcharr_lineup_disable | length }}.

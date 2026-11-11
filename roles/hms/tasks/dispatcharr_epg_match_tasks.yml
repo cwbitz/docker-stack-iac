@@ -1,0 +1,137 @@
+---
+- name: "[DispatcharrEPGMatch] Check the guide channel list"
+  tags: [dispatcharr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ epg_user_config_dir }}/channels.yml"
+  register: dispatcharr_epg_match_guide_stat
+
+- name: "[DispatcharrEPGMatch] Load the guide channel list"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_epg_match_guide_ids: >-
+      {{ ((lookup('ansible.builtin.file', dispatcharr_epg_match_guide_stat.stat.path) | from_yaml
+           | default([], true)) | map(attribute='xmltv_id') | select('defined') | list)
+         if dispatcharr_epg_match_guide_stat.stat.exists else [] }}
+
+- name: "[DispatcharrEPGMatch] Read the guide sources"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/epg/sources/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_epg_match_sources
+  no_log: true
+
+- name: "[DispatcharrEPGMatch] Resolve the managed guide source"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_epg_match_source: >-
+      {{ (dispatcharr_epg_match_sources.json.results | default(dispatcharr_epg_match_sources.json))
+         | selectattr('name', 'equalto', dispatcharr_epg_source_name)
+         | list | first | default({}, true) }}
+
+- name: "[DispatcharrEPGMatch] Decide whether the guide can be matched"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_epg_match_ready: >-
+      {{ (dispatcharr_epg_match_source.epg_data_count | default(0) | int) > 0
+         and (dispatcharr_epg_match_guide_ids | length) > 0 }}
+
+- name: "[DispatcharrEPGMatch] Read the channels without a guide"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_match_ready | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/channels/?epg=null&page_size=10000&visibility_filter=all"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_epg_match_unmapped
+  no_log: true
+
+- name: "[DispatcharrEPGMatch] Read the guide entries"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_match_ready | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/epg/epgdata/?page_size=10000"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_epg_match_entries
+  no_log: true
+
+- name: "[DispatcharrEPGMatch] Resolve the guide entry ids"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_match_ready | bool
+  ansible.builtin.set_fact:
+    dispatcharr_epg_match_entry_ids: >-
+      {{ (dispatcharr_epg_match_entries.json.results | default(dispatcharr_epg_match_entries.json))
+         | rejectattr('tvg_id', 'equalto', dispatcharr_noguide_source_name)
+         | map(attribute='tvg_id') | list }}
+    dispatcharr_epg_match_noguide_id: >-
+      {{ (dispatcharr_epg_match_entries.json.results | default(dispatcharr_epg_match_entries.json))
+         | selectattr('tvg_id', 'equalto', dispatcharr_noguide_source_name)
+         | map(attribute='id') | first | default(0) | int }}
+
+- name: "[DispatcharrEPGMatch] Select the unmapped channels the guide covers"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_match_ready | bool
+  ansible.builtin.set_fact:
+    dispatcharr_epg_match_channel_ids: >-
+      {{ dispatcharr_epg_match_unmapped.json.results | default([], true)
+         | selectattr('tvg_id', 'in', dispatcharr_epg_match_entry_ids)
+         | map(attribute='id') | list }}
+    dispatcharr_epg_match_unguided_ids: >-
+      {{ dispatcharr_epg_match_unmapped.json.results | default([], true)
+         | rejectattr('tvg_id', 'in', dispatcharr_epg_match_entry_ids)
+         | map(attribute='id') | list }}
+
+- name: "[DispatcharrEPGMatch] Match the guide to those channels"
+  tags: [dispatcharr]
+  when: (dispatcharr_epg_match_channel_ids | default([], true) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/channels/match-epg/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      channel_ids: "{{ dispatcharr_epg_match_channel_ids }}"
+    validate_certs: true
+    status_code: [200, 202]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrEPGMatch] Point the channels the guide cannot cover at the empty guide"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_epg_match_noguide_id | default(0) | int > 0
+    - (dispatcharr_epg_match_unguided_ids | default([], true) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/channels/batch-set-epg/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for channel_id in dispatcharr_epg_match_unguided_ids -%}
+      {%-   set _ = ns.items.append({'channel_id': channel_id,
+                                      'epg_data_id': dispatcharr_epg_match_noguide_id | int}) -%}
+      {%- endfor -%}
+      {{ {'associations': ns.items} | to_json }}
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_epg_match_noguide_assigned
+  changed_when: (dispatcharr_epg_match_noguide_assigned.json.channels_updated | default(0) | int) > 0
+  no_log: true
+
+- name: "[DispatcharrEPGMatch] Report the guide mapping"
+  tags: [dispatcharr]
+  when: dispatcharr_epg_match_ready | bool
+  ansible.builtin.debug:
+    msg: >-
+      Guide mapping: {{ dispatcharr_epg_match_channel_ids | default([], true) | length }}
+      guide-covered channels requested for matching,
+      {{ dispatcharr_epg_match_unguided_ids | default([], true) | length }} channels
+      pointed at the empty guide (no programme data).

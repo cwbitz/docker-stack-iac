@@ -14,14 +14,26 @@ whisparr_enabled: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).ge
 subgen_enabled: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
 dispatcharr_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
 dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
-dispatcharr_plugins_provisioning_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_provisioning_enabled', False) }}"
-# Plugin slugs the deployment expects; empty = whatever the plugins.yml manifest lists.
+# Plugin slugs the deployment installs; empty = leave plugin management alone.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
+dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
+dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"
 qbittorrent_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/qbittorrent"
 
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
+# Multiple M3U accounts from .config/dispatcharr/playlists.yml. Each account
+# renders its own playlist, is assigned to a channel profile and is refreshed
+# independently.
+dispatcharr_playlists_config: "{{ dispatcharr_plugins_config_dir }}/playlists.yml"
+dispatcharr_playlist_config_dir: "{{ dispatcharr_plugins_config_dir }}"
+dispatcharr_epg_source_name: "epg"
+dispatcharr_epg_source_url: "http://epg:3000/guide.xml"
+dispatcharr_epg_source_interval: 6
+dispatcharr_noguide_source_name: "noguide"
+dispatcharr_noguide_source_url: "http://epg:3000/noguide.xml"
+dispatcharr_noguide_source_interval: 1440
 lidarr_enabled: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
 navidrome_enabled: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
 feishin_enabled: "{{ (apps | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
@@ -102,7 +114,8 @@ epg_cron: "0 0 * * *"
 # Empty + empty channel list aborts the deploy (the grab has no source).
 epg_sites: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('sites', '') }}"
 epg_lang: ""
-epg_days: 7
-epg_max_connections: 2
+epg_days: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('days', 7) | int }}"
+epg_max_connections: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('max_connections', 2) | int }}"
+epg_node_options: "--max-old-space-size=6144"
 # Per-host channel list: [{xmltv_id, site, url, lang?}] in channels.yml.
 epg_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/epg"

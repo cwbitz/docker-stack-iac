@@ -24,6 +24,23 @@
       SITES.md), or declare an explicit list in
       {{ epg_user_config_dir }}/channels.yml; otherwise the grab has no source.
 
+- name: "[EPG] Seed the per-host channel list"
+  tags: [epg]
+  when: (epg_channels_resolved | length) > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "epg"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "epg/channels.xml.j2"
+    seed_config_fragments_glob: ""
+    seed_config_comment: ""
+    seed_config_dest: "{{ default_app_config_root }}/epg/channels.xml"
+    seed_config_file_mode: "0644"
+    seed_config_restart_container: "epg"
+
 - name: "[EPG] Deploy the iptv-org EPG guide generator"
   tags: [epg]
   ansible.builtin.include_role:
@@ -31,9 +48,10 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "epg"
-    infra_stack_files: >-
-      {{ [{'src': 'epg/channels.xml.j2', 'dest': 'channels.xml', 'mode': '0644'}]
-         if (epg_channels_resolved | length > 0) else [] }}
+    infra_stack_files:
+      - src: epg/noguide.xml
+        dest: noguide.xml
+        mode: "0644"
 
 - name: "[EPG] Report the guide URL"
   tags: [epg]

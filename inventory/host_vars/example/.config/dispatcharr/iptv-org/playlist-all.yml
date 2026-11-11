@@ -1,0 +1,19 @@
+# Base playlist: every channel the account imports. One entry per channel;
+# `tvg_id` must match a guide channel id; the deploy points channels the
+# guide does not cover at the empty guide source.
+channels:
+  - name: "Example News (US)"
+    chno: 1
+    tvg_id: "ExampleNews.us@SD"
+    group: "News"
+    country: "United States"
+    language: "English"
+    logo: "https://example.com/logo.png"
+    url: "https://example.com/live/example-news.m3u8"
+  - name: "Example Channel (XX)"
+    chno: 2
+    tvg_id: "ExampleChannel.xx@SD"
+    group: "General"
+    country: "Example"
+    language: "English"
+    url: "https://example.com/live/example-channel.m3u8"

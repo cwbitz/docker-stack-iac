@@ -1,0 +1,8 @@
+# Lineup US-Animation: country United States, category Animation.
+channels:
+  - name: "Example Kids (US)"
+    tvg_id: "ExampleKids.us@SD"
+    group: "Animation"
+    country: "United States"
+    language: "English"
+    url: "https://example.com/live/example-kids.m3u8"

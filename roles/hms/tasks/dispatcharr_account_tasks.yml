@@ -1,0 +1,448 @@
+---
+- name: "[DispatcharrAccount] Resolve the account inputs"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_is_url: "{{ dispatcharr_account.url is defined }}"
+    dispatcharr_account_profile_id: "{{ dispatcharr_profile_ids[dispatcharr_account.profile] }}"
+    dispatcharr_account_tmp_dir: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}"
+    dispatcharr_account_channels: []
+    dispatcharr_account_upload: false
+    dispatcharr_account_url_changed: false
+
+- name: "[DispatcharrAccount] Resolve the playlist paths"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.set_fact:
+    dispatcharr_account_playlist_path: >-
+      {{ dispatcharr_account.playlist if dispatcharr_account.playlist is match('^/')
+         else dispatcharr_playlist_config_dir ~ '/' ~ dispatcharr_account.playlist }}
+    dispatcharr_account_m3u_path: "{{ default_app_config_root }}/dispatcharr/{{ dispatcharr_account.name }}.m3u"
+
+- name: "[DispatcharrAccount] Load the playlist"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.set_fact:
+    dispatcharr_account_channels: >-
+      {{ (lookup('ansible.builtin.file', dispatcharr_account_playlist_path) | from_yaml
+          | default({}, true)).channels | default([], true) }}
+
+- name: "[DispatcharrAccount] Validate the playlist"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_account_channels is iterable
+      - dispatcharr_account_channels | length > 0
+      - dispatcharr_account_channels | rejectattr('name', 'defined') | list | length == 0
+      - dispatcharr_account_channels | rejectattr('url', 'defined') | list | length == 0
+      - dispatcharr_account_channels | rejectattr('tvg_id', 'defined') | list | length == 0
+      - dispatcharr_account_channels | rejectattr('name', 'string') | list | length == 0
+      - dispatcharr_account_channels | rejectattr('url', 'string') | list | length == 0
+    fail_msg: >-
+      {{ dispatcharr_account_playlist_path }} must be a mapping with a non-empty
+      `channels` list; every entry needs string `name`, `tvg_id` and `url`.
+
+- name: "[DispatcharrAccount] Render the M3U playlist"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.template:
+    src: dispatcharr/playlist.m3u.j2
+    dest: "{{ dispatcharr_account_m3u_path }}"
+    mode: "0644"
+
+- name: "[DispatcharrAccount] Read the rendered playlist checksum"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_account_m3u_path }}"
+    checksum_algorithm: sha256
+  register: dispatcharr_account_rendered
+
+- name: "[DispatcharrAccount] Resolve the upload path"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.set_fact:
+    dispatcharr_account_upload_path: >-
+      {{ dispatcharr_account_tmp_dir }}/{{ inventory_hostname }}-{{ dispatcharr_account.name }}-{{ dispatcharr_account_rendered.stat.checksum[:12] }}.m3u
+
+- name: "[DispatcharrAccount] Fetch the rendered playlist"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.fetch:
+    src: "{{ dispatcharr_account_m3u_path }}"
+    dest: "{{ dispatcharr_account_upload_path }}"
+    flat: true
+
+- name: "[DispatcharrAccount] Read the existing M3U accounts"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_accounts
+  no_log: true
+
+- name: "[DispatcharrAccount] Resolve the managed M3U account"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_existing: >-
+      {{ (dispatcharr_account_accounts.json.results | default(dispatcharr_account_accounts.json))
+         | selectattr('name', 'equalto', dispatcharr_account.name) | list | first | default({}, true) }}
+
+- name: "[DispatcharrAccount] Resolve the existing playlist hash"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_existing_hash: >-
+      {{ (dispatcharr_account_existing.get('custom_properties') or {}).get('playlist_sha256', '') }}
+
+- name: "[DispatcharrAccount] Decide whether the remote URL changed"
+  tags: [dispatcharr]
+  when: dispatcharr_account_is_url | bool
+  ansible.builtin.set_fact:
+    dispatcharr_account_url_changed: >-
+      {{ (dispatcharr_account_existing.id is not defined)
+         or ((dispatcharr_account_existing.server_url | default('', true) | string)
+             != (dispatcharr_account.url | string)) }}
+
+- name: "[DispatcharrAccount] Create the remote M3U account"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_account_is_url | bool
+    - dispatcharr_account_existing.id is not defined
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      name: "{{ dispatcharr_account.name }}"
+      account_type: "STD"
+      server_url: "{{ dispatcharr_account.url }}"
+      is_active: true
+      max_streams: 0
+      auto_enable_new_groups_live: true
+      auto_enable_new_groups_vod: false
+      auto_enable_new_groups_series: false
+      custom_properties:
+        managed_by: "docker-stack-iac"
+    validate_certs: true
+    status_code: [200, 201]
+  register: dispatcharr_account_created
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrAccount] Update the remote M3U account when its URL changed"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_account_is_url | bool
+    - dispatcharr_account_existing.id is defined
+    - dispatcharr_account_url_changed | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_existing.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      server_url: "{{ dispatcharr_account.url }}"
+      is_active: true
+      custom_properties:
+        managed_by: "docker-stack-iac"
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrAccount] Decide whether the playlist changed"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account_is_url | bool)
+  ansible.builtin.set_fact:
+    dispatcharr_account_upload: >-
+      {{ dispatcharr_account_existing_hash != dispatcharr_account_rendered.stat.checksum
+         or (dispatcharr_account_existing.file_path | default('') | basename)
+            != (inventory_hostname ~ '-' ~ dispatcharr_account.name ~ '-'
+                ~ dispatcharr_account_rendered.stat.checksum[:12] ~ '.m3u') }}
+
+- name: "[DispatcharrAccount] Create the M3U account"
+  tags: [dispatcharr]
+  when:
+    - not (dispatcharr_account_is_url | bool)
+    - dispatcharr_account_existing.id is not defined
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: form-multipart
+    body:
+      name: "{{ dispatcharr_account.name }}"
+      account_type: "STD"
+      is_active: "true"
+      max_streams: "0"
+      file:
+        filename: "{{ dispatcharr_account_upload_path }}"
+        mime_type: "audio/x-mpegurl"
+      auto_enable_new_groups_live: "true"
+      auto_enable_new_groups_vod: "false"
+      auto_enable_new_groups_series: "false"
+      custom_properties: >-
+        {{ {'managed_by': 'docker-stack-iac',
+            'playlist_sha256': dispatcharr_account_rendered.stat.checksum} | to_json }}
+    validate_certs: true
+    status_code: [200, 201]
+  register: dispatcharr_account_created
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrAccount] Upload a changed playlist"
+  tags: [dispatcharr]
+  when:
+    - not (dispatcharr_account_is_url | bool)
+    - dispatcharr_account_existing.id is defined
+    - dispatcharr_account_upload | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_existing.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: form-multipart
+    body:
+      is_active: "true"
+      file:
+        filename: "{{ dispatcharr_account_upload_path }}"
+        mime_type: "audio/x-mpegurl"
+      auto_enable_new_groups_live: "true"
+      auto_enable_new_groups_vod: "false"
+      auto_enable_new_groups_series: "false"
+      custom_properties: >-
+        {{ {'managed_by': 'docker-stack-iac',
+            'playlist_sha256': dispatcharr_account_rendered.stat.checksum} | to_json }}
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrAccount] Resolve the managed account id"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_id: >-
+      {{ (dispatcharr_account_created | default({}, true)).json.id | default(0)
+         if (dispatcharr_account_created | default({}, true)).json is defined
+         else (dispatcharr_account_existing | default({}, true)).id | default(0) }}
+
+- name: "[DispatcharrAccount] Fail when the M3U account was not resolved"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_account_id | int > 0
+    fail_msg: >-
+      Dispatcharr did not return an id for the M3U account
+      '{{ dispatcharr_account.name }}'.
+
+- name: "[DispatcharrAccount] Read the account before the refresh"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_before_refresh
+  no_log: true
+
+- name: "[DispatcharrAccount] Record the pre-refresh timestamp"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_before_updated: "{{ dispatcharr_account_before_refresh.json.updated_at | default('', true) | string }}"
+
+- name: "[DispatcharrAccount] Decide whether a refresh is needed"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_account_refresh: >-
+      {{ (dispatcharr_account_existing.id is not defined)
+         or (dispatcharr_account_upload | bool)
+         or (dispatcharr_account_url_changed | bool)
+         or ((dispatcharr_account_existing.status | default('')) != 'success') }}
+
+- name: "[DispatcharrAccount] Refresh the account when needed"
+  tags: [dispatcharr]
+  when: dispatcharr_account_refresh | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/refresh/{{ dispatcharr_account_id }}/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 202]
+  no_log: true
+
+- name: "[DispatcharrAccount] Wait for the M3U refresh"
+  tags: [dispatcharr]
+  when: dispatcharr_account_refresh | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_status
+  until:
+    - dispatcharr_account_status.json.status in ['success', 'error']
+    - (dispatcharr_account_status.json.status == 'error')
+      or ((dispatcharr_account_status.json.updated_at | default('', true) | string) > dispatcharr_account_before_updated)
+  retries: 180
+  delay: 5
+  no_log: true
+
+- name: "[DispatcharrAccount] Fail when the playlist refresh failed"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_account_status is defined
+    - dispatcharr_account_status.json.status | default('') == 'error'
+  ansible.builtin.fail:
+    msg: >-
+      Dispatcharr failed to refresh '{{ dispatcharr_account.name }}':
+      {{ dispatcharr_account_status.json.last_message | default('no detail') }}
+
+- name: "[DispatcharrAccount] Read the account groups"
+  tags: [dispatcharr]
+  when: dispatcharr_account.auto_sync | default(true) | bool
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_groups
+  no_log: true
+
+- name: "[DispatcharrAccount] Skip auto sync when disabled"
+  tags: [dispatcharr]
+  when: not (dispatcharr_account.auto_sync | default(true) | bool)
+  ansible.builtin.set_fact:
+    dispatcharr_account_group_settings: []
+
+- name: "[DispatcharrAccount] Resolve groups needing profile or auto-sync changes"
+  tags: [dispatcharr]
+  when: dispatcharr_account.auto_sync | default(true) | bool
+  ansible.builtin.set_fact:
+    dispatcharr_account_group_settings: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for relation in (dispatcharr_account_groups.json.channel_groups | default([])) -%}
+      {%-   set current = relation.custom_properties or {} -%}
+      {%-   set current_ids = (current.get('channel_profile_ids') or []) | map('int') | list -%}
+      {%-   if (not (relation.enabled | default(false)))
+             or (not (relation.auto_channel_sync | default(false)))
+             or (current_ids != [dispatcharr_account_profile_id | int])
+             or (current.get('channel_numbering_mode') != 'provider') -%}
+      {%-     set merged = current | combine({'channel_profile_ids': [dispatcharr_account_profile_id | int],
+                                               'channel_numbering_mode': 'provider'}) -%}
+      {%-     set _ = ns.items.append({
+                'channel_group': relation.channel_group,
+                'enabled': true,
+                'auto_channel_sync': true,
+                'auto_sync_channel_start': relation.auto_sync_channel_start,
+                'auto_sync_channel_end': relation.auto_sync_channel_end,
+                'custom_properties': merged}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+
+- name: "[DispatcharrAccount] Assign groups to the channel profile"
+  tags: [dispatcharr]
+  when: dispatcharr_account_group_settings | length > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/group-settings/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      group_settings: "{{ dispatcharr_account_group_settings }}"
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrAccount] Read the account before the channel sync"
+  tags: [dispatcharr]
+  when: dispatcharr_account_group_settings | length > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_before_sync
+  no_log: true
+
+- name: "[DispatcharrAccount] Sync channels after the group changes"
+  tags: [dispatcharr]
+  when: dispatcharr_account_group_settings | length > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/refresh/{{ dispatcharr_account_id }}/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 202]
+  no_log: true
+
+- name: "[DispatcharrAccount] Wait for the channel sync"
+  tags: [dispatcharr]
+  when: dispatcharr_account_group_settings | length > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_sync_status
+  until:
+    - dispatcharr_account_sync_status.json.status in ['success', 'error']
+    - (dispatcharr_account_sync_status.json.status == 'error')
+      or ((dispatcharr_account_sync_status.json.updated_at | default('', true) | string)
+          > (dispatcharr_account_before_sync.json.updated_at | default('', true) | string))
+  retries: 180
+  delay: 5
+  no_log: true
+
+- name: "[DispatcharrAccount] Fail when the channel sync failed"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_account_sync_status is defined
+    - dispatcharr_account_sync_status.json.status | default('') == 'error'
+  ansible.builtin.fail:
+    msg: >-
+      Dispatcharr failed to sync channels for '{{ dispatcharr_account.name }}':
+      {{ dispatcharr_account_sync_status.json.last_message | default('no detail') }}
+
+- name: "[DispatcharrAccount] Report the account"
+  tags: [dispatcharr]
+  ansible.builtin.debug:
+    msg: >-
+      '{{ dispatcharr_account.name }}': {{ dispatcharr_account.url if (dispatcharr_account_is_url | bool)
+      else (dispatcharr_account_channels | length ~ ' channels') }},
+      profile {{ dispatcharr_account.profile }}
+      ({{ dispatcharr_account_profile_id }}), group changes
+      {{ dispatcharr_account_group_settings | length }}.
+
+- name: "[DispatcharrAccount] Read the profile channels for the lineups"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/channels/?channel_profile_id={{ dispatcharr_account_profile_id }}&page_size=10000&visibility_filter=all"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_account_profile_channels
+  no_log: true
+
+- name: "[DispatcharrAccount] Index the profile channels by guide id"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_account_channel_ids: >-
+      {{ dict(dispatcharr_account_profile_channels.json.results | default([], true)
+              | map(attribute='tvg_id')
+              | zip(dispatcharr_account_profile_channels.json.results | default([], true)
+              | map(attribute='id'))) }}
+
+- name: "[DispatcharrAccount] Reconcile the lineup profiles"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.include_tasks: dispatcharr_lineup_tasks.yml
+  loop: "{{ dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | dict2items }}"
+  loop_control:
+    loop_var: dispatcharr_lineup
+    label: "{{ dispatcharr_lineup.key }}"

@@ -1,0 +1,6 @@
+# Generated manifest: lineup key to playlist file (relative to this file). The
+# deploy prefixes each key with the account name, creates one profile per entry
+# and enables exactly that playlist's channels in it.
+lineups:
+  US: playlist-us.yml
+  US-Animation: playlist-us-animation.yml

@@ -220,19 +220,34 @@ this step is UI-only.
 
 ## 10. Jellyfin → Dispatcharr (Live TV)
 
-`Jellyfin → Dashboard → Live TV → +`:
+`Jellyfin → Dashboard → Live TV`:
 
-| Field | Value |
-|---|---|
-| Tuner Type | HDHomeRun |
-| Tuner IP Address | `http://dispatcharr:9191/hdhr` |
+| Panel | Field | Value |
+|---|---|---|
+| Tuner Devices | Tuner Type | M3U Tuner |
+| Tuner Devices | File or URL | `http://dispatcharr:9191/output/m3u/<profile>` |
+| TV Guide Data Providers | Type | XMLTV |
+| TV Guide Data Providers | File or URL | `http://dispatcharr:9191/output/epg/<profile>` |
 
-The `/hdhr` suffix is required — `http://dispatcharr:9191` serves the web UI and
-Jellyfin reports "There was an error saving the TV provider".
+Use the profile names the deploy creates: `iptv-org` for the full base set, or a
+lineup such as `iptv-org.US.News`. Add one tuner + one guide per profile you want to
+watch. Jellyfin merges every tuner into a single guide, so mounting a profile
+together with the base (or with its parent) duplicates the same channels; mount the
+leaf profiles you need, not both.
 
-Then add the guide: Dispatcharr's `Outputs` page exposes an XMLTV URL; paste it as a
-TV Guide provider. `lineup.json` stays empty until Dispatcharr has channels, so build
-the sources/channels first.
+The URLs point at the `hms_net` service name, so leave them unencoded (the profile
+name contains dots only). Dispatcharr's `/hdhr` endpoint is the HDHomeRun
+alternative; the M3U tuner is what exposes profiles.
+
+Editing the file instead of the UI: **stop Jellyfin first** (`docker stop jellyfin`),
+edit `/config/config/livetv.xml`, then start it — Jellyfin rewrites that file from
+its in-memory options on shutdown, so an edit made while it runs is lost.
+
+Clients that speak Xtream Codes (most iOS/tvOS/Android IPTV apps) bypass Jellyfin:
+point them at `https://<dispatcharr host>` with an `xc_users` account declared in
+`.config/dispatcharr/playlists.yml` (username = Dispatcharr user, password =
+`vault_dispatcharr_xc_password[<name>]`). Its profiles limit which channels the
+client can list and play; the category list is the channel groups (content type).
 
 ## 11. Bindery → Prowlarr and SABnzbd
 
@@ -301,9 +316,12 @@ extra servers.
 
 ## 15. Recyclarr
 
-Rendered by the playbook: `recyclarr.yml` carries the Sonarr/Radarr URLs and API
-keys from the vault, so quality-profile sync needs no manual step. It is not an
-indexer or download-client integration.
+No wiring in the UI. The playbook renders `recyclarr.yml` with each enabled
+instance's URL and API key from the vault, and merges the operator fragments of
+`inventory/host_vars/<host>/.config/recyclarr/` (TRaSH guide profile per
+instance, naming, media management) over it. The container applies the config
+once a day (`CRON_SCHEDULE`); `docker exec recyclarr recyclarr sync` applies an
+edit immediately. Full key reference: [recyclarr.md](recyclarr.md).
 
 ## 16. Cleanuparr
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="docker-stack-iac">
+  <channel id="noguide">
+    <display-name>No guide</display-name>
+  </channel>
+</tv>
