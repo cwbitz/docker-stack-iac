@@ -73,7 +73,9 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 - [ ] `git ls-files` shows only `example/` under `inventory/host_vars`; `make lint`
       (gitleaks plus the privacy check) is green.
 - [ ] Vault files on disk are `0600` and encrypted; `make vault-view`/`vault-edit`
-      work per host and a no-op edit stays sorted.
+      work per host and a no-op edit stays sorted. With a deploy writing to the
+      vault while an editor is open, `make vault-edit` refuses the save, leaves the
+      deploy's keys in place and points at the kept edited text.
 - [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
 - [ ] With `firewall_enabled`: default deny, only the documented public ports open,
       and the rule set is identical on a re-run.

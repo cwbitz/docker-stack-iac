@@ -131,7 +131,7 @@ make host-init HOST=<hostname> HOST_IP=<management-ip>   # scaffolds host_vars/<
 make vault-edit HOST=<hostname>  # fill the variables (vi)
 ```
 
-Fill the core variables from the checklist (or edit directly with `ansible-vault edit inventory/host_vars/<hostname>/vault.yml`). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make host-init ... HOST_IP=` command to run.
+Fill the core variables from the checklist with `make vault-edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make host-init ... HOST_IP=` command to run.
 
 ### Step 3 — Deploy
 
