@@ -40,6 +40,10 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 - [ ] Optional 4K/companion instances use their own root folder
       (`media/movies-4k`/`media/tvshows-4k`) and download category, and cannot
       write into the 1080p library.
+- [ ] The NetBox topology reconciler creates every declared site/device/VM/VLAN/
+      prefix/IP/service on the first run, a second deploy reports no topology
+      change, and `.config/netbox/topology.yml` entries removed from the file
+      disappear while manually created objects and extra tags survive.
 - [ ] `media/books`, `media/audiobooks`, `media/podcasts` and `media/immich` are
       owned by `data_puid`/`data_pgid` (not `root`), and the book/audiobook apps
       write into them without a permission error.

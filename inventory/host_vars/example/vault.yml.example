@@ -171,6 +171,14 @@ vault_netbird_service_admin_access_token: "CHANGE_ME_NETBIRD_API_TOKEN"
 # the web UI after first login).
 vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
 
+# NetBox v2 API token pepper (empty = generated once into this key; keep it with
+# the vault, because every existing v2 token becomes invalid if it changes).
+vault_netbox_api_token_pepper: ""
+
+# NetBox API token used by the per-host topology reconciler (empty = provisioned
+# once from the superuser and stored here; delete it to rotate the token).
+vault_netbox_api_token: ""
+
 # Nextcloud admin password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"

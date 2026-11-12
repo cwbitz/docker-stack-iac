@@ -160,6 +160,8 @@ DERIVED = {
     "netbird_exporter_enabled",
     "netbird_exporter_api_url",
     "netbox_enabled",
+    "netbox_url",
+    "netbox_user_config_dir",
     "nextcloud_cron_enabled",
     "nextcloud_enabled",
     "nextcloud_imaginary_enabled",

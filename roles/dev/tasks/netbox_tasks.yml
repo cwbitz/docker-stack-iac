@@ -11,6 +11,9 @@
       - var: "vault_netbox_secret_key"
         type: "base64"
         length: 48
+      - var: "vault_netbox_api_token_pepper"
+        type: "hex"
+        length: 64
 
 - name: "[NetBox] Provide the initial superuser password"
   tags: [netbox]
@@ -39,3 +42,7 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "[NetBox] Reconcile the declared topology"
+  tags: [netbox]
+  ansible.builtin.include_tasks: netbox_topology.yml

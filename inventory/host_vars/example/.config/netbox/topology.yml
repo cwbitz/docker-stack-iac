@@ -1,0 +1,109 @@
+---
+sites:
+  - name: Example Home
+    slug: example-home
+    description: "Example site template"
+
+manufacturers:
+  - { name: Generic, slug: generic }
+
+platforms:
+  - { name: OpenWrt, slug: openwrt }
+  - { name: Debian, slug: debian }
+
+device_roles:
+  - { name: Router, slug: router, color: "2196f3" }
+  - { name: Access Point, slug: access-point, color: "03a9f4" }
+  - { name: Hypervisor, slug: hypervisor, color: "9c27b0" }
+  - { name: Storage, slug: storage, color: "795548", vm_role: true }
+
+device_types:
+  - { manufacturer: generic, model: Generic Router, slug: generic-router }
+  - { manufacturer: generic, model: Generic Access Point, slug: generic-ap }
+  - { manufacturer: generic, model: Generic Server, slug: generic-server }
+
+cluster_types:
+  - { name: Proxmox VE, slug: proxmox-ve }
+
+clusters:
+  - name: pve-1
+    type: proxmox-ve
+    site: example-home
+    description: "Example Proxmox VE host"
+
+devices:
+  - name: router-1
+    site: example-home
+    role: router
+    device_type: generic-router
+    platform: openwrt
+    description: "Example main router"
+    interfaces:
+      - { name: br-lan, type: bridge }
+      - { name: br-lan.10, type: virtual, description: "LAN" }
+      - { name: br-lan.20, type: virtual, description: "GUEST" }
+
+  - name: ap-1
+    site: example-home
+    role: access-point
+    device_type: generic-ap
+    platform: openwrt
+    description: "Example access point"
+    interfaces:
+      - { name: br-lan, type: bridge }
+      - { name: br-lan.10, type: virtual }
+      - { name: br-lan.20, type: virtual }
+
+  - name: hypervisor-1
+    site: example-home
+    role: hypervisor
+    device_type: generic-server
+    platform: debian
+    description: "Example hypervisor"
+    interfaces:
+      - { name: vmbr0, type: bridge }
+
+vms:
+  - name: nas-1
+    cluster: pve-1
+    role: storage
+    platform: debian
+    vcpus: 2
+    memory: 2048
+    disk: 32
+    description: "Example storage guest"
+    interfaces:
+      - { name: eth0, type: virtio }
+
+  - name: app-1
+    cluster: pve-1
+    role: storage
+    platform: debian
+    vcpus: 4
+    memory: 4096
+    disk: 64
+    description: "Example application guest"
+    interfaces:
+      - { name: eth0, type: virtio }
+
+vlans:
+  - { vid: 10, name: LAN, site: example-home, description: "Trusted devices" }
+  - { vid: 20, name: GUEST, site: example-home, description: "Isolated guests" }
+
+prefixes:
+  - { prefix: 192.0.2.0/24, site: example-home, vlan: 10 }
+  - { prefix: 198.51.100.0/24, site: example-home, vlan: 20 }
+
+ip_addresses:
+  - { address: 192.0.2.1/24, device: router-1, interface: br-lan.10, dns_name: router-1.example.com }
+  - { address: 192.0.2.2/24, device: ap-1, interface: br-lan.10, dns_name: ap-1.example.com }
+  - { address: 192.0.2.10/24, device: hypervisor-1, interface: vmbr0, dns_name: hypervisor-1.example.com }
+  - { address: 198.51.100.10/24, vm: nas-1, interface: eth0, dns_name: nas-1.example.com }
+  - { address: 198.51.100.20/24, vm: app-1, interface: eth0, dns_name: app-1.example.com }
+  - { address: 198.51.100.50/24, status: planned, dns_name: reserved.example.com, description: "Reserved address" }
+
+services:
+  - { name: DNS, device: router-1, protocol: tcp, ports: [53] }
+  - { name: SSH, device: router-1, protocol: tcp, ports: [22] }
+  - { name: SMB, vm: nas-1, protocol: tcp, ports: [445] }
+  - { name: HTTPS, vm: app-1, protocol: tcp, ports: [443] }

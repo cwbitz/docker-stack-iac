@@ -5,6 +5,9 @@ gitlab_mem_limit: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get(
 infisical_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enabled', true) | bool }}"
 it_tools_enabled: "{{ (apps | default({})).get('dev', {}).get('it_tools', {}).get('enabled', false) | bool }}"
 netbox_admin_username: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('admin_username', 'admin') }}"
+netbox_url: "https://netbox.{{ domain_name }}"
+# Per-host NetBox desired topology applied through the REST API.
+netbox_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/netbox"
 # Per-host GitLab omnibus content (`*.rb` appended after the required minimum).
 gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/gitlab"
 

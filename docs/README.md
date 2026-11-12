@@ -16,6 +16,7 @@ Reference docs for this project. Start with [`../README.md`](../README.md) (setu
 | [components/observability.md](components/observability.md) | Grafana / Prometheus / Loki / Tempo / Pyroscope / Alloy |
 | [components/productivity.md](components/productivity.md) | vaultwarden / n8n / searxng / nextcloud / obsidian / ntfy / apprise |
 | [components/dev.md](components/dev.md) | netbox / gitlab / infisical |
+| [components/netbox-topology.md](components/netbox-topology.md) | NetBox desired topology (`.config/netbox/topology.yml`) and reconciler |
 | [components/hms.md](components/hms.md) | media stack, Whisparr notes, bindery instances |
 | [components/backup.md](components/backup.md) | borg-ui scheme |
 | [components/helpers.md](components/helpers.md) | shared helpers library (parameter contracts) |

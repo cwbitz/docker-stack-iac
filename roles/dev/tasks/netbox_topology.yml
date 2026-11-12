@@ -1,0 +1,143 @@
+---
+- name: "[NetBox] Locate the declared topology"
+  tags: [netbox]
+  ansible.builtin.stat:
+    path: "{{ netbox_user_config_dir }}/topology.yml"
+  register: netbox_topology_file
+  delegate_to: localhost
+  become: false
+  check_mode: false
+
+- name: "[NetBox] Reconcile the topology when it is declared"
+  tags: [netbox]
+  when: netbox_topology_file.stat.exists | default(false)
+  block:
+    - name: "[NetBox] Read the stored API token"
+      tags: [netbox]
+      ansible.builtin.set_fact:
+        netbox_api_token: "{{ vault_netbox_api_token | default('', true) }}"
+      no_log: true
+
+    - name: "[NetBox] Wait for the NetBox web endpoint"
+      tags: [netbox]
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/login/"
+        status_code: [200]
+        validate_certs: true
+      register: netbox_topology_login
+      until: netbox_topology_login.status | default(0) == 200
+      retries: 30
+      delay: 5
+      check_mode: false
+
+    - name: "[NetBox] Provision an API token when none is stored"
+      tags: [netbox]
+      when:
+        - netbox_api_token | length == 0
+        - not ansible_check_mode
+      block:
+        - name: "[NetBox] Provision the API token"
+          tags: [netbox]
+          ansible.builtin.uri:
+            url: "{{ netbox_url }}/api/users/tokens/provision/"
+            method: POST
+            body_format: json
+            body:
+              username: "{{ netbox_admin_username }}"
+              password: "{{ netbox_superuser_password }}"
+              description: "iac topology reconciler"
+              write_enabled: true
+            status_code: [201]
+            validate_certs: true
+          register: netbox_topology_token
+          until: netbox_topology_token.status | default(0) == 201
+          retries: 12
+          delay: 5
+          no_log: true
+
+        - name: "[NetBox] Compose the v2 API token"
+          tags: [netbox]
+          ansible.builtin.set_fact:
+            netbox_api_token: "nbt_{{ netbox_topology_token.json.key }}.{{ netbox_topology_token.json.token }}"
+          no_log: true
+
+        - name: "[NetBox] Persist the API token in the encrypted vault"
+          tags: [netbox]
+          ansible.builtin.include_role:
+            name: helpers
+            tasks_from: store_secret
+          vars:
+            secret_store_component: "netbox_api_token"
+            secret_store_file: "vault.yml"
+            secret_store_var: "vault_netbox_api_token"
+            secret_store_value: "{{ netbox_api_token }}"
+
+    - name: "[NetBox] Report the skipped preview without a stored token"
+      tags: [netbox]
+      ansible.builtin.debug:
+        msg: >-
+          Check mode has no stored NetBox API token, so the topology preview is
+          skipped. Run the netbox tag once without --check to provision it.
+      when:
+        - netbox_api_token | length == 0
+        - ansible_check_mode
+
+    - name: "[NetBox] Apply the declared topology"
+      tags: [netbox]
+      when: netbox_api_token | length > 0
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+      block:
+        - name: "[NetBox] Create a temporary token file"
+          tags: [netbox]
+          ansible.builtin.tempfile:
+            state: file
+            suffix: ".netbox-token"
+          register: netbox_topology_token_file
+          check_mode: false
+
+        - name: "[NetBox] Write the temporary token file"
+          tags: [netbox]
+          ansible.builtin.copy:
+            content: "{{ netbox_api_token }}\n"
+            dest: "{{ netbox_topology_token_file.path }}"
+            mode: "0600"
+          no_log: true
+          check_mode: false
+
+        - name: "[NetBox] Build the reconciler arguments"
+          tags: [netbox]
+          ansible.builtin.set_fact:
+            netbox_topology_argv:
+              - "{{ ansible_playbook_python }}"
+              - "{{ playbook_dir }}/../scripts/netbox_topology.py"
+              - "--base-url"
+              - "{{ netbox_url }}"
+              - "--file"
+              - "{{ netbox_user_config_dir }}/topology.yml"
+              - "--token-file"
+              - "{{ netbox_topology_token_file.path }}"
+              - "--prune"
+
+        - name: "[NetBox] Reconcile the declared topology"
+          tags: [netbox]
+          ansible.builtin.command:
+            argv: "{{ netbox_topology_argv + (['--check'] if ansible_check_mode else []) }}"
+          register: netbox_topology_run
+          check_mode: false
+          failed_when: netbox_topology_run.rc | default(1) != 0
+          changed_when: >-
+            netbox_topology_run.rc | default(1) == 0
+            and ((netbox_topology_run.stdout | default('{}') | from_json).changed | default(false))
+      always:
+        - name: "[NetBox] Remove the temporary token file"
+          tags: [netbox]
+          ansible.builtin.file:
+            path: "{{ netbox_topology_token_file.path }}"
+            state: absent
+          when:
+            - netbox_topology_token_file is defined
+            - netbox_topology_token_file.path is defined
+          check_mode: false
