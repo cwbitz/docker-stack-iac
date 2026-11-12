@@ -73,7 +73,7 @@ vms:
     disk: 32
     description: "Example storage guest"
     interfaces:
-      - { name: eth0, type: virtio }
+      - { name: eth0 }
 
   - name: app-1
     cluster: pve-1
@@ -84,7 +84,7 @@ vms:
     disk: 64
     description: "Example application guest"
     interfaces:
-      - { name: eth0, type: virtio }
+      - { name: eth0 }
 
 vlans:
   - { vid: 10, name: LAN, site: example-home, description: "Trusted devices" }
@@ -100,7 +100,7 @@ ip_addresses:
   - { address: 192.0.2.10/24, device: hypervisor-1, interface: vmbr0, dns_name: hypervisor-1.example.com }
   - { address: 198.51.100.10/24, vm: nas-1, interface: eth0, dns_name: nas-1.example.com }
   - { address: 198.51.100.20/24, vm: app-1, interface: eth0, dns_name: app-1.example.com }
-  - { address: 198.51.100.50/24, status: planned, dns_name: reserved.example.com, description: "Reserved address" }
+  - { address: 198.51.100.50/24, status: reserved, dns_name: reserved.example.com, description: "Reserved address" }
 
 services:
   - { name: DNS, device: router-1, protocol: tcp, ports: [53] }

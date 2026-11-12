@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import re
 import sys
 
 import pytest
@@ -90,7 +91,7 @@ def test_device_reference_must_be_declared():
 
 def test_unassigned_ip_is_allowed():
     data = minimal_topology()
-    data["ip_addresses"].append({"address": "192.0.2.50/24", "status": "planned"})
+    data["ip_addresses"].append({"address": "192.0.2.50/24", "status": "reserved"})
     MODULE.validate_topology(data)
 
 
@@ -106,6 +107,22 @@ def test_service_requires_one_parent():
     data["services"][0]["vm"] = "router-1"
     with pytest.raises(MODULE.TopologyError, match="exactly one"):
         MODULE.validate_topology(data)
+
+
+def test_invalid_status_is_rejected_before_any_api_call():
+    data = minimal_topology()
+    data["ip_addresses"] = [{"address": "192.0.2.50/24", "status": "planned"}]
+    with pytest.raises(MODULE.TopologyError, match="invalid status 'planned'"):
+        MODULE.validate_topology(data)
+
+
+def test_valid_status_choices_are_accepted():
+    data = minimal_topology()
+    data["sites"][0]["status"] = "planned"
+    data["ip_addresses"][0]["status"] = "reserved"
+    data["vlans"][0]["status"] = "reserved"
+    data["prefixes"][0]["status"] = "container"
+    MODULE.validate_topology(data)
 
 
 def test_diff_accepts_nested_relations_and_choice_values():
@@ -128,3 +145,87 @@ def test_has_tag_accepts_name_or_slug():
     assert MODULE._has_tag({"tags": [{"name": "iac-managed"}]}, "iac-managed")
     assert MODULE._has_tag({"tags": [{"slug": "iac-managed"}]}, "iac-managed")
     assert not MODULE._has_tag({"tags": [{"name": "other"}]}, "iac-managed")
+
+
+def test_prune_endpoints_are_unique_and_canonical():
+    endpoints = [endpoint for endpoint, _ in MODULE.KINDS]
+    assert len(endpoints) == len(set(endpoints))
+    assert "/api/virtualization/cluster-types/" in endpoints
+    for endpoint in endpoints:
+        assert endpoint.startswith("/api/") and endpoint.endswith("/")
+
+
+def test_task_flags_exist_in_the_reconciler_cli():
+    task_text = (ROOT / "roles/dev/tasks/netbox_topology.yml").read_text(encoding="utf-8")
+    used = set(re.findall(r"(--[a-z][a-z-]*)", task_text))
+    script_text = (ROOT / "scripts/netbox_topology.py").read_text(encoding="utf-8")
+    known = set(re.findall(r'add_argument\("(--[a-z][a-z-]*)"', script_text))
+    assert used, "the reconciler task passes no flags"
+    assert used <= known, f"unknown reconciler flags: {sorted(used - known)}"
+
+
+class FakeApi:
+    """Records writes and returns the payload as the created object."""
+
+    def __init__(self):
+        self.posts = []
+        self.patches = []
+        self.next_id = 0
+
+    def get_list(self, endpoint, query=None):
+        return []
+
+    def post(self, endpoint, body):
+        self.next_id += 1
+        self.posts.append((endpoint, body))
+        return {"id": self.next_id, **body}
+
+    def patch(self, path, body):
+        self.patches.append((path, body))
+        return {}
+
+    def delete(self, path):
+        return None
+
+
+def _reconcile(topology):
+    reconciler = MODULE.Reconciler("https://netbox.example", "nbt_key.token", 5.0, False, False)
+    reconciler.api = FakeApi()
+    reconciler.ensure_tag()
+    reconciler.reconcile(topology)
+    return reconciler
+
+
+def test_service_payload_uses_the_parent_object_fields():
+    reconciler = _reconcile(minimal_topology())
+    payloads = [body for endpoint, body in reconciler.api.posts if endpoint == "/api/ipam/services/"]
+    assert payloads
+    payload = payloads[0]
+    assert payload["parent_object_type"] == "dcim.device"
+    assert isinstance(payload["parent_object_id"], int)
+    assert "device" not in payload and "virtual_machine" not in payload
+
+
+def test_vm_interface_type_is_rejected():
+    data = minimal_topology()
+    data["vms"] = [
+        {"name": "vm-1", "cluster": "pve-1", "interfaces": [{"name": "eth0", "type": "virtio"}]}
+    ]
+    with pytest.raises(MODULE.TopologyError, match="carry no 'type'"):
+        MODULE.validate_topology(data)
+
+
+def test_prefix_and_vm_interface_payloads_match_the_netbox_api():
+    data = minimal_topology()
+    data["vms"] = [{"name": "vm-1", "cluster": "pve-1", "interfaces": [{"name": "eth0"}]}]
+    reconciler = _reconcile(data)
+    posts = reconciler.api.posts
+    prefix = next(body for endpoint, body in posts if endpoint == "/api/ipam/prefixes/")
+    assert prefix["scope_type"] == "dcim.site"
+    assert isinstance(prefix["scope_id"], int)
+    assert "site" not in prefix
+    vm_interface = next(
+        body for endpoint, body in posts if endpoint == "/api/virtualization/interfaces/"
+    )
+    assert vm_interface["name"] == "eth0"
+    assert "type" not in vm_interface

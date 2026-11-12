@@ -47,11 +47,17 @@ declared slug. VMs reference a cluster, role and platform. References use the
 same names as the objects declared in the file; an undeclared reference fails
 the run before the first API call.
 
-An interface entry is `{name, type, enabled, mgmt_only, description}`; `type`
-defaults to `other` for devices and `virtio` for VMs. An IP address entry is
-`{address, status, dns_name, description}` plus either
+An interface entry is `{name, type, enabled, mgmt_only, description}` for a
+device (`type` defaults to `other`) and `{name, enabled, description}` for a VM:
+NetBox 4.7 exposes no type on a virtual interface, so declaring one is rejected.
+An IP address entry is `{address, status, dns_name, description}` plus either
 `device`/`interface` or `vm`/`interface`; an address with neither is valid
-(e.g. a reserved or planned address).
+(e.g. a reserved address).
+
+Every `status` is validated against the NetBox choice list of its object type
+before the first API call, so a value NetBox would reject fails the run up
+front (for example IP addresses accept `active`, `reserved`, `deprecated`,
+`dhcp` and `slaac`).
 
 ## Credentials
 

@@ -30,10 +30,16 @@
       delay: 5
       check_mode: false
 
+    - name: "[NetBox] Record whether the API token is missing"
+      tags: [netbox]
+      ansible.builtin.set_fact:
+        netbox_api_token_missing: "{{ netbox_api_token | length == 0 }}"
+      no_log: true
+
     - name: "[NetBox] Provision an API token when none is stored"
       tags: [netbox]
       when:
-        - netbox_api_token | length == 0
+        - netbox_api_token_missing | bool
         - not ansible_check_mode
       block:
         - name: "[NetBox] Provision the API token"
@@ -96,6 +102,7 @@
             state: file
             suffix: ".netbox-token"
           register: netbox_topology_token_file
+          changed_when: false
           check_mode: false
 
         - name: "[NetBox] Write the temporary token file"
@@ -105,6 +112,7 @@
             dest: "{{ netbox_topology_token_file.path }}"
             mode: "0600"
           no_log: true
+          changed_when: false
           check_mode: false
 
         - name: "[NetBox] Build the reconciler arguments"
@@ -119,7 +127,6 @@
               - "{{ netbox_user_config_dir }}/topology.yml"
               - "--token-file"
               - "{{ netbox_topology_token_file.path }}"
-              - "--prune"
 
         - name: "[NetBox] Reconcile the declared topology"
           tags: [netbox]
@@ -140,4 +147,5 @@
           when:
             - netbox_topology_token_file is defined
             - netbox_topology_token_file.path is defined
+          changed_when: false
           check_mode: false

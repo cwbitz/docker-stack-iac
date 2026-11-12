@@ -58,6 +58,32 @@ ALLOWED_TOP_LEVEL = {
     "services",
 }
 
+STATUSES = {
+    "sites": {"planned", "staging", "active", "decommissioning", "retired"},
+    "clusters": {"planned", "staging", "active", "decommissioning", "offline"},
+    "devices": {
+        "offline",
+        "active",
+        "planned",
+        "staged",
+        "failed",
+        "inventory",
+        "decommissioning",
+    },
+    "vms": {
+        "offline",
+        "active",
+        "planned",
+        "staged",
+        "failed",
+        "decommissioning",
+        "paused",
+    },
+    "vlans": {"active", "reserved", "deprecated"},
+    "prefixes": {"container", "active", "reserved", "deprecated"},
+    "ip_addresses": {"active", "reserved", "deprecated", "dhcp", "slaac"},
+}
+
 
 class TopologyError(Exception):
     """A topology file or NetBox response cannot be applied safely."""
@@ -119,6 +145,17 @@ def _slug(item: dict[str, Any], where: str) -> str:
     return str(value).strip() if value else slugify(_name(item, where))
 
 
+def _check_status(item: dict[str, Any], where: str, kind: str) -> None:
+    status = item.get("status")
+    if status is None:
+        return
+    allowed = STATUSES[kind]
+    if str(status) not in allowed:
+        raise TopologyError(
+            f"{where}: invalid status {status!r} (allowed: {', '.join(sorted(allowed))})"
+        )
+
+
 def _unique(items: list[dict[str, Any]], keyfn, where: str) -> None:
     seen: dict[Any, int] = {}
     for index, item in enumerate(items):
@@ -160,6 +197,9 @@ def validate_topology(data: Any) -> None:
     _unique(devices, lambda item, where: _name(item, where), "devices")
     _unique(vms, lambda item, where: _name(item, where), "vms")
 
+    for index, item in enumerate(sites):
+        _check_status(item, f"sites[{index}]", "sites")
+
     site_slugs = {_slug(item, f"sites[{index}]") for index, item in enumerate(sites)}
     manufacturer_slugs = {
         _slug(item, f"manufacturers[{index}]") for index, item in enumerate(manufacturers)
@@ -190,6 +230,7 @@ def validate_topology(data: Any) -> None:
     for index, item in enumerate(clusters):
         where = f"clusters[{index}]"
         _name(item, where)
+        _check_status(item, where, "clusters")
         cluster_type = str(_require(item, "type", where))
         if cluster_type not in cluster_type_slugs:
             raise TopologyError(f"{where}: unknown cluster type {cluster_type!r}")
@@ -200,6 +241,7 @@ def validate_topology(data: Any) -> None:
     for index, item in enumerate(devices):
         where = f"devices[{index}]"
         name = _name(item, where)
+        _check_status(item, where, "devices")
         for key in ("site", "role", "device_type"):
             value = str(_require(item, key, where))
             allowed = {
@@ -222,6 +264,7 @@ def validate_topology(data: Any) -> None:
     for index, item in enumerate(vms):
         where = f"vms[{index}]"
         name = _name(item, where)
+        _check_status(item, where, "vms")
         cluster = str(_require(item, "cluster", where))
         if cluster not in cluster_names:
             raise TopologyError(f"{where}: unknown cluster {cluster!r}")
@@ -235,6 +278,10 @@ def validate_topology(data: Any) -> None:
         for iface_index, iface in enumerate(_as_list(item, "interfaces")):
             if not isinstance(iface, dict):
                 raise TopologyError(f"{where}.interfaces[{iface_index}] must be a mapping")
+            if "type" in iface:
+                raise TopologyError(
+                    f"{where}.interfaces[{iface_index}]: VM interfaces carry no 'type' in NetBox 4.7"
+                )
             iface_name = str(_require(iface, "name", f"{where}.interfaces[{iface_index}]"))
             if iface_name in interfaces[("vm", name)]:
                 raise TopologyError(f"{where}: duplicate interface {iface_name!r}")
@@ -248,6 +295,7 @@ def validate_topology(data: Any) -> None:
         if not 1 <= vid <= 4094:
             raise TopologyError(f"{where}: vid must be between 1 and 4094")
         _name(item, where)
+        _check_status(item, where, "vlans")
         site = item.get("site")
         if site:
             site = str(site)
@@ -264,6 +312,7 @@ def validate_topology(data: Any) -> None:
             ipaddress.ip_network(str(_require(item, "prefix", where)), strict=True)
         except ValueError as exc:
             raise TopologyError(f"{where}: invalid prefix: {exc}") from exc
+        _check_status(item, where, "prefixes")
         site = item.get("site")
         if site and str(site) not in site_slugs:
             raise TopologyError(f"{where}: unknown site {site!r}")
@@ -283,6 +332,7 @@ def validate_topology(data: Any) -> None:
             ipaddress.ip_interface(str(_require(item, "address", where)))
         except ValueError as exc:
             raise TopologyError(f"{where}: invalid address: {exc}") from exc
+        _check_status(item, where, "ip_addresses")
         device = item.get("device")
         vm = item.get("vm")
         if device and vm:
@@ -710,7 +760,6 @@ class Reconciler:
                     {
                         "virtual_machine": vm["id"],
                         "name": iface_name,
-                        "type": iface.get("type", "virtio"),
                         "enabled": bool(iface.get("enabled", True)),
                         "description": iface.get("description", ""),
                         "tags": self._tags(),
@@ -745,7 +794,8 @@ class Reconciler:
                 "tags": self._tags(),
             }
             if item.get("site"):
-                payload["site"] = self._site_id(str(item["site"]))
+                payload["scope_type"] = "dcim.site"
+                payload["scope_id"] = self._site_id(str(item["site"]))
             if item.get("vlan") is not None:
                 payload["vlan"] = self._vlan_id(int(item["vlan"]), str(item["site"]) if item.get("site") else None)
             self.upsert("/api/ipam/prefixes/", {"prefix": prefix}, payload, f"prefix {prefix}")
@@ -797,13 +847,18 @@ class Reconciler:
                 "tags": self._tags(),
             }
             device = item.get("device")
+            vm = item.get("vm")
             query: dict[str, Any] = {"name": name}
             if device:
-                payload["device"] = self._device_id(str(device))
-                query["device_id"] = payload["device"]
+                parent_type = "dcim.device"
+                parent_id = self._device_id(str(device))
+                query["device_id"] = parent_id
             else:
-                payload["virtual_machine"] = self._vm_id(str(item.get("vm")))
-                query["virtual_machine_id"] = payload["virtual_machine"]
+                parent_type = "virtualization.virtualmachine"
+                parent_id = self._vm_id(str(vm))
+                query["virtual_machine_id"] = parent_id
+            payload["parent_object_type"] = parent_type
+            payload["parent_object_id"] = parent_id
             self.upsert("/api/ipam/services/", query, payload, f"service {name}")
 
     def prune_undeclared(self) -> None:
@@ -824,7 +879,7 @@ KINDS = (
     ("/api/dcim/platforms/", "platform"),
     ("/api/dcim/device-roles/", "device role"),
     ("/api/dcim/device-types/", "device type"),
-    ("/api/dcim/cluster-types/", "cluster type"),
+    ("/api/virtualization/cluster-types/", "cluster type"),
     ("/api/virtualization/clusters/", "cluster"),
     ("/api/dcim/devices/", "device"),
     ("/api/dcim/interfaces/", "interface"),
