@@ -33,6 +33,17 @@
       `profiles` entry must be a profile created by this deploy, and
       `stream_limit` must be >= 0.
 
+- name: "[DispatcharrXC] Read the existing users"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/accounts/users/?page_size=1000"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_xc_existing_users
+  check_mode: false
+  no_log: true
+
 - name: "[DispatcharrXC] Read the vault"
   tags: [dispatcharr]
   ansible.builtin.include_role:
@@ -58,20 +69,65 @@
       {%-   endif -%}
       {%- endfor -%}
       {{ ns.names }}
+    dispatcharr_xc_adopted: {}
+    dispatcharr_xc_generate: []
+  no_log: true
+
+- name: "[DispatcharrXC] Resolve the passwords the panel already holds"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_panel_passwords: >-
+      {%- set ns = namespace(items={}) -%}
+      {%- set existing = dispatcharr_xc_existing_users.json.results | default(dispatcharr_xc_existing_users.json) -%}
+      {%- set by_name = dict(existing | map(attribute='username') | zip(existing)) -%}
+      {%- for user in dispatcharr_xc_users -%}
+      {%-   set current = by_name.get(user.name) | default({}, true) -%}
+      {%-   set password = (((current.get('custom_properties') or {}).get('xc_password'))
+                           | default('', true) | string | trim) -%}
+      {%-   if (password | length) > 0 -%}
+      {%-     set ns.items = ns.items | combine({user.name: password}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
+- name: "[DispatcharrXC] Adopt the panel passwords the vault does not hold"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_adopted: >-
+      {%- set ns = namespace(items={}) -%}
+      {%- for name in dispatcharr_xc_missing -%}
+      {%-   set password = dispatcharr_xc_panel_passwords.get(name) | default('', true) -%}
+      {%-   if (password | length) > 0 -%}
+      {%-     set ns.items = ns.items | combine({name: password}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+    dispatcharr_xc_generate: >-
+      {{ dispatcharr_xc_missing
+         | difference(dispatcharr_xc_panel_passwords.keys() | list) }}
+  no_log: true
+
+- name: "[DispatcharrXC] Keep the adopted XC passwords"
+  tags: [dispatcharr]
+  when: (dispatcharr_xc_adopted | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_xc_passwords: "{{ dispatcharr_xc_passwords | combine(dispatcharr_xc_adopted) }}"
   no_log: true
 
 - name: "[DispatcharrXC] Generate the missing XC passwords"
   tags: [dispatcharr]
-  when: dispatcharr_xc_missing | length > 0
+  when: dispatcharr_xc_generate | length > 0
   ansible.builtin.command: "openssl rand -hex 24"
   register: dispatcharr_xc_generated
   changed_when: false
-  loop: "{{ dispatcharr_xc_missing }}"
+  check_mode: false
+  loop: "{{ dispatcharr_xc_generate }}"
   no_log: true
 
 - name: "[DispatcharrXC] Merge the generated XC passwords"
   tags: [dispatcharr]
-  when: dispatcharr_xc_missing | length > 0
+  when: dispatcharr_xc_generate | length > 0
   ansible.builtin.set_fact:
     dispatcharr_xc_passwords: >-
       {{ dispatcharr_xc_passwords
@@ -83,7 +139,7 @@
 
 - name: "[DispatcharrXC] Persist the XC passwords in the vault"
   tags: [dispatcharr]
-  when: dispatcharr_xc_missing | length > 0
+  when: ((dispatcharr_xc_adopted | length) + (dispatcharr_xc_generate | length)) > 0
   ansible.builtin.include_role:
     name: helpers
     tasks_from: write_vault
@@ -107,16 +163,6 @@
                                      'stream_limit': (user.stream_limit | default(0) | int)}) -%}
       {%- endfor -%}
       {{ ns.items }}
-  no_log: true
-
-- name: "[DispatcharrXC] Read the existing users"
-  tags: [dispatcharr]
-  ansible.builtin.uri:
-    url: "{{ dispatcharr_api_url }}/api/accounts/users/?page_size=1000"
-    headers: "{{ dispatcharr_api_headers }}"
-    validate_certs: true
-    status_code: [200]
-  register: dispatcharr_xc_existing_users
   no_log: true
 
 - name: "[DispatcharrXC] Plan the user operations"
@@ -200,10 +246,39 @@
   changed_when: true
   no_log: true
 
+- name: "[DispatcharrXC] Resolve the credential provenance"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_rotated: >-
+      {%- set ns = namespace(names=[]) -%}
+      {%- for spec in dispatcharr_xc_users_resolved -%}
+      {%-   set panel = dispatcharr_xc_panel_passwords.get(spec.name) | default('', true) -%}
+      {%-   if (panel | length) > 0 and panel != spec.password -%}
+      {%-     set ns.names = ns.names + [spec.name] -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.names }}
+    dispatcharr_xc_provenance: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for spec in dispatcharr_xc_users_resolved -%}
+      {%-   if spec.name in (dispatcharr_xc_generate | default([], true)) -%}
+      {%-     set source = 'generated' -%}
+      {%-   elif spec.name in (dispatcharr_xc_adopted | default({}, true)) -%}
+      {%-     set source = 'adopted from the panel' -%}
+      {%-   else -%}
+      {%-     set source = 'vault' -%}
+      {%-   endif -%}
+      {%-   set ns.items = ns.items + [spec.name ~ ' (' ~ source ~ ')'] -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
 - name: "[DispatcharrXC] Report the XC users"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-
-      XC users: {{ dispatcharr_xc_users | map(attribute='name') | list | join(', ') }}
+      XC users: {{ dispatcharr_xc_provenance | join(', ') }}
       (username = Dispatcharr user, password = vault_dispatcharr_xc_password[<name>],
-      access = the declared profiles).
+      access = the declared profiles).{% if (dispatcharr_xc_rotated | length) > 0 %}
+      WARNING: the effective XC password of {{ dispatcharr_xc_rotated | join(', ') }}
+      changed; update every player that still uses the previous password.{% endif %}

@@ -100,6 +100,18 @@ its tuner points at is the filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the accounts, profiles and
 channels from these files without re-adding channels one by one.
 
+**XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
+player authenticates with that username and its `xc_password` (not the UI
+password), which is kept in `vault_dispatcharr_xc_password`. The deploy generates
+a password only when neither the vault nor the panel account has one: an account
+that already carries an `xc_password` is adopted into the vault, so a rewritten
+vault never invalidates players that are already configured. Only changing the
+value in the vault rotates the credential; the deploy then reports the affected
+users, and every player must be updated. Dispatcharr throttles failed credential
+attempts per client IP (10 per minute on the pinned 0.33 image) into a one-minute
+lockout and a single HIGH inbox notice; the offending IP is listed under
+**Stats → System Events** (`login_failed`, reason `XC auth rate limited`).
+
 **Egress routing.** The router's `22-iptv-routing.dae` is derived from the same
 catalog plus the measured probe runs: measured hosts use their best egress, an
 unmeasured host owned by one country uses that country's group (`UK`, `HK`,

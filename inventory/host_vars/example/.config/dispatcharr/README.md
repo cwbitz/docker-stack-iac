@@ -78,6 +78,26 @@ Point the player at `https://<dispatcharr host>` (the XC API lives at
 `/player_api.php`; M3U at `/get.php`, EPG at `/xmltv.php`). The client's category
 list is the Dispatcharr channel groups (content type), not the country profiles.
 
+Each password is generated once and kept in `vault_dispatcharr_xc_password`
+(read it with `make print HOST=<host>`). When the vault holds no value for a
+declared user but the panel account already has an `xc_password`, the deploy
+**adopts the panel's value** into the vault instead of generating a new one, so a
+rewritten or incomplete vault cannot log out players that are already configured.
+Only an explicit value in the vault rotates the credential: the deploy then
+prints the affected users, and every player has to be pointed at the new
+password. Adding a user is the one case that generates a password (the panel has
+none yet).
+
+Dispatcharr limits failed XC credential attempts per client IP (10 per minute on
+the pinned 0.33 image) and locks that IP out for a minute, writing a single
+HIGH-priority inbox notice: *XC authentication rate limit triggered*. The notice
+means a client kept presenting a wrong or outdated password; it is not a server
+fault. Find the IP in the panel under **Stats → System Events** (`login_failed`,
+reason `XC auth rate limited`) or with `docker logs dispatcharr | grep "XC auth
+rate limited"`. Fix the player's stored username/password (username = the XC
+user, password = `vault_dispatcharr_xc_password[<name>]`) and dismiss the notice;
+the lockout expires on its own.
+
 ## Remote M3U accounts
 
 An account either renders a local playlist (`playlist:`) or points at a remote
