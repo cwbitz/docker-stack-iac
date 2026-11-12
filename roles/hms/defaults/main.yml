@@ -133,6 +133,7 @@ qbittorrent_ingress_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent
 qbittorrent_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
 qbittorrent_dns: "{{ (docker_network_macvlan_dns | default('', true)) or (docker_network_macvlan_gateway | default('', true)) }}"
 qbittorrent_webui_username: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
+downloader_isolation_enabled: false
 
 arr_4k_instances:
   sonarr:

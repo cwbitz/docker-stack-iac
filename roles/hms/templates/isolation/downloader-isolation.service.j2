@@ -1,0 +1,13 @@
+[Unit]
+Description=Downloader isolation (drop new lateral connections from the downloaders)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{ downloader_isolation_script }} apply
+ExecStop={{ downloader_isolation_script }} remove
+
+[Install]
+WantedBy=multi-user.target

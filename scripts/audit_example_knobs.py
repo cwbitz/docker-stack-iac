@@ -40,6 +40,7 @@ REQUIRED = {
 "docker_network_ingress_subnet",
 "docker_registry_mirrors",
 "docker_vm_swappiness",
+"downloader_isolation_enabled",
 "github_proxy",
 "grafana_file_provisioning_enabled",
 "monitoring_enabled",

@@ -56,6 +56,7 @@ operator_knob_schema:
   docker_network_macvlan_dns: >-
     (docker_network_macvlan_dns | default('', true) | string | trim) == '' or (docker_network_macvlan_dns | string) is
     match('^[0-9a-fA-F:.]+$')
+  downloader_isolation_enabled: "downloader_isolation_enabled is not defined or downloader_isolation_enabled is boolean"
   netbird_management_url: >-
     (netbird_management_url | default('', true) | string | trim) == '' or (netbird_management_url | string) is match('^https?://[^\s]+$')
   domain_name: >-

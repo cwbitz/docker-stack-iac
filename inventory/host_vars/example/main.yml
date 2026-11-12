@@ -66,6 +66,9 @@ docker_network_macvlan_gateway: ""
 docker_network_macvlan_parent: ""
 # Resolver handed to macvlan containers (empty = the macvlan gateway).
 docker_network_macvlan_dns: ""
+# Drop new lateral connections from the downloaders on the host. Requires a
+# macvlan leg so their own egress does not depend on the bridge.
+downloader_isolation_enabled: false
 
 # NetBird management API base URL (empty = NetBird Cloud): used by the agent
 # (NB_MANAGEMENT_URL) and the netbird exporter.

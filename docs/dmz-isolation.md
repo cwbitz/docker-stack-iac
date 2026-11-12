@@ -3,7 +3,7 @@
 qBittorrent and SABnzbd are the two components that process untrusted content, so
 they can be placed on a dedicated VLAN (the router's DMZ zone) instead of the
 main LAN. This page describes what that placement does, what it does not cover,
-and the host-side ruleset that closes the remaining path.
+and the host-side control that closes the remaining path.
 
 ## What the VLAN placement covers
 
@@ -27,67 +27,36 @@ over the DMZ VLAN.
 
 ## What it does not cover
 
-The downloaders also keep Docker bridge legs (`ingress_net`, and `hms_net` while
-a component still shares that network). Those segments live **inside the host
-kernel**: the switch and the router never see that traffic, so no inter-VLAN rule
-can filter it. A compromised container can reach every peer on those bridges and
-the host's bridge gateways, regardless of its DMZ address.
+The downloaders also keep a Docker bridge leg (`ingress_net`). That segment lives
+**inside the host kernel**: the switch and the router never see that traffic, so
+no inter-VLAN rule can filter it. A compromised container can reach every peer on
+that bridge and the host's bridge gateway, regardless of its DMZ address.
 
-Two controls close that path:
+`downloader_isolation_enabled` (default `false`) closes that path on the host:
 
-1. **Trim the attachments.** The arr apps and Traefik all share `ingress_net`, so
-   a downloader needs no `hms_net` leg to be reachable at
-   `qbittorrent:8080` / `sabnzbd:8080`. Drop `hms_net` from the downloader
-   compose files and the media services are no longer on its segment.
-2. **Filter the remaining bridge source addresses on the host.** Pin each
-   downloader's `ingress_ip` (`apps.hms.<name>.ingress_ip`) so the rule does not
-   follow a shifting Docker-assigned address, then drop *new* connections that
-   originate from them. Replies keep working, so the arr apps can still poll the
-   downloader while the downloader cannot initiate toward anything.
+- the downloaders keep only `ingress_net` (no `hms_net`), so the arr apps and
+  Traefik still reach them by container name while the media services are no
+  longer on their segment;
+- each downloader's `ingress_ip` is pinned (`apps.hms.<name>.ingress_ip`) so the
+  rules do not follow a shifting Docker-assigned address;
+- the `isolation` task renders `/usr/local/sbin/downloader-isolation.sh` and a
+  `downloader-isolation.service` oneshot (`After=`, `Requires=docker.service`,
+  enabled at boot, `ExecStop` removes the rules), which owns an iptables chain
+  and drops **new** connections from those addresses toward `10.0.0.0/8`,
+  `172.16.0.0/12` and `100.64.0.0/10` in both `DOCKER-USER` and `INPUT`.
+
+Replies are untouched, so the arr apps still poll the downloader and Traefik
+still serves its UI; the downloader cannot initiate toward anything, including
+the host.
 
 Docker enables `br_netfilter`, so bridged IPv4 traffic reaches the host's
-`forward`/`input` hooks; that is what makes the rules below effective on
-intra-bridge traffic.
+`forward`/`input` hooks; that is what makes the chain effective on intra-bridge
+traffic. The macvlan leg is outside the host stack, so this control deliberately
+does nothing to it — that part is the VLAN and the router's policy.
 
-## Host ruleset
-
-Requires the `nftables` package (not installed by this project). Addresses and
-interface names below are placeholders: use the host's DMZ subnet and the pinned
-`ingress_ip` values.
-
-```nft
-table inet dmz_downloads {
-  set downloaders {
-    type ipv4_addr
-    elements = { 192.0.2.87, 192.0.2.88 }
-  }
-
-  chain input {
-    type filter hook input priority filter; policy accept;
-    ip saddr @downloaders ct state new drop
-  }
-
-  chain forward {
-    type filter hook forward priority filter; policy accept;
-    ip saddr @downloaders ct state new drop
-  }
-}
-```
-
-On a host without `nftables`, the same two rules fit Docker's own chain, which
-Docker never flushes:
-
-```sh
-iptables -I DOCKER-USER -s 192.0.2.87 -m conntrack --ctstate NEW -j DROP
-iptables -I DOCKER-USER -s 192.0.2.88 -m conntrack --ctstate NEW -j DROP
-iptables -I INPUT      -s 192.0.2.87 -m conntrack --ctstate NEW -j DROP
-iptables -I INPUT      -s 192.0.2.88 -m conntrack --ctstate NEW -j DROP
-```
-
-`DOCKER-USER` rules are not persistent: load them from a systemd oneshot (or
-`iptables-save`/`iptables-restore`) so a host reboot does not silently remove the
-policy. The rules belong to the host supply layer, like UFW/fail2ban; the deploy
-does not install them.
+Both downloaders must have a working macvlan egress before this is enabled (the
+task asserts it): their DNS and their own internet traffic leave through the
+macvlan gateway, otherwise the rules would cut them.
 
 ## Host prerequisites
 
@@ -111,6 +80,11 @@ docker exec qbittorrent sh -c 'for t in sonarr:8989 traefik:8081 172.22.0.1:22; 
   && echo "REACH $t" || echo "blocked $t"; done'
 ```
 
-Expected after the change: `blocked` for every inner service and the host
+Expected with the isolation on: `blocked` for every inner service and the host
 gateway, `REACH` only for the DMZ default gateway and the internet. From the arr
-container the downloader's `:8080` must still answer (reply traffic is allowed).
+container the downloader's `:8080` must still answer, and Traefik must still
+serve the UI.
+
+Rollback: set `downloader_isolation_enabled: false` and re-run the `isolation`
+tag (the unit is stopped, its `ExecStop` removes the rules, then the script and
+unit are deleted).

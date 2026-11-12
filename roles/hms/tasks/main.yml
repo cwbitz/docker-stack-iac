@@ -264,6 +264,10 @@
   tags: [sabnzbd]
   when: not sabnzbd_enabled
 
+- name: "[HMS] Configure the downloader isolation"
+  ansible.builtin.include_tasks: isolation_tasks.yml
+  tags: [isolation]
+
 - name: "[HMS] Deploy Jellyfin"
   ansible.builtin.include_tasks: jellyfin_tasks.yml
   tags: [jellyfin]
