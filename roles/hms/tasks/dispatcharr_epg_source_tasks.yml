@@ -7,6 +7,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_epg_sources
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrEPG] Resolve the managed EPG source"

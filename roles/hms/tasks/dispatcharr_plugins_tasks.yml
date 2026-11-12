@@ -8,6 +8,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_available
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrPlugins] Fail when a declared plugin is not offered by the repositories"
@@ -124,6 +125,7 @@
   loop_control:
     label: "{{ item.key }}"
   register: dispatcharr_plugin_manifests
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrPlugins] Require a verified per-plugin manifest"
@@ -207,8 +209,9 @@
 - name: "[DispatcharrPlugins] Fail when the API rejected a plugin install"
   tags: [dispatcharr]
   when: >-
-    (dispatcharr_plugin_installs.results | default([])
-     | rejectattr('status', 'in', [200, 201]) | list | length) > 0
+    (dispatcharr_plugin_installs.results is defined)
+    and ((dispatcharr_plugin_installs.results
+          | rejectattr('status', 'in', [200, 201]) | list | length) > 0)
   ansible.builtin.fail:
     msg: >-
       Dispatcharr rejected the install of
@@ -245,6 +248,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_plugins_installed
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrPlugins] Fail when a listed plugin is not installed"

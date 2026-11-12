@@ -7,6 +7,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_noguide_sources
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrNoGuide] Resolve the empty guide source"
@@ -67,6 +68,7 @@
   when:
     - dispatcharr_noguide_source_id | int > 0
     - (dispatcharr_noguide_source.epg_data_count | default(0) | int) == 0
+    - not ansible_check_mode
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/epg/sources/{{ dispatcharr_noguide_source_id | int }}/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -85,7 +87,7 @@
       Empty guide source '{{ dispatcharr_noguide_source_name }}'
       ({{ dispatcharr_noguide_source_id | int }}) carries
       {{ (dispatcharr_noguide_status.json.epg_data_count | default(0) | int)
-         if dispatcharr_noguide_status is defined
+         if (dispatcharr_noguide_status is defined and dispatcharr_noguide_status.json is defined)
          else (dispatcharr_noguide_source.epg_data_count | default(0) | int) }}
       channel(s); channels whose playlist entry points at it show no programme
       data.

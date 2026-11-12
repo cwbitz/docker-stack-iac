@@ -223,6 +223,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_profiles
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrSources] Decide whether the profiles must be rebuilt in name order"
@@ -265,6 +266,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_profiles_existing
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrSources] Create missing channel profiles"
@@ -296,6 +298,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_profiles_final
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrSources] Resolve the profile ids"

@@ -81,6 +81,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_account_accounts
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrAccount] Resolve the managed M3U account"
@@ -245,6 +246,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_account_before_refresh
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrAccount] Record the pre-refresh timestamp"
@@ -274,7 +276,9 @@
 
 - name: "[DispatcharrAccount] Wait for the M3U refresh"
   tags: [dispatcharr]
-  when: dispatcharr_account_refresh | bool
+  when:
+    - dispatcharr_account_refresh | bool
+    - not ansible_check_mode
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -293,6 +297,7 @@
   tags: [dispatcharr]
   when:
     - dispatcharr_account_status is defined
+    - dispatcharr_account_status.json is defined
     - dispatcharr_account_status.json.status | default('') == 'error'
   ansible.builtin.fail:
     msg: >-
@@ -308,6 +313,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_account_groups
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrAccount] Skip auto sync when disabled"
@@ -367,6 +373,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_account_before_sync
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrAccount] Sync channels after the group changes or a playlist upload"
@@ -383,8 +390,10 @@
 
 - name: "[DispatcharrAccount] Wait for the channel sync"
   tags: [dispatcharr]
-  when: (dispatcharr_account_group_settings | length > 0)
-        or (dispatcharr_account_upload | default(false) | bool)
+  when:
+    - (dispatcharr_account_group_settings | length > 0)
+      or (dispatcharr_account_upload | default(false) | bool)
+    - not ansible_check_mode
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ dispatcharr_account_id }}/"
     headers: "{{ dispatcharr_api_headers }}"
@@ -404,6 +413,7 @@
   tags: [dispatcharr]
   when:
     - dispatcharr_account_sync_status is defined
+    - dispatcharr_account_sync_status.json is defined
     - dispatcharr_account_sync_status.json.status | default('') == 'error'
   ansible.builtin.fail:
     msg: >-
@@ -429,6 +439,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_account_profile_channels
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrAccount] Index the profile channels by guide id"

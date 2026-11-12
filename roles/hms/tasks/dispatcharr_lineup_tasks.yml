@@ -31,6 +31,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_lineup_members
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrLineup] Resolve the membership changes"

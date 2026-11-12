@@ -23,6 +23,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_epg_match_sources
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrEPGMatch] Resolve the managed guide source"
@@ -49,6 +50,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_epg_match_unmapped
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrEPGMatch] Read the guide entries"
@@ -60,6 +62,7 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_epg_match_entries
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrEPGMatch] Resolve the guide entry ids"

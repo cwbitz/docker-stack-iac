@@ -14,6 +14,7 @@
 
 - name: "[DispatcharrApi] Ensure the API service account exists"
   tags: [dispatcharr]
+  when: not ansible_check_mode
   community.docker.docker_container_exec:
     container: dispatcharr
     chdir: /app
@@ -75,6 +76,7 @@
     status_code: [200, 401, 403]
   register: dispatcharr_api_probe
   failed_when: false
+  check_mode: false
   no_log: true
 
 - name: "[DispatcharrApi] Fail when the API rejects the key"
