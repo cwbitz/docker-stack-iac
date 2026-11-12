@@ -41,9 +41,3 @@ exclude_categories:
   - Religious
   - Shop
   - XXX
-
-# Stream hosts used by several countries keep honk's routing fallback. Pin one
-# to a honk group here when its channels need that egress anyway; the group must
-# exist in the honk configuration (the routing generator rejects unknown names).
-egress_overrides: {}
-#   shared-cdn.example: UK

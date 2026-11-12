@@ -112,19 +112,6 @@ attempts per client IP (10 per minute on the pinned 0.33 image) into a one-minut
 lockout and a single HIGH inbox notice; the offending IP is listed under
 **Stats → System Events** (`login_failed`, reason `XC auth rate limited`).
 
-**Egress routing.** The router's `22-iptv-regional.dae` is derived from the same
-catalog plus the measured probe runs: measured hosts use their best egress, an
-unmeasured host owned by one country uses that country's group (`UK`, `HK`,
-`US`, ...), and every other host keeps honk's routing fallback. Each
-`domain(full:)` rule is paired with a `qname(full:)` DNS rule for the same group,
-so the name resolves through the region that carries it. Only groups that exist
-are named, because honk rejects a configuration that references an unknown
-group. The fragment lives in the router's
-`inventory/host_vars/<router>/.config/honk/22-iptv-regional.dae`; its entry
-configuration loads `*-regional.dae` before `routing.dae`, so the exact host
-rules win over the broad category lists. The router-side details live in
-`openwrt-iac/docs/services.md`.
-
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
 accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates an

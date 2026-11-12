@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Regenerate the base, country, country/category and language playlists, the
-EPG grab list and (optionally) the honk routing fragment from catalog.yml.
+"""Regenerate the base, country, country/category and language playlists and the
+EPG grab list from catalog.yml.
 
 The country scheme follows the iptv-org categories: every category except the
 excluded ones becomes one playlist per country bucket (``lineup_countries`` as a
@@ -11,25 +11,14 @@ list, everything else in ``Others``, or one bucket per country code with
 guide entry at an empty guide source instead of letting Dispatcharr invent
 programmes.
 
-With ``--honk-out`` the same run also derives the per-country egress fragment
-for honk: every stream host whose channels all resolve to one country code is
-routed to the honk group of that name. Countries without a group stay on honk's
-routing fallback, because a rule that names an unknown group makes honk reject
-the whole configuration.
-
 Run through `make iptv-playlists HOST=<hostname>`; the target uses the pinned
 Ansible venv Python, which provides PyYAML.
 """
 import argparse
-import glob
-import ipaddress
 import json
 import os
 import re
-import sys
 from collections import defaultdict
-from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
 
 try:
     import yaml
@@ -340,239 +329,6 @@ def prune_generated(out_dir, keep):
             os.remove(path)
 
 
-def _skip_quoted(text, index):
-    quote = text[index]
-    cursor = index + 1
-    while cursor < len(text) and text[cursor] != quote:
-        if text[cursor] == "\\":
-            cursor += 1
-        cursor += 1
-    return min(cursor + 1, len(text))
-
-
-def strip_comment(line):
-    """Drop a honk comment, keeping ``#`` inside quoted values."""
-    kept = []
-    quote = None
-    for char in line:
-        if quote:
-            kept.append(char)
-            if char == quote:
-                quote = None
-        elif char in "'\"":
-            quote = char
-            kept.append(char)
-        elif char == "#":
-            break
-        else:
-            kept.append(char)
-    return "".join(kept)
-
-
-def config_blocks(text, keyword):
-    """Return the bodies of the top-level ``keyword { ... }`` blocks."""
-    blocks = []
-    index = 0
-    length = len(text)
-    while index < length:
-        char = text[index]
-        if char == "#":
-            newline = text.find("\n", index)
-            index = length if newline < 0 else newline
-            continue
-        if char in "'\"":
-            index = _skip_quoted(text, index)
-            continue
-        if text.startswith(keyword, index) and (
-            index == 0 or not (text[index - 1].isalnum() or text[index - 1] in "_.")
-        ):
-            cursor = index + len(keyword)
-            while cursor < length and text[cursor].isspace():
-                cursor += 1
-            if cursor < length and text[cursor] == "{":
-                body_start = cursor + 1
-                depth = 0
-                cursor = body_start
-                while cursor < length:
-                    char = text[cursor]
-                    if char == "#":
-                        newline = text.find("\n", cursor)
-                        cursor = length if newline < 0 else newline
-                        continue
-                    if char in "'\"":
-                        cursor = _skip_quoted(text, cursor)
-                        continue
-                    if char == "{":
-                        depth += 1
-                    elif char == "}":
-                        if depth == 0:
-                            blocks.append(text[body_start:cursor])
-                            index = cursor + 1
-                            break
-                        depth -= 1
-                    cursor += 1
-                else:
-                    break
-                continue
-        index += 1
-    return blocks
-
-
-def include_entries(text):
-    entries = []
-    for body in config_blocks(text, "include"):
-        for line in body.splitlines():
-            for match in re.finditer(r"'([^']*)'|\"([^\"]*)\"|(\S+)", strip_comment(line)):
-                parts = [part for part in match.groups() if part is not None]
-                if parts:
-                    entries.append(parts[0])
-    return entries
-
-
-def config_texts(path):
-    """The entry configuration and every file it includes, recursively."""
-    root = os.path.abspath(path)
-    seen = set()
-    texts = []
-
-    def visit(current):
-        real = os.path.realpath(current)
-        if real in seen or not os.path.isfile(real):
-            return
-        seen.add(real)
-        with open(real, encoding="utf-8") as handle:
-            text = handle.read()
-        texts.append(text)
-        for entry in include_entries(text):
-            pattern = entry if os.path.isabs(entry) else os.path.join(os.path.dirname(real), entry)
-            for match in sorted(glob.glob(pattern)):
-                visit(match)
-
-    visit(root)
-    return texts
-
-
-def honk_groups_from_config(path):
-    groups = set()
-    for text in config_texts(path):
-        for body in config_blocks(text, "group"):
-            for line in body.splitlines():
-                match = re.match(r"\s*([A-Za-z0-9_.:+-]+)\s*\{", strip_comment(line))
-                if match:
-                    groups.add(match.group(1))
-    return groups
-
-
-def honk_groups_from_api(url):
-    """Read the live group names from a running honk's native API."""
-    secret = os.environ.get("HONK_API_SECRET", "").strip()
-    if not secret:
-        raise SystemExit("HONK_API_SECRET is required for --honk-api.")
-    request = Request(
-        url.rstrip("/") + "/api/v1/groups",
-        headers={"Authorization": f"Bearer {secret}", "Accept": "application/json"},
-    )
-    with urlopen(request, timeout=10) as response:
-        payload = json.load(response)
-    if isinstance(payload, dict):
-        payload = payload.get("groups", [])
-    return {item["name"] for item in payload if isinstance(item, dict) and item.get("name")}
-
-
-def is_ip_address(value):
-    try:
-        ipaddress.ip_address(value)
-        return True
-    except ValueError:
-        return False
-
-
-def build_honk_routing(base, countries, groups, overrides):
-    """Map every stream host to the country group that owns it.
-
-    A host is routed only when all of its channels resolve to one country code
-    with a configured group. A host shared by several countries, or owned by a
-    country without a group, stays unset and keeps honk's routing fallback.
-    """
-    host_codes = defaultdict(set)
-    for channel in base:
-        host = (urlsplit(channel.get("url") or "").hostname or "").strip().lower()
-        if host:
-            host_codes[host].add(countries.code(channel))
-
-    domains = defaultdict(set)
-    ips = defaultdict(set)
-    shared = {}
-    for host, codes in host_codes.items():
-        target = overrides.get(host)
-        if target is None and len(codes) == 1:
-            code = next(iter(codes))
-            target = code if code in groups else None
-        if target is None:
-            if len(codes) > 1:
-                shared[host] = sorted(codes)
-            continue
-        (ips if is_ip_address(host) else domains)[target].add(host)
-    return domains, ips, shared
-
-
-HONK_FRAGMENT_FORBIDDEN = (
-    (re.compile(r"^\s*fallback\s*:", re.I | re.M),
-     "a fallback (it silently overrides the entry file's fallback)"),
-    (re.compile(r"\(\s*must\s*\)|\bmust_[a-z]+\b", re.I),
-     "a (must) rule (must rules are only valid at the top of the entry file)"),
-    (re.compile(r"^\s*(dns|global|subscription|group|api|experimental|include)\s*\{", re.I | re.M),
-     "a section other than routing (fragments may only append routing rules)"),
-)
-
-
-def validate_honk_fragment(text):
-    """Reject content a *-routing.dae extension must never carry.
-
-    dae merges included sections after the entry file and treats ``fallback`` as
-    a field, so a fragment that repeats it silently changes the entry's choice;
-    a ``(must)`` rule appended after ordinary rules rejects the whole config;
-    and a ``dns`` section is shadowed by the entry's earlier qname rules.
-    """
-    body = "\n".join(strip_comment(line) for line in text.splitlines())
-    if body.count("routing {") > 1:
-        raise SystemExit("honk fragment must contain at most one routing block")
-    for pattern, reason in HONK_FRAGMENT_FORBIDDEN:
-        if pattern.search(body):
-            raise SystemExit(f"refusing to write honk fragment: it contains {reason}")
-
-
-def write_honk_routing(path, domains, ips):
-    lines = [
-        GENERATED_MARKER,
-        "# Per-country egress for the IPTV stream hosts. Include this file from the",
-        "# honk entry configuration; hosts without a rule keep the routing fallback.",
-        "# A target must name an existing group: an unknown one rejects the whole",
-        "# configuration, so this file only lists groups that existed when it ran.",
-    ]
-    rules = []
-    for group in sorted(domains):
-        rules.append("    domain(")
-        rules.extend(f"        full: {json.dumps(host, ensure_ascii=False)},"
-                     for host in sorted(domains[group]))
-        rules[-1] = rules[-1].rstrip(",")
-        rules.append(f"    ) -> {group}")
-    for group in sorted(ips):
-        rules.append("    dip(")
-        rules.extend(f"        {json.dumps(host) if ':' in host else host},"
-                     for host in sorted(ips[group]))
-        rules[-1] = rules[-1].rstrip(",")
-        rules.append(f"    ) -> {group}")
-    if rules:
-        lines.append("routing {")
-        lines.extend(rules)
-        lines.append("}")
-    text = "\n".join(lines) + "\n"
-    validate_honk_fragment(text)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-
-
 def supported_stream(url):
     """Dispatcharr imports HTTP(S) streams; other schemes cannot become channels."""
     return str(url or "").strip().lower().startswith(("http://", "https://"))
@@ -604,12 +360,6 @@ def main():
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--epg-out", required=True)
     parser.add_argument("--dead-channels", help="checker denylist; defaults to <out-dir>/dead-channels.yml")
-    parser.add_argument("--honk-out", help="write the per-country honk routing fragment")
-    parser.add_argument("--honk-config", help="honk entry configuration to read the groups from")
-    parser.add_argument("--honk-api", help="running honk native API to read the groups from")
-    parser.add_argument("--honk-groups", help="comma-separated group names")
-    parser.add_argument("--strict", action="store_true",
-                        help="fail on an override that names a missing group")
     args = parser.parse_args()
 
     catalog = yaml.safe_load(open(args.catalog)) or []
@@ -687,55 +437,6 @@ def main():
         "epg_channels": len(epg),
         "no_guide_channels": sum(1 for c in base if not c.get("epg")),
     }
-
-    if args.honk_out:
-        if args.honk_api:
-            honk_groups = honk_groups_from_api(args.honk_api)
-        elif args.honk_config:
-            honk_groups = honk_groups_from_config(args.honk_config)
-        elif args.honk_groups:
-            honk_groups = {group.strip() for group in args.honk_groups.split(",") if group.strip()}
-        else:
-            parser.error("--honk-out needs --honk-api, --honk-config or --honk-groups")
-        if not honk_groups:
-            raise SystemExit("no honk group found; refusing to write rules honk would reject")
-
-        overrides = {str(host).strip().lower(): str(group).strip()
-                     for host, group in (policy.get("egress_overrides") or {}).items()}
-        missing = sorted({group for group in overrides.values() if group not in honk_groups})
-        if missing:
-            message = f"egress_overrides names unknown honk group(s): {', '.join(missing)}"
-            if args.strict:
-                raise SystemExit(message)
-            print(f"warning: {message}; ignoring those overrides", file=sys.stderr)
-            overrides = {host: group for host, group in overrides.items() if group in honk_groups}
-
-        domains, ips, shared = build_honk_routing(base, countries, honk_groups, overrides)
-        os.makedirs(os.path.dirname(os.path.abspath(args.honk_out)), exist_ok=True)
-        write_honk_routing(args.honk_out, domains, ips)
-        if not domains and not ips:
-            print("warning: no stream host matched a honk country group; "
-                  "check HONK_CONFIG/HONK_API/HONK_GROUPS", file=sys.stderr)
-        routed_hosts = {host for hosts in domains.values() for host in hosts}
-        routed_hosts |= {host for hosts in ips.values() for host in hosts}
-        routed_channels = sum(
-            1 for c in base
-            if (urlsplit(c.get("url") or "").hostname or "").strip().lower() in routed_hosts
-        )
-        summary["honk"] = {
-            "groups": sorted(honk_groups),
-            "routed_domains": sum(len(hosts) for hosts in domains.values()),
-            "routed_ips": sum(len(hosts) for hosts in ips.values()),
-            "routed_channels": routed_channels,
-            "fallback_channels": len(base) - routed_channels,
-            "shared_hosts": len(shared),
-            "shared_channels": sum(
-                1 for c in base
-                if (urlsplit(c.get("url") or "").hostname or "").strip().lower() in shared
-            ),
-            "codes_without_group": len({countries.code(c) for c in base
-                                        if countries.code(c) not in honk_groups}),
-        }
 
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 

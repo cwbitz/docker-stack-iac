@@ -222,30 +222,6 @@ make deploy TAGS=dispatcharr
   deploy's provider numbering applies that order. Dead channels keep their base
   numbers, so the usable profile has gaps instead of renumbering shared rows.
 
-## Egress routing for honk
-
-The router's `22-iptv-routing.dae` maps IPTV stream hosts to honk groups. It is a
-maintenance artifact: measured probe runs (HK/US/UK/direct) choose the egress for
-the hosts they cover, an unmeasured host owned by one country follows that
-country's group, and every other host keeps the router's routing `fallback`
-(`fallback: HK`). Only groups that exist are named, because a rule naming an
-unknown group makes honk reject the whole configuration.
-
-- The fragment lives in the router project's
-  `inventory/host_vars/<router>/.config/honk/22-iptv-routing.dae`; the honk role
-  deploys every top-level `*.dae` from that directory and the entry config
-  includes `*-routing.dae`. honk appends the included rules after `routing.dae`
-  and before its fallback, so a geosite/geoip catch-all in `routing.dae` takes
-  precedence.
-- `egress_overrides` in `playlist-policy.yml` pins a shared host to one group;
-  an override naming a missing group is dropped with a warning.
-- The fragment covers the hosts of the catalog's stream URLs. A stream that
-  redirects to another host needs that host in the rules too; IP-literal streams
-  become `dip()` rules and go stale when upstream changes the address.
-- Regenerate it when the catalog or the measured probe results change; the
-  country/fallback cut is the offline generator's `--honk-out` path, and the
-  measured hosts come from the probe runs.
-
 Jellyfin has no channel-group or country filter of its own: it shows every
 channel of the profiles it is given, and tuners are merged into one guide. Point
 the tuner and guide at the profile you want to watch:
