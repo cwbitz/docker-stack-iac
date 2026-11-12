@@ -1,5 +1,6 @@
 ---
 - name: "[Isolation] Remove the isolation unit when disabled"
+  tags: [isolation]
   when: not (downloader_isolation_enabled | bool)
   block:
     - name: "[Isolation] Stop the isolation unit"
@@ -19,6 +20,7 @@
       notify: Reload the systemd manager configuration
 
 - name: "[Isolation] Apply the isolation policy"
+  tags: [isolation]
   when: downloader_isolation_enabled | bool
   block:
     - name: "[Isolation] Resolve the downloader bridge addresses"
@@ -61,6 +63,7 @@
       register: downloader_isolation_unit_file
 
     - name: "[Isolation] Enable and start the isolation unit"
+      when: not ansible_check_mode
       ansible.builtin.systemd_service:
         name: "{{ downloader_isolation_unit }}"
         enabled: true
