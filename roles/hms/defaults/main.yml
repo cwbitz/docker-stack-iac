@@ -21,6 +21,7 @@ dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"
 qbittorrent_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/qbittorrent"
+sabnzbd_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/sabnzbd"
 jellyfin_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/jellyfin"
 jellyfin_admin_username: "admin"
 
@@ -120,11 +121,17 @@ sabnzbd_local_ranges:
   - "fc00::/7"
   - "fe80::/10"
 
+sabnzbd_use_macvlan: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('use_macvlan', false) | bool }}"
+sabnzbd_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('macvlan_ip', '') }}"
+sabnzbd_ingress_ip: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('ingress_ip', '') }}"
+sabnzbd_dns: "{{ (docker_network_macvlan_dns | default('', true)) or (docker_network_macvlan_gateway | default('', true)) }}"
+
 storyteller_registry: "registry.gitlab.com"
 storyteller_cuda_variant: ""
 qbittorrent_use_macvlan: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', false) | bool }}"
 qbittorrent_ingress_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
 qbittorrent_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
+qbittorrent_dns: "{{ (docker_network_macvlan_dns | default('', true)) or (docker_network_macvlan_gateway | default('', true)) }}"
 qbittorrent_webui_username: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
 
 arr_4k_instances:

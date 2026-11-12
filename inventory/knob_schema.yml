@@ -50,6 +50,12 @@ operator_knob_schema:
     match('^[0-9a-fA-F:.]+/[0-9]{1,3}$')
   docker_network_macvlan_gateway: >-
     docker_network_macvlan_gateway is not defined or docker_network_macvlan_gateway is string or docker_network_macvlan_gateway is number
+  docker_network_macvlan_parent: >-
+    (docker_network_macvlan_parent | default('', true) | string | trim) == '' or (docker_network_macvlan_parent | string) is
+    match('^[A-Za-z0-9_.:-]+$')
+  docker_network_macvlan_dns: >-
+    (docker_network_macvlan_dns | default('', true) | string | trim) == '' or (docker_network_macvlan_dns | string) is
+    match('^[0-9a-fA-F:.]+$')
   netbird_management_url: >-
     (netbird_management_url | default('', true) | string | trim) == '' or (netbird_management_url | string) is match('^https?://[^\s]+$')
   domain_name: >-

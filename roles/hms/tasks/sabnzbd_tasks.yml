@@ -1,4 +1,44 @@
 ---
+- name: "[SABnzbd] Check for the operator's macvlan default-route script"
+  tags: [sabnzbd]
+  when: sabnzbd_use_macvlan
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ sabnzbd_user_config_dir }}/macvlan-default-route.sh"
+  register: sabnzbd_macvlan_route
+
+- name: "[SABnzbd] Require the macvlan default-route script"
+  tags: [sabnzbd]
+  when: sabnzbd_use_macvlan
+  ansible.builtin.assert:
+    that:
+      - sabnzbd_macvlan_route.stat.exists | default(false)
+    fail_msg: >-
+      macvlan is enabled but {{ sabnzbd_user_config_dir }}/macvlan-default-route.sh
+      is missing; add it (see the committed example) or turn use_macvlan off.
+    quiet: true
+
+- name: "[SABnzbd] Ensure the custom-init directory exists"
+  tags: [sabnzbd]
+  when: sabnzbd_use_macvlan
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/sabnzbd/custom-init"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
+- name: "[SABnzbd] Install the macvlan default-route script"
+  tags: [sabnzbd]
+  when: sabnzbd_use_macvlan
+  ansible.builtin.copy:
+    src: "{{ sabnzbd_user_config_dir }}/macvlan-default-route.sh"
+    dest: "{{ default_app_config_root }}/sabnzbd/custom-init/10-macvlan-default-route.sh"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+
 - name: "[SABnzbd] Deploy SABnzbd stack"
   tags: [sabnzbd]
   ansible.builtin.include_role:
@@ -6,6 +46,7 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "sabnzbd"
+    infra_stack_subdirs: "{{ ['custom-init'] if sabnzbd_use_macvlan else [] }}"
 
 - name: "[SABnzbd] Wait for the container config file to appear"
   tags: [sabnzbd]

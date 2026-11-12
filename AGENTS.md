@@ -117,6 +117,7 @@ This file holds the project-wide rules, commands and gotchas. Per-component inte
 | [docs/images.md](docs/images.md) | Image version baseline table + Renovate/toolchain policy |
 | [docs/gpu.md](docs/gpu.md) | GPU-capable image variants + multi-GPU pinning |
 | [docs/netbird.md](docs/netbird.md) | NetBird client agent + metrics transport |
+| [docs/dmz-isolation.md](docs/dmz-isolation.md) | Downloaders on a DMZ VLAN + the host-side isolation rules |
 | [docs/backup-restore.md](docs/backup-restore.md) | Backup backends, restore runbook, gotchas |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Manual verification checklist for a disposable host |
 | [docs/components/infra.md](docs/components/infra.md) | infra: edge/security/auth, homarr, dockhand, arcane, netbird, remnawave |

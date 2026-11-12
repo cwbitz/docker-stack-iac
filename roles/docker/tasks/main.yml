@@ -75,7 +75,7 @@
     name: "macvlan_net"
     driver: macvlan
     driver_options:
-      parent: "{{ ansible_default_ipv4.interface | default('eth0') }}"
+      parent: "{{ docker_network_macvlan_parent | default(ansible_default_ipv4.interface | default('eth0'), true) }}"
     ipam_config:
       - subnet: "{{ docker_network_macvlan_subnet }}"
         gateway: "{{ docker_network_macvlan_gateway }}"

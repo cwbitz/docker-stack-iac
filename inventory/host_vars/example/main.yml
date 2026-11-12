@@ -60,6 +60,12 @@ sso_username: "authentik"
 # join. Empty subnet = the macvlan network is not created on this host.
 docker_network_macvlan_subnet: ""
 docker_network_macvlan_gateway: ""
+# Parent interface for the macvlan network (empty = the host's default IPv4
+# interface). A VLAN sub-interface such as eth0.70 puts macvlan containers on
+# a separate segment.
+docker_network_macvlan_parent: ""
+# Resolver handed to macvlan containers (empty = the macvlan gateway).
+docker_network_macvlan_dns: ""
 
 # NetBird management API base URL (empty = NetBird Cloud): used by the agent
 # (NB_MANAGEMENT_URL) and the netbird exporter.

@@ -15,7 +15,7 @@ services:
       TZ: "{{ timezone }}"
 {% if qbittorrent_use_macvlan | default(false) %}
     dns:
-      - "{{ docker_network_macvlan_gateway }}"
+      - "{{ qbittorrent_dns }}"
 {% endif %}
     labels:
       - "traefik.enable=true"

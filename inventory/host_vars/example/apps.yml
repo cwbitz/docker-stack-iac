@@ -148,6 +148,9 @@ apps:
       webui_username: "admin"
     sabnzbd:
       enabled: false
+      use_macvlan: false
+      ingress_ip: ""
+      macvlan_ip: ""
     sonarr:
       enabled: false
     radarr:

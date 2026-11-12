@@ -8,6 +8,7 @@ Reference docs for this project. Start with [`../README.md`](../README.md) (setu
 | [images.md](images.md) | Image version baseline (component → var) + Renovate/toolchain policy |
 | [gpu.md](gpu.md) | GPU-capable image variants + multi-GPU pinning |
 | [netbird.md](netbird.md) | NetBird client agent + metrics transport |
+| [dmz-isolation.md](dmz-isolation.md) | Placing the downloaders on a DMZ VLAN + the host-side isolation rules |
 | [backup-restore.md](backup-restore.md) | Backup backends, restore runbook, gotchas |
 | [RUNBOOK.md](RUNBOOK.md) | Manual verification checklist for a disposable host |
 | [components/infra.md](components/infra.md) | infra: edge/security/auth, homarr, dockhand, arcane, remnawave |

@@ -5,10 +5,18 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+{% if sabnzbd_use_macvlan | default(false) %}
+    cap_add:
+      - NET_ADMIN
+{% endif %}
     environment:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
+{% if sabnzbd_use_macvlan | default(false) %}
+    dns:
+      - "{{ sabnzbd_dns }}"
+{% endif %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sabnzbd.rule=Host(`sabnzbd.{{ domain_name }}`)"
@@ -18,9 +26,15 @@ services:
     volumes:
       - sabnzbd_config:/config
       - "{{ data_path }}:/data"
+{% if sabnzbd_use_macvlan | default(false) %}
+      - "./custom-init/10-macvlan-default-route.sh:/custom-cont-init.d/10-macvlan-default-route.sh:ro"
+{% endif %}
     networks:
-      - hms_net
-      - ingress_net
+      hms_net: {}
+      ingress_net: {{ {} if (sabnzbd_ingress_ip | default('') | length == 0) else {'ipv4_address': sabnzbd_ingress_ip} | to_json }}
+{% if sabnzbd_use_macvlan | default(false) %}
+      macvlan_net: {{ {} if (sabnzbd_macvlan_ip | default('') | length == 0) else {'ipv4_address': sabnzbd_macvlan_ip} | to_json }}
+{% endif %}
 
 volumes:
   sabnzbd_config:
@@ -31,3 +45,7 @@ networks:
     external: true
   ingress_net:
     external: true
+{% if sabnzbd_use_macvlan | default(false) %}
+  macvlan_net:
+    external: true
+{% endif %}
