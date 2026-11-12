@@ -122,7 +122,7 @@ sabnzbd_local_ranges:
 
 storyteller_registry: "registry.gitlab.com"
 storyteller_cuda_variant: ""
-qbittorrent_use_macvlan: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', true) | bool }}"
+qbittorrent_use_macvlan: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('use_macvlan', false) | bool }}"
 qbittorrent_ingress_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('ingress_ip', '172.20.0.96') }}"
 qbittorrent_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('macvlan_ip', '') }}"
 qbittorrent_webui_username: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
