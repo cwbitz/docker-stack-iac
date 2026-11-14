@@ -239,22 +239,34 @@
   check_mode: false
   no_log: true
 
+- name: "[DispatcharrSources] Resolve the managed channel profiles"
+  tags: [dispatcharr]
+  when: dispatcharr_sources_config_stat.stat.exists
+  ansible.builtin.set_fact:
+    dispatcharr_profiles_managed: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- set roots = dispatcharr_playlist_accounts | map(attribute='name') | list -%}
+      {%- for profile in (dispatcharr_profiles.json.results | default(dispatcharr_profiles.json)) -%}
+      {%-   if (profile.name in dispatcharr_profile_names)
+             or ((profile.name.split('.')[0]) in roots) -%}
+      {%-     set _ = ns.items.append(profile) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+
 - name: "[DispatcharrSources] Decide whether the profiles must be rebuilt in name order"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
-    dispatcharr_profiles_existing_names: >-
-      {{ (dispatcharr_profiles.json.results | default(dispatcharr_profiles.json))
-         | map(attribute='name') | list }}
     dispatcharr_profiles_rebuild: >-
-      {{ ((dispatcharr_profiles.json.results | default(dispatcharr_profiles.json)) | length > 0)
-         and (((dispatcharr_profiles.json.results | default(dispatcharr_profiles.json))
-               | map(attribute='name') | difference(dispatcharr_profile_names) | list | length) == 0)
-         and (((dispatcharr_profiles.json.results | default(dispatcharr_profiles.json))
-               | sort(attribute='id') | map(attribute='name') | list)
-              != (dispatcharr_profile_names | list)) }}
+      {{ ((dispatcharr_profiles_managed | length) > 0)
+         and (((dispatcharr_profiles_managed | map(attribute='name') | sort | list)
+               != (dispatcharr_profile_names | sort | list))
+              or ((dispatcharr_profiles_managed | sort(attribute='id')
+                   | map(attribute='name') | list)
+                  != (dispatcharr_profile_names | sort | list))) }}
 
-- name: "[DispatcharrSources] Remove the channel profiles to rebuild them in name order"
+- name: "[DispatcharrSources] Remove the managed channel profiles to rebuild them in name order"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -265,7 +277,7 @@
     headers: "{{ dispatcharr_api_headers }}"
     validate_certs: true
     status_code: [200, 204]
-  loop: "{{ dispatcharr_profiles.json.results | default(dispatcharr_profiles.json) }}"
+  loop: "{{ dispatcharr_profiles_managed }}"
   loop_control:
     label: "{{ item.name }}"
   no_log: true
