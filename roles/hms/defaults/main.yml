@@ -76,7 +76,7 @@ jellyfin_encoding:
     - mkv
 
 dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/dispatcharr"
-# Multiple M3U accounts from .config/dispatcharr/sources.yml. Each account
+# Multiple M3U providers from .config/dispatcharr/sources.yml. Each provider
 # renders its own playlist, is assigned to a channel profile and is refreshed
 # independently.
 dispatcharr_sources_config: "{{ dispatcharr_plugins_config_dir }}/sources.yml"

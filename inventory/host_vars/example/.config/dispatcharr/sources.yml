@@ -1,13 +1,15 @@
-# M3U source accounts, their profiles and the XC users. `playlist` is resolved
-# relative to this directory unless absolute; `profile` is created when missing
-# and receives the account's auto-synced channels.
+# M3U source providers, their profiles and the XC users. `playlist` is resolved
+# relative to this directory unless absolute; `profile` is the Dispatcharr
+# channel profile that receives the provider's auto-synced channels.
 #
 # `lineups_file` names the generated manifest that maps a lineup key to a
-# playlist. The deploy prefixes each key with the account name and creates the
+# playlist. The deploy prefixes each key with the provider name and creates the
 # profile, enabling exactly that playlist's channels over the SAME channel rows:
 # channel numbers and guide entries stay shared, and no stream is imported twice
 # (Dispatcharr keys a stream by its URL).
-accounts:
+# One entry per upstream provider: a local `playlist` (mutually exclusive with
+# the remote `url`), the base `profile`, and the optional `lineups_file`.
+providers:
   - name: iptv-org
     playlist: iptv-org/playlists/playlist-full.yml
     profile: iptv-org

@@ -11,12 +11,25 @@
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
+    dispatcharr_sources_manifest: >-
+      {{ lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+         | default({}, true) }}
     dispatcharr_playlist_accounts: >-
       {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
-          | default({}, true)).accounts | default([], true) }}
+          | default({}, true)).providers | default([], true) }}
     dispatcharr_xc_users: >-
       {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).xc_users | default([], true) }}
+
+- name: "[DispatcharrSources] Fail when the manifest still uses accounts"
+  tags: [dispatcharr]
+  when: dispatcharr_sources_config_stat.stat.exists
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_sources_manifest.accounts is not defined
+    fail_msg: >-
+      `accounts` in {{ dispatcharr_sources_config }} is now `providers`;
+      rename the key.
 
 - name: "[DispatcharrSources] Validate the source manifest"
   tags: [dispatcharr]
@@ -43,7 +56,7 @@
         == dispatcharr_playlist_accounts | length
     fail_msg: >-
       {{ dispatcharr_sources_config }} must be a mapping with a non-empty
-      `accounts` list; every entry needs a unique `name`, a `profile`, and
+      `providers` list; every entry needs a unique `name`, a `profile`, and
       exactly one of `playlist` (a local file the deploy renders) or `url`
       (a remote M3U source).
 
@@ -160,7 +173,7 @@
       - dispatcharr_lineup_files | map(attribute='profile') | unique | list | length
         == dispatcharr_lineup_files | length
     fail_msg: >-
-      A lineup profile may only be declared once across the accounts in
+      A lineup profile may only be declared once across the providers in
       {{ dispatcharr_sources_config }}.
 
 - name: "[DispatcharrSources] Resolve the lineup files"
