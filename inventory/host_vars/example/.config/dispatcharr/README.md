@@ -1,27 +1,28 @@
 # Dispatcharr configuration
 
-## Sources, accounts and profiles
+## Sources, providers and profiles
 
-`sources.yml` declares each Dispatcharr M3U source account, the profile that
-receives its auto-synced channels, and the optional XC users. Each account names
-a `playlist` file (resolved relative to this directory) or a remote `url`, plus
-an optional `auto_sync` flag (default true). Every provider owns a subdirectory
-named after its account (`iptv-org/`) holding its catalog, policy, generated
-playlists and manifest; adding a provider adds a directory plus an account
-entry. The deploy renders each playlist to a static M3U, creates or updates the
-account, ensures the profile exists, enables auto channel sync on the account's
-groups and refreshes it. Unchanged playlists are not re-uploaded.
+`sources.yml` declares each upstream M3U provider, the profile that receives its
+auto-synced channels, and the optional XC users. Each provider names a
+`playlist` file (resolved relative to this directory) or a remote `url`, plus an
+optional `auto_sync` flag (default true). Every provider owns a subdirectory
+named after it (`iptv-org/`) holding its catalog, policy and manifest, with the
+generated playlists in its `playlists/` subdirectory; adding a provider adds a
+directory plus an entry under `providers`. The deploy renders each playlist to a
+static M3U, creates or updates the Dispatcharr M3U account, ensures the profile
+exists, enables auto channel sync on the account's groups and refreshes it.
+Unchanged playlists are not re-uploaded.
 
 A profile is a named channel lineup served at `/output/m3u/<Profile>` and
-`/output/epg/<Profile>`. The account's own profile is its name (`iptv-org`);
-each lineup key from the manifest is prefixed with it, giving `iptv-org.AE` and
-`iptv-org.AE.Animation`. Every level is separated by a dot: it is unreserved in
-RFC 3986 (never percent-encoded), reads as a namespace level, and neither account
-names nor generated keys contain one, so the levels stay unambiguous. The
-provider prefix keeps profiles apart when a second provider is added. Profiles are Dispatcharr state, created and
-reconciled from these files; a profile does not duplicate a channel, so a
-channel keeps one identity (and one channel number) across every profile that
-lists it.
+`/output/epg/<Profile>`. The provider's base profile is its `profile`
+(`iptv-org`); each lineup key from the manifest is prefixed with it, giving
+`iptv-org.AE` and `iptv-org.AE.Animation`. Every level is separated by a dot: it
+is unreserved in RFC 3986 (never percent-encoded), reads as a namespace level,
+and neither provider names nor generated keys contain one, so the levels stay
+unambiguous. The provider prefix keeps profiles apart when a second provider is
+added. Profiles are Dispatcharr state, created and reconciled from these files;
+a profile does not duplicate a channel, so a channel keeps one identity (and one
+channel number) across every profile that lists it.
 
 - Every channel entry needs `name`, `tvg_id` and `url`; `group`, `country`,
   `language` and `logo` are optional (`group` becomes the M3U `group-title`).
@@ -39,23 +40,23 @@ lists it.
 - Channels added in the UI are not persisted here; mirror them back into the
   matching playlist, otherwise a stack rebuilt without its `dispatcharr_data`
   volume loses them.
-- `<provider>/playlist-policy.yml` and `<provider>/catalog.yml` are operator
+- `<provider>/playlist-policy.yml` and `<provider>/metadata.yml` are operator
   inputs for the offline generator (`make iptv-playlists HOST=<host>
-  PROVIDER=<name>`); the deploy reads only the generated `<provider>/playlist-all.yml`,
-  the `<provider>/playlist-<country>[-<category>].yml` and
-  `<provider>/playlist-lang-<code>.yml` lineups, the manifest and
-  `.config/epg/channels.yml`.
+  PROVIDER=<name>`); the deploy reads only the generated
+  `<provider>/playlists/playlist-full.yml`, the
+  `<provider>/playlists/playlist-<country>[-<category>].yml` lineups, the manifest
+  and `.config/epg/channels.yml`.
 
 ## Xtream Codes clients
 
 A player that speaks Xtream Codes (most iOS/tvOS/Android IPTV apps) authenticates
 with a **Dispatcharr user**: the username is the account name and the password is
 that user's `xc_password` (its "API & XC" tab), not the UI login password. Declare
-those accounts in `sources.yml`:
+those users in `sources.yml`:
 
 ```yaml
 xc_users:
-  - name: xc-all                     # no profiles => every channel the level permits
+  - name: xc-full                    # no profiles => every channel the level permits
   - name: xc-us
     profiles: [iptv-org.US]
   - name: xc-kids
@@ -98,12 +99,13 @@ rate limited"`. Fix the player's stored username/password (username = the XC
 user, password = `vault_dispatcharr_xc_password[<name>]`) and dismiss the notice;
 the lockout expires on its own.
 
-## Remote M3U accounts
+## Remote M3U providers
 
-An account either renders a local playlist (`playlist:`) or points at a remote
+A provider either renders a local playlist (`playlist:`) or points at a remote
 M3U (`url:`), never both:
 
 ```yaml
+providers:
   - name: provider-x
     url: https://example.com/playlist.m3u
     profile: Provider
@@ -111,31 +113,34 @@ M3U (`url:`), never both:
     lineups_file: iptv-org/lineups.yml   # optional
 ```
 
-The deploy creates the account with that URL, re-points it when the URL changes,
-refreshes it, assigns its groups to the profile and reconciles its lineups like
-any other account. Its guide coverage depends on the tvg ids matching a configured
-EPG source; the rest fall back to the empty guide source.
+The deploy creates the Dispatcharr M3U account with that URL, re-points it when
+the URL changes, refreshes it, assigns its groups to the profile and reconciles
+its lineups like any other provider. Its guide coverage depends on the tvg ids
+matching a configured EPG source; the rest fall back to the empty guide source.
 
 ## Following upstream iptv-org
 
-`<provider>/catalog.yml` is a point-in-time snapshot: the repo derives the playlists, the
+`<provider>/metadata.yml` is a point-in-time snapshot: the repo derives the playlists, the
 guide list and everything Dispatcharr receives from it, but it does not fetch
 upstream. To follow an iptv-org update:
 
-1. Regenerate the provider's `catalog.yml` with the pipeline that produced it (same fields:
+1. Regenerate the provider's `metadata.yml` with the pipeline that produced it (same fields:
    `name`, `tvg_id`, `group`, `country_code`, `country`, `language`, `languages`,
-   `logo`, `url`, `epg: {site, site_id, lang}`), keeping the EPG mapping for
-   existing channel ids. The catalog is the complete upstream list: every
+   `logo`, `url`, `epg: {site, site_id, lang}`, `supported_egress`).
+   `supported_egress` is the list of egress proxy groups where the
+   stream was verified reachable (for example `[HK, TW]`); an empty list means
+   it has not been probed yet, and the generator ignores the field. Keep the
+   EPG mapping for existing channel ids.
+   The metadata is the complete upstream list: every
    channel that has at least one stream is written, with its channel identity,
    classification, the selected stream and its guide mapping. The generator
    drops a channel only when upstream offers no stream at all. `languages` is
-   the selected feed's ISO 639-3 code list; when the field is absent the
-   language lineups use the display `language` name.
+   the selected feed's ISO 639-3 code list.
 2. `make iptv-playlists HOST=<host>` (optionally `PROVIDER=<name>`) — rewrites
-   the provider's base playlist, country, country/category and language
-   lineups, `lineups.yml` and `.config/epg/channels.yml`, and prunes generated
-   files that are not part of the current run. The base omits streams whose
-   scheme is not HTTP(S), because Dispatcharr cannot import them.
+   the provider's base playlist, country and country/category lineups,
+   `lineups.yml` and `.config/epg/channels.yml`, and prunes generated files that
+   are not part of the current run. The base omits streams whose scheme is not
+   HTTP(S), because Dispatcharr cannot import them.
 3. `make deploy TAGS=epg,dispatcharr` — imports new streams, drops removed ones,
    updates names/logos, remaps the guide and reconciles the profiles.
 
@@ -144,45 +149,45 @@ from Dispatcharr by the channel sync; new ids are created with the next free
 channel number. The EPG mapping of a channel is whatever `epg:` says, so a
 refresh is also the way to correct a guide site.
 
-## Country, category and language lineups
+## Country and category lineups
 
 `<provider>/playlist-policy.yml` controls the lineup dimensions:
 
-- `lineup_countries: all` derives one country profile per country code in the
-  catalog; a list keeps the named buckets and sends every other country to
-  `Others`. Each country playlist is `playlist-<country>.yml`.
-- `lineup_category_countries` limits the country+category profiles to the listed
-  buckets (default: the explicit `lineup_countries` list plus `Others`; with
-  `all` it generates none unless listed). They are
-  `playlist-<country>-<category>.yml`.
-- `lineup_languages: all` derives a flat `playlist-lang-<code>.yml` per language
-  code in the catalog's `languages` list (the selected feed's ISO 639-3 codes);
-  a multilingual channel appears in every matching language profile. A catalog
-  without `languages` falls back to the display `language` slug, so a
-  regenerated catalog should carry the codes.
-- `lineup_min_channels` skips a country/language/category lineup with fewer
-  channels than the value, keeping the full country/language set manageable.
+- `country_lineups: all` derives one country lineup per country code in the
+  catalog; a country below `lineup_min_channels` joins the `Others` lineup. A
+  list keeps the named buckets and sends every other country to `Others`. Each
+  country playlist is `playlists/playlist-<country>.yml`.
+- `country_category_lineups` adds the country+category lineups: `countries`
+  lists the buckets, `categories` lists the categories to keep in them, matched
+  case-insensitively against the channel group (`all` keeps every category).
+  Omit the mapping to generate no country/category lineups. They are
+  `playlists/playlist-<country>-<category>.yml`.
+- `lineup_min_channels` applies to country lineups only: a country with fewer
+  channels joins the `Others` lineup instead of getting its own file. Country/
+  category lineups are always generated, however small.
 
 Every channel name carries its two-letter country code
 (`Aneflix Live (US)`). The code comes from a country named at the start or end
 of the channel name (`NTD TV Canada` → `(CA)`), then the channel id's feed
 (`RTRPlaneta.ru@US` → `(US)`), otherwise the catalog country; upstream names are
 left untouched (`MTV (Germany)`
-becomes `MTV (Germany) (DE)`). The base `playlist-all.yml` holds the same
-channels in alphabetical order.
+becomes `MTV (Germany) (DE)`). The base `playlists/playlist-full.yml` holds the
+same channels in alphabetical order.
 
-`sources.yml` points the account at the generated `lineups.yml`:
+`sources.yml` points the provider at the generated `lineups.yml`:
 
 ```yaml
 lineups_file: lineups.yml
 ```
 
-The deploy creates one profile per entry (`US`, `US.News`, `lang-eng`) and
+The deploy creates one profile per entry (`US`, `US.News`) and
 enables exactly that playlist's channels in it, so a player filters by choosing
-the profile URL (`iptv-org.US`, `iptv-org.lang-eng`). Profiles are kept in
+the profile URL (`iptv-org.US`). Profiles are kept in
 channel-name order: when the declared set changes, the deploy recreates them so
 Dispatcharr lists them alphabetically instead of appending the new one at the
-end. Regenerate the playlists after editing the policy
+end. Only the account's own profiles (`<account>` and `<account>.*`) are
+managed; a profile created in the UI under another name is left alone.
+Regenerate the playlists after editing the policy
 (`make iptv-playlists HOST=<host>`), then deploy again. The generator prunes
 generated files that are not part of the current run and leaves any hand-written
 file alone.
@@ -201,26 +206,91 @@ ssh <host> 'sudo docker exec dispatcharr cat /data/iptv_checker_results.json' \
   > /tmp/iptv-results.json
 python3 scripts/prune_iptv_dead.py \
   --results /tmp/iptv-results.json \
-  --catalog inventory/host_vars/<host>/.config/dispatcharr/<provider>/catalog.yml \
+  --metadata inventory/host_vars/<host>/.config/dispatcharr/<provider>/metadata.yml \
   --out inventory/host_vars/<host>/.config/dispatcharr/<provider>/dead-channels.yml
 make iptv-playlists HOST=<host>
 make deploy TAGS=dispatcharr
 ```
 
-- The catalog stays complete. `dead-channels.yml` holds the `tvg_id`s whose
-  probed streams were all Dead; the generator filters it from the `usable`,
-  country, language and category lineups. `playlist-all.yml` keeps every channel
-  so Dispatcharr still imports it and the next checker run can test it again.
+- The metadata stays complete. `dead-channels.yml` holds the `tvg_id`s whose
+  probed streams were all Dead; the generator filters it from the country and
+  country/category lineups. `playlists/playlist-full.yml` keeps every channel so
+  Dispatcharr still imports it and the next checker run can test it again.
 - A channel is dead only when every probed stream is Dead. `Skipped`,
   `Cancelled`, and channels without results stay.
 - A channel that recovers leaves the denylist on the next checker run and
   returns to every lineup on the next generation. It never leaves the imported
   base, so recovery does not need a re-import.
-- `playlist-all.yml` and the account's own `iptv-org` profile are the full base;
-  use `iptv-org.usable` or a country/language profile as the served list.
+- `playlists/playlist-full.yml` and the provider's base `iptv-org` profile are the
+  full base; use a country/category profile as the served list.
 - The base is always sorted by channel name and written with `chno` 1..N; the
   deploy's provider numbering applies that order. Dead channels keep their base
-  numbers, so the usable profile has gaps instead of renumbering shared rows.
+  numbers, so a country profile has gaps instead of renumbering shared rows.
+
+## Referer proxy
+
+Some public streams reject a request without a `Referer` header. Dispatcharr and
+the `iptv_checker` probe do not send one, so those channels fail even when the
+source is healthy. The `nginx-iptv` component is a private nginx container on
+`hms_net` that fetches the mapped upstream with a `Referer` and serves the
+manifest and its segments back to Dispatcharr and the checker.
+
+The operator owns the map at
+`inventory/host_vars/<host>/.config/nginx-iptv/referers.yml`:
+
+```yaml
+proxy_base: "http://nginx-iptv"
+mappings:
+  - id: "example-channel"
+    scheme: "https"
+    host: "stream.example.com"
+    path: "/live/"
+    referer: "https://www.example.com/"
+    channels:
+      - "ExampleChannel.xx@SD"
+```
+
+- `path` is the upstream prefix to proxy; it must be empty or start and end
+  with `/`. Match the stream's directory, not only the manifest file, so
+  relative segment URLs stay behind the proxy.
+- `id` must be unique and match `[a-z0-9-]+`; it is the first path segment on
+  the proxy.
+- `proxy_base` is the container name on `hms_net`. It is not published on the
+  LAN: Dispatcharr and the checker run inside the same Docker network.
+- Optional `user_agent` and `cookie` fields add those request headers too.
+- `cf: true` delegates the cookies/User-Agent to `flaresolverr-dispatcharr-bridge`; set
+  `solve_path` to the manifest path (not only the directory) and list the host
+  under `.config/flaresolverr/clients/dispatcharr.yml`. See
+  `.config/flaresolverr/README.md`. FlareSolverr can still fail on a host that
+  binds `cf_clearance` to the browser TLS/JS fingerprint; header injection
+  alone does not beat that.
+- The longest matching `scheme://host` + `path` wins.
+
+`make iptv-playlists HOST=<host>` rewrites every matching stream URL to
+`http://nginx-iptv/<id>/<rest>` and writes the normalized map to
+`referer-proxy.json`. The deploy starts `nginx-iptv` when the map has at least
+one entry and removes it when the list is empty. Because the generated
+playlists carry the proxy URL, the checker and Dispatcharr both use it without
+any extra header configuration.
+
+When pruning checker results, pass the generated map so a proxied result URL is
+matched back to its catalog URL:
+
+```sh
+python3 scripts/prune_iptv_dead.py \
+  --results /tmp/iptv-results.json \
+  --metadata inventory/host_vars/<host>/.config/dispatcharr/<provider>/metadata.yml \
+  --referer-map inventory/host_vars/<host>/.config/dispatcharr/<provider>/referer-proxy.json \
+  --out inventory/host_vars/<host>/.config/dispatcharr/<provider>/dead-channels.yml
+```
+
+Limits:
+
+- The proxy adds a `Referer` only. Token/signature refresh, DRM, login/session,
+  anti-bot challenges and non-HTTP protocols need a different mechanism.
+- A manifest that points at a different host is not rewritten. If the player
+  fetches segments directly (Redirect stream profile), the proxy must be
+  reachable by the player; the default Proxy/FFmpeg path keeps it internal.
 
 Jellyfin has no channel-group or country filter of its own: it shows every
 channel of the profiles it is given, and tuners are merged into one guide. Point

@@ -55,41 +55,44 @@ URL**, not an Xtream Codes server (`Account Type: STD`); choosing `XC` makes
 Dispatcharr call `<url>/player_api.php`, which a static playlist answers with
 404.
 
-**Sources, accounts and profiles.** `.config/dispatcharr/sources.yml` declares each
-M3U source account and its profile. Each entry names a `playlist` file (or a
-remote `url`), the `profile` that receives its auto-synced channels, and an
+**Sources, providers and profiles.** `.config/dispatcharr/sources.yml` declares
+each upstream M3U provider and its profile. Each provider names a `playlist` file
+(or a remote `url`), the `profile` that receives its auto-synced channels, and an
 optional `auto_sync` flag. The deploy renders each playlist to a static M3U,
-creates or updates the account, ensures the profile exists, enables auto channel
-sync on the account's groups, assigns those groups to the profile, and refreshes
-the account. Unchanged content is not re-uploaded, and profile membership is
-reconciled on refresh.
+creates or updates the Dispatcharr M3U account, ensures the profile exists,
+enables auto channel sync on the account's groups, assigns those groups to the
+profile, and refreshes the account. Unchanged content is not re-uploaded, and
+profile membership is reconciled on refresh.
 
-The account carries **one base playlist** (`iptv-org/playlist-all.yml`) and a
-set of **lineup profiles** generated per country, category and language, in a
-directory per provider (`.config/dispatcharr/<provider>/`). Jellyfin consumes the
-profile it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News`
-or `http://dispatcharr:9191/output/m3u/iptv-org.lang-eng` and the matching
-`/output/epg/...` URL (same `hms_net`), or the equivalent Traefik URLs;
-`iptv-org` serves the full base set (the dot separator needs no
+Each provider carries **one base playlist**
+(`iptv-org/playlists/playlist-full.yml`) and a set of **lineup profiles**
+generated per country and category, in a directory per provider
+(`.config/dispatcharr/<provider>/`; the generated playlists live under its
+`playlists/` subdirectory). Jellyfin consumes the profile
+it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News` and
+the matching `/output/epg/...` URL (same `hms_net`), or the equivalent Traefik
+URLs; `iptv-org` serves the full base set (the dot separator needs no
 percent-encoding).
-`.config/dispatcharr/<provider>/catalog.yml` and
+`.config/dispatcharr/<provider>/metadata.yml` and
 `<provider>/playlist-policy.yml` are the offline generator inputs;
 regenerate them with `make iptv-playlists HOST=<host>`. The generator follows the
-iptv-org categories: `lineup_countries` (`all` or a list, the rest in
-`Others`) selects the country profiles, `lineup_category_countries` narrows the
-country+category ones, `lineup_languages` adds a flat `playlist-lang-<code>.yml`
-per language code, and `lineup_min_channels` drops the long tail — next to the
-base `playlist-all.yml` and the `lineups.yml` manifest. `lineups_file` on the
-account in `sources.yml` maps a lineup key to each playlist; the deploy
-prefixes the key with the account name and dots (`iptv-org.US.News`,
-`iptv-org.lang-eng`), enables exactly those channels in the profile, and
-recreates the profiles in name order when the set changes so
-Dispatcharr lists them alphabetically. A profile is a filtered view over the
-same channels (numbers and guide shared, no duplicate streams); loading a lineup
-as its own M3U account would import nothing because Dispatcharr keys a stream by
-its URL. `iptv-org.usable` is the all-live view: `dead-channels.yml` (from the
-checker results) removes dead ids from it and from the country/language/category
-lineups, while `playlist-all.yml` keeps the full base for the next checker run. Every channel name carries its country code (`Aneflix Live (US)`),
+iptv-org categories: `country_lineups` (`all` or a list, the rest in
+`Others`) selects the country lineups, `country_category_lineups` (the
+`countries` to expand and the `categories` to keep in them) narrows the
+country/category ones, and `lineup_min_channels` folds small countries into
+`Others` (country/category lineups always generate) — next to the base
+`playlists/playlist-full.yml` and the `lineups.yml` manifest. `lineups_file` on
+the provider in `sources.yml` maps a lineup key to each playlist; the deploy
+prefixes the key with the provider name and dots (`iptv-org.US.News`), enables
+exactly those channels in the profile, and recreates the profiles in name order
+when the set changes so Dispatcharr lists them alphabetically. Only the
+provider's own `<provider>` and `<provider>.*` profiles are managed; a profile
+created in the UI under another name is left alone. A profile is a filtered
+view over the same channels (numbers and guide shared, no duplicate streams); loading a lineup as its own M3U account would import nothing because
+Dispatcharr keys a stream by its URL. `dead-channels.yml` (from the checker
+results) removes dead ids from the country/category lineups, while
+`playlists/playlist-full.yml` keeps the full base for the next checker run.
+Every channel name carries its country code (`Aneflix Live (US)`),
 taken from a country named at the start or end of the channel name
 (`NTD TV Canada` → `(CA)`), then the channel id's feed (`RTRPlaneta.ru@US` →
 `(US)`), and otherwise the catalog country, with upstream names left untouched;
@@ -97,7 +100,7 @@ the generated playlists are sorted
 alphabetically with a matching `chno` so Dispatcharr numbers the channels 1..N
 in that order. Jellyfin has no channel-group or country filter, so the profile
 its tuner points at is the filter. A stack rebuilt
-without its `dispatcharr_data` volume converges the accounts, profiles and
+without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 
 **XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
@@ -111,6 +114,32 @@ users, and every player must be updated. Dispatcharr throttles failed credential
 attempts per client IP (10 per minute on the pinned 0.33 image) into a one-minute
 lockout and a single HIGH inbox notice; the offending IP is listed under
 **Stats → System Events** (`login_failed`, reason `XC auth rate limited`).
+
+**Referer proxy.** Streams that reject a request without a `Referer` are served
+through the `nginx-iptv` container (`nginx-iptv`) on `hms_net`. The operator
+owns the host→Referer map at
+`inventory/host_vars/<host>/.config/nginx-iptv/referers.yml`; the playlist
+generator rewrites every matching URL to `http://nginx-iptv/<id>/<rest>` and
+writes `referer-proxy.json`, so both Dispatcharr and the checker use the proxy
+without separate header configuration. Relative HLS segments stay behind the
+proxy; absolute URLs in the manifest are rewritten. The container is not
+published on the LAN: Dispatcharr's Proxy/FFmpeg path fetches through it. It
+adds only a Referer; token/signature refresh, DRM, login/session, anti-bot and
+non-HTTP protocols are out of scope.
+
+**Cloudflare.** One `flaresolverr` container is shared by Prowlarr and
+`flaresolverr-dispatcharr-bridge`. The bridge caches the resulting
+cookies/User-Agent per host and `nginx-iptv` injects them through an internal
+`auth_request`. The operator settings live in
+`.config/flaresolverr/settings.yml`; `clients/dispatcharr.yml` is the host
+allowlist (no `sonarr.yml`: Sonarr does not call FlareSolverr, Prowlarr owns
+indexer Cloudflare). A `cf: true` mapping also names a `solve_path`, so the
+bridge fetches the manifest rather than the bare host. A split solver was
+measured: 4 concurrent solves were equal, but 8 concurrent took about 48s on
+one container versus about 16s on two; the single container is the chosen
+footprint trade-off. Header injection cannot beat a host that binds
+`cf_clearance` to the browser TLS/JS fingerprint; that needs a full
+browser-fetch proxy.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
