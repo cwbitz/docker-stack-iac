@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Small FlareSolverr cache/header bridge for nginx-iptv.
+
+FlareSolverr is expensive and stateful per browser session. This service keeps a
+per-host cache of the solved cookies and User-Agent and exposes them as response
+headers for nginx's auth_request. It only solves hosts listed in the operator
+config; every other host gets 204 and nginx keeps its normal headers.
+"""
+import json
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+CONFIG_PATH = os.environ.get("CONFIG_PATH", "/config/config.json")
+MAX_CACHE = 256
+
+
+def load_config():
+    with open(CONFIG_PATH, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return {
+        "solver_url": str(data.get("solver_url") or "http://flaresolverr:8191/v1"),
+        "timeout_ms": int(data.get("timeout_ms") or 60000),
+        "cache_ttl": int(data.get("cache_ttl") or 1800),
+        "default_user_agent": str(
+            data.get("default_user_agent")
+            or "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+               "AppleWebKit/537.36 (KHTML, like Gecko) "
+               "Chrome/147.0.0.0 Safari/537.36"
+        ),
+        "hosts": data.get("hosts") or {},
+    }
+
+
+CONFIG = load_config()
+CACHE = {}
+CACHE_LOCK = threading.Lock()
+SOLVE_LOCK = threading.Lock()
+
+
+def log(message):
+    print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), message, flush=True)
+
+
+def solve(host, scheme, path):
+    target = CONFIG["hosts"].get(host) or {}
+    timeout_ms = int(target.get("timeout_ms") or CONFIG["timeout_ms"])
+    url = f"{scheme}://{host}{path}"
+    payload = json.dumps({"cmd": "request.get", "url": url,
+                          "maxTimeout": timeout_ms}).encode("utf-8")
+    request = urllib.request.Request(
+        CONFIG["solver_url"], data=payload,
+        headers={"Content-Type": "application/json"}, method="POST")
+    started = time.monotonic()
+    with urllib.request.urlopen(request, timeout=timeout_ms / 1000.0 + 10) as response:
+        body = json.loads(response.read().decode("utf-8", "replace"))
+    if str(body.get("status", "")).lower() != "ok":
+        raise RuntimeError(str(body.get("message") or "solver returned an error"))
+    solution = body.get("solution") or {}
+    cookies = []
+    for cookie in solution.get("cookies") or []:
+        name = cookie.get("name")
+        value = cookie.get("value")
+        if name and value is not None:
+            cookies.append(f"{name}={value}")
+    entry = {
+        "cookie": "; ".join(cookies),
+        "user_agent": solution.get("userAgent") or CONFIG["default_user_agent"],
+        "expires": time.time() + int(target.get("cache_ttl") or CONFIG["cache_ttl"]),
+    }
+    log(f"solved host={host} cookies={len(cookies)} "
+        f"elapsed_ms={int((time.monotonic() - started) * 1000)}")
+    return entry
+
+
+def cached(host):
+    now = time.time()
+    with CACHE_LOCK:
+        entry = CACHE.get(host)
+        if entry and entry["expires"] > now:
+            return entry
+        CACHE.pop(host, None)
+    return None
+
+
+def store(host, entry):
+    with CACHE_LOCK:
+        if len(CACHE) >= MAX_CACHE:
+            oldest = min(CACHE, key=lambda key: CACHE[key]["expires"])
+            CACHE.pop(oldest, None)
+        CACHE[host] = entry
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "flaresolverr-dispatcharr-bridge/1"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        return
+
+    def send_headers(self, status, headers=None):
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/healthz":
+            self.send_headers(200, {"Content-Type": "application/json"})
+            self.wfile.write(b'{"status":"ok"}')
+            return
+        if parsed.path != "/solve":
+            self.send_headers(404)
+            return
+        query = parse_qs(parsed.query)
+        host = (query.get("host") or [""])[0].strip()
+        scheme = (query.get("scheme") or ["https"])[0].strip().lower()
+        path = (query.get("path") or ["/"])[0].strip() or "/"
+        if not path.startswith("/"):
+            path = "/" + path
+        if host not in CONFIG["hosts"]:
+            log(f"skip host={host!r}")
+            self.send_headers(204)
+            return
+        if scheme not in ("http", "https"):
+            self.send_headers(204)
+            return
+
+        entry = cached(host)
+        cached_hit = entry is not None
+        if entry is None:
+            try:
+                with SOLVE_LOCK:
+                    entry = cached(host)
+                    cached_hit = entry is not None
+                    if entry is None:
+                        entry = solve(host, scheme, path)
+                        store(host, entry)
+            except (urllib.error.URLError, RuntimeError, OSError, ValueError, KeyError) as error:
+                log(f"solve_failed host={host} error={type(error).__name__}")
+                self.send_headers(200, {
+                    "X-Cf-User-Agent": CONFIG["default_user_agent"],
+                    "X-Cf-Cookie": "",
+                    "X-Cf-Error": "1",
+                })
+                return
+
+        log(f"serve host={host} cached={cached_hit}")
+        self.send_headers(200, {
+            "X-Cf-User-Agent": entry["user_agent"],
+            "X-Cf-Cookie": entry["cookie"],
+            "X-Cf-Cached": "1" if cached_hit else "0",
+        })
+
+
+def main():
+    port = int(os.environ.get("PORT", "8090"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    log(f"listening on :{port} solver={CONFIG['solver_url']} hosts={len(CONFIG['hosts'])}")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

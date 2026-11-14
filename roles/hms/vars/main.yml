@@ -5,6 +5,12 @@ prowlarr_version: "2.6.5.5623-ls165"
 # renovate: datasource=docker depName=ghcr.io/flaresolverr/flaresolverr
 flaresolverr_version: "v3.5.2"
 
+# renovate: datasource=docker depName=library/nginx
+nginx_iptv_version: "1.31.8-alpine"
+
+# renovate: datasource=docker depName=library/python
+flaresolverr_bridge_version: "3.12-alpine3.24"
+
 # renovate: datasource=docker depName=ghcr.io/linuxserver/qbittorrent versioning=loose
 qbittorrent_version: "5.3.0_v2.1.2-ls484"
 

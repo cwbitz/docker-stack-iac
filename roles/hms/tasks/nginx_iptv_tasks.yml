@@ -1,0 +1,113 @@
+---
+- name: "[NginxIptv] Resolve the referer map"
+  tags: [dispatcharr, nginx_iptv]
+  ansible.builtin.set_fact:
+    nginx_iptv_map_path: >-
+      {{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml
+    nginx_iptv_map: {}
+
+- name: "[NginxIptv] Check the referer map"
+  tags: [dispatcharr, nginx_iptv]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ nginx_iptv_map_path }}"
+  register: nginx_iptv_map_stat
+
+- name: "[NginxIptv] Load the referer map"
+  tags: [dispatcharr, nginx_iptv]
+  when: nginx_iptv_map_stat.stat.exists
+  ansible.builtin.set_fact:
+    nginx_iptv_map: "{{ lookup('ansible.builtin.file', nginx_iptv_map_path) | from_yaml }}"
+
+- name: "[NginxIptv] Validate the referer map"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.assert:
+    that:
+      - nginx_iptv_map is mapping
+      - nginx_iptv_map.proxy_base is defined
+      - nginx_iptv_map.proxy_base is string
+      - nginx_iptv_map.proxy_base is match('^https?://')
+      - nginx_iptv_map.mappings is iterable
+      - nginx_iptv_map.mappings | map(attribute='id') | list | length
+        == nginx_iptv_map.mappings | map(attribute='id') | unique | list | length
+      - nginx_iptv_map.mappings | rejectattr('id', 'match', '^[a-z0-9-]+$') | list | length == 0
+      - nginx_iptv_map.mappings | rejectattr('scheme', 'in', ['http', 'https']) | list | length == 0
+      - nginx_iptv_map.mappings | rejectattr('host', 'defined') | list | length == 0
+    fail_msg: >-
+      {{ nginx_iptv_map_path }} must define proxy_base and mappings with a
+      unique [a-z0-9-]+ id, scheme http/https, host and at least one of
+      referer, user_agent or cookie.
+
+- name: "[NginxIptv] Require a header on every mapping"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.assert:
+    that:
+      - item.referer is defined or item.user_agent is defined or item.cookie is defined or item.cf | default(false) | bool
+    fail_msg: >-
+      {{ nginx_iptv_map_path }}: mapping {{ item.id | default('?') }} needs a
+      referer, user_agent, cookie or cf: true.
+  loop: "{{ nginx_iptv_map.mappings }}"
+  loop_control:
+    label: "{{ item.id | default('?') }}"
+
+- name: "[NginxIptv] Require a resolver for every cf mapping"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.assert:
+    that:
+      - nginx_iptv_map.mappings | selectattr('cf', 'defined') | selectattr('cf')
+        | map(attribute='host') | unique
+        | difference(flaresolverr_bridge_hosts | default([])) | length == 0
+    fail_msg: >-
+      Every mapping with `cf: true` must also be listed under
+      .config/flaresolverr/clients/dispatcharr.yml.
+
+- name: "[NginxIptv] Deploy the referer proxy"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "nginx-iptv"
+    infra_stack_tag: "nginx_iptv"
+    infra_stack_subdirs:
+      - conf.d
+    infra_stack_files:
+      - src: nginx-iptv/default.conf.j2
+        dest: conf.d/default.conf
+        mode: "0644"
+
+- name: "[NginxIptv] Reload nginx after the config render"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+    - not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: nginx-iptv
+    command: nginx -s reload
+  changed_when: true
+  failed_when: false
+
+- name: "[NginxIptv] Remove the referer proxy without mappings"
+  tags: [dispatcharr, nginx_iptv]
+  when: (not nginx_iptv_map_stat.stat.exists)
+        or (nginx_iptv_map.mappings | default([]) | length == 0)
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "nginx-iptv"
+    infra_stack_tag: "nginx_iptv"

@@ -1,0 +1,22 @@
+# Operator-managed Referer proxy map for the nginx-iptv container.
+#
+# The playlist generator rewrites a stream URL that starts with
+# `scheme://host` + `path` to `<proxy_base>/<id>/<rest>`. The container fetches
+# the upstream with `Referer: <referer>` and serves the manifest and its
+# segments back to the checker/Dispatcharr. The longest matching prefix wins.
+#
+# `path` must be empty or start and end with `/`. `id` must be unique and match
+# [a-z0-9-]+. `channels` is informational; it lists the catalog ids this entry
+# serves. Optional `user_agent` and `cookie` fields add those request headers.
+# An empty `mappings` list disables the container.
+proxy_base: "http://nginx-iptv"
+mappings: []
+#  - id: "example-channel"
+#    scheme: "https"
+#    host: "stream.example.com"
+#    path: "/live/"
+#    referer: "https://www.example.com/"
+#    user_agent: "VLC/3.0.21 LibVLC/3.0.21"
+#    cookie: "session=example"
+#    channels:
+#      - "ExampleChannel.xx@SD"

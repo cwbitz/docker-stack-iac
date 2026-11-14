@@ -1,4 +1,25 @@
 ---
+- name: "[FlareSolverr] Resolve the settings path"
+  tags: [flaresolverr]
+  ansible.builtin.set_fact:
+    flaresolverr_settings_path: >-
+      {{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/flaresolverr/settings.yml
+    flaresolverr_settings: {}
+
+- name: "[FlareSolverr] Check the settings"
+  tags: [flaresolverr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ flaresolverr_settings_path }}"
+  register: flaresolverr_settings_stat
+
+- name: "[FlareSolverr] Load the settings"
+  tags: [flaresolverr]
+  when: flaresolverr_settings_stat.stat.exists
+  ansible.builtin.set_fact:
+    flaresolverr_settings: "{{ lookup('ansible.builtin.file', flaresolverr_settings_path) | from_yaml }}"
+
 - name: "[FlareSolverr] Deploy FlareSolverr stack"
   tags: [flaresolverr]
   ansible.builtin.include_role:
@@ -6,3 +27,6 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "flaresolverr"
+    flaresolverr_log_level: "{{ flaresolverr_settings.log_level | default('info') }}"
+    flaresolverr_port: "{{ flaresolverr_settings.port | default(8191) }}"
+    flaresolverr_timeout: "{{ flaresolverr_settings.timeout_ms | default(60000) }}"

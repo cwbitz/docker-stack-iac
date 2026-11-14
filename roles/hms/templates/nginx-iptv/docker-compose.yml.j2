@@ -1,0 +1,15 @@
+services:
+  nginx-iptv:
+    image: {{ ('nginx:' ~ nginx_iptv_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: nginx-iptv
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - hms_net
+
+networks:
+  hms_net:
+    external: true

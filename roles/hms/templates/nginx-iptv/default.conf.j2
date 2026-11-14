@@ -1,0 +1,67 @@
+resolver 127.0.0.11 valid=30s ipv6=off;
+
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+    access_log off;
+
+{% for mapping in nginx_iptv_map.mappings %}
+    location /{{ mapping.id }}/ {
+        set $upstream "{{ mapping.host }}";
+        rewrite ^/{{ mapping.id }}/(.*)$ {{ mapping.path if mapping.path else '/' }}$1 break;
+{% if mapping.cf | default(false) %}
+        auth_request /_cf_{{ mapping.id }};
+        auth_request_set $cf_cookie $upstream_http_x_cf_cookie;
+        auth_request_set $cf_ua $upstream_http_x_cf_user_agent;
+        proxy_set_header Cookie $cf_cookie;
+        proxy_set_header User-Agent $cf_ua;
+{% endif %}
+        proxy_pass {{ mapping.scheme }}://$upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $upstream;
+{% if mapping.referer is defined and mapping.referer %}
+        proxy_set_header Referer "{{ mapping.referer }}";
+{% endif %}
+{% if not (mapping.cf | default(false)) %}
+{% if mapping.user_agent is defined and mapping.user_agent %}
+        proxy_set_header User-Agent "{{ mapping.user_agent }}";
+{% endif %}
+{% if mapping.cookie is defined and mapping.cookie %}
+        proxy_set_header Cookie "{{ mapping.cookie }}";
+{% endif %}
+{% endif %}
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_intercept_errors off;
+        proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+        proxy_next_upstream_tries 2;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+{% if mapping.scheme == 'https' %}
+        proxy_ssl_server_name on;
+        proxy_ssl_name $upstream;
+        proxy_ssl_verify off;
+{% endif %}
+        proxy_redirect {{ mapping.scheme }}://{{ mapping.host }}{{ mapping.path }} /{{ mapping.id }}/;
+        sub_filter_types application/vnd.apple.mpegurl application/x-mpegurl text/plain;
+        sub_filter_once off;
+        sub_filter '{{ mapping.scheme }}://{{ mapping.host }}{{ mapping.path }}' '/{{ mapping.id }}/';
+        sub_filter 'http://{{ mapping.host }}{{ mapping.path }}' '/{{ mapping.id }}/';
+    }
+{% if mapping.cf | default(false) %}
+    location = /_cf_{{ mapping.id }} {
+        internal;
+        set $flaresolverr_bridge "flaresolverr-dispatcharr-bridge";
+        proxy_pass http://$flaresolverr_bridge:{{ flaresolverr_bridge_port | default(8090) }}/solve?host={{ mapping.host }}&scheme={{ mapping.scheme }}&path={{ (mapping.solve_path | default(mapping.path)) | urlencode }};
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header X-Original-URI $request_uri;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+{% endif %}
+{% endfor %}
+}

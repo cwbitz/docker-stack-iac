@@ -7,7 +7,9 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
-      LOG_LEVEL: "info"
+      LOG_LEVEL: "{{ flaresolverr_log_level | default('info') }}"
+      PORT: "{{ flaresolverr_port | default(8191) }}"
+      TIMEOUT: "{{ flaresolverr_timeout | default(60000) }}"
     networks:
       - hms_net
 
