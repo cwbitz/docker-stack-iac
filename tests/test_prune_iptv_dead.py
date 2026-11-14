@@ -66,3 +66,26 @@ def test_status_matching_is_case_insensitive():
     dead, _, _ = MODULE.dead_channel_ids(
         [result("dead", "https://a.example/live.m3u8")], catalog)
     assert dead == {"A.us@SD"}
+
+
+def test_a_proxied_url_is_normalized_before_matching():
+    catalog = [{"tvg_id": "A.us@SD", "url": "https://a.example/live/x.m3u8?token=1"}]
+    referer_map = {
+        "proxy_base": "http://iptv-referer",
+        "mappings": [{"id": "a", "prefix": "https://a.example/live/"}],
+    }
+    dead, urls, _ = MODULE.dead_channel_ids(
+        [result("Dead", "http://iptv-referer/a/x.m3u8?token=1")], catalog, referer_map)
+    assert dead == {"A.us@SD"}
+    assert urls == {"https://a.example/live/x.m3u8?token=1"}
+
+
+def test_normalize_url_leaves_an_unmapped_url_alone():
+    referer_map = {
+        "proxy_base": "http://iptv-referer",
+        "mappings": [{"id": "a", "prefix": "https://a.example/live/"}],
+    }
+    assert MODULE.normalize_url("https://b.example/live.m3u8", referer_map) == \
+        "https://b.example/live.m3u8"
+    assert MODULE.normalize_url("http://iptv-referer/missing/x.m3u8", referer_map) == \
+        "http://iptv-referer/missing/x.m3u8"

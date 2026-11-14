@@ -362,10 +362,11 @@ bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel container
 iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
 	$(HOST_GUARD)
 	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_playlists.py \
-		--catalog inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/catalog.yml \
+		--metadata inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml \
 		--policy inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/playlist-policy.yml \
 		--out-dir inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER) \
-		--epg-out inventory/host_vars/$(EFFECTIVE_HOST)/.config/epg/channels.yml
+		--epg-out inventory/host_vars/$(EFFECTIVE_HOST)/.config/epg/channels.yml \
+		--referer-map inventory/host_vars/$(EFFECTIVE_HOST)/.config/nginx-iptv/referers.yml
 
 restore: vault-init agent-fallback ## Restore from a borg-ui archive (ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \

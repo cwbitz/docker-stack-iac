@@ -9,13 +9,13 @@
 # (Dispatcharr keys a stream by its URL).
 accounts:
   - name: iptv-org
-    playlist: iptv-org/playlist-all.yml
+    playlist: iptv-org/playlists/playlist-full.yml
     profile: iptv-org
     auto_sync: true
     lineups_file: iptv-org/lineups.yml
   # A small set can be declared inline instead of a manifest:
   # lineups:
-  #   US-Kids: iptv-org/playlist-us-kids.yml
+  #   US-Kids: iptv-org/playlists/playlist-us-kids.yml
   # A remote M3U source imports through `url` instead of a local playlist file:
   # - name: provider-x
   #   url: https://example.com/playlist.m3u

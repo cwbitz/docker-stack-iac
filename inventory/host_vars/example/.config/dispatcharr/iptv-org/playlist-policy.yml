@@ -1,43 +1,43 @@
 ---
 # The offline generator (`make iptv-playlists HOST=<host>`) derives the base
-# playlist plus the country, country/category and language lineups from
-# catalog.yml; every generated file is declared in lineups.yml.
+# playlist plus the country and country/category lineups from metadata.yml;
+# every generated file is declared in lineups.yml.
 #
-# `all` derives one country profile per country code in the catalog; a list
-# keeps the named buckets and sends every other country to `Others`.
-lineup_countries: all
-
-# Country+category profiles are generated only for these buckets. Defaults to
-# the explicit lineup_countries list (plus Others); `all` generates none.
-lineup_category_countries:
-  - AU
-  - BE
-  - CA
-  - CN
-  - FR
-  - DE
-  - HK
-  - IT
-  - JP
-  - NL
-  - KR
-  - ES
-  - TH
-  - TW
-  - UK
-  - US
-  - AE
-
-# One flat profile per language (`lang-<code>`), derived from the catalog's
-# `languages` list; `all` derives one per language in the catalog.
-lineup_languages: all
-
-# Skip a country/language/category lineup with fewer channels than this.
-lineup_min_channels: 5
-
-# iptv-org categories that are never imported or classified.
+# Channels in these iptv-org categories are dropped before the playlists are
+# written, so Dispatcharr never imports them.
 exclude_categories:
   - Interactive
   - Religious
   - Shop
   - XXX
+
+# `all` derives one country lineup per country code in the catalog (a country
+# below `lineup_min_channels` joins `Others`); a list keeps the named buckets
+# and sends every other country to `Others`.
+country_lineups: all
+
+# Country+category lineups: one per listed country and category. The country
+# codes are the same buckets as `country_lineups`; categories are matched
+# case-insensitively against the channel group (`all` keeps every category).
+# Omit the mapping to generate no country/category lineups.
+country_category_lineups:
+  countries:
+    - AU
+    - CA
+    - HK
+    - IE
+    - JP
+    - MO
+    - NZ
+    - SG
+    - TW
+    - UK
+    - US
+  categories:
+    - Animation
+    - Family
+    - Kids
+
+# Country lineups only: a country with fewer channels joins the `Others`
+# lineup; country/category lineups are always generated.
+lineup_min_channels: 5

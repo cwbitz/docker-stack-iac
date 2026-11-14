@@ -11,6 +11,8 @@ import pathlib
 import sys
 import types
 
+import pytest
+
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "build_iptv_playlists.py"
 NAMED = ["AU", "US", "UK"]
 
@@ -136,7 +138,10 @@ def test_lineups_skip_excluded_categories():
         channel(name="C", group="News", country_code="IN", country="India"),
     ]
     base, lineups = lineups_for(
-        catalog, {"lineup_countries": NAMED, "exclude_categories": ["Interactive", "Shop"]})
+        catalog, {"country_lineups": NAMED,
+                  "country_category_lineups": {"countries": NAMED + ["Others"],
+                                                "categories": "all"},
+                  "exclude_categories": ["Interactive", "Shop"]})
     assert [c["name"] for c in base] == ["A", "C"]
     assert [entry[0] for entry in lineups] == ["US", "Others", "US.Movies", "Others.News"]
     assert [entry[1] for entry in lineups] == [
@@ -151,7 +156,10 @@ def test_a_named_feed_is_bucketed_by_its_feed_country():
                 country_code="RU", group="Animation"),
         channel(name="Native", group="General"),
     ]
-    _, lineups = lineups_for(catalog, {"lineup_countries": NAMED + ["RU"]})
+    _, lineups = lineups_for(catalog, {
+        "country_lineups": NAMED + ["RU"],
+        "country_category_lineups": {"countries": ["US"], "categories": "all"},
+    })
     profiles = [entry[0] for entry in lineups]
     assert profiles == ["US", "US.General", "US.Animation"]
     assert lineups[2][2][0]["name"] == "Example"
@@ -163,7 +171,11 @@ def test_country_then_country_category_lineups_are_written():
         channel(name="B", group="Movies", country_code="FR"),
         channel(name="C", group="Movies", country_code="UK"),
     ]
-    _, lineups = lineups_for(catalog, {"lineup_countries": NAMED})
+    _, lineups = lineups_for(catalog, {
+        "country_lineups": NAMED,
+        "country_category_lineups": {"countries": NAMED + ["Others"],
+                                      "categories": "all"},
+    })
     assert [entry[0] for entry in lineups] == [
         "US", "UK", "Others",
         "US.Movies", "UK.Movies", "Others.Movies",
@@ -185,7 +197,7 @@ def test_all_countries_get_a_country_only_lineup():
         channel(name="C", country_code="UK", country="United Kingdom"),
         channel(name="D", country_code="XX", country="Unknown"),
     ]
-    _, lineups = lineups_for(catalog, {"lineup_countries": "all"})
+    _, lineups = lineups_for(catalog, {"country_lineups": "all"})
     assert [entry[0] for entry in lineups] == ["FR", "UK", "US", "Others"]
     assert [entry[1] for entry in lineups] == [
         "playlist-fr.yml", "playlist-uk.yml", "playlist-us.yml", "playlist-others.yml"]
@@ -198,43 +210,163 @@ def test_all_countries_keep_categories_only_for_the_listed_buckets():
         channel(name="B", group="News", country_code="FR", country="France"),
     ]
     _, lineups = lineups_for(
-        catalog, {"lineup_countries": "all", "lineup_category_countries": ["US"]})
+        catalog, {"country_lineups": "all",
+                  "country_category_lineups": {"countries": ["US"], "categories": "all"}})
     assert [entry[0] for entry in lineups] == ["FR", "US", "US.News"]
 
 
-def test_language_lineups_follow_the_catalog_codes():
+def test_category_lineups_keep_only_the_selected_categories():
     catalog = [
-        channel(name="A", languages=["eng"]),
-        channel(name="B", languages=["eng", "fra"]),
-        channel(name="C", language="Dari (Parsi)"),
+        channel(name="A", group="News", country_code="US"),
+        channel(name="B", group="Movies", country_code="US"),
+        channel(name="C", group="Kids", country_code="US"),
+        channel(name="D", group="Kids", country_code="US"),
+        channel(name="E", group="Kids", country_code="US"),
+        channel(name="F", group="Kids", country_code="US"),
+        channel(name="G", group="Kids", country_code="US"),
     ]
-    _, lineups = lineups_for(catalog, {"lineup_countries": [], "lineup_languages": "all"})
-    assert [entry[0] for entry in lineups] == ["lang-dari-parsi", "lang-eng", "lang-fra"]
-    assert [entry[1] for entry in lineups] == [
-        "playlist-lang-dari-parsi.yml", "playlist-lang-eng.yml", "playlist-lang-fra.yml"]
-    english = [entry for entry in lineups if entry[0] == "lang-eng"][0]
-    assert sorted(c["name"] for c in english[2]) == ["A", "B"]
+    _, lineups = lineups_for(catalog, {
+        "country_lineups": "all",
+        "country_category_lineups": {"countries": ["US"], "categories": ["kids"]},
+        "lineup_min_channels": 1,
+    })
+    assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
+    assert [entry[1] for entry in lineups] == ["playlist-us.yml", "playlist-us-kids.yml"]
 
 
-def test_a_language_list_limits_the_lineups():
-    catalog = [
-        channel(name="A", languages=["eng"]),
-        channel(name="B", languages=["fra"]),
-    ]
-    _, lineups = lineups_for(
-        catalog, {"lineup_countries": [], "lineup_languages": ["FRA"]})
-    assert [entry[0] for entry in lineups] == ["lang-fra"]
+def test_category_names_are_case_insensitive():
+    catalog = [channel(name=f"K{i}", group="Kids", country_code="US") for i in range(5)]
+    _, lineups = lineups_for(catalog, {
+        "country_lineups": "all",
+        "country_category_lineups": {"countries": ["US"], "categories": ["KiDs"]},
+        "lineup_min_channels": 1,
+    })
+    assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
 
 
-def test_the_min_channel_threshold_skips_small_lineups():
+def test_category_lineups_need_the_category_mapping():
+    catalog = [channel(name="A", group="News", country_code="US")]
+    _, lineups = lineups_for(catalog, {"country_lineups": NAMED})
+    assert [entry[0] for entry in lineups] == ["US"]
+
+
+def test_an_unknown_category_fails():
+    catalog = [channel(name="A", group="News", country_code="US")]
+    with pytest.raises(SystemExit, match="unknown categories: Kidz"):
+        lineups_for(catalog, {
+            "country_lineups": "all",
+            "country_category_lineups": {"countries": ["US"], "categories": ["Kidz"]},
+        })
+
+
+def test_legacy_category_country_list_is_rejected():
+    catalog = [channel(name="A", group="News", country_code="US")]
+    with pytest.raises(SystemExit, match="must be a mapping"):
+        lineups_for(catalog, {"country_lineups": "all", "country_category_lineups": ["US"]})
+
+
+def test_renamed_policy_keys_fail_loudly():
+    catalog = [channel(name="A", group="News", country_code="US")]
+    with pytest.raises(SystemExit, match="now 'country_lineups'"):
+        lineups_for(catalog, {"lineup_countries": "all"})
+    with pytest.raises(SystemExit, match="now 'country_category_lineups'"):
+        lineups_for(catalog, {
+            "lineup_category_countries": {"countries": ["US"], "categories": "all"},
+        })
+
+
+def test_prune_generated_clears_the_old_layout_and_stale_files(tmp_path):
+    provider = tmp_path / "provider"
+    playlist_dir = provider / "playlists"
+    playlist_dir.mkdir(parents=True)
+    marker = MODULE.GENERATED_MARKER + "\n"
+    old = provider / "playlist-us.yml"
+    old.write_text(marker + "channels:\n", encoding="utf-8")
+    hand_written = provider / "playlist-notes.yml"
+    hand_written.write_text("# operator note\n", encoding="utf-8")
+    kept = playlist_dir / "playlist-us.yml"
+    kept.write_text(marker + "channels:\n", encoding="utf-8")
+    stale = playlist_dir / "playlist-old.yml"
+    stale.write_text(marker + "channels:\n", encoding="utf-8")
+    MODULE.prune_generated(str(provider), str(playlist_dir), {"playlist-us.yml"})
+    assert not old.exists()
+    assert hand_written.exists()
+    assert kept.exists()
+    assert not stale.exists()
+
+
+def test_prune_generated_cleans_the_legacy_playlist_directory(tmp_path):
+    provider = tmp_path / "provider"
+    legacy = provider / "playlist"
+    legacy.mkdir(parents=True)
+    marker = MODULE.GENERATED_MARKER + "\n"
+    generated = legacy / "playlist-us.yml"
+    generated.write_text(marker + "channels:\n", encoding="utf-8")
+    note = legacy / "playlist-notes.yml"
+    note.write_text("# operator note\n", encoding="utf-8")
+    MODULE.prune_generated(str(provider), str(provider / "playlists"), set())
+    assert not generated.exists()
+    assert note.exists()
+    assert legacy.exists()
+
+
+def test_prune_generated_removes_an_empty_legacy_directory(tmp_path):
+    provider = tmp_path / "provider"
+    legacy = provider / "playlist"
+    legacy.mkdir(parents=True)
+    (legacy / "playlist-us.yml").write_text(
+        MODULE.GENERATED_MARKER + "\nchannels:\n", encoding="utf-8")
+    MODULE.prune_generated(str(provider), str(provider / "playlists"), set())
+    assert not legacy.exists()
+
+
+def test_rewrite_url_uses_the_longest_referer_prefix():
+    referer_map = {
+        "proxy_base": "http://iptv-referer",
+        "mappings": [
+            {"id": "host", "prefix": "https://example.com/", "scheme": "https",
+             "host": "example.com", "path": "", "referer": "https://example.com/"},
+            {"id": "live", "prefix": "https://example.com/live/", "scheme": "https",
+             "host": "example.com", "path": "/live/", "referer": "https://example.com/"},
+        ],
+    }
+    assert MODULE.rewrite_url("https://example.com/live/ch.m3u8", referer_map) == \
+        "http://iptv-referer/live/ch.m3u8"
+    assert MODULE.rewrite_url("https://example.com/other.m3u8", referer_map) == \
+        "http://iptv-referer/host/other.m3u8"
+    assert MODULE.rewrite_url("https://unmapped.example/x.m3u8", referer_map) == \
+        "https://unmapped.example/x.m3u8"
+    assert MODULE.rewrite_url("https://example.com/live/ch.m3u8", {"proxy_base": "", "mappings": []}) == \
+        "https://example.com/live/ch.m3u8"
+
+
+def test_small_countries_join_others_instead_of_disappearing():
     catalog = [
         channel(name="A", country_code="US", country="United States"),
         channel(name="B", country_code="FR", country="France"),
         channel(name="C", country_code="FR", country="France"),
     ]
     _, lineups = lineups_for(
-        catalog, {"lineup_countries": "all", "lineup_min_channels": 2})
-    assert [entry[0] for entry in lineups] == ["FR"]
+        catalog, {"country_lineups": "all", "lineup_min_channels": 2})
+    assert [entry[0] for entry in lineups] == ["FR", "Others"]
+    assert [entry[1] for entry in lineups] == [
+        "playlist-fr.yml", "playlist-others.yml"]
+    assert [entry[2][0]["name"] for entry in lineups] == ["B", "A"]
+
+
+def test_category_lineups_ignore_the_min_channel_threshold():
+    catalog = [
+        channel(name="K", group="Kids", country_code="TW", country="Taiwan"),
+    ]
+    _, lineups = lineups_for(catalog, {
+        "country_lineups": "all",
+        "country_category_lineups": {"countries": ["TW"], "categories": ["Kids"]},
+        "lineup_min_channels": 5,
+    })
+    assert [entry[0] for entry in lineups] == ["Others", "TW.Kids"]
+    assert [entry[1] for entry in lineups] == [
+        "playlist-others.yml", "playlist-tw-kids.yml"]
+    assert len(lineups[1][2]) == 1
 
 
 def test_natural_key_sorts_digit_runs_numerically():
