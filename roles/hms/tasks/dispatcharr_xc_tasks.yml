@@ -173,7 +173,7 @@
       {%- set existing = dispatcharr_xc_existing_users.json.results | default(dispatcharr_xc_existing_users.json) -%}
       {%- set by_name = dict(existing | map(attribute='username') | zip(existing)) -%}
       {%- for spec in dispatcharr_xc_users_resolved -%}
-      {%-   if by_name.get(spec.name) is not defined -%}
+      {%-   if by_name.get(spec.name) is none -%}
       {%-     set _ = ns.items.append(spec) -%}
       {%-   endif -%}
       {%- endfor -%}
@@ -184,7 +184,7 @@
       {%- set by_name = dict(existing | map(attribute='username') | zip(existing)) -%}
       {%- for spec in dispatcharr_xc_users_resolved -%}
       {%-   set current = by_name.get(spec.name) -%}
-      {%-   if current is defined -%}
+      {%-   if current is not none -%}
       {%-     set wanted = spec.profile_ids | map('int') | sort -%}
       {%-     set current_ids = (current.get('channel_profiles') or []) | map('int') | sort -%}
       {%-     if (current.get('user_level') | default(0) | int) != 1

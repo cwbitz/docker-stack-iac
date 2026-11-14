@@ -24,16 +24,13 @@ providers:
   #   profile: Provider
   #   auto_sync: true
 
-# Xtream Codes clients authenticate with a Dispatcharr user: the account name is
-# the XC username and its `xc_password` (API & XC tab) is the password. Access is
-# limited to the channels enabled in the listed profiles.
+# Xtream Codes clients authenticate with a Dispatcharr user: the username is
+# the `xc_users` entry name and its `xc_password` (API & XC tab) is the password.
+# Access is limited to the channels enabled in the listed profiles; an empty
+# `profiles` list leaves the account unrestricted.
 # xc_users:
-#   - name: xc-all
-#   - name: xc-us
-#     profiles:
-#       - iptv-org.US
+#   - name: xc-full
 #   - name: xc-kids
 #     profiles:
 #       - iptv-org.US.Animation
-#       - iptv-org.US.Family
 #     stream_limit: 2
