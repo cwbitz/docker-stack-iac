@@ -422,3 +422,44 @@ def test_fallback_urls_are_referer_rewritten_and_deduplicated():
     assert MODULE.fallback_urls(item, referer_map) == [
         "http://iptv-referer/host/backup.m3u8",
     ]
+
+
+def test_stream_selection_prefers_a_domain_host_then_quality_then_no_geo():
+    item = channel(streams=[
+        {"url": "http://192.0.2.10:8000/live", "quality": "1080p", "labels": []},
+        {"url": "https://cdn.example/mid.m3u8", "quality": "720p", "labels": ["Geo-blocked"]},
+        {"url": "https://cdn.example/best.m3u8", "quality": "1080p", "labels": []},
+    ])
+    assert MODULE.select_stream_urls(item) == [
+        "https://cdn.example/best.m3u8",
+        "https://cdn.example/mid.m3u8",
+        "http://192.0.2.10:8000/live",
+    ]
+
+
+def test_stream_selection_keeps_the_declared_order_for_equal_streams():
+    item = channel(streams=[
+        {"url": "https://a.example/live.m3u8", "quality": "1080p", "labels": []},
+        {"url": "https://b.example/live.m3u8", "quality": "1080p", "labels": []},
+    ])
+    assert MODULE.select_stream_urls(item) == [
+        "https://a.example/live.m3u8", "https://b.example/live.m3u8"]
+
+
+def test_a_channel_with_streams_writes_the_selected_primary(tmp_path):
+    item = channel(streams=[
+        {"url": "http://192.0.2.10:8000/live", "quality": "1080p", "labels": []},
+        {"url": "https://cdn.example/live.m3u8", "quality": "720p", "labels": []},
+    ])
+    path = tmp_path / "playlist-us.yml"
+    MODULE.write_playlist(str(path), [item], ["# generated"], index())
+    text = path.read_text(encoding="utf-8")
+    assert '    url: "https://cdn.example/live.m3u8"' in text
+    assert '      - "http://192.0.2.10:8000/live"' in text
+
+
+def test_is_domain_url_distinguishes_hosts_from_addresses():
+    assert MODULE.is_domain_url("https://cdn.example/live.m3u8")
+    assert not MODULE.is_domain_url("http://192.0.2.10:8000/live")
+    assert not MODULE.is_domain_url("http://[2001:db8::1]/live")
+    assert not MODULE.is_domain_url("")

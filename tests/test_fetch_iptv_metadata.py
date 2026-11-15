@@ -1,0 +1,157 @@
+"""Coverage for ``scripts/fetch_iptv_metadata.py``.
+
+The module reads and writes with PyYAML, which the test interpreter does not
+provide, so it is loaded with a stub for that import; ``build`` works on plain
+API payloads.
+"""
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import sys
+import types
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "fetch_iptv_metadata.py"
+
+
+def load_module():
+    stub = types.ModuleType("yaml")
+    stub.safe_load = lambda *args, **kwargs: None
+    stub.safe_dump = lambda *args, **kwargs: ""
+    sys.modules.setdefault("yaml", stub)
+    spec = importlib.util.spec_from_file_location("fetch_iptv_metadata", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+MODULE = load_module()
+
+API = {
+    "channels": [
+        {"id": "BabyFirst.us", "name": "BabyFirst", "country": "US",
+         "categories": ["kids"], "is_nsfw": False, "closed": None},
+        {"id": "CartoonNetwork.us", "name": "Cartoon Network", "country": "US",
+         "categories": ["animation", "kids"], "is_nsfw": False, "closed": None},
+        {"id": "Gone.us", "name": "Gone", "country": "US", "categories": ["kids"],
+         "is_nsfw": False, "closed": "2024-01-01"},
+        {"id": "Blocked.us", "name": "Blocked", "country": "US",
+         "categories": ["kids"], "is_nsfw": False, "closed": None},
+        {"id": "NoStreams.us", "name": "NoStreams", "country": "US",
+         "categories": ["kids"], "is_nsfw": False, "closed": None},
+    ],
+    "streams": [
+        {"channel": "BabyFirst.us", "feed": "Spanish", "url": "http://192.0.2.1:8000/a",
+         "quality": "1080p", "labels": [], "referrer": None, "user_agent": None},
+        {"channel": "BabyFirst.us", "feed": "Spanish", "url": "https://cdn.example/es.m3u8",
+         "quality": "720p", "labels": [], "referrer": None, "user_agent": None},
+        {"channel": "BabyFirst.us", "feed": "US", "url": "https://cdn.example/us.m3u8",
+         "quality": "720p", "labels": ["Geo-blocked"], "referrer": None, "user_agent": None},
+        {"channel": "CartoonNetwork.us", "feed": "SD", "url": "https://cdn.example/cn.m3u8",
+         "quality": None, "labels": [], "referrer": None, "user_agent": None},
+        {"channel": "Blocked.us", "feed": "SD", "url": "https://cdn.example/x.m3u8",
+         "quality": None, "labels": [], "referrer": None, "user_agent": None},
+        {"channel": "NoStreams.us", "feed": "SD", "url": "rtmp://example/x",
+         "quality": None, "labels": [], "referrer": None, "user_agent": None},
+    ],
+    "feeds": [
+        {"channel": "BabyFirst.us", "id": "Spanish", "name": "Spanish", "is_main": False,
+         "languages": ["spa"]},
+        {"channel": "BabyFirst.us", "id": "US", "name": "US", "is_main": True,
+         "languages": ["eng"]},
+        {"channel": "CartoonNetwork.us", "id": "SD", "name": "SD", "is_main": True,
+         "languages": ["eng"]},
+        {"channel": "Blocked.us", "id": "SD", "name": "SD", "is_main": True,
+         "languages": ["eng"]},
+        {"channel": "NoStreams.us", "id": "SD", "name": "SD", "is_main": True,
+         "languages": ["eng"]},
+    ],
+    "guides": [
+        {"channel": "BabyFirst.us", "feed": "Spanish", "site": "example.tv",
+         "site_id": "1", "lang": "es", "sources": []},
+    ],
+    "logos": [
+        {"channel": "BabyFirst.us", "feed": None, "in_use": True, "width": 452,
+         "height": 95, "url": "https://img.example/bf.png"},
+    ],
+    "languages": [{"code": "spa", "name": "Spanish"}, {"code": "eng", "name": "English"}],
+    "countries": [
+        {"name": "United States", "code": "US"},
+        {"name": "Brazil", "code": "BR"},
+    ],
+    "categories": [
+        {"id": "kids", "name": "Kids"},
+        {"id": "animation", "name": "Animation"},
+    ],
+    "blocklist": [{"channel": "Blocked.us", "reason": "dmca"}],
+}
+
+
+def build(excluded=frozenset({"Interactive", "Religious", "Shop", "XXX"}), sites=frozenset()):
+    return MODULE.build(API, excluded, sites)
+
+
+def by_tvg(entries):
+    return {entry["tvg_id"]: entry for entry in entries}
+
+
+def test_one_entry_per_channel_and_feed():
+    entries = by_tvg(build())
+    assert set(entries) == {"BabyFirst.us@Spanish", "BabyFirst.us@US",
+                            "CartoonNetwork.us@SD"}
+    assert entries["BabyFirst.us@Spanish"]["streams"]
+    assert len(entries["BabyFirst.us@Spanish"]["streams"]) == 2
+
+
+def test_closed_blocked_and_streamless_channels_are_dropped():
+    entries = by_tvg(build())
+    assert "Gone.us@SD" not in entries
+    assert "Blocked.us@SD" not in entries
+    assert "NoStreams.us@SD" not in entries
+
+
+def test_a_feed_id_that_names_a_country_overrides_the_channel_country():
+    api = dict(API)
+    api["streams"] = API["streams"] + [
+        {"channel": "BabyFirst.us", "feed": "Brazil", "url": "https://cdn.example/br.m3u8",
+         "quality": None, "labels": [], "referrer": None, "user_agent": None},
+    ]
+    api["feeds"] = API["feeds"] + [
+        {"channel": "BabyFirst.us", "id": "Brazil", "name": "Brazil", "is_main": False,
+         "languages": ["por"]},
+    ]
+    entries = by_tvg(MODULE.build(api, frozenset(), frozenset()))
+    brazil = entries["BabyFirst.us@Brazil"]
+    assert brazil["country_code"] == "BR"
+    assert brazil["name"] == "BabyFirst Brazil"
+    assert brazil["is_main_feed"] is False
+
+
+def test_a_quality_label_feed_is_not_a_country():
+    assert MODULE.feed_country("SD", {"SD": {"code": "SD"}}, {}) is None
+    assert MODULE.feed_country("Brazil", {}, {"brazil": "BR"}) == "BR"
+    assert MODULE.feed_country("East", {}, {}) is None
+
+
+def test_the_main_feed_keeps_the_channel_name_and_country():
+    entries = by_tvg(build())
+    assert entries["BabyFirst.us@US"]["name"] == "BabyFirst"
+    assert entries["BabyFirst.us@US"]["country_code"] == "US"
+
+
+def test_the_primary_stream_is_not_chosen_here():
+    entry = by_tvg(build())["BabyFirst.us@Spanish"]
+    assert [row["url"] for row in entry["streams"]] == [
+        "http://192.0.2.1:8000/a", "https://cdn.example/es.m3u8"]
+
+
+def test_a_guide_site_allowlist_drops_unlisted_guides():
+    assert by_tvg(build())["BabyFirst.us@Spanish"]["epg"]["site"] == "example.tv"
+    assert by_tvg(build(sites=frozenset({"i.mjh.nz"})))["BabyFirst.us@Spanish"]["epg"] is None
+
+
+def test_excluded_categories_drop_the_channel():
+    entries = by_tvg(build(excluded=frozenset({"Kids"})))
+    assert "CartoonNetwork.us@SD" in entries
+    assert "BabyFirst.us@Spanish" not in entries

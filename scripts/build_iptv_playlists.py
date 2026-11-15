@@ -19,9 +19,11 @@ is ``playlist-full.yml``. Run through `make iptv-playlists HOST=<hostname>`; the
 target uses the pinned Ansible venv Python, which provides PyYAML.
 """
 import argparse
+import ipaddress
 import json
 import os
 import re
+import urllib.parse
 import sys
 from collections import defaultdict
 
@@ -359,18 +361,63 @@ def channel_sort_key(channel, countries):
             channel_tvg_id(channel))
 
 
+QUALITY_RANK = {
+    "1080p": 9, "1080i": 8, "720p": 7, "576p": 6, "576i": 5,
+    "540p": 4, "504p": 4, "480p": 3, "396p": 2, "360p": 2, "240p": 1,
+}
+
+
+def is_domain_url(url):
+    """A hostname is preferred over a bare address for a stream."""
+    host = urllib.parse.urlsplit(str(url or "")).hostname or ""
+    if not host:
+        return False
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    return False
+
+
+def stream_urls(channel):
+    """Every declared stream URL of a channel, before selection."""
+    rows = channel.get("streams") or []
+    if rows:
+        return [row.get("url") for row in rows if supported_stream(row.get("url"))]
+    urls = [channel.get("url")] if supported_stream(channel.get("url")) else []
+    urls += [url for url in channel.get("alt_urls") or [] if supported_stream(url)]
+    return urls
+
+
+def select_stream_urls(channel):
+    """Order a channel's streams: domain host, then quality, then no geo label."""
+    rows = channel.get("streams") or []
+    if not rows:
+        return stream_urls(channel)
+    ordered = sorted(
+        rows,
+        key=lambda row: (
+            0 if is_domain_url(row.get("url")) else 1,
+            -QUALITY_RANK.get(str(row.get("quality") or "").lower(), 0),
+            1 if "Geo-blocked" in (row.get("labels") or []) else 0,
+        ),
+    )
+    return [row.get("url") for row in ordered if supported_stream(row.get("url"))]
+
+
 def fallback_urls(channel, referer_map=None):
     """Extra stream URLs for a channel, deduplicated and referer-rewritten."""
-    primary = rewrite_url(channel.get("url"), referer_map)
-    urls = []
-    for url in channel.get("alt_urls") or []:
-        if not supported_stream(url):
-            continue
+    urls = select_stream_urls(channel)
+    if not urls:
+        return []
+    primary = rewrite_url(urls[0], referer_map)
+    fallbacks = []
+    for url in urls[1:]:
         rewritten = rewrite_url(url, referer_map)
-        if rewritten == primary or rewritten in urls:
+        if rewritten == primary or rewritten in fallbacks:
             continue
-        urls.append(rewritten)
-    return urls
+        fallbacks.append(rewritten)
+    return fallbacks
 
 
 def write_playlist(path, items, header, countries, numbered=False, referer_map=None):
@@ -387,7 +434,7 @@ def write_playlist(path, items, header, countries, numbered=False, referer_map=N
         lines.append(f"    language: {json.dumps(c['language'], ensure_ascii=False)}")
         if c.get("logo"):
             lines.append(f"    logo: {json.dumps(c['logo'], ensure_ascii=False)}")
-        lines.append(f"    url: {json.dumps(rewrite_url(c['url'], referer_map), ensure_ascii=False)}")
+        lines.append(f"    url: {json.dumps(rewrite_url((select_stream_urls(c) or [c.get('url')])[0], referer_map), ensure_ascii=False)}")
         fallbacks = fallback_urls(c, referer_map)
         if fallbacks:
             lines.append("    alt_urls:")
@@ -526,9 +573,9 @@ def main():
 
     countries = CountryIndex(metadata)
     base = [c for c in metadata
-            if c.get("group") not in excluded and supported_stream(c.get("url"))]
+            if c.get("group") not in excluded and stream_urls(c)]
     unsupported = sum(1 for c in metadata
-                      if c.get("group") not in excluded and not supported_stream(c.get("url")))
+                      if c.get("group") not in excluded and not stream_urls(c))
     dead_path = args.dead_channels or os.path.join(args.out_dir, "dead-channels.yml")
     dead = load_dead_channels(dead_path)
     if not os.path.isfile(dead_path):

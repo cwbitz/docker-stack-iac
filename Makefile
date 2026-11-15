@@ -359,6 +359,11 @@ check-cadence: vault-init agent-fallback ## Check every pushed exporter series i
 bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
 	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
 
+iptv-metadata: ## Rebuild a provider's metadata.yml from the iptv-org API; PROVIDER=iptv-org
+	$(HOST_GUARD)
+	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/fetch_iptv_metadata.py \
+		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml
+
 iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
 	$(HOST_GUARD)
 	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_playlists.py \
