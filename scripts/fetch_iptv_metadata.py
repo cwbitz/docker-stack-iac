@@ -9,9 +9,10 @@ One entry per (channel, feed): an iptv-org feed is its own channel identity
 so feeds never share an entry. Every stream of that channel/feed is kept under
 `streams`, and the publisher picks the primary one.
 
-A channel's country is the feed's country when the feed id names one, otherwise
-the channel's own country. Feed ids double as quality/region labels (`SD`,
-`East`, `Arabic`, `LatinAmerica`), so only a real country id or name counts.
+A channel's country is the country its feed broadcasts to: the single `c/<ISO>`
+entry of the feed's `broadcast_area`. A feed that covers several countries (or
+only a region/subdivision) keeps the channel's own country. Feed ids are not
+countries (`SD`, `East`, `Spanish`, `LatinAmerica`), so they are never used.
 """
 from __future__ import annotations
 
@@ -24,8 +25,6 @@ import yaml
 
 DEFAULT_API = "https://iptv-org.github.io/api"
 DEFAULT_EXCLUDED = "Interactive,Religious,Shop,XXX"
-# Feed ids that are quality/format labels, never countries ("SD" is also Sudan).
-LABEL_FEEDS = {"SD", "HD", "FHD", "UHD", "4K", "8K", "720p", "1080p", "480p", "576p"}
 PREFERRED_EPG_SITES = ("i.mjh.nz",)
 API_FILES = ("channels", "streams", "feeds", "guides", "logos", "languages",
              "countries", "categories", "blocklist")
@@ -44,13 +43,17 @@ def supported_stream(url):
     return str(url or "").strip().lower().startswith(("http://", "https://"))
 
 
-def feed_country(feed_id, countries_by_code, countries_by_name):
-    """The country a feed id names, or None when it is only a label."""
-    if not feed_id or feed_id.upper() in LABEL_FEEDS:
-        return None
-    if feed_id in countries_by_code:
-        return feed_id
-    return countries_by_name.get(feed_id.casefold())
+def feed_country(feed, channel_country):
+    """The single country a feed broadcasts to, else the channel's country.
+
+    `broadcast_area` mixes country (`c/US`), region (`r/HISPAM`) and subdivision
+    (`s/ES-CT`) scopes; only one country scope identifies a country.
+    """
+    areas = [str(area)[2:] for area in (feed.get("broadcast_area") or [])
+             if str(area).startswith("c/")]
+    if len(areas) == 1:
+        return areas[0]
+    return channel_country
 
 
 def pick_logo(logos, channel_id, feed_id):
@@ -90,7 +93,6 @@ def pick_guide(guides, channel_id, feed_id, allowed_sites):
 
 def build(api, excluded, allowed_sites):
     countries = {row["code"]: row for row in api["countries"]}
-    countries_by_name = {row["name"].casefold(): row["code"] for row in api["countries"]}
     languages = {row["code"]: row["name"] for row in api["languages"]}
     categories = {row["id"]: row["name"] for row in api["categories"]}
     blocked = {row.get("channel") for row in api["blocklist"]}
@@ -122,8 +124,7 @@ def build(api, excluded, allowed_sites):
         if not groups and channel.get("categories"):
             continue
         feed = feeds.get((channel_id, feed_id)) or {}
-        country_code = feed_country(feed_id, countries, countries_by_name) \
-            or channel.get("country")
+        country_code = feed_country(feed, channel.get("country"))
         if country_code not in countries:
             continue
         feed_languages = [code for code in feed.get("languages") or [] if code in languages]

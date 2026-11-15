@@ -57,15 +57,15 @@ API = {
     ],
     "feeds": [
         {"channel": "BabyFirst.us", "id": "Spanish", "name": "Spanish", "is_main": False,
-         "languages": ["spa"]},
+         "languages": ["spa"], "broadcast_area": ["c/US", "r/HISPAM"]},
         {"channel": "BabyFirst.us", "id": "US", "name": "US", "is_main": True,
-         "languages": ["eng"]},
+         "languages": ["eng"], "broadcast_area": ["c/US"]},
         {"channel": "CartoonNetwork.us", "id": "SD", "name": "SD", "is_main": True,
-         "languages": ["eng"]},
+         "languages": ["eng"], "broadcast_area": ["c/US"]},
         {"channel": "Blocked.us", "id": "SD", "name": "SD", "is_main": True,
-         "languages": ["eng"]},
+         "languages": ["eng"], "broadcast_area": ["c/US"]},
         {"channel": "NoStreams.us", "id": "SD", "name": "SD", "is_main": True,
-         "languages": ["eng"]},
+         "languages": ["eng"], "broadcast_area": ["c/US"]},
     ],
     "guides": [
         {"channel": "BabyFirst.us", "feed": "Spanish", "site": "example.tv",
@@ -111,7 +111,7 @@ def test_closed_blocked_and_streamless_channels_are_dropped():
     assert "NoStreams.us@SD" not in entries
 
 
-def test_a_feed_id_that_names_a_country_overrides_the_channel_country():
+def test_the_feed_broadcast_area_sets_the_country():
     api = dict(API)
     api["streams"] = API["streams"] + [
         {"channel": "BabyFirst.us", "feed": "Brazil", "url": "https://cdn.example/br.m3u8",
@@ -119,7 +119,7 @@ def test_a_feed_id_that_names_a_country_overrides_the_channel_country():
     ]
     api["feeds"] = API["feeds"] + [
         {"channel": "BabyFirst.us", "id": "Brazil", "name": "Brazil", "is_main": False,
-         "languages": ["por"]},
+         "languages": ["por"], "broadcast_area": ["c/BR"]},
     ]
     entries = by_tvg(MODULE.build(api, frozenset(), frozenset()))
     brazil = entries["BabyFirst.us@Brazil"]
@@ -128,10 +128,16 @@ def test_a_feed_id_that_names_a_country_overrides_the_channel_country():
     assert brazil["is_main_feed"] is False
 
 
-def test_a_quality_label_feed_is_not_a_country():
-    assert MODULE.feed_country("SD", {"SD": {"code": "SD"}}, {}) is None
-    assert MODULE.feed_country("Brazil", {}, {"brazil": "BR"}) == "BR"
-    assert MODULE.feed_country("East", {}, {}) is None
+def test_a_region_or_multi_country_area_keeps_the_channel_country():
+    assert MODULE.feed_country({"broadcast_area": ["r/HISPAM"]}, "US") == "US"
+    assert MODULE.feed_country({"broadcast_area": ["c/US", "r/HISPAM"]}, "US") == "US"
+    assert MODULE.feed_country({"broadcast_area": ["c/DE", "c/AT"]}, "DE") == "DE"
+    assert MODULE.feed_country({"broadcast_area": []}, "US") == "US"
+
+
+def test_a_single_country_area_wins_even_when_the_id_is_a_label():
+    assert MODULE.feed_country({"broadcast_area": ["c/TW"]}, "SG") == "TW"
+    assert MODULE.feed_country({"broadcast_area": ["c/HU"]}, "ES") == "HU"
 
 
 def test_the_main_feed_keeps_the_channel_name_and_country():

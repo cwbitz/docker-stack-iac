@@ -127,9 +127,10 @@ categories, closed channels and blocklisted ids. An iptv-org feed is a channel
 of its own — it carries its own language, broadcast area and guide, and
 `tvg_id` is `<channel>@<feed>` — so one entry is written per channel/feed with
 every stream kept under `streams`. A feed id that names a country sets the
-entry's country (`BabyFirst.us@Brazil` → BR) while a label-only feed id (`SD`,
-`East`, `Spanish`, `LatinAmerica`) keeps the channel's country; `SD` is a
-quality label, not Sudan. The playlist generator then orders a channel's
+entry's country: the single `c/<ISO>` scope of its `broadcast_area`
+(`AXNAsia.sg@Taiwan` → TW, `CartoonNetwork.us@East` → US), while a feed that
+covers several countries or only a region/subdivision (`r/HISPAM`) keeps the
+channel's country. The playlist generator then orders a channel's
 streams by domain host, declared quality, and absence of the `Geo-blocked`
 label, takes the first as the primary and the rest as `alt_urls`.
 
