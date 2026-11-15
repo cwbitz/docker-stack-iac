@@ -24,6 +24,10 @@ import yaml
 
 BACKUP_SUFFIX = " (backup)"
 TIMEOUT = 60
+# Dispatcharr rejects a stream URL over Django's 2048-character limit or with
+# whitespace, and the panel is the one that decides: skip, do not abort.
+MAX_URL_LENGTH = 2048
+SKIPPED_URL_SAMPLES = 10
 
 
 class ApiError(RuntimeError):
@@ -135,6 +139,8 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
         "created_streams": 0,
         "attached_streams": 0,
         "missing_channels": [],
+        "skipped_urls": [],
+        "skipped_count": 0,
         "planned": [],
     }
     for tvg_id, entry in sorted(channels.items()):
@@ -155,15 +161,26 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
         allowed = max(0, max_streams - 1) if max_streams > 0 else None
         created_any = False
         for url in (entry["alt_urls"][:allowed] if allowed is not None else entry["alt_urls"]):
+            if not creatable_url(url):
+                _skip_url(summary, url)
+                continue
             stream_id = known_urls.get(url)
             if stream_id is None:
+                if dry_run:
+                    summary["created_streams"] += 1
+                    created_any = True
+                    continue
+                try:
+                    created = api.create_stream(
+                        f"{entry['name']}{BACKUP_SUFFIX}", url, tvg_id, entry["logo"]
+                    )
+                except ApiError as error:
+                    if "HTTP 400" not in str(error):
+                        raise
+                    _skip_url(summary, url)
+                    continue
                 summary["created_streams"] += 1
                 created_any = True
-                if dry_run:
-                    continue
-                created = api.create_stream(
-                    f"{entry['name']}{BACKUP_SUFFIX}", url, tvg_id, entry["logo"]
-                )
                 stream_id = created["id"]
                 known_urls[url] = stream_id
             if stream_id not in desired:
@@ -184,6 +201,21 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
 
 def _is_backup(row):
     return str(row.get("name") or "").endswith(BACKUP_SUFFIX)
+
+
+def creatable_url(url):
+    """Whether Dispatcharr's stream serializer will accept this URL."""
+    if not isinstance(url, str) or not url or len(url) > MAX_URL_LENGTH:
+        return False
+    if any(char.isspace() for char in url):
+        return False
+    return url.lower().startswith(("http://", "https://"))
+
+
+def _skip_url(summary, url):
+    summary["skipped_count"] += 1
+    if len(summary["skipped_urls"]) < SKIPPED_URL_SAMPLES:
+        summary["skipped_urls"].append(url)
 
 
 def main(argv=None):

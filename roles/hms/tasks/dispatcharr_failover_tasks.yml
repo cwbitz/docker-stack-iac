@@ -77,6 +77,7 @@
       {{ (item.stdout | default('{}') | from_json).channels | default(0) }} channels with fallbacks,
       {{ (item.stdout | default('{}') | from_json).changed_channels | default(0) }} changed,
       {{ (item.stdout | default('{}') | from_json).created_streams | default(0) }} streams created,
+      {{ (item.stdout | default('{}') | from_json).skipped_count | default(0) }} urls skipped,
       {{ (item.stdout | default('{}') | from_json).missing_channels | default([]) | length }} channels not found.
   loop: "{{ dispatcharr_failover_runs.results | default([], true) }}"
   loop_control:

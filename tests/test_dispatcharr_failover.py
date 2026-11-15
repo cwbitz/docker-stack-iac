@@ -186,3 +186,25 @@ def test_max_streams_zero_keeps_every_declared_fallback():
         max_streams=0,
     )
     assert len(api.created) == 3
+
+
+def test_an_url_dispatcharr_cannot_store_is_skipped():
+    long_url = "https://example.com/" + "a" * 2100
+    api = api_with([10], [stream(10, "Tvg.us@SD", PRIMARY)])
+    summary = MODULE.reconcile(api, entry(long_url, FALLBACK), max_streams=3)
+    assert [row["url"] for row in api.created] == [FALLBACK]
+    assert summary["skipped_count"] == 1
+    assert summary["skipped_urls"] == [long_url]
+
+
+def test_a_rejected_create_is_skipped_and_the_next_url_still_runs():
+    api = api_with([10], [stream(10, "Tvg.us@SD", PRIMARY)])
+
+    def reject(url, name, tvg_id, logo_url):
+        raise MODULE.ApiError("POST /api/channels/streams/: HTTP 400 bad url")
+
+    api.create_stream = reject
+    summary = MODULE.reconcile(
+        api, entry("https://bad.example/x", "https://good.example/y"))
+    assert summary["skipped_count"] == 2
+    assert summary["created_streams"] == 0
