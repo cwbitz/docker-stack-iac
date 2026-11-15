@@ -359,6 +359,20 @@ def channel_sort_key(channel, countries):
             channel_tvg_id(channel))
 
 
+def fallback_urls(channel, referer_map=None):
+    """Extra stream URLs for a channel, deduplicated and referer-rewritten."""
+    primary = rewrite_url(channel.get("url"), referer_map)
+    urls = []
+    for url in channel.get("alt_urls") or []:
+        if not supported_stream(url):
+            continue
+        rewritten = rewrite_url(url, referer_map)
+        if rewritten == primary or rewritten in urls:
+            continue
+        urls.append(rewritten)
+    return urls
+
+
 def write_playlist(path, items, header, countries, numbered=False, referer_map=None):
     lines = list(header)
     lines.append("channels:")
@@ -374,6 +388,11 @@ def write_playlist(path, items, header, countries, numbered=False, referer_map=N
         if c.get("logo"):
             lines.append(f"    logo: {json.dumps(c['logo'], ensure_ascii=False)}")
         lines.append(f"    url: {json.dumps(rewrite_url(c['url'], referer_map), ensure_ascii=False)}")
+        fallbacks = fallback_urls(c, referer_map)
+        if fallbacks:
+            lines.append("    alt_urls:")
+            for fallback in fallbacks:
+                lines.append(f"      - {json.dumps(fallback, ensure_ascii=False)}")
     open(path, "w").write("\n".join(lines) + "\n")
 
 

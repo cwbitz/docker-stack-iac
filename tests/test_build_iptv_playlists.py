@@ -388,3 +388,37 @@ def test_slug_normalizes_category_names():
     assert MODULE.slug("Movies") == "movies"
     assert MODULE.slug("Public Service") == "public-service"
     assert MODULE.slug("Others") == "others"
+
+
+def test_write_playlist_emits_the_fallback_streams_after_the_primary(tmp_path):
+    item = channel(alt_urls=["https://example.com/backup.m3u8",
+                             "https://example.com/live.m3u8",
+                             "https://example.com/backup.m3u8"])
+    path = tmp_path / "playlist-us.yml"
+    MODULE.write_playlist(str(path), [item], ["# generated"], index())
+    text = path.read_text(encoding="utf-8")
+    assert text.count("alt_urls:") == 1
+    assert text.index("alt_urls:") > text.index('    url: "https://example.com/live.m3u8"')
+    assert text.count("- \"https://example.com/backup.m3u8\"") == 1
+
+
+def test_write_playlist_omits_alt_urls_without_fallbacks(tmp_path):
+    path = tmp_path / "playlist-us.yml"
+    MODULE.write_playlist(str(path), [channel()], ["# generated"], index())
+    assert "alt_urls" not in path.read_text(encoding="utf-8")
+
+
+def test_fallback_urls_are_referer_rewritten_and_deduplicated():
+    referer_map = {
+        "proxy_base": "http://iptv-referer",
+        "mappings": [
+            {"id": "host", "prefix": "https://example.com/", "scheme": "https",
+             "host": "example.com", "path": "", "referer": "https://example.com/"},
+        ],
+    }
+    item = channel(alt_urls=["https://example.com/backup.m3u8",
+                             "rtmp://example.com/skip",
+                             "https://example.com/live.m3u8"])
+    assert MODULE.fallback_urls(item, referer_map) == [
+        "http://iptv-referer/host/backup.m3u8",
+    ]

@@ -27,6 +27,13 @@ channel number) across every profile that lists it.
 - Every channel entry needs `name`, `tvg_id` and `url`; `group`, `country`,
   `language` and `logo` are optional (`group` becomes the M3U `group-title`).
   `chno` is the channel number the deploy assigns (see below).
+- `alt_urls` lists further stream URLs for the same channel. They are not
+  imported as M3U entries (Dispatcharr would create one channel per URL); the
+  deploy attaches them to the channel after its primary stream so Dispatcharr
+  fails over when the primary is dead. Only HTTP(S) URLs are used, duplicates
+  and the primary URL are dropped, and a `Referer` mapping rewrites them like
+  the primary. `metadata.yml` is regenerated from upstream: keep the field in
+  that pipeline or re-add it after a refresh.
 - `tvg_id` must match a channel id in the guide (`.config/epg/channels.yml`) for
   automatic EPG mapping; channels the guide does not cover are pointed at the
   empty guide source by the deploy after the channel sync.

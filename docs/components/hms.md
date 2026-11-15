@@ -103,6 +103,19 @@ its tuner points at is the filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 
+**Fallback streams.** A channel entry may declare `alt_urls`: further stream
+URLs for the same channel, tried after the primary one. Dispatcharr keys a
+stream by its URL, so an alternate cannot ride in the M3U import — each extra
+entry would become a second channel. The deploy instead creates the alternates
+as streams and attaches them to the existing channel after its primary, which
+lets Dispatcharr fail over when the primary is dead or unreachable.
+`scripts/dispatcharr_failover.py` (run by `dispatcharr_failover_tasks.yml`
+after the sources) is idempotent: it reuses a stream that already carries the
+URL, names the ones it creates `<channel> (backup)`, keeps the primary first,
+and detaches a backup whose URL the playlist no longer declares.
+`metadata.yml` is regenerated from upstream, so the alternates have to be part
+of that pipeline (or re-applied) to survive a refresh.
+
 **XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
 player authenticates with that username and its `xc_password` (not the UI
 password), which is kept in `vault_dispatcharr_xc_password`. The deploy generates
