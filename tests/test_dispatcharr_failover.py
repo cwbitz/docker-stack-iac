@@ -224,3 +224,15 @@ def test_list_channels_walks_every_page():
     api = PagedApi()
     assert api.list_channels() == [{"id": 1}, {"id": 2}]
     assert len(api.calls) == 2
+
+
+def test_the_slate_stream_stays_last_after_the_fallbacks():
+    api = api_with(
+        [10, 11],
+        [stream(10, "Tvg.us@SD", PRIMARY),
+         stream(11, "Tvg.us@SD", "http://127.0.0.1:9721/slate.ts", "Could Not Dispatch")],
+    )
+    summary = MODULE.reconcile(api, entry(FALLBACK), max_streams=3)
+    created_id = api.created[0]["id"]
+    assert api.patched == {1: [10, created_id, 11]}
+    assert summary["changed_channels"] == 1

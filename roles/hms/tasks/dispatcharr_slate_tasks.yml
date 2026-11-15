@@ -1,0 +1,52 @@
+---
+- name: "[DispatcharrSlate] Check the slate image"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv: [docker, exec, dispatcharr, test, -s, /data/could-not-dispatch.png]
+  register: dispatcharr_slate_image
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "[DispatcharrSlate] Render the slate image"
+  tags: [dispatcharr]
+  when: dispatcharr_slate_image.rc | default(1) != 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - ffmpeg
+      - -y
+      - -f
+      - lavfi
+      - -i
+      - "color=c=0x101418:s=1920x1080:d=1"
+      - -vf
+      - "drawtext=text='Channel temporarily unavailable':fontcolor=0xB0B4B8:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2"
+      - -frames:v
+      - "1"
+      - /data/could-not-dispatch.png
+  changed_when: true
+
+- name: "[DispatcharrSlate] Apply the plugin settings"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/could_not_dispatch/run/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      action: apply
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_slate_apply
+  failed_when: false
+  no_log: true
+
+- name: "[DispatcharrSlate] Report the slate"
+  tags: [dispatcharr]
+  ansible.builtin.debug:
+    msg: >-
+      {{ (dispatcharr_slate_apply.json.result | default({})).status | default('unknown') }}:
+      {{ (dispatcharr_slate_apply.json.result | default({})).message | default('no detail') }}

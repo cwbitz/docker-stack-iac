@@ -14,7 +14,9 @@
 - name: "[Dispatcharr] Provision the plugins"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml
-  when: (dispatcharr_install_plugins | default([], true) | length) > 0
+  when: >-
+    (dispatcharr_install_plugins | default([], true) | length) > 0
+    or (dispatcharr_remove_plugins | default([], true) | length) > 0
 
 - name: "[Dispatcharr] Provision the playlist sources"
   tags: [dispatcharr]
@@ -27,6 +29,11 @@
     - dispatcharr_playlist_accounts is defined
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.include_tasks: dispatcharr_refresh_tasks.yml
+
+- name: "[Dispatcharr] Attach the offline slate"
+  tags: [dispatcharr]
+  when: "'could_not_dispatch' in (dispatcharr_install_plugins | default([], true))"
+  ansible.builtin.include_tasks: dispatcharr_slate_tasks.yml
 
 - name: "[Dispatcharr] Attach the declared fallback streams"
   tags: [dispatcharr]
@@ -41,6 +48,7 @@
   ansible.builtin.command:
     argv: [systemctl, start, dispatcharr-refresh.service]
   changed_when: false
+  register: dispatcharr_refresh_run
 
 - name: "[Dispatcharr] Ensure the guide source"
   tags: [dispatcharr]

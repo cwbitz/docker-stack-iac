@@ -23,6 +23,8 @@ import urllib.request
 import yaml
 
 BACKUP_SUFFIX = " (backup)"
+# The slate stream of the could_not_dispatch plugin must stay last in the list.
+SLATE_NAME = "Could Not Dispatch"
 TIMEOUT = 60
 # Dispatcharr rejects a stream URL over Django's 2048-character limit or with
 # whitespace, and the panel is the one that decides: skip, do not abort.
@@ -156,7 +158,8 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
         channel_id = channel["id"]
         current = api.channel_streams(channel_id)
         kept = [row for row in current if not _is_backup(row)]
-        desired = [row["id"] for row in kept]
+        slates = [row for row in kept if (row.get("name") or "").strip() == SLATE_NAME]
+        desired = [row["id"] for row in kept if row not in slates]
         known_urls = {row.get("url"): row["id"] for row in current}
         known_urls.update(
             {row.get("url"): row["id"] for row in api.list_streams(tvg_id)}
@@ -192,6 +195,7 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
                 if stream_id not in {row["id"] for row in current}:
                     summary["attached_streams"] += 1
 
+        desired += [row["id"] for row in slates]
         if not created_any and desired == [row["id"] for row in current]:
             continue
         summary["changed_channels"] += 1
