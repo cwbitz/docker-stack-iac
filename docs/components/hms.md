@@ -134,6 +134,15 @@ channel's country. The playlist generator then orders a channel's
 streams by domain host, declared quality, and absence of the `Geo-blocked`
 label, takes the first as the primary and the rest as `alt_urls`.
 
+**Honk routing.** `make honk-routing HOST=<host> DEFAULTS=<openwrt
+00-default-routing.dae>` turns the provider metadata into the honk (dae)
+routing fragments, written next to the rest of the operator data under
+`.config/dispatcharr/honk/` (`22-iptv-routing.dae`, further `2*` chunks,
+`iptv-routing-exclude.txt`). Each stream host of a channel is routed to that
+channel's country group, and the fragments are copied into the OpenWrt project's
+`.config/honk/` for deployment; the generator lives here because this project
+owns the metadata the rules are derived from.
+
 **XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
 player authenticates with that username and its `xc_password` (not the UI
 password), which is kept in `vault_dispatcharr_xc_password`. The deploy generates

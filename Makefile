@@ -365,6 +365,16 @@ iptv-metadata: ## Rebuild a provider's metadata.yml from the iptv-org API; PROVI
 		$(if $(EPG_SITES),--epg-sites "$(EPG_SITES)") \
 		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml
 
+honk-routing: ## Generate the honk IPTV routing fragments; DEFAULTS=<openwrt 00-default-routing.dae> RESOLVE=1 follows one URL per host
+	$(HOST_GUARD)
+	@test -n "$(DEFAULTS)" || { echo "ERROR: DEFAULTS=<path to the openwrt 00-default-routing.dae> is required (it declares the country groups)."; exit 1; }
+	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_routing.py \
+		--metadata inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml \
+		--defaults "$(DEFAULTS)" \
+		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/22-iptv-routing.dae \
+		$(if $(wildcard inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/iptv-routing-exclude.txt),--exclude-hosts inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/iptv-routing-exclude.txt,) \
+		$(if $(filter 1,$(RESOLVE)),--resolve,)
+
 iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
 	$(HOST_GUARD)
 	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_playlists.py \
