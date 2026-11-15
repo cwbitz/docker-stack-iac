@@ -247,9 +247,16 @@
     headers: "{{ dispatcharr_api_headers }}"
     validate_certs: true
     status_code: [200]
-  register: dispatcharr_plugins_installed
+  register: dispatcharr_plugins_reread
   check_mode: false
   no_log: true
+
+- name: "[DispatcharrPlugins] Keep the latest installed plugin list"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_installed: >-
+      {{ dispatcharr_plugins_reread if (dispatcharr_plugins_reread.json is defined)
+         else dispatcharr_plugins_installed }}
 
 - name: "[DispatcharrPlugins] Fail when a listed plugin is not installed"
   tags: [dispatcharr]
