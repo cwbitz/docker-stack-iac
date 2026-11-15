@@ -20,9 +20,18 @@
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_sources_tasks.yml
 
+- name: "[Dispatcharr] Install the periodic refresh"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_playlist_accounts is defined
+    - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
+  ansible.builtin.include_tasks: dispatcharr_refresh_tasks.yml
+
 - name: "[Dispatcharr] Attach the declared fallback streams"
   tags: [dispatcharr]
-  when: dispatcharr_playlist_accounts is defined
+  when:
+    - dispatcharr_playlist_accounts is defined
+    - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_failover_tasks.yml
 
 - name: "[Dispatcharr] Provision the XC users"

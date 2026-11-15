@@ -128,6 +128,7 @@ DERIVED = {
     "dispatcharr_api_url",
     "dispatcharr_enabled",
     "dispatcharr_mem_limit",
+    "dispatcharr_refresh_on_calendar",
     "epg_days",
     "epg_enabled",
     "epg_max_connections",

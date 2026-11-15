@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Refresh the provider data and reconcile Dispatcharr from the managed host.
+
+Usage: dispatcharr_refresh.py --config <dir> --api-url <url> --api-key-file <file>
+                              [--provider iptv-org] [--check]
+
+One implementation of the data path: the deploy runs it and the host timer runs
+the same file. `--check` only regenerates the local files.
+
+  1. fetch the iptv-org data into the provider's `metadata.yml`
+  2. regenerate the base/lineup playlists, the lineup manifest and the guide list
+  3. ensure the channel profiles exist
+  4. render and upload the M3U, refresh the account and wait for the sync
+  5. reconcile the account groups (profile, auto sync, provider numbering)
+  6. refresh once more with changed content, so the second sync's cutoff cannot
+     fall behind rows the previous import just touched
+  7. reconcile the lineup channel membership
+  8. attach the declared fallback streams
+  9. create channels for streams the sync left behind
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_iptv_playlists as playlists  # noqa: E402
+import dispatcharr_failover as failover  # noqa: E402
+import fetch_iptv_metadata as fetcher  # noqa: E402
+
+PAGE = 10000
+TIMEOUT = 120
+REFRESH_WAIT_SECONDS = 1800
+
+
+class Api(failover.Api):
+    def list(self, path):
+        rows = []
+        while path:
+            payload = self._request("GET", path)
+            rows.extend(failover._rows(payload))
+            path = payload.get("next") if isinstance(payload, dict) else None
+        return rows
+
+    def account_id(self, name):
+        existing = next((row for row in failover._rows(
+            self._request("GET", "/api/m3u/accounts/")) if row.get("name") == name), None)
+        if existing:
+            return existing["id"]
+        created = self._request("POST", "/api/m3u/accounts/", {
+            "name": name, "account_type": "STD", "is_active": True, "max_streams": 0,
+            "auto_enable_new_groups_live": True, "auto_enable_new_groups_vod": False,
+            "auto_enable_new_groups_series": False,
+        })
+        return created["id"]
+
+
+def wait_for_sync(api, account_id, previous_updated):
+    deadline = time.time() + REFRESH_WAIT_SECONDS
+    while time.time() < deadline:
+        account = api._request("GET", f"/api/m3u/accounts/{account_id}/")
+        if account.get("status") == "error":
+            raise failover.ApiError(
+                f"account refresh failed: {account.get('last_message')}")
+        if account.get("status") == "success" and str(account.get("updated_at")) > str(previous_updated):
+            return account
+        time.sleep(5)
+    raise failover.ApiError("account refresh did not finish in time")
+
+
+def refresh(api, account_id):
+    before = str(api._request("GET", f"/api/m3u/accounts/{account_id}/").get("updated_at") or "")
+    api._request("POST", f"/api/m3u/refresh/{account_id}/")
+    return wait_for_sync(api, account_id, before)
+
+
+def render_m3u(channels, marker=None):
+    lines = ["#EXTM3U"]
+    if marker:
+        lines.append(f"# {marker}")
+    for channel in channels:
+        attrs = [f'tvg-id="{channel["tvg_id"]}"']
+        if channel.get("chno") is not None:
+            attrs.append(f'tvg-chno="{channel["chno"]}"')
+        if channel.get("logo"):
+            attrs.append(f'tvg-logo="{channel["logo"]}"')
+        attrs.append(f'group-title="{channel.get("group") or "Undefined"}"')
+        lines.append(f'#EXTINF:-1 {" ".join(attrs)},{channel["name"]}')
+        lines.append(channel["url"])
+    return "\n".join(lines) + "\n"
+
+
+def reload_playlists(config, provider):
+    meta_path = os.path.join(config, provider, "metadata.yml")
+    policy_path = os.path.join(config, provider, "playlist-policy.yml")
+    out_dir = os.path.join(config, provider)
+    epg_path = os.path.join(config, "epg", "channels.yml")
+    referer_path = os.path.join(config, "nginx-iptv", "referers.yml")
+
+    entries = fetcher.build(fetcher.load_api(fetcher.DEFAULT_API),
+                            set(fetcher.DEFAULT_EXCLUDED.split(",")), set())
+    with open(meta_path, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(entries, handle, allow_unicode=True, sort_keys=False,
+                       default_flow_style=False, width=4096)
+
+    policy = yaml.safe_load(open(policy_path, encoding="utf-8")) or {}
+    excluded = set(policy.get("exclude_categories") or playlists.EXCLUDED_CATEGORIES)
+    countries = playlists.CountryIndex(entries)
+    base = [entry for entry in entries
+            if entry.get("group") not in excluded and playlists.stream_urls(entry)]
+    lineups = playlists.build_lineups(
+        base, countries, policy,
+        {entry.get("group") for entry in entries if entry.get("group")})
+    referer_map = playlists.load_referer_map(referer_path)
+    playlist_dir = os.path.join(out_dir, playlists.PLAYLIST_DIR)
+    os.makedirs(playlist_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(epg_path), exist_ok=True)
+    header = [playlists.GENERATED_MARKER,
+              "# One entry per channel; `url` is the selected upstream stream."]
+    written = {playlists.BASE_PLAYLIST}
+    base_path = os.path.join(playlist_dir, playlists.BASE_PLAYLIST)
+    playlists.write_playlist(base_path, base, header, countries, numbered=True,
+                             referer_map=referer_map)
+    for profile, filename, items, scope in lineups:
+        playlists.write_playlist(os.path.join(playlist_dir, filename), items,
+                                 header + [f"# Lineup {profile}: {scope}."],
+                                 countries, referer_map=referer_map)
+        written.add(filename)
+    manifest = {profile: f"{playlists.PLAYLIST_DIR}/{filename}"
+                for profile, filename, _, _ in lineups}
+    with open(os.path.join(out_dir, playlists.MANIFEST), "w", encoding="utf-8") as handle:
+        handle.write(playlists.GENERATED_MARKER + "\n")
+        handle.write("# Lineup key to playlist file; the deploy prefixes each key with the"
+                     " provider\n# name and creates one profile per entry.\n")
+        yaml.safe_dump({"lineups": manifest}, handle, allow_unicode=True, sort_keys=True,
+                       default_flow_style=False)
+    guide = [{"xmltv_id": entry["tvg_id"], "site": entry["epg"]["site"],
+              "site_id": entry["epg"].get("site_id", ""),
+              "lang": entry["epg"].get("lang", "en"),
+              "name": playlists.channel_label(entry, countries),
+              "country": countries.name(entry), "language": entry.get("language", ""),
+              "group": entry.get("group")}
+             for entry in base if entry.get("epg")]
+    with open(epg_path, "w", encoding="utf-8") as handle:
+        handle.write("# EPG grab list for the base playlist.\n")
+        yaml.safe_dump(guide, handle, allow_unicode=True, sort_keys=False,
+                       default_flow_style=False)
+    playlists.prune_generated(out_dir, playlist_dir, written)
+    return {
+        "entries": len(entries), "base": len(base), "lineups": len(lineups),
+        "guide": len(guide), "base_path": base_path, "manifest": manifest,
+        "dir": playlist_dir,
+    }
+
+
+def ensure_profiles(api, base_name, lineup_names):
+    """Create the base and lineup profiles; drop lineups no longer declared."""
+    rows = failover._rows(api._request("GET", "/api/channels/profiles/"))
+    ids = {row["name"]: row["id"] for row in rows}
+    wanted = {base_name} | {f"{base_name}.{name}" for name in lineup_names}
+    for name in sorted(wanted - set(ids)):
+        created = api._request("POST", "/api/channels/profiles/",
+                               {"name": name, "start_empty": True})
+        ids[name] = created["id"]
+    for name in sorted(set(ids) - wanted):
+        if name == base_name or name.startswith(base_name + "."):
+            api._request("DELETE", f"/api/channels/profiles/{ids[name]}/")
+            ids.pop(name)
+    return ids
+
+
+def ensure_account(api, account, playlist_path, marker, uploads_dir="/data/uploads/m3us"):
+    """Write the M3U where the panel reads it and point the account at the file."""
+    with open(playlist_path, encoding="utf-8") as handle:
+        playlist = yaml.safe_load(handle)
+    rendered = render_m3u(playlist["channels"], marker)
+    checksum = hashlib.sha256(rendered.encode()).hexdigest()
+    os.makedirs(uploads_dir, exist_ok=True)
+    target = os.path.join(uploads_dir, f"{account['name']}.m3u")
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(rendered)
+    account_id = api.account_id(account["name"])
+    api._request("PATCH", f"/api/m3u/accounts/{account_id}/", {
+        "file_path": target,
+        "custom_properties": {"managed_by": "docker-stack-iac",
+                              "playlist_sha256": checksum},
+    })
+    return account_id, checksum
+
+
+def reconcile_groups(api, account_id, profile_id):
+    account = api._request("GET", f"/api/m3u/accounts/{account_id}/")
+    settings = []
+    for relation in account.get("channel_groups") or []:
+        current = relation.get("custom_properties") or {}
+        ids = [int(value) for value in (current.get("channel_profile_ids") or [])]
+        if (not relation.get("enabled") or not relation.get("auto_channel_sync")
+                or ids != [profile_id]
+                or current.get("channel_numbering_mode") != "provider"):
+            merged = dict(current)
+            merged.update({"channel_profile_ids": [profile_id],
+                           "channel_numbering_mode": "provider"})
+            settings.append({
+                "channel_group": relation["channel_group"], "enabled": True,
+                "auto_channel_sync": True,
+                "auto_sync_channel_start": relation.get("auto_sync_channel_start"),
+                "auto_sync_channel_end": relation.get("auto_sync_channel_end"),
+                "custom_properties": merged})
+    if settings:
+        api._request("PATCH", f"/api/m3u/accounts/{account_id}/group-settings/",
+                     {"group_settings": settings})
+    return len(settings)
+
+
+def reconcile_lineups(api, ids, base_name, manifest, provider):
+    by_tvg = {}
+    for row in api.list(f"/api/channels/channels/?channel_profile_id={ids[base_name]}"
+                        f"&page_size={PAGE}&visibility_filter=all"):
+        by_tvg.setdefault(row.get("tvg_id") or "", row["id"])
+    counts = {}
+    for key, relative in manifest.items():
+        profile = f"{base_name}.{key}"
+        if profile not in ids:
+            continue
+        declared = yaml.safe_load(open(os.path.join(provider, relative), encoding="utf-8"))
+        desired = {by_tvg[entry["tvg_id"]] for entry in declared["channels"]
+                   if entry["tvg_id"] in by_tvg}
+        enabled = {row["id"] for row in api.list(
+            f"/api/channels/channels/?channel_profile_id={ids[profile]}"
+            f"&page_size={PAGE}&visibility_filter=all")}
+        changes = [{"channel_id": channel_id, "enabled": True} for channel_id in desired - enabled]
+        changes += [{"channel_id": channel_id, "enabled": False} for channel_id in enabled - desired]
+        if changes:
+            api._request("PATCH",
+                         f"/api/channels/profiles/{ids[profile]}/channels/bulk-update/",
+                         {"channels": changes})
+        counts[profile] = len(desired)
+    return counts
+
+
+def repair_channels(api, base_profile_id):
+    enabled = set()
+    orphans = []
+    for account in failover._rows(api._request("GET", "/api/m3u/accounts/")):
+        detail = api._request("GET", f"/api/m3u/accounts/{account['id']}/")
+        groups = {relation["channel_group"] for relation in detail.get("channel_groups") or []
+                  if relation.get("enabled") and relation.get("auto_channel_sync")}
+        if not groups:
+            continue
+        enabled |= groups
+        for stream in api.list(f"/api/channels/streams/?m3u_account={account['id']}"
+                               f"&unassigned=1&page_size={PAGE}"):
+            if not stream.get("is_stale") and stream.get("channel_group") in groups:
+                orphans.append(stream["id"])
+    created = 0
+    for stream_id in orphans:
+        try:
+            api._request("POST", "/api/channels/channels/from-stream/",
+                         {"stream_id": stream_id,
+                          "channel_profile_ids": [base_profile_id]})
+            created += 1
+        except failover.ApiError as error:
+            if "HTTP 400" not in str(error):
+                raise
+    return {"orphans": len(orphans), "created": created}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--api-url", required=True)
+    parser.add_argument("--api-key-file", required=True)
+    parser.add_argument("--provider", default="iptv-org")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--max-streams", type=int, default=3)
+    args = parser.parse_args(argv)
+
+    api_key = open(args.api_key_file, encoding="utf-8").read().strip()
+    if not api_key:
+        print("empty API key file", file=sys.stderr)
+        return 1
+
+    sources = yaml.safe_load(
+        open(os.path.join(args.config, "sources.yml"), encoding="utf-8")) or {}
+    account = next(provider for provider in sources.get("providers") or []
+                   if provider.get("playlist"))
+    provider_dir = os.path.join(args.config, args.provider)
+    generated = reload_playlists(args.config, args.provider)
+    summary = {"provider": args.provider,
+               **{name: generated[name] for name in ("entries", "base", "lineups", "guide")}}
+    if args.check:
+        print(json.dumps(summary, indent=1))
+        return 0
+
+    api = Api(args.api_url, api_key)
+    ids = ensure_profiles(api, account["profile"], list(generated["manifest"]))
+    summary["profiles"] = len(ids)
+
+    account_id, checksum = ensure_account(api, account, generated["base_path"], None)
+    refresh(api, account_id)
+    summary["group_changes"] = reconcile_groups(api, account_id, ids[account["profile"]])
+    if summary["group_changes"]:
+        ensure_account(api, account, generated["base_path"], "resync")
+        refresh(api, account_id)
+
+    summary["lineups"] = reconcile_lineups(
+        api, ids, account["profile"], generated["manifest"], provider_dir)
+    summary["fallbacks"] = failover.reconcile(
+        api, failover.load_channels([generated["base_path"]]), False, args.max_streams)
+    summary["repair"] = repair_channels(api, ids[account["profile"]])
+    summary["checksum"] = checksum
+    print(json.dumps(summary, indent=1, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

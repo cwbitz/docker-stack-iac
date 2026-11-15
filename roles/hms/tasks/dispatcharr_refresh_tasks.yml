@@ -1,0 +1,79 @@
+---
+- name: "[DispatcharrRefresh] Resolve the provider"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_refresh_provider: "{{ dispatcharr_playlist_accounts[0].playlist.split('/')[0] }}"
+    dispatcharr_refresh_dir: "/data/refresh"
+
+- name: "[DispatcharrRefresh] Ensure the refresh directories"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - mkdir
+      - -p
+      - "/data/refresh/scripts"
+      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}"
+      - "/data/refresh/config/epg"
+      - "/data/refresh/config/nginx-iptv"
+  changed_when: false
+
+- name: "[DispatcharrRefresh] Copy the scripts into the panel volume"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv: [docker, cp, "{{ playbook_dir }}/../scripts/{{ item }}", "dispatcharr:/data/refresh/scripts/{{ item }}"]
+  loop:
+    - build_iptv_playlists.py
+    - fetch_iptv_metadata.py
+    - dispatcharr_failover.py
+    - dispatcharr_refresh.py
+  changed_when: false
+
+- name: "[DispatcharrRefresh] Copy the operator inputs"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv: [docker, cp, "{{ item.source }}", "dispatcharr:{{ item.target }}"]
+  loop:
+    - source: "{{ dispatcharr_sources_config }}"
+      target: "/data/refresh/config/sources.yml"
+    - source: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
+      target: "/data/refresh/config/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
+    - source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
+      target: "/data/refresh/config/nginx-iptv/referers.yml"
+  changed_when: false
+
+- name: "[DispatcharrRefresh] Write the API key"
+  tags: [dispatcharr]
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; printf '%s' "$DISPATCHARR_KEY" |
+      docker exec -i dispatcharr sh -c 'cat > /data/refresh/api.key && chmod 600 /data/refresh/api.key'
+    executable: /bin/bash
+  environment:
+    DISPATCHARR_KEY: "{{ vault_dispatcharr_api_key }}"
+  no_log: true
+  changed_when: false
+
+- name: "[DispatcharrRefresh] Render the refresh unit"
+  tags: [dispatcharr]
+  ansible.builtin.template:
+    src: dispatcharr/refresh.service.j2
+    dest: /etc/systemd/system/dispatcharr-refresh.service
+    mode: "0644"
+
+- name: "[DispatcharrRefresh] Render the refresh timer"
+  tags: [dispatcharr]
+  ansible.builtin.template:
+    src: dispatcharr/refresh.timer.j2
+    dest: /etc/systemd/system/dispatcharr-refresh.timer
+    mode: "0644"
+
+- name: "[DispatcharrRefresh] Enable the refresh timer"
+  tags: [dispatcharr]
+  ansible.builtin.systemd:
+    name: dispatcharr-refresh.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -17,6 +17,7 @@ dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr'
 # Plugin slugs the deployment installs; empty = leave plugin management alone.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
 dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
+dispatcharr_refresh_on_calendar: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('refresh_on_calendar', '') }}"
 dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"
