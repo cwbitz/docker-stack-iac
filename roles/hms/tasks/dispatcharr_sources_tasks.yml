@@ -345,16 +345,6 @@
       Dispatcharr did not return an id for channel profile '{{ item }}'.
   loop: "{{ dispatcharr_profile_names }}"
 
-- name: "[DispatcharrSources] Ensure the EPG source"
-  tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
-  ansible.builtin.include_tasks: dispatcharr_epg_source_tasks.yml
-
-- name: "[DispatcharrSources] Ensure the empty guide source"
-  tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
-  ansible.builtin.include_tasks: dispatcharr_noguide_tasks.yml
-
 - name: "[DispatcharrSources] Provision each playlist account"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
@@ -363,8 +353,3 @@
   loop_control:
     loop_var: dispatcharr_account
     label: "{{ dispatcharr_account.name }}"
-
-- name: "[DispatcharrSources] Match the guide to the unmapped channels"
-  tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
-  ansible.builtin.include_tasks: dispatcharr_epg_match_tasks.yml
