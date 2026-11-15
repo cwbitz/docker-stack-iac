@@ -430,17 +430,57 @@
       ({{ dispatcharr_account_profile_id }}), group changes
       {{ dispatcharr_account_group_settings | length }}.
 
-- name: "[DispatcharrAccount] Read the profile channels for the lineups"
+- name: "[DispatcharrAccount] Resolve the profile channel url"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_account_channels_url: >-
+      {{ dispatcharr_api_url }}/api/channels/channels/?channel_profile_id={{ dispatcharr_account_profile_id }}&page_size=10000&visibility_filter=all
+
+- name: "[DispatcharrAccount] Read the first page of profile channels"
   tags: [dispatcharr]
   when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
   ansible.builtin.uri:
-    url: "{{ dispatcharr_api_url }}/api/channels/channels/?channel_profile_id={{ dispatcharr_account_profile_id }}&page_size=10000&visibility_filter=all"
+    url: "{{ dispatcharr_account_channels_url }}&page=1"
     headers: "{{ dispatcharr_api_headers }}"
     validate_certs: true
     status_code: [200]
-  register: dispatcharr_account_profile_channels
+  register: dispatcharr_account_channels_first
   check_mode: false
   no_log: true
+
+- name: "[DispatcharrAccount] Resolve the profile channel pages"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_account_channel_pages: >-
+      {{ (((dispatcharr_account_channels_first.json.count | default(0) | int)
+           / (dispatcharr_account_channels_first.json.results | default([]) | length or 1))
+          | round(0, 'ceil') | int) }}
+
+- name: "[DispatcharrAccount] Read the remaining profile channel pages"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_account_channels_url }}&page={{ item }}"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  loop: "{{ range(2, dispatcharr_account_channel_pages + 1) | list }}"
+  register: dispatcharr_account_channels_rest
+  check_mode: false
+  no_log: true
+
+- name: "[DispatcharrAccount] Index the profile channels"
+  tags: [dispatcharr]
+  when: (dispatcharr_account_lineups[dispatcharr_account.name] | default({}, true) | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_account_profile_channels:
+      json:
+        results: >-
+          {{ (dispatcharr_account_channels_first.json.results | default([]))
+             + (dispatcharr_account_channels_rest.results | default([])
+                | map(attribute='json') | map(attribute='results') | flatten) }}
 
 - name: "[DispatcharrAccount] Index the profile channels by guide id"
   tags: [dispatcharr]

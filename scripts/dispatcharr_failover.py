@@ -42,8 +42,9 @@ class Api:
 
     def _request(self, method, path, body=None):
         data = None if body is None else json.dumps(body).encode()
+        url = path if str(path).startswith("http") else f"{self.base_url}{path}"
         request = urllib.request.Request(
-            f"{self.base_url}{path}",
+            url,
             data=data,
             method=method,
             headers={
@@ -63,11 +64,14 @@ class Api:
         return json.loads(payload) if payload else None
 
     def list_channels(self):
-        payload = self._request(
-            "GET",
-            "/api/channels/channels/?page_size=10000&visibility_filter=all",
-        )
-        return _rows(payload)
+        """Every channel, walking the paginated list (the API caps a page)."""
+        rows = []
+        path = "/api/channels/channels/?page_size=10000&visibility_filter=all"
+        while path:
+            payload = self._request("GET", path)
+            rows.extend(_rows(payload))
+            path = (payload or {}).get("next") if isinstance(payload, dict) else None
+        return rows
 
     def list_streams(self, tvg_id):
         query = urllib.parse.urlencode({"tvg_id": tvg_id, "page_size": 200})

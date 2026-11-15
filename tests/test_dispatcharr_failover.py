@@ -208,3 +208,19 @@ def test_a_rejected_create_is_skipped_and_the_next_url_still_runs():
         api, entry("https://bad.example/x", "https://good.example/y"))
     assert summary["skipped_count"] == 2
     assert summary["created_streams"] == 0
+
+
+def test_list_channels_walks_every_page():
+    class PagedApi(MODULE.Api):
+        def __init__(self):
+            self.calls = []
+
+        def _request(self, method, path, body=None):
+            self.calls.append(path)
+            if "page_size=10000" in path:
+                return {"results": [{"id": 1}], "next": "https://api.example/x?page=2"}
+            return {"results": [{"id": 2}], "next": None}
+
+    api = PagedApi()
+    assert api.list_channels() == [{"id": 1}, {"id": 2}]
+    assert len(api.calls) == 2
