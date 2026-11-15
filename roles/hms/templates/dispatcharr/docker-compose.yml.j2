@@ -18,12 +18,6 @@ services:
       - "traefik.http.routers.dispatcharr.middlewares=chain-private@file"
       - "traefik.http.routers.dispatcharr.service=dispatcharr"
       - "traefik.http.services.dispatcharr.loadbalancer.server.port=9191"
-      - "traefik.http.routers.dispatcharr-ws.rule=Host(`dispatcharr.{{ domain_name }}`) && PathPrefix(`/ws`)"
-      - "traefik.http.routers.dispatcharr-ws.entrypoints=websecure"
-      - "traefik.http.routers.dispatcharr-ws.middlewares=chain-private@file"
-      - "traefik.http.routers.dispatcharr-ws.priority=100"
-      - "traefik.http.routers.dispatcharr-ws.service=dispatcharr-ws"
-      - "traefik.http.services.dispatcharr-ws.loadbalancer.server.port=8001"
     volumes:
       - dispatcharr_data:/data
     networks:
