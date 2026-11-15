@@ -112,7 +112,10 @@ lets Dispatcharr fail over when the primary is dead or unreachable.
 `scripts/dispatcharr_failover.py` (run by `dispatcharr_failover_tasks.yml`
 after the sources) is idempotent: it reuses a stream that already carries the
 URL, names the ones it creates `<channel> (backup)`, keeps the primary first,
-and detaches a backup whose URL the playlist no longer declares.
+and detaches a backup whose URL the playlist no longer declares. At most
+`dispatcharr_failover_max_alts` alternates are attached per channel (default
+4), in declaration order, so a long upstream list cannot multiply the time a
+tune spends on a dead source before reaching a working one.
 `metadata.yml` is regenerated from upstream, so the alternates have to be part
 of that pipeline (or re-applied) to survive a refresh.
 
