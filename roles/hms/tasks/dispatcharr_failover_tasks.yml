@@ -46,7 +46,7 @@
               '--playlist', item,
               '--api-url', dispatcharr_api_url,
               '--api-key-file', dispatcharr_failover_key_file.path,
-              '--max-alts', dispatcharr_failover_max_alts | string]
+              '--max-streams', dispatcharr_failover_max_streams | string]
              + (['--check'] if ansible_check_mode else []) }}
       loop: "{{ dispatcharr_failover_playlists }}"
       loop_control:

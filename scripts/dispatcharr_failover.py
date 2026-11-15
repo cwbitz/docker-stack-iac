@@ -123,7 +123,7 @@ def load_channels(paths):
     return channels
 
 
-def reconcile(api, channels, dry_run=False, max_alts=0):
+def reconcile(api, channels, dry_run=False, max_streams=0):
     """Converge each channel's attached streams; return a summary mapping."""
     by_tvg = {}
     for row in api.list_channels():
@@ -152,8 +152,9 @@ def reconcile(api, channels, dry_run=False, max_alts=0):
             {row.get("url"): row["id"] for row in api.list_streams(tvg_id)}
         )
 
+        allowed = max(0, max_streams - 1) if max_streams > 0 else None
         created_any = False
-        for url in (entry["alt_urls"][:max_alts] if max_alts > 0 else entry["alt_urls"]):
+        for url in (entry["alt_urls"][:allowed] if allowed is not None else entry["alt_urls"]):
             stream_id = known_urls.get(url)
             if stream_id is None:
                 summary["created_streams"] += 1
@@ -191,7 +192,7 @@ def main(argv=None):
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--api-key-file", required=True)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--max-alts", type=int, default=0)
+    parser.add_argument("--max-streams", type=int, default=0)
     args = parser.parse_args(argv)
 
     with open(args.api_key_file, encoding="utf-8") as handle:
@@ -205,7 +206,7 @@ def main(argv=None):
         print(json.dumps({"channels": 0, "changed_channels": 0}))
         return 0
     try:
-        summary = reconcile(Api(args.api_url, api_key), channels, args.check, args.max_alts)
+        summary = reconcile(Api(args.api_url, api_key), channels, args.check, args.max_streams)
     except ApiError as error:
         print(str(error), file=sys.stderr)
         return 1

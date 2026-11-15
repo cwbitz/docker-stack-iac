@@ -32,8 +32,8 @@ channel number) across every profile that lists it.
   deploy attaches them to the channel after its primary stream so Dispatcharr
   fails over when the primary is dead. Only HTTP(S) URLs are used, duplicates
   and the primary URL are dropped, and a `Referer` mapping rewrites them like
-  the primary. At most `dispatcharr_failover_max_alts` per channel are
-  attached (default 4, in declaration order). `metadata.yml` is regenerated
+  the primary. A channel keeps at most `dispatcharr_failover_max_streams`
+  streams in total (default 3, in declaration order). `metadata.yml` is regenerated
   from upstream: keep the field in that pipeline or re-add it after a refresh.
 - `tvg_id` must match a channel id in the guide (`.config/epg/channels.yml`) for
   automatic EPG mapping; channels the guide does not cover are pointed at the

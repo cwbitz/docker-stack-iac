@@ -168,21 +168,21 @@ def _playlist_loader(handle, *args, **kwargs):
     ]}
 
 
-def test_max_alts_keeps_only_the_first_declared_fallbacks():
+def test_max_streams_counts_the_primary():
     api = api_with([10], [stream(10, "Tvg.us@SD", PRIMARY)])
     summary = MODULE.reconcile(
         api, entry("https://b1.example/x", "https://b2.example/x", "https://b3.example/x"),
-        max_alts=2,
+        max_streams=3,
     )
     assert [row["url"] for row in api.created] == [
         "https://b1.example/x", "https://b2.example/x"]
     assert summary["created_streams"] == 2
 
 
-def test_max_alts_zero_keeps_every_declared_fallback():
+def test_max_streams_zero_keeps_every_declared_fallback():
     api = api_with([10], [stream(10, "Tvg.us@SD", PRIMARY)])
     MODULE.reconcile(
         api, entry("https://b1.example/x", "https://b2.example/x", "https://b3.example/x"),
-        max_alts=0,
+        max_streams=0,
     )
     assert len(api.created) == 3
