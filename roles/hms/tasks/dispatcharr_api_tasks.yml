@@ -67,6 +67,21 @@
     dispatcharr_api_headers:
       X-API-Key: "{{ vault_dispatcharr_api_key }}"
 
+- name: "[DispatcharrApi] Wait for the panel to answer"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 401, 403, 404, 502, 503]
+  register: dispatcharr_api_ready
+  until: (dispatcharr_api_ready.status | default(0)) == 200
+  retries: 60
+  delay: 5
+  failed_when: false
+  check_mode: false
+  no_log: true
+
 - name: "[DispatcharrApi] Verify the API key"
   tags: [dispatcharr]
   ansible.builtin.uri:
