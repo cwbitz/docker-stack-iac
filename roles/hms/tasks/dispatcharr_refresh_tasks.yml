@@ -3,7 +3,7 @@
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_refresh_provider: "{{ dispatcharr_playlist_accounts[0].playlist.split('/')[0] }}"
-    dispatcharr_refresh_dir: "/data/refresh"
+    dispatcharr_refresh_stage: "/tmp/dispatcharr-refresh"
 
 - name: "[DispatcharrRefresh] Ensure the refresh directories"
   tags: [dispatcharr]
@@ -14,34 +14,58 @@
       - dispatcharr
       - mkdir
       - -p
-      - "/data/refresh/scripts"
+      - /data/refresh/scripts
       - "/data/refresh/config/{{ dispatcharr_refresh_provider }}"
       - "/data/refresh/config/epg"
       - "/data/refresh/config/nginx-iptv"
   changed_when: false
 
-- name: "[DispatcharrRefresh] Copy the scripts into the panel volume"
+- name: "[DispatcharrRefresh] Ensure the staging directories"
   tags: [dispatcharr]
-  ansible.builtin.command:
-    argv: [docker, cp, "{{ playbook_dir }}/../scripts/{{ item }}", "dispatcharr:/data/refresh/scripts/{{ item }}"]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/{{ item }}"
+    state: directory
+    mode: "0755"
   loop:
-    - build_iptv_playlists.py
-    - fetch_iptv_metadata.py
-    - dispatcharr_failover.py
-    - dispatcharr_refresh.py
-  changed_when: false
+    - scripts
+    - config/{{ dispatcharr_refresh_provider }}
+    - config/nginx-iptv
 
-- name: "[DispatcharrRefresh] Copy the operator inputs"
+- name: "[DispatcharrRefresh] Stage the refresh files on the host"
+  tags: [dispatcharr]
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ dispatcharr_refresh_stage }}/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - src: "{{ playbook_dir }}/../scripts/build_iptv_playlists.py"
+      dest: scripts/build_iptv_playlists.py
+    - src: "{{ playbook_dir }}/../scripts/fetch_iptv_metadata.py"
+      dest: scripts/fetch_iptv_metadata.py
+    - src: "{{ playbook_dir }}/../scripts/dispatcharr_failover.py"
+      dest: scripts/dispatcharr_failover.py
+    - src: "{{ playbook_dir }}/../scripts/dispatcharr_refresh.py"
+      dest: scripts/dispatcharr_refresh.py
+    - src: "{{ dispatcharr_sources_config }}"
+      dest: config/sources.yml
+    - src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
+      dest: "config/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
+    - src: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
+      dest: config/nginx-iptv/referers.yml
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: "[DispatcharrRefresh] Copy the staged files into the panel volume"
   tags: [dispatcharr]
   ansible.builtin.command:
-    argv: [docker, cp, "{{ item.source }}", "dispatcharr:{{ item.target }}"]
+    argv:
+      - docker
+      - cp
+      - "{{ dispatcharr_refresh_stage }}/{{ item }}/."
+      - "dispatcharr:/data/refresh/{{ item }}/"
   loop:
-    - source: "{{ dispatcharr_sources_config }}"
-      target: "/data/refresh/config/sources.yml"
-    - source: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
-      target: "/data/refresh/config/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
-    - source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
-      target: "/data/refresh/config/nginx-iptv/referers.yml"
+    - scripts
+    - config
   changed_when: false
 
 - name: "[DispatcharrRefresh] Write the API key"
