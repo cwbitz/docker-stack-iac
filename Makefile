@@ -362,6 +362,7 @@ bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel container
 iptv-metadata: ## Rebuild a provider's metadata.yml from the iptv-org API; PROVIDER=iptv-org
 	$(HOST_GUARD)
 	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/fetch_iptv_metadata.py \
+		$(if $(EPG_SITES),--epg-sites "$(EPG_SITES)") \
 		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml
 
 iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
