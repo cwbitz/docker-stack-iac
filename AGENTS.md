@@ -198,3 +198,13 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
   (`admin`) is proven with `sudo -S` before it is chosen. A
   half-provisioned account (login OK, sudoers not yet written) must never be
   chosen, or the bootstrap can no longer repair that host.
+
+## Rebuilt hosts
+
+A reinstalled host changes its SSH host key, and the cached facts belong to the
+old machine. Run the first deploy with `REBUILD=1`: `deploy`, `dry-run` and `host-bootstrap` then accept the
+changed key (printing the fingerprint), drop `.cache/facts` and print the reminder
+to delete host-returned secrets (tokens, setup keys) from `vault.yml`. The vault is
+never touched, and `REBUILD` is not a replacement for `FORCE` (the single,
+fingerprint-verified override). The convention is documented in
+`ansible-scaffold/docs/rebuild.md`.

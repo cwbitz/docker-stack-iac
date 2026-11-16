@@ -25,6 +25,7 @@ TAGS ?=
 PROVIDER ?= iptv-org
 
 REFRESH ?=
+REBUILD ?=
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
@@ -294,8 +295,16 @@ lint: vault-init validate-knob-schema validate-knobs
 	python3 scripts/check_script_modes.py
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
+.PHONY: rebuild-reset
+rebuild-reset:
+	@if [ -n "$(REBUILD)" ]; then \
+		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
+		echo "           delete host-returned secrets from vault.yml (tokens, setup keys) before the first run"; \
+		rm -rf .cache/facts; \
+	fi
+
 .PHONY: hostkey-init
-hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts (FORCE=1 replaces a changed key)
+hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts (FORCE=1 or REBUILD=1 replaces a changed key)
 	@set -e; \
 	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
 	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub"' EXIT; \
@@ -315,8 +324,11 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 		new=$$(printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' | sort); \
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
-		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
+		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
+			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			fi; \
+			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
 		ssh-keygen -R "$$key" -f "$$tmp" >/dev/null 2>&1 || true; \
 		printf '%s\n' "$$keys" >> "$$tmp"; \
@@ -326,17 +338,17 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 	echo "host keys refreshed in $$nh"
 
 
-dry-run: vault-init validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
+dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
 
-deploy: vault-init hostkey-init validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first
+deploy: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first; REBUILD=1 after a host rebuild
 	@set -e; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
-host-bootstrap: vault-init hostkey-init agent-fallback ## Create the iac automation account (bootstrap.yml); REFRESH=1 refreshes host keys first
+host-bootstrap: vault-init rebuild-reset hostkey-init agent-fallback ## Create the iac automation account (bootstrap.yml); REFRESH=1 refreshes host keys first; REBUILD=1 after a host rebuild
 	@set -e; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
 
