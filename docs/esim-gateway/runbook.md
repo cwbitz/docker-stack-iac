@@ -51,6 +51,43 @@ ModemManager must be **stopped** on the host when the container owns the device;
 
 ## Writing a profile
 
+The write is identical on both transports: `ES10b.LoadBoundProfilePackage` feeds the bound profile package to the card in segments, and the card builds a new ISD-P from it. Only the APDU pipe differs — CCID through a reader, QMI or AT through a module. Nothing of the profile is stored on the host; it exists in memory for the length of the download.
+
+### Choosing the APDU backend
+
+| `LPAC_APDU` | Transport | Use |
+|---|---|---|
+| `pcsc` | PC/SC reader | batch writing, recovery, chip-info checks. Tried first when `LPAC_APDU` is unset |
+| `qmi` | QMI UIM service | **steady state** — what the container uses |
+| `mbim` | MBIM | modules exposing MBIM instead of QMI |
+| `at` | `AT+CCHO`/`CCHC`/`CGLA` — managed logical channel | reads only |
+| `at_csim` | `AT+CSIM` — unmanaged raw APDU | reads only |
+| `uqmi` | OpenWrt's `uqmi` CLI | OpenWrt hosts only |
+
+`lpac driver apdu list` prints the device variable the build expects. The knobs that matter here:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LPAC_APDU_QMI_DEVICE` | `/dev/cdc-wdm0` | QMI control channel |
+| `LPAC_APDU_QMI_UIM_SLOT` | `1` | multi-slot modules, numbered from 1 |
+| `LPAC_APDU_AT_DEVICE` | `/dev/ttyUSB0` | serial port for the AT backends |
+| `LPAC_CUSTOM_ISD_R_AID` | `A0000005591010FFFFFFFF8900000100` | only for a card that does not answer on the default |
+| `LPAC_CUSTOM_ES10X_MSS` | `120` | max bytes per ES10x APDU segment (6–255) |
+
+**Never provision through `at` or `at_csim`.** Upstream labels the AT backend demo-only: its response window is about 300 ms, which a profile install does not fit into, so `download` and `delete` fail intermittently. Use it to look at a card, never to write one. The `+CME ERROR: 3` it returns is a module-internal restriction, not a card fault.
+
+### TLS verification is off by default
+
+`LPAC_HTTP_SSL_VERIFY` defaults to `false`, so lpac accepts any certificate the SM-DP+ presents unless told otherwise. On a path that installs an operator identity onto a card, verify it explicitly and pin the GSMA bundle:
+
+```bash
+LPAC_HTTP_SSL_VERIFY=true \
+LPAC_HTTP_TRUST_STORE=/etc/ssl/gsma-ci-bundle.pem \
+lpac profile download -a 'LPA:1$<sm-dp+>$<matching-id>'
+```
+
+The bundle is published at `euicc-manual.osmocom.org/docs/pki/ci/bundle.pem`. Without it, TLS interception on that hop can install a profile the carrier never issued.
+
 ### Through the reader
 
 ```bash
@@ -80,7 +117,7 @@ The download logs a progress sequence — `es10b_get_euicc_challenge_and_info` �
 | `es10b_load_bound_profile_package` | card-side write failure — space, or COS incompatibility |
 | `success` | installed; still need to enable it |
 
-A TLS failure at `es9p_initiate_authentication` (`HTTP transport failed`) is an HTTP-layer problem on the host, most often a libcurl built against a TLS stack that cannot negotiate with that SM-DP+.
+A TLS failure at `es9p_initiate_authentication` (`HTTP transport failed`) is an HTTP-layer problem on the host: a libcurl built against a TLS stack that cannot negotiate with that SM-DP+, or — once `LPAC_HTTP_SSL_VERIFY` is on — a certificate the trust store does not accept.
 
 ## Enabling, disabling, switching
 
