@@ -183,21 +183,29 @@ browser-fetch proxy.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
-accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates an
-empty `noguide` XMLTV source (a channel declaration, no programmes) and points
-every channel the guide does not cover at it, so those channels show no data
-instead of Dispatcharr's built-in dummy programmes.
+accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates
+an empty `noguide` XMLTV source (a channel declaration, no programmes) for
+channels the guide does not declare at all, so those channels show no data
+instead of Dispatcharr's built-in dummy programmes. It validates every declared
+grab site against the running image and fails with the unsupported names, so a
+site the image cannot load cannot silently stop the guide. After the deploy, a
+missing or stale guide with no grab running, or a guide carrying fewer than three
+quarters of the declared channels, fails the deploy with the guide path and the
+channel count.
+
 Dispatcharr only parses programme data for guide entries already mapped to a
-channel, so a fresh source starts empty: the deploy then matches the guide to
-channels that existed without an assignment, restricted to the guide's known
-channel ids, and points every remaining channel at the empty `noguide` source so
-no channel renders dummy programmes. A fresh host needs a second run because the
-grab fills the source asynchronously. The guide's channel list is
-`.config/epg/channels.yml`; without it
-the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's
-`SITES.md`, optionally narrowed by `epg_lang`). A non-empty list renders
-`channels.xml` into the stack directory, mounts it read-only at
-`/epg/public/channels.xml`, and drops `SITES`.
+channel, so a fresh source starts empty: the deploy matches the guide to channels
+that have no assignment or that point at the empty `noguide` source, and points
+only the channels the guide does not declare at `noguide`. A channel declared in
+`.config/epg/channels.yml` but absent from the current guide keeps its previous
+assignment and is retried on the next run, so a guide that is still filling or
+temporarily incomplete does not park it permanently. `noguide`-parked channels
+the guide later covers are matched on the next run. A fresh host needs a second
+run because the grab fills the source asynchronously. The guide's channel list is
+`.config/epg/channels.yml`; without it the grab follows
+`apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally
+narrowed by `epg_lang`). A non-empty list renders `channels.xml` into the stack
+directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES`.
 
 **Manual fallback.** If a channel is added in the UI instead, mirror it back
 into the matching playlist; otherwise it disappears when the stack is rebuilt

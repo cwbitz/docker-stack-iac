@@ -47,6 +47,11 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 - [ ] `media/books`, `media/audiobooks`, `media/podcasts` and `media/immich` are
       owned by `data_puid`/`data_pgid` (not `root`), and the book/audiobook apps
       write into them without a permission error.
+- [ ] The EPG guide is fresh: `docker exec epg stat -c %y /epg/public/guide.xml`
+      is within 48h, `docker exec epg sh -c "grep -c '<channel ' /epg/public/guide.xml"`
+      is at least 75% of `.config/epg/channels.yml`, no grab is stuck in
+      `docker logs epg`, and the Dispatcharr `epg` source reports the same
+      channel count.
 
 ### Observability, mesh and GPU
 

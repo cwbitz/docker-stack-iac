@@ -24,6 +24,15 @@
       SITES.md), or declare an explicit list in
       {{ epg_user_config_dir }}/channels.yml; otherwise the grab has no source.
 
+- name: "[EPG] Resolve the declared grab sites"
+  tags: [epg]
+  ansible.builtin.set_fact:
+    epg_declared_sites: >-
+      {{ (epg_channels_resolved | map(attribute='site') | unique | list)
+         if (epg_channels_resolved | length) > 0
+         else (epg_sites | default('', true) | string | split(',') | map('trim')
+               | reject('equalto', '') | list) }}
+
 - name: "[EPG] Seed the per-host channel list"
   tags: [epg]
   when: (epg_channels_resolved | length) > 0
@@ -52,6 +61,106 @@
       - src: epg/noguide.xml
         dest: noguide.xml
         mode: "0644"
+
+- name: "[EPG] Read the guide sites supported by the image"
+  tags: [epg]
+  when:
+    - not ansible_check_mode
+    - (epg_declared_sites | length) > 0
+  community.docker.docker_container_exec:
+    container: "epg"
+    argv:
+      - sh
+      - -c
+      - "find /epg/sites -mindepth 1 -maxdepth 1 -type d | sed 's#.*/##'"
+  register: epg_supported_sites
+  changed_when: false
+
+- name: "[EPG] Fail when the channel list names a site the image does not support"
+  tags: [epg]
+  when:
+    - not ansible_check_mode
+    - (epg_declared_sites | length) > 0
+  ansible.builtin.assert:
+    that:
+      - (epg_declared_sites | difference(epg_supported_sites.stdout_lines | default([], true)) | length) == 0
+    fail_msg: >-
+      The EPG channel list names site(s) the running ghcr.io/iptv-org/epg image
+      does not provide:
+      {{ epg_declared_sites | difference(epg_supported_sites.stdout_lines | default([], true)) | join(', ') }}.
+      Remove or remap those entries in {{ epg_user_config_dir }}/channels.yml, or
+      update the epg image.
+
+- name: "[EPG] Inspect the generated guide"
+  tags: [epg]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: "epg"
+    argv:
+      - sh
+      - -c
+      - |
+        f=/epg/public/guide.xml
+        if [ ! -f "$f" ]; then
+          echo MISSING=1
+          exit 0
+        fi
+        now=$(date +%s)
+        mtime=$(stat -c %Y "$f")
+        channels=$(grep -c '<channel ' "$f" || true)
+        running=$(ps | grep -c '[g]rab.ts' || true)
+        echo "MISSING=0"
+        echo "AGE=$((now - mtime))"
+        echo "CHANNELS=$channels"
+        echo "RUNNING=$running"
+  register: epg_guide_probe
+  until: "'RUNNING=1' in epg_guide_probe.stdout or 'MISSING=0' in epg_guide_probe.stdout"
+  retries: 12
+  delay: 5
+  changed_when: false
+
+- name: "[EPG] Resolve the guide state"
+  tags: [epg]
+  when:
+    - not ansible_check_mode
+    - epg_guide_probe is defined
+  ansible.builtin.set_fact:
+    epg_guide_missing: "{{ 'MISSING=1' in epg_guide_probe.stdout }}"
+    epg_guide_age: "{{ epg_guide_probe.stdout | regex_search('AGE=([0-9]+)', '\\1') | first | default(0) | int }}"
+    epg_guide_channels: "{{ epg_guide_probe.stdout | regex_search('CHANNELS=([0-9]+)', '\\1') | first | default(0) | int }}"
+    epg_guide_grab_running: "{{ (epg_guide_probe.stdout | regex_search('RUNNING=([0-9]+)', '\\1') | first | default(0) | int) > 0 }}"
+
+- name: "[EPG] Fail when the guide is stale, missing or incomplete"
+  tags: [epg]
+  when:
+    - not ansible_check_mode
+    - epg_guide_probe is defined
+  ansible.builtin.assert:
+    that:
+      - (epg_guide_grab_running | bool)
+        or (not (epg_guide_missing | bool)
+            and (epg_guide_age | int) <= (epg_guide_max_age_hours | int) * 3600)
+      - (epg_guide_grab_running | bool)
+        or (epg_guide_missing | bool)
+        or (epg_channels_resolved | length) == 0
+        or (epg_guide_channels | int) >= ((epg_channels_resolved | length) * (epg_guide_min_coverage | float)) | int
+    fail_msg: >-
+      The EPG guide /epg/public/guide.xml is stale or incomplete
+      ({{ epg_guide_channels }} channels, {{ (epg_guide_age | int / 3600) | round(1) }}h old;
+      {{ epg_channels_resolved | length }} declared) and no grab is running.
+      Check `docker logs epg` for a failed grab, and the channel list at
+      {{ epg_user_config_dir }}/channels.yml for an unsupported site.
+
+- name: "[EPG] Report the guide state"
+  tags: [epg]
+  when:
+    - not ansible_check_mode
+    - epg_guide_probe is defined
+  ansible.builtin.debug:
+    msg: >-
+      EPG guide: {{ 'missing' if (epg_guide_missing | bool)
+      else (epg_guide_channels ~ ' channels, ' ~ ((epg_guide_age | int / 3600) | round(1)) ~ 'h old') }};
+      grab {{ 'running' if (epg_guide_grab_running | bool) else 'idle' }}.
 
 - name: "[EPG] Report the guide URL"
   tags: [epg]

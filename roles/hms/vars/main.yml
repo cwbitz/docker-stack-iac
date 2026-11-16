@@ -96,6 +96,8 @@ qbittorrent_migration_version: 8
 
 # renovate: datasource=docker depName=ghcr.io/iptv-org/epg
 epg_version: "master"
+epg_guide_max_age_hours: 48
+epg_guide_min_coverage: 0.75
 
 downloader_isolation_script: "/usr/local/sbin/downloader-isolation.sh"
 downloader_isolation_unit: "downloader-isolation.service"
