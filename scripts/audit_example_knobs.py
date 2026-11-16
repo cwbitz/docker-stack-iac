@@ -225,6 +225,7 @@ DERIVED = {
     "collabora_admin_username",
     "qbittorrent_webui_username",
     "dispatcharr_install_plugins",
+    "dispatcharr_remove_plugins",
     "epg_sites",
     "netbox_admin_username",
     "borgui_backup_cron",
