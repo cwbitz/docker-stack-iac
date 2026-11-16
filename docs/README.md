@@ -21,3 +21,6 @@ Reference docs for this project. Start with [`../README.md`](../README.md) (setu
 | [components/hms.md](components/hms.md) | media stack, Whisparr notes, bindery instances |
 | [components/backup.md](components/backup.md) | borg-ui scheme |
 | [components/helpers.md](components/helpers.md) | shared helpers library (parameter contracts) |
+| [esim-gateway/README.md](esim-gateway/README.md) | Standalone eSIM gateway, not deployed by `site.yml`: architecture, the three identities, glossary |
+| [esim-gateway/selection.md](esim-gateway/selection.md) | eSIM card / reader / module selection, EID prefix ledger, carrier-risk model |
+| [esim-gateway/runbook.md](esim-gateway/runbook.md) | eSIM acceptance test, profile writing and switching, failure decision tree |
