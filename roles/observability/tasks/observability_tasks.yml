@@ -1,38 +1,10 @@
 ---
-- name: "[Observability] Read the overlay address (loki_publish_addr: auto)"
-  tags: [observability]
-  ansible.builtin.command:
-    argv: [ip, -4, -o, addr, show, dev, wt0]
-  register: observability_overlay_addr
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when:
-    - loki_enabled | bool
-    - loki_publish_addr | default('') == 'auto'
-
 - name: "[Observability] Resolve the Loki publish address"
   tags: [observability]
   ansible.builtin.set_fact:
     loki_publish_addr_final: >-
-      {{ (loki_publish_addr | default('')) if (loki_publish_addr | default('')) != 'auto'
-         else (((observability_overlay_addr.stdout | default('')
-                 | regex_findall('inet ([0-9.]+)/') | first | default('')) ~ ':3100')
-               | regex_replace('^:3100$', '')) }}
-
-- name: "[Observability] Fail when loki_publish_addr=auto has no overlay address"
-  tags: [observability]
-  ansible.builtin.assert:
-    that:
-      - (loki_publish_addr_final | default('') | length) > 0
-    fail_msg: >-
-      loki_publish_addr is "auto" but this host has no NetBird overlay address on wt0,
-      so Loki cannot be published for the remote nodes. Bring the agent up
-      (roles/infra, tag netbird) or set loki_publish_addr explicitly.
-  when:
-    - loki_enabled | bool
-    - loki_publish_addr | default('') == 'auto'
-    - not ansible_check_mode
+      {{ '0.0.0.0' if (loki_publish_addr | default('auto', true) | string | trim) == 'auto'
+         else (loki_publish_addr | default('', true) | string | trim) }}
 
 - name: "[Observability] Probe the host node_exporter on :9100"
   tags: [observability]

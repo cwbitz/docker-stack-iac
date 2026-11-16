@@ -89,7 +89,7 @@ services:
       - ./loki:/etc/loki:ro
 {% if loki_publish_addr_final | default(loki_publish_addr) | length > 0 %}
     ports:
-      - "{{ loki_publish_addr_final | default(loki_publish_addr) }}:3100"
+      - "{{ loki_publish_addr_final | default(loki_publish_addr) }}:3100:3100"
 {% endif %}
     networks:
       # `backend_net` is internal, and Docker installs no port-publish (DNAT)
