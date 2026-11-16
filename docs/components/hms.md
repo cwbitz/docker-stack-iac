@@ -89,9 +89,7 @@ when the set changes so Dispatcharr lists them alphabetically. Only the
 provider's own `<provider>` and `<provider>.*` profiles are managed; a profile
 created in the UI under another name is left alone. A profile is a filtered
 view over the same channels (numbers and guide shared, no duplicate streams); loading a lineup as its own M3U account would import nothing because
-Dispatcharr keys a stream by its URL. `dead-channels.yml` (from the checker
-results) removes dead ids from the country/category lineups, while
-`playlists/playlist-full.yml` keeps the full base for the next checker run.
+Dispatcharr keys a stream by its URL.
 Every channel name carries its country code (`Aneflix Live (US)`),
 taken from a country named at the start or end of the channel name
 (`NTD TV Canada` → `(CA)`), then the channel id's feed (`RTRPlaneta.ru@US` →
@@ -160,8 +158,8 @@ through the `nginx-iptv` container (`nginx-iptv`) on `hms_net`. The operator
 owns the host→Referer map at
 `inventory/host_vars/<host>/.config/nginx-iptv/referers.yml`; the playlist
 generator rewrites every matching URL to `http://nginx-iptv/<id>/<rest>` and
-writes `referer-proxy.json`, so both Dispatcharr and the checker use the proxy
-without separate header configuration. Relative HLS segments stay behind the
+writes `referer-proxy.json`, so Dispatcharr uses the proxy without separate
+header configuration. Relative HLS segments stay behind the
 proxy; absolute URLs in the manifest are rewritten. The container is not
 published on the LAN: Dispatcharr's Proxy/FFmpeg path fetches through it. It
 adds only a Referer; token/signature refresh, DRM, login/session, anti-bot and
@@ -240,14 +238,13 @@ target paid providers):
 
 | Plugin | Why |
 |---|---|
-| `iptv_checker` | ffprobe dead-link detection; the base for pruning a public playlist |
-| `stream_mapparr` | attaches working backup streams to a channel so failover has something to switch to |
-| `channel_name_cleaner` | normalises noisy playlist channel names |
 | `epg_janitor` | matches EPG to channels that have none / lost it, and prunes stale mappings |
 | `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead |
+| `event_channel_managarr` | hides event channels with no active event and shows active ones; scope `channel_groups` to the event/sports groups |
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),
 `channel_maparr`/`automap_channelarr` (overlap with Dispatcharr's built-in Auto
 Channel Sync), `underfed` (overlaps the proxy failover plus `stream_mapparr`),
-`event_channel_managarr` (event/sports channels only), `epg_and_sports_editor`
-(sports-focused EPG rewriting).
+`channel_name_cleaner` (names are cleaned; the bracketed status tags are a
+one-time cleanup), `stream_mapparr` (its post-scan trigger was the removed
+checker), `epg_and_sports_editor` (no rules; overlaps the EPG cleanup).

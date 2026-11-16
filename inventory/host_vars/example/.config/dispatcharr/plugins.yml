@@ -17,59 +17,6 @@
 # `fields` can be provisioned this way. The file is optional: without it the app
 # defaults stay untouched.
 plugins:
-  iptv_checker:
-    settings:
-      share_usage_counts: false
-      # Empty list = every channel group.
-      channel_groups: ""
-      channel_groups_mode: include
-      check_alternative_streams: true
-      only_visible_channels: false
-      timeout: 10
-      probe_timeout: 20
-      dead_connection_retries: 3
-      enable_parallel_checking: true
-      parallel_workers: 2
-      stream_check_delay: 2
-      # Decode-based detectors stay off: they cost one ffmpeg pass per stream and
-      # flag static logos / looped adult channels. Enable one at a time if needed.
-      black_screen_detection: false
-      placeholder_file_detection: false
-      frozen_video_detection: false
-      silent_audio_detection: false
-      # Non-destructive handling: rename and park; delete by hand after review.
-      dead_rename_format: "{name} [DEAD]"
-      move_to_group_name: Graveyard
-      black_screen_rename_format: "{name} [Blank]"
-      move_black_screen_group: Black Screens
-      low_framerate_rename_format: "{name} [Slow]"
-      move_low_framerate_group: Slow
-      video_format_suffixes: "UHD, FHD, HD, SD, Unknown"
-      scheduled_times: "0 4 * * *"
-      schedule_window_enabled: false
-      scheduler_email_report: false
-      scheduler_trigger_stream_mapparr: true
-      scheduler_restore_channels: true
-      scheduler_rename_dead_channels: true
-      scheduler_move_dead_channels: true
-      scheduler_add_video_format_suffix: true
-      scheduler_delete_dead_channels: false
-      csv_retention_days: 0
-  channel_name_cleaner:
-    settings:
-      share_usage_counts: false
-      selected_groups: ""
-      ignore_groups: ""
-      strip_pipe_junk: true
-      strip_bracketed_junk: true
-      strip_unicode_quality: true
-      join_separator: " "
-      normalize_whitespace: true
-      collision_strategy: suffix
-      protect_foreign_scripts: true
-      protect_leading_symbol: true
-      enable_schedule: true
-      schedule_hours: 24
   epg_janitor:
     settings:
       share_usage_counts: false
@@ -107,10 +54,3 @@ plugins:
       auto_rescan_on_m3u_refresh: true
       auto_set_dummy_epg_on_hide: true
       manage_dummy_epg: false
-  stream_mapparr:
-    settings:
-      notify_enabled: true
-      share_usage_counts: false
-  epg_and_sports_editor:
-    settings:
-      share_usage_counts: false

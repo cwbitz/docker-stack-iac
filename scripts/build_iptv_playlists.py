@@ -10,9 +10,7 @@ category lineups and the categories to keep in them; ``lineup_min_channels``
 folds a country below the threshold into ``Others`` (country/category lineups
 have no minimum). Channels keep their metadata ``tvg_id`` so the guide can
 match them; the deploy points the ones without a guide entry at an empty guide
-source instead of letting Dispatcharr invent programmes. ``dead-channels.yml``
-removes the checker's dead ids from the country and country/category lineups;
-the base playlist keeps every channel so the next checker run can test it again.
+source instead of letting Dispatcharr invent programmes.
 
 Every playlist is written under the provider's ``playlists/`` directory; the base
 is ``playlist-full.yml``. Run through `make iptv-playlists HOST=<hostname>`; the
@@ -24,7 +22,6 @@ import json
 import os
 import re
 import urllib.parse
-import sys
 from collections import defaultdict
 
 try:
@@ -475,25 +472,6 @@ def supported_stream(url):
     return str(url or "").strip().lower().startswith(("http://", "https://"))
 
 
-def load_dead_channels(path):
-    """The tvg ids the checker marked dead; a missing file prunes nothing."""
-    if not path or not os.path.isfile(path):
-        return set()
-    with open(path, encoding="utf-8") as handle:
-        payload = yaml.safe_load(handle) or []
-    if isinstance(payload, dict):
-        payload = payload.get("channels") or []
-    dead = set()
-    for entry in payload:
-        if isinstance(entry, dict):
-            value = entry.get("tvg_id") or entry.get("id")
-        else:
-            value = entry
-        if value:
-            dead.add(str(value).strip())
-    return dead
-
-
 def load_referer_map(path):
     """The operator-managed Referer proxy map; empty when the file is absent."""
     if not path or not os.path.isfile(path):
@@ -563,7 +541,6 @@ def main():
     parser.add_argument("--policy", required=True)
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--epg-out", required=True)
-    parser.add_argument("--dead-channels", help="checker denylist; defaults to <out-dir>/dead-channels.yml")
     parser.add_argument("--referer-map", help="operator-managed Referer proxy map; defaults to no rewrite")
     args = parser.parse_args()
 
@@ -576,12 +553,6 @@ def main():
             if c.get("group") not in excluded and stream_urls(c)]
     unsupported = sum(1 for c in metadata
                       if c.get("group") not in excluded and not stream_urls(c))
-    dead_path = args.dead_channels or os.path.join(args.out_dir, "dead-channels.yml")
-    dead = load_dead_channels(dead_path)
-    if not os.path.isfile(dead_path):
-        print(f"warning: no dead-channel denylist at {dead_path}; "
-              "country/category lineups include unverified channels",
-              file=sys.stderr)
     referer_map = load_referer_map(args.referer_map)
     proxy_map_path = os.path.join(args.out_dir, "referer-proxy.json")
     if referer_map.get("mappings"):
@@ -598,9 +569,8 @@ def main():
         )
     elif os.path.isfile(proxy_map_path):
         os.remove(proxy_map_path)
-    alive = [c for c in base if c.get("tvg_id") not in dead]
     known_groups = {c.get("group") for c in metadata if c.get("group")}
-    lineups = build_lineups(alive, countries, policy, known_groups)
+    lineups = build_lineups(base, countries, policy, known_groups)
     playlist_dir = os.path.join(args.out_dir, PLAYLIST_DIR)
     os.makedirs(playlist_dir, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(args.epg_out)), exist_ok=True)
@@ -659,10 +629,8 @@ def main():
         "base": len(base),
         "excluded": sorted(excluded),
         "unsupported_streams": unsupported,
-        "dead_channels": len({c.get("tvg_id") for c in base} & dead),
-        "dead_denylist": os.path.isfile(dead_path),
         "referer_mappings": len(referer_map.get("mappings") or []),
-        "lineup_channels": len(alive),
+        "lineup_channels": len(base),
         "lineups": len(lineups),
         "epg_channels": len(epg),
         "no_guide_channels": sum(1 for c in base if not c.get("epg")),

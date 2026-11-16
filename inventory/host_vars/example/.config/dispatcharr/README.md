@@ -134,12 +134,8 @@ upstream. To follow an iptv-org update:
 
 1. Regenerate the provider's `metadata.yml` with the pipeline that produced it (same fields:
    `name`, `tvg_id`, `group`, `country_code`, `country`, `language`, `languages`,
-   `logo`, `url`, `epg: {site, site_id, lang}`, `supported_egress`).
-   `supported_egress` is the list of egress proxy groups where the
-   stream was verified reachable (for example `[HK, TW]`); an empty list means
-   it has not been probed yet, and the generator ignores the field. Keep the
-   EPG mapping for existing channel ids.
-   The metadata is the complete upstream list: every
+   `logo`, `url`, `epg: {site, site_id, lang}`). Keep the EPG mapping for
+   existing channel ids. The metadata is the complete upstream list: every
    channel that has at least one stream is written, with its channel identity,
    classification, the selected stream and its guide mapping. The generator
    drops a channel only when upstream offers no stream at all. `languages` is
@@ -203,45 +199,13 @@ file alone.
 Do not load a lineup as its own M3U account: Dispatcharr keys a stream by its
 URL and a second account would silently import zero channels.
 
-## Removing dead channels
-
-`iptv_checker` writes its latest per-stream verdicts to
-`/data/iptv_checker_results.json` inside the Dispatcharr container once a scan
-finishes. Turn them into the playlist denylist:
-
-```sh
-ssh <host> 'sudo docker exec dispatcharr cat /data/iptv_checker_results.json' \
-  > /tmp/iptv-results.json
-python3 scripts/prune_iptv_dead.py \
-  --results /tmp/iptv-results.json \
-  --metadata inventory/host_vars/<host>/.config/dispatcharr/<provider>/metadata.yml \
-  --out inventory/host_vars/<host>/.config/dispatcharr/<provider>/dead-channels.yml
-make iptv-playlists HOST=<host>
-make deploy TAGS=dispatcharr
-```
-
-- The metadata stays complete. `dead-channels.yml` holds the `tvg_id`s whose
-  probed streams were all Dead; the generator filters it from the country and
-  country/category lineups. `playlists/playlist-full.yml` keeps every channel so
-  Dispatcharr still imports it and the next checker run can test it again.
-- A channel is dead only when every probed stream is Dead. `Skipped`,
-  `Cancelled`, and channels without results stay.
-- A channel that recovers leaves the denylist on the next checker run and
-  returns to every lineup on the next generation. It never leaves the imported
-  base, so recovery does not need a re-import.
-- `playlists/playlist-full.yml` and the provider's base `iptv-org` profile are the
-  full base; use a country/category profile as the served list.
-- The base is always sorted by channel name and written with `chno` 1..N; the
-  deploy's provider numbering applies that order. Dead channels keep their base
-  numbers, so a country profile has gaps instead of renumbering shared rows.
-
 ## Referer proxy
 
-Some public streams reject a request without a `Referer` header. Dispatcharr and
-the `iptv_checker` probe do not send one, so those channels fail even when the
-source is healthy. The `nginx-iptv` component is a private nginx container on
-`hms_net` that fetches the mapped upstream with a `Referer` and serves the
-manifest and its segments back to Dispatcharr and the checker.
+Some public streams reject a request without a `Referer` header. Dispatcharr
+does not send one, so those channels fail even when the source is healthy. The
+`nginx-iptv` component is a private nginx container on `hms_net` that fetches
+the mapped upstream with a `Referer` and serves the manifest and its segments
+back to Dispatcharr.
 
 The operator owns the map at
 `inventory/host_vars/<host>/.config/nginx-iptv/referers.yml`:
@@ -264,7 +228,7 @@ mappings:
 - `id` must be unique and match `[a-z0-9-]+`; it is the first path segment on
   the proxy.
 - `proxy_base` is the container name on `hms_net`. It is not published on the
-  LAN: Dispatcharr and the checker run inside the same Docker network.
+  LAN: Dispatcharr runs inside the same Docker network.
 - Optional `user_agent` and `cookie` fields add those request headers too.
 - `cf: true` delegates the cookies/User-Agent to `flaresolverr-dispatcharr-bridge`; set
   `solve_path` to the manifest path (not only the directory) and list the host
@@ -278,19 +242,8 @@ mappings:
 `http://nginx-iptv/<id>/<rest>` and writes the normalized map to
 `referer-proxy.json`. The deploy starts `nginx-iptv` when the map has at least
 one entry and removes it when the list is empty. Because the generated
-playlists carry the proxy URL, the checker and Dispatcharr both use it without
-any extra header configuration.
-
-When pruning checker results, pass the generated map so a proxied result URL is
-matched back to its catalog URL:
-
-```sh
-python3 scripts/prune_iptv_dead.py \
-  --results /tmp/iptv-results.json \
-  --metadata inventory/host_vars/<host>/.config/dispatcharr/<provider>/metadata.yml \
-  --referer-map inventory/host_vars/<host>/.config/dispatcharr/<provider>/referer-proxy.json \
-  --out inventory/host_vars/<host>/.config/dispatcharr/<provider>/dead-channels.yml
-```
+playlists carry the proxy URL, Dispatcharr uses it without any extra header
+configuration.
 
 Limits:
 
