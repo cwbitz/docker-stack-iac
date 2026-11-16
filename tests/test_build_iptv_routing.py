@@ -38,10 +38,10 @@ METADATA = """\
 DEFAULTS = """\
 dns {
     upstream {
-        googledns_hk: 'https://8.8.8.8/dns-query' -> HK
-        googledns_us: 'https://8.8.8.8/dns-query' -> US
-        googledns_uk: 'https://8.8.8.8/dns-query' -> UK
-        googledns_ca: 'https://8.8.8.8/dns-query' -> CA
+        googledns_hk: 'https://198.51.100.53/dns-query' -> HK
+        googledns_us: 'https://198.51.100.53/dns-query' -> US
+        googledns_uk: 'https://198.51.100.53/dns-query' -> UK
+        googledns_ca: 'https://198.51.100.53/dns-query' -> CA
     }
 }
 """
