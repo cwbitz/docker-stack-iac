@@ -46,6 +46,13 @@ services:
 {% if prometheus_retention_size | default('', true) | string | trim | length > 0 %}
       - "--storage.tsdb.retention.size={{ prometheus_retention_size }}"
 {% endif %}
+{% if prometheus_mem_limit | default('', true) | string | trim | length > 0 %}
+      # The Go runtime takes its soft memory limit from this ratio of the cgroup
+      # cap. At the 0.9 default the heap sawtooth peaks at the hard cap (no room
+      # left for non-heap RSS), so any "near the limit" reading is a GC peak
+      # rather than a real shortage; a lower ratio leaves that headroom.
+      - "--auto-gomemlimit.ratio={{ prometheus_gomemlimit_ratio }}"
+{% endif %}
       - "--web.enable-lifecycle"
       - "--web.enable-remote-write-receiver"
     volumes:

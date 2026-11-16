@@ -57,8 +57,9 @@ more: `apps.observability.prometheus.extra_*_exporters`/`extra_crowdsec_targets`
 were removed in favour of the files above. Knobs that describe the *container*
 rather than its configuration file stay in `apps.yml`: `enabled`, `mem_limit`,
 the publish addresses (`loki.publish_addr`, `alloy.syslog_publish`,
-`alloy.otlp_publish`) and Prometheus' retention flags, which are container
-command-line arguments rather than configuration-file content.
+`alloy.otlp_publish`) and Prometheus' retention and Go memory-limit ratio
+(`prometheus.retention`, `prometheus.retention_size`, `prometheus.gomemlimit_ratio`),
+which are container command-line arguments rather than configuration-file content.
 
 ## Alerting
 
@@ -80,17 +81,31 @@ Container-level metrics come from the privileged `cadvisor` container
 (`apps.observability.cadvisor.enabled`, image pinned by `cadvisor_version`,
 scraped by the `cadvisor` job); its three rules read `container_*` series, so a
 stopped container shows up as a gap rather than a silence. Collection is scoped
-to what those rules and the container panels read: `housekeeping_interval` is 15s
-(the 1s default re-walks every cgroup of every container each second) and the
-collectors nothing consumes (`tcp`/`udp`/`advtcp`, `process`, `sched`, `hugetlb`,
-`resctrl`, `memory_numa`, `referenced_memory`, `cpu_topology`, `app`,
-`perf_event`) are disabled in `roles/observability/vars/main.yml`, which keeps the
-scrape and the TSDB an order of magnitude smaller than the defaults.
+to what the container panels and rules read: `housekeeping_interval` is 15s (the
+1s default re-walks every cgroup of every container each second) and the
+collectors nothing consumes (`advtcp`, `tcp`, `udp`, `app`, `process`,
+`hugetlb`, `resctrl`, `memory_numa`, `referenced_memory`, `cpu_topology`,
+`perf_event`) are disabled in `roles/observability/vars/main.yml`. `sched` stays
+enabled because the cadvisor dashboard reads `container_cpu_schedstat_*`.
+Re-enabling a family is a deliberate memory/TSDB cost: the connection-state
+family alone emits more series than the whole rest of the scrape set, and the
+result lands in both Prometheus' heap and the cadvisor container's own RSS.
+
+Prometheus runs with a Go soft memory limit derived from its cgroup cap
+(`apps.observability.prometheus.gomemlimit_ratio`, default `0.7`, applied only
+while `mem_limit` is set): the runtime's 0.9 default leaves no room for
+non-heap RSS, so the heap sawtooth peaks at the hard cap and a container sitting
+"near its limit" is usually a GC peak rather than a shortage.
 
 Prometheus retention is time-based (`apps.observability.prometheus.retention`,
 30d) plus an optional size cap (`apps.observability.prometheus.retention_size`,
 e.g. `6GB`, empty = uncapped) so a busy host cannot fill the disk with series growth
 before the time window expires.
+
+The near-limit rule (`infra-container-memory`) compares the ratio's
+**15-minute minimum** with 0.9, i.e. it fires only when a container stayed
+above that ratio for the whole window. A single heap peak or a scrape
+fluctuation does not notify; a container genuinely pinned at its cap does.
 
 The swap alert (`infra-swap-thrash`) reads **page-in** only —
 `rate(node_vmstat_pswpin[5m]) * 4096` above 100 KiB/s for 15m. Page-out is
@@ -139,7 +154,12 @@ directory and then removed from the UI.
 `node-exporter` is grafana.com 25839 (Node Exporter Full v2) imported in full and
 wired to this fleet's labels (`job=node-exporter`, `instance=<hostname>`), one
 host per view; the InfiniBand section is removed (no IB fabric here) and the
-CPU/RAM/SWAP/RootFS/Uptime stats are enlarged.
+CPU/RAM/SWAP/RootFS/Uptime stats are enlarged. The view follows the `node_*`
+names, not the exporter implementation, so an OpenWrt router's
+`prometheus-node-exporter-lua` instance joins it through the same job; that
+exporter ships only its configured collector families, so the PSI, diskstat,
+interrupt and remaining `node_scrape_collector_*` panels stay empty for it while
+CPU, memory, filesystem, load and network populate.
 
 `gpu` is grafana.com 25547 wired to the NVIDIA exporter: one row per
 physical GPU (utilization, encoder, NVENC sessions, VRAM, temperature, power,

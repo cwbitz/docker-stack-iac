@@ -215,6 +215,7 @@ DERIVED = {
     "remnawave_admin_username",
     "prometheus_retention",
     "prometheus_retention_size",
+    "prometheus_gomemlimit_ratio",
     "loki_publish_addr",
     "alloy_syslog_publish",
     "alloy_otlp_publish",

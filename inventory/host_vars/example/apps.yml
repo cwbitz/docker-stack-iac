@@ -74,6 +74,7 @@ apps:
     prometheus:
       enabled: false
       mem_limit: ""
+      gomemlimit_ratio: 0.7
       retention: "30d"
       retention_size: ""
     loki:

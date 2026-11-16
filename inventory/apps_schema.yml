@@ -43,6 +43,9 @@ apps_knob_schema:
   observability.prometheus.retention_size:
     var: prometheus_retention_size
     check: "(v | string | trim) == '' or ((v | string | trim | length) == 0 or (v | string) is match('^[1-9][0-9]*[KMGT]i?B?$'))"
+  observability.prometheus.gomemlimit_ratio:
+    var: prometheus_gomemlimit_ratio
+    check: "(v | string | trim) == '' or ((v | float) > 0 and (v | float) < 1)"
   observability.loki.publish_addr:
     var: loki_publish_addr
     check: "(v | string | trim) == '' or (v is string)"
