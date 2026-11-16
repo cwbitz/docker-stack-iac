@@ -56,8 +56,9 @@ The b-mobile list (`89049032 / 89033023 / 89033024 / 89043051 / 89043052`) is on
 
 | Reader | Slot | Use |
 |---|---|---|
-| **ACR38U-I1** | ID-000 (SIM size) | **Buy this one.** Shortest insertion path for a 4FF card (one SIM adapter) |
-| ACR39U-NF / -N1 | Full-size ID-1 | Only if you also want to read bank/ID cards; needs a 4FF→2FF→ID-1 adapter stack for eUICC |
+| **ACR40T** (Standard/Premium, Type-A or Type-C) | ID-000 (SIM size) | **Buy this one.** Purpose-built SIM-size slot, CCID/PC-SC, firmware-upgradeable, in current production; a 4FF card needs one 2FF adapter and no card-sized carrier |
+| ACR39T-A1 | ID-000 (SIM size) | Previous-generation SIM-size reader; same job, older stock |
+| ACR38U-I1 / ACR39U-NF / -N1 | Full-size ID-1 | Contact bank/ID/PKI cards. An eUICC needs a 4FF→2FF→ID-1 adapter stack, and the ACR38U-I1 is end-of-life |
 | Any CCID + T=0 reader | — | Works, but OpenEUICC only supports standard USB CCID with T=0 |
 
 Vendor: **ACS = Advanced Card Systems Ltd.**, Hong Kong, founded 1995-10-31, main-board listed (SEHK: 2086, transferred from GEM 8210 in 2015), top-3 worldwide PC-linked reader supplier, EMV L1 and PBOC L1 certified. The listed parent has changed hands/name over time; the ACS product line is continuous.
@@ -143,9 +144,9 @@ Prices are the ranges from the retail channel, per line unless noted.
 
 | Tier | Composition | Card side | Approx. total |
 |---|---|---|---|
-| **PoC (1 line)** | 1 white card + 1 ACR38U-I1 + 1 module + adapter + antenna + 4-port powered hub | ¥13–45 + ¥80 | ¥800–1100 |
+| **PoC (1 line)** | 1 white card + 1 ACR40T + 1 module + adapter + antenna + 4-port powered hub | ¥13–45 + ¥80 | ¥800–1100 |
 | **Stable (1 line + spare)** | 1 sysmo C2G + 1 ESTKme Go 1 + 1 reader + UPS + cooling | ¥380 + ¥72 + ¥80 | ¥1400–1900 |
 | **4 lines** | 1 sysmo C2G + 3 ESTKme Go 1 + 1 reader + 4 modules/adapters/antennas + 7-port hub + PCIe USB card | ¥380 + ¥216 + ¥80 | ¥3300–4200 |
-| **5 lines (recommended mix)** | 1 sysmo C2G + 4 ESTKme Go 1 + 1 ACR38U-I1 | ¥380 + ¥288 + ¥80 | card+reader ≈ ¥750 |
+| **5 lines (recommended mix)** | 1 sysmo C2G + 4 ESTKme Go 1 + 1 ACR40T | ¥380 + ¥288 + ¥80 | card+reader ≈ ¥750 |
 
 Module, adapter and antenna costs dominate the bill either way; the card line is the one place where a small premium removes an entire class of failure.
