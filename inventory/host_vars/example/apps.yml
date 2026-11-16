@@ -64,6 +64,8 @@ apps:
     cadvisor:
       enabled: false
       mem_limit: ""
+    blackbox_exporter:
+      enabled: true
     netbird_exporter:
       enabled: true
     nvidia_gpu_exporter:

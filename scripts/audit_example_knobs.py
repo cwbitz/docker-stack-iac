@@ -112,6 +112,7 @@ DERIVED = {
     "bazarr_enabled",
     "bindery_abs_enabled",
     "bindery_cwa_enabled",
+    "blackbox_exporter_enabled",
     "borgui_db_path",
     "borgui_enabled",
     "borgui_oidc_enabled",

@@ -12,6 +12,8 @@ ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).g
 netbird_exporter_enabled: >-
   {{ ((apps | default({})).get('observability', {}).get('netbird_exporter', {}).get('enabled', true) | bool)
      and ((vault_netbird_service_admin_access_token | default('', true) | string | trim) | length > 0) }}
+blackbox_exporter_enabled: >-
+  {{ (apps | default({})).get('observability', {}).get('blackbox_exporter', {}).get('enabled', true) | bool }}
 netbird_exporter_api_url: >-
   {{ (netbird_management_url | default('', true) | string | trim)
      if (netbird_management_url | default('', true) | string | trim) | length > 0
@@ -36,7 +38,7 @@ observability_enabled: >-
      or (loki_enabled | bool) or (tempo_enabled | bool)
      or (pyroscope_enabled | bool) or (alloy_enabled | bool)
      or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool)
-     or (netbird_exporter_enabled | bool) }}
+     or (netbird_exporter_enabled | bool) or (blackbox_exporter_enabled | bool) }}
 
 loki_publish_addr: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('publish_addr', '') }}"
 alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"

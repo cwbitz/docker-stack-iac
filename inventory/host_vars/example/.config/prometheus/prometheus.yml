@@ -53,7 +53,7 @@ scrape_configs:
   file_sd_configs:
   - files:
     - /etc/prometheus/targets.d/zfs-*.yml
-- job_name: netbird-api
+- job_name: netbird-exporter
   scrape_interval: 60s
   scrape_timeout: 45s
   static_configs:
@@ -62,6 +62,68 @@ scrape_configs:
     labels:
       instance: example-host
       source: local
+- job_name: netbird-api
+  metrics_path: /probe
+  params:
+    module: [http_netbird_api]
+  static_configs:
+  - targets:
+    - https://netbird.example.com/api/accounts
+    labels:
+      instance: netbird.example.com
+      source: local
+  relabel_configs:
+  - source_labels: [__address__]
+    target_label: __param_target
+  - source_labels: [__param_target]
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: probe-grafana
+  metrics_path: /probe
+  params:
+    module: [vhost_grafana]
+  static_configs:
+  - targets:
+    - https://traefik/
+    labels:
+      instance: grafana.example.com
+      source: local
+  relabel_configs:
+  - source_labels: [__address__]
+    target_label: __param_target
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: probe-traefik
+  metrics_path: /probe
+  params:
+    module: [vhost_traefik]
+  static_configs:
+  - targets:
+    - https://traefik/
+    labels:
+      instance: traefik.example.com
+      source: local
+  relabel_configs:
+  - source_labels: [__address__]
+    target_label: __param_target
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: probe-prometheus
+  metrics_path: /probe
+  params:
+    module: [vhost_prometheus]
+  static_configs:
+  - targets:
+    - https://traefik/
+    labels:
+      instance: prometheus.example.com
+      source: local
+  relabel_configs:
+  - source_labels: [__address__]
+    target_label: __param_target
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
 - job_name: crowdsec-remote
   file_sd_configs:
   - files:

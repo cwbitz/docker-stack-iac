@@ -1,0 +1,48 @@
+modules:
+  http_2xx:
+    prober: http
+  # The management API answers an unauthenticated request with 401, so a 401 is
+  # the healthy result: it proves Traefik, the TLS certificate and the API are
+  # serving. TLS verification stays on, so a placeholder or mismatched
+  # certificate fails the probe instead of passing it.
+  http_netbird_api:
+    prober: http
+    http:
+      valid_status_codes: [401]
+  # The UI vhosts are probed through the edge by service name, never by their
+  # public name: a container on backend_net cannot reach the host's LAN address,
+  # and every FQDN resolves to exactly that. The Host header carries the virtual
+  # host, so the request still enters the router, the middleware chain and the
+  # certificate for that name. Redirects are not followed: an unauthenticated UI
+  # answers 302 to the SSO provider, and following it would resolve a different
+  # hostname from here.
+  vhost_grafana:
+    prober: http
+    http:
+      follow_redirects: false
+      valid_status_codes: [200, 302]
+      preferred_ip_protocol: ip4
+      headers:
+        Host: "grafana.{{ domain_name }}"
+      tls_config:
+        server_name: "grafana.{{ domain_name }}"
+  vhost_traefik:
+    prober: http
+    http:
+      follow_redirects: false
+      valid_status_codes: [200, 302]
+      preferred_ip_protocol: ip4
+      headers:
+        Host: "traefik.{{ domain_name }}"
+      tls_config:
+        server_name: "traefik.{{ domain_name }}"
+  vhost_prometheus:
+    prober: http
+    http:
+      follow_redirects: false
+      valid_status_codes: [200, 302]
+      preferred_ip_protocol: ip4
+      headers:
+        Host: "prometheus.{{ domain_name }}"
+      tls_config:
+        server_name: "prometheus.{{ domain_name }}"

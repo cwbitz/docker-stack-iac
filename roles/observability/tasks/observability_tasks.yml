@@ -460,6 +460,30 @@
     infra_stack_tag: "netbird_exporter"
   when: not (netbird_exporter_enabled | bool)
 
+- name: "[Observability] Deploy the blackbox exporter"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "blackbox-exporter"
+    infra_stack_tag: "blackbox_exporter"
+    infra_stack_files:
+      - src: "blackbox-exporter/blackbox.yml.j2"
+        dest: "blackbox.yml"
+        mode: "0644"
+  when: blackbox_exporter_enabled | bool
+
+- name: "[Observability] Tear down the blackbox exporter when disabled"
+  tags: [observability]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "blackbox-exporter"
+    infra_stack_tag: "blackbox_exporter"
+  when: not (blackbox_exporter_enabled | bool)
+
 - name: "[Observability] Apply pending Grafana restarts"
   tags: [observability]
   ansible.builtin.meta: flush_handlers

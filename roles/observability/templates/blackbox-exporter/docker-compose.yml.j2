@@ -1,0 +1,20 @@
+services:
+  blackbox-exporter:
+    image: {{ ('prom/blackbox-exporter:' ~ blackbox_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: blackbox_exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--config.file=/etc/blackbox_exporter/blackbox.yml"
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/blackbox.yml:ro
+    networks:
+      - backend_net
+      - egress_net
+
+networks:
+  backend_net:
+    external: true
+  egress_net:
+    external: true
