@@ -46,6 +46,9 @@ apps_knob_schema:
   observability.prometheus.gomemlimit_ratio:
     var: prometheus_gomemlimit_ratio
     check: "(v | string | trim) == '' or ((v | float) > 0 and (v | float) < 1)"
+  observability.prometheus.publish_addr:
+    var: prometheus_publish_addr
+    check: "(v | string | trim) == '' or (v is string)"
   observability.loki.publish_addr:
     var: loki_publish_addr
     check: "(v | string | trim) == '' or (v is string)"

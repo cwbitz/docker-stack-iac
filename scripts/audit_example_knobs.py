@@ -217,6 +217,7 @@ DERIVED = {
     "prometheus_retention",
     "prometheus_retention_size",
     "prometheus_gomemlimit_ratio",
+    "prometheus_publish_addr",
     "loki_publish_addr",
     "alloy_syslog_publish",
     "alloy_otlp_publish",

@@ -46,20 +46,12 @@
     (nvidia_gpu_exporter_enabled | bool or amd_gpu_exporter_enabled | bool)
     and hwaccel_enabled | default(false) | bool
 
-- name: "[Observability] Resolve the NetBird overlay address for the metrics receiver"
-  tags: [observability]
-  ansible.builtin.command: "ip -4 -o addr show wt0"
-  register: prometheus_wt0
-  check_mode: false
-  changed_when: false
-  failed_when: false
-
-- name: "[Observability] Record the metrics receiver bind address"
+- name: "[Observability] Resolve the Prometheus publish address"
   tags: [observability]
   ansible.builtin.set_fact:
     prometheus_publish_addr_final: >-
-      {{ (prometheus_wt0.stdout | default('', true) | regex_findall('inet ([0-9.]+)/') | first)
-         | default('', true) }}
+      {{ '0.0.0.0' if (prometheus_publish_addr | default('auto', true) | string | trim) == 'auto'
+         else (prometheus_publish_addr | default('', true) | string | trim) }}
 
 - name: "[Observability] Provide the Grafana secret key"
   tags: [observability]

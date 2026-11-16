@@ -41,6 +41,7 @@ observability_enabled: >-
      or (netbird_exporter_enabled | bool) or (blackbox_exporter_enabled | bool) }}
 
 loki_publish_addr: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('publish_addr', '') }}"
+prometheus_publish_addr: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('publish_addr', 'auto') }}"
 alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"
 alloy_otlp_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
 

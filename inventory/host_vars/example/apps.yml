@@ -76,6 +76,7 @@ apps:
     prometheus:
       enabled: false
       mem_limit: ""
+      publish_addr: "auto"
       gomemlimit_ratio: 0.7
       retention: "30d"
       retention_size: ""

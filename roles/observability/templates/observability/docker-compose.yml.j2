@@ -60,8 +60,9 @@ services:
       - ./prometheus:/etc/prometheus:ro
 {% if prometheus_publish_addr_final | default('', true) | length > 0 %}
     ports:
-      # Remote Alloy agents push to /api/v1/write over the overlay; 9090 is not
-      # bound on the LAN or the public interface.
+      # Remote Alloy agents push to /api/v1/write over the overlay; the bind
+      # address is apps.observability.prometheus.publish_addr (auto = every
+      # interface, so the overlay address the peer currently holds also works).
       - "{{ prometheus_publish_addr_final }}:9090:9090"
 {% endif %}
     networks:
