@@ -70,6 +70,9 @@ apps_knob_schema:
   hms.dispatcharr.install_plugins:
     var: dispatcharr_install_plugins
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  hms.dispatcharr.remove_plugins:
+    var: dispatcharr_remove_plugins
+    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
   hms.epg.sites:
     var: epg_sites
     check: "(v | string | trim) == '' or (v is string)"

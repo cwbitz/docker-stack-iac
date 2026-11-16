@@ -21,6 +21,26 @@
       Dispatcharr plugin repositories offers that key.
   loop: "{{ dispatcharr_install_plugins }}"
 
+- name: "[DispatcharrPlugins] Validate the retired plugin list"
+  tags: [dispatcharr]
+  when: (dispatcharr_remove_plugins | string | trim) | length > 0
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_remove_plugins is sequence
+      - dispatcharr_remove_plugins is not string
+      - dispatcharr_remove_plugins is not mapping
+      - dispatcharr_remove_plugins | select('string') | list | length
+        == dispatcharr_remove_plugins | length
+      - dispatcharr_remove_plugins | select('match', '^[A-Za-z0-9._-]+$') | list | length
+        == dispatcharr_remove_plugins | length
+      - dispatcharr_remove_plugins | unique | list | length
+        == dispatcharr_remove_plugins | length
+      - (dispatcharr_install_plugins | intersect(dispatcharr_remove_plugins) | length) == 0
+    fail_msg: >-
+      apps.hms.dispatcharr.remove_plugins must be a list of unique plugin keys
+      (letters, digits, dot, dash, underscore) and must not overlap
+      install_plugins.
+
 - name: "[DispatcharrPlugins] Resolve the declared plugin entries"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
@@ -39,6 +59,7 @@
 
 - name: "[DispatcharrPlugins] Require the plugin manifest when plugins are installed"
   tags: [dispatcharr]
+  when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.assert:
     that:
       - dispatcharr_plugins_manifest_stat.stat.exists
@@ -47,8 +68,16 @@
       {{ dispatcharr_plugins_config_dir }}/plugins.yml is missing. Declare every
       installed plugin there with an exact `version` pin (and optional settings).
 
+- name: "[DispatcharrPlugins] Default the plugin manifest when none is installed"
+  tags: [dispatcharr]
+  when: (dispatcharr_install_plugins | length) == 0
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_manifest:
+      plugins: {}
+
 - name: "[DispatcharrPlugins] Read the plugin manifest"
   tags: [dispatcharr]
+  when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.set_fact:
     dispatcharr_plugins_manifest: >-
       {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
@@ -242,6 +271,52 @@
 
 - name: "[DispatcharrPlugins] Read the installed plugins"
   tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_plugins_installed
+  check_mode: false
+  no_log: true
+
+- name: "[DispatcharrPlugins] Resolve the retired plugins to remove"
+  tags: [dispatcharr]
+  when: (dispatcharr_remove_plugins | length) > 0
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_to_remove: >-
+      {{ dispatcharr_remove_plugins
+         | intersect(dispatcharr_plugins_installed.json.plugins | map(attribute='key') | list) }}
+
+- name: "[DispatcharrPlugins] Remove the retired plugins"
+  tags: [dispatcharr]
+  when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ item }}/delete/"
+    method: DELETE
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 204, 404]
+  loop: "{{ dispatcharr_plugins_to_remove }}"
+  loop_control:
+    label: "{{ item }}"
+  changed_when: true
+  no_log: true
+
+- name: "[DispatcharrPlugins] Reload the plugin registry after removal"
+  tags: [dispatcharr]
+  when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/reload/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  no_log: true
+
+- name: "[DispatcharrPlugins] Re-read the installed plugins after removal"
+  tags: [dispatcharr]
+  when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/plugins/"
     headers: "{{ dispatcharr_api_headers }}"

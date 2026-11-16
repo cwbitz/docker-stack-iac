@@ -16,6 +16,8 @@ dispatcharr_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', 
 dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
 # Plugin slugs the deployment installs; empty = leave plugin management alone.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
+# Retired plugin slugs the deployment uninstalls; disjoint from install_plugins.
+dispatcharr_remove_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('remove_plugins', []) }}"
 dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
 dispatcharr_refresh_on_calendar: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('refresh_on_calendar', '') }}"
 dispatcharr_api_username: "api"

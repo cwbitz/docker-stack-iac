@@ -209,14 +209,15 @@ preserves hand-tuned lineup metadata.
 
 ## Dispatcharr plugins: provisioning and the recommended set
 
-`apps.hms.dispatcharr.install_plugins` is the install list. While it is non-empty,
-the deploy creates/updates a dedicated `api` service account, generates
-its API key once into `vault_dispatcharr_api_key`, sends it as `X-API-Key`, resolves
-each declared slug from the enabled plugin repositories, installs (or
-downgrades to) the exact `version` pinned in `plugins.yml`, verifies the SHA256
-from that release's per-plugin manifest, reloads the plugin registry and applies
-the optional `enabled` switch for each plugin. An empty list leaves plugin
-management alone.
+`apps.hms.dispatcharr.install_plugins` is the install list and
+`remove_plugins` the retired list. While either is non-empty, the deploy
+creates/updates the dedicated `api` service account, generates its API key once
+into `vault_dispatcharr_api_key` and sends it as `X-API-Key`. Each install slug
+is resolved from the enabled plugin repositories, installed (or downgraded) to
+the exact `version` pinned in `plugins.yml`, SHA256-verified, reloaded and given
+the optional `enabled` switch. Each retired slug that is still installed is
+uninstalled and the registry reloaded. Both paths are idempotent: an absent
+retired plugin is a no-op, and the lists must be disjoint.
 
 The optional `host_vars/<hostname>/.config/dispatcharr/plugins.yml` supplies the
 settings to merge into the plugin rows (`settings` JSONB, keyed by the plugin

@@ -197,6 +197,7 @@ apps:
       enabled: false
       mem_limit: ""
       install_plugins: []
+      remove_plugins: []
     epg:
       enabled: false
       sites: ""
