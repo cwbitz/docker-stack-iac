@@ -1,6 +1,6 @@
 # eSIM Gateway — Selection
 
-Card, reader and module selection for the OTP receive path, plus the vendor background and the carrier-risk model that decides whether a purchase works. Prices are RMB unless stated; they are estimates from the retail channel named in the row, not quotes.
+Card, reader and module selection for the OTP receive path, plus the vendor background and the carrier-risk model that decides whether a purchase works.
 
 Everything below was checked against vendor documentation in **2026-11**. Carrier acceptance is *never* guaranteed by a vendor — see [Carrier acceptance risk](#carrier-acceptance-risk).
 
@@ -10,20 +10,19 @@ For each online line: **one eUICC + one LTE module + one antenna**. One PC/SC re
 
 ## Card matrix
 
-| Card | EIN (EID prefix) | Capacity | Body | Certificate | Approx. price | Verdict |
-|---|---|---|---|---|---|---|
-| **sysmoEUICC1-C2G** | 89044045 | 800 KB flash / ~300 KB free, **max 10 profiles** | 2FF/3FF/4FF seamless | GSMA CI (exp. 2049-12-31) | ¥380 (Taobao) / €23.80 (vendor) | **Reference card.** Buy one |
-| sysmoEUICC1-C2T | 89049044 | as above | as above | **SGP.26 test — commercial profiles rejected** | €95.20 | **Do not buy** unless you run your own SM-DP+ |
-| **ESTKme Go 1** | 89049032 | 640 KiB, ~6–12 profiles | Industrial unibody | GSMA CI | ~¥72 (HKD 78, official store) | **Main card.** Buy N−1 |
-| ESTKme Plus+ | 89049032 + 89034011 (dual SE) | 1024 KiB, ~13–26 | Industrial unibody | GSMA CI | ~¥147 (HKD 160) | Over-spec for one profile per card |
-| ESTKme C (Beta) | 89049032 | 512 KiB | Consumer-grade soft plastic | GSMA CI | ¥138 (Taobao) / HKD 70 | Beta line + soft body — avoid for 24/7 |
-| ESTKme Go 0 | 89034011 | 640 KiB | Consumer-grade soft plastic | GSMA CI | ~HKD 78 | Prefix is outside common allow-lists — avoid |
-| 9eSIM v0 | 89086030 (Eastcompeace) | 420 KB | — | GSMA CI | ~¥10–55 | Equivalent to a white card, with a brand |
-| 9eSIM v1 / v2 / v3 | mixed | 1 MB / 1.6 MB / 1.5 MB | — | GSMA CI | ¥78 / ¥138 / ¥158 | Viable alternative to ESTKme; version-to-version EUM differs |
-| nextcard | unknown | 420K / 860K | unknown | **undocumented** | ¥163 / ¥193 | No verifiable vendor material. Treat as an unbranded card |
-| Generic white card | 89086030 (usually Eastcompeace) | 210K / 420K / 460K | soft plastic | unverifiable per batch | ¥12.7–45 | PoC and disposable lines only |
+| Card | EIN (EID prefix) | Capacity | Body | Certificate | Verdict |
+|---|---|---|---|---|---|
+| **sysmoEUICC1-C2G** | 89044045 | 800 KB flash / ~300 KB free, **max 10 profiles** | 2FF/3FF/4FF seamless | GSMA CI (exp. 2049-12-31) | **Reference card.** Buy one |
+| sysmoEUICC1-C2T | 89049044 | as above | as above | **SGP.26 test — commercial profiles rejected** | **Do not buy** unless you run your own SM-DP+ |
+| **ESTKme Go 1** | 89049032 | 640 KiB, ~6–12 profiles | Consumer-grade soft plastic | GSMA CI | **Main card.** Buy N−1 |
+| ESTKme Plus+ | 89049032 + 89034011 (dual SE) | 1024 KiB, ~13–26 | Industrial unibody | GSMA CI | Over-spec for one profile per card |
+| ESTKme C (Beta) | 89049032 | 512 KiB | Consumer-grade soft plastic | GSMA CI | Beta line + soft body — avoid for 24/7 |
+| ESTKme Go 0 | 89034011 | 640 KiB | Consumer-grade soft plastic | GSMA CI | Prefix is outside common allow-lists — avoid |
+| 9eSIM v0 | 89086030 (Eastcompeace) | 420 KB | — | GSMA CI | Equivalent to a white card, with a brand |
+| 9eSIM v1 / v2 / v3 | mixed | 1 MB / 1.6 MB / 1.5 MB | — | GSMA CI | Viable alternative to ESTKme; version-to-version EUM differs |
+| Generic white card | 89086030 (usually Eastcompeace) | 210K / 420K / 460K | soft plastic | unverifiable per batch | PoC and disposable lines only |
 
-### Why the reference card earns its price
+### Why the reference card earns its place
 
 The sysmo C2G is the only card in this list that publishes: a 43-page manual, a per-revision changelog, an ATR, write/erase endurance, a profile count limit, and a **security bulletin** (2025-07, extractable `Ki`/`OPc` and eUICC private key in the Kigen CardOS; mitigated). Its value in this deployment is not throughput — it is that when a line fails you can prove whether the card is at fault.
 
@@ -176,20 +175,18 @@ Record the *failure mode*, not just pass/fail: "download rejected" and "download
 | 5ber (discontinued), xesim, eSIM.me-class vendor-managed cards | Service shutdown = dead card; the whole point is not depending on one vendor's cloud |
 | A second reader per line | Readers are not on the data path; ADPU goes through the module |
 | USB/IP (usbip) for modules | QMI/MBIM and PC/SC both drop; the modem disappears mid-session |
-| SIM bank / multiplexer under ~6 lines | Solves swapping, not concurrency, at higher cost |
+| SIM bank / multiplexer under ~6 lines | Solves swapping, not concurrency, and adds moving parts |
 | Unpowered desktop USB hub | Module TX peaks near 2 A; a passive hub browns out under registration |
 | Cheap "industrial 4G router" appliances | Locked firmware; ModemManager cannot see the module, so `lpac` cannot either |
 | 1.6 MB cards for one profile each | Capacity is the cheapest thing on the card and the least useful here |
 
-## BOM
+## Composition
 
-Prices are the ranges from the retail channel, per line unless noted.
+Quantities per tier. The module, its adapter and the antennas dominate the parts count; the card is the one place where a little design margin removes an entire class of failure.
 
-| Tier | Composition | Card side | Approx. total |
-|---|---|---|---|
-| **PoC (1 line)** | 1 white card + 1 ACR40T + 1 module + adapter + antenna + 4-port powered hub | ¥13–45 + ¥80 | ¥800–1100 |
-| **Stable (1 line + spare)** | 1 sysmo C2G + 1 ESTKme Go 1 + 1 reader + UPS + cooling | ¥380 + ¥72 + ¥80 | ¥1400–1900 |
-| **4 lines** | 1 sysmo C2G + 3 ESTKme Go 1 + 1 reader + 4 modules/adapters/antennas + 7-port hub + PCIe USB card | ¥380 + ¥216 + ¥80 | ¥3300–4200 |
-| **5 lines (recommended mix)** | 1 sysmo C2G + 4 ESTKme Go 1 + 1 ACR40T | ¥380 + ¥288 + ¥80 | card+reader ≈ ¥750 |
-
-Module, adapter and antenna costs dominate the bill either way; the card line is the one place where a small premium removes an entire class of failure.
+| Tier | Composition |
+|---|---|
+| **PoC (1 line)** | 1 white card, 1 reader, 1 module, 1 mini-PCIe/M.2→USB adapter, 1 antenna, 4-port powered hub |
+| **Stable (1 line + spare)** | 1 sysmo C2G, 1 ESTKme Go 1, 1 reader, UPS, cooling |
+| **4 lines** | 1 sysmo C2G, 3 ESTKme Go 1, 1 reader, 4 modules with adapters and antennas, 7-port powered hub, PCIe USB controller card |
+| **5 lines (recommended mix)** | 1 sysmo C2G, 4 ESTKme Go 1, 1 reader |
