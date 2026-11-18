@@ -204,7 +204,53 @@ Failure modes mean different things:
 - **Refused at download** → the card's identity was rejected. Change EID prefix or declared IMEI, not the module.
 - **Installed but never attaches** → the profile is fine, the radio or band plan is not.
 - **Attaches, no SMS** → carrier-side provisioning; usually needs the profile's SMS service activated.
-- **Attaches, SMS works, VoWiFi does not** → IMS rejects the device model; this is not fixable from the card.
+- **Attaches, SMS works, VoWiFi does not** → IMS rejects the device identity; see the knobs below.
+
+### Three identity knobs, not one
+
+`mdd-sim-gateway` exposes three separate device identities. A carrier can reject on any of them, and each rejection looks different.
+
+| Knob | Where it is sent | Failure it fixes |
+|---|---|---|
+| download IMEI (`lpac -i`) | `ES9+.InitiateAuthentication` → `deviceInfo.imei` | refusal at `es9p_initiate_authentication`; `es8p_metadata_parse` when the profile is bound to an EID |
+| `SWU_IMEI` / `SWU_IMEISV` | the ePDG's `DEVICE_IDENTITY` request during EAP-AKA | `IMEI_NOT_ACCEPTED (11005)` |
+| SIP `user_agent` | the `REGISTER` User-Agent header | IMS `403` after USIM authentication already succeeded |
+
+The middle one is easy to miss: the IMEI a carrier sees **during VoWiFi** is not the one `lpac` sends at download. The last one is not the IMEI at all — some IMS whitelist the User-Agent, so a perfectly correct IMEI changes nothing.
+
+### EID versus IMEI
+
+Two bindings, and only one of them is adjustable from here.
+
+| Binding | Set by | Adjustable from the gateway |
+|---|---|---|
+| **IMEI** (device eligibility) | the carrier's record at order time | yes — declare the same IMEI at download |
+| **EID** (cryptographic target) | the profile is issued for one EID | no — the carrier must re-issue against this card's EID |
+
+An eSIM already active on a phone cannot be extracted: it lives on that phone's eUICC. Ask the carrier for a new issuance against **this card's EID**, and declare the phone's IMEI only to satisfy the eligibility check. Read the failure position: `es8p_metadata_parse` means the profile targets a different EID; `es9p_authenticate_client` is the certificate chain.
+
+### VoWiFi and SMS over IP
+
+Two separate capabilities. The second one decides whether an OTP line survives with no cellular coverage at all.
+
+```bash
+# 1. take cellular out of the picture
+#    disable 4G, then enable airplane mode on the line
+# 2. enable VoWiFi and watch the diagnostics in order
+#    SWu connected -> USIM authentication -> IMS registered
+# 3. from another phone, text this line
+# 4. send one SMS from the line (the balance/keep-alive page sends a real, billed SMS)
+```
+
+| Observation | Meaning |
+|---|---|
+| stalls before `SWu connected` | ePDG unreachable — DNS, country exit, or UDP 500/4500 blocked |
+| `SWu` fine, IMS `403` | User-Agent or device-model whitelist — change `user_agent`, not the IMEI |
+| `PLMN_NOT_ALLOWED (11011)` | the carrier refuses the device/entitlement after EAP-AKA |
+| IMS registered, inbound SMS never arrives | **no SMSoIP** — SMS is not carried over IMS, so the line needs cellular |
+| inbound works, outbound fails | SMS over IP partially enabled, or the plan blocks MO SMS |
+
+Record both answers per carrier. "VoWiFi works" without "SMSoIP works" is not enough for a line whose only path is the tunnel.
 
 ## Recovery
 
