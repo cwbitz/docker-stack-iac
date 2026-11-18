@@ -3,7 +3,7 @@
     "*.j2": "jinja",
     "**/host_vars/*/.config/**": "plaintext"
   },
-  "yaml.format.bracketSpacing": false,
+  "yaml.format.bracketSpacing": true,
   "yaml.format.printWidth": 160,
   "yaml.format.trailingComma": false,
   "yaml.disableSchemaDetection": [
