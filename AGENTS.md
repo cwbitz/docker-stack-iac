@@ -203,8 +203,11 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
 
 A reinstalled host changes its SSH host key, and the cached facts belong to the
 old machine. Run the first deploy with `REBUILD=1`: `deploy`, `dry-run` and `host-bootstrap` then accept the
-changed key (printing the fingerprint), drop `.cache/facts` and print the reminder
-to delete host-returned secrets (tokens, setup keys) from `vault.yml`. The vault is
-never touched, and `REBUILD` is not a replacement for `FORCE` (the single,
-fingerprint-verified override). The convention is documented in
-`ansible-scaffold/docs/rebuild.md`.
+changed key (printing the fingerprint), drop `.cache/facts`, back the target
+host's `vault.yml` up under `backup/vaults/<host>/` and prune the host-returned
+service tokens (`vault_netbox_api_token`, `vault_remnawave_api_token`,
+`vault_grafana_service_admin_access_token`, `vault_jellyfin_api_key`,
+`vault_bazarr_api_key`, `vault_sabnzbd_api_key`). `PRUNE_REBUILD_SECRETS=0`
+keeps the vault untouched; `dry-run` and `host-bootstrap` never prune. `REBUILD`
+is not a replacement for `FORCE` (the single, fingerprint-verified override). The
+convention is documented in `ansible-scaffold/docs/rebuild.md`.

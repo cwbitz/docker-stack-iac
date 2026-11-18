@@ -26,6 +26,9 @@ PROVIDER ?= iptv-org
 
 REFRESH ?=
 REBUILD ?=
+PRUNE_REBUILD_SECRETS ?= 1
+REBUILD_BACKUP_DIR ?= backup/vaults
+REBUILD_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
@@ -296,11 +299,30 @@ lint: vault-init validate-knob-schema validate-knobs
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
 .PHONY: rebuild-reset
-rebuild-reset:
-	@if [ -n "$(REBUILD)" ]; then \
+rebuild-reset: vault-init
+	@set -e; if [ -n "$(REBUILD)" ]; then \
 		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
-		echo "           delete host-returned secrets from vault.yml (tokens, setup keys) before the first run"; \
 		rm -rf .cache/facts; \
+		if [ "$(PRUNE_REBUILD_SECRETS)" != "1" ]; then \
+			echo "           PRUNE_REBUILD_SECRETS=$(PRUNE_REBUILD_SECRETS): leaving host-returned vault secrets untouched"; \
+		else \
+			host="$(EFFECTIVE_HOST)"; \
+			if [ -z "$$host" ]; then \
+				echo "ERROR: REBUILD=1 needs HOST=<name> to prune host-returned vault secrets (no single host in the inventory)." >&2; \
+				exit 1; \
+			fi; \
+			if ! ansible-inventory --list 2>/dev/null | H="$$host" python3 -c 'import json,os,sys; h=json.load(sys.stdin).get("_meta",{}).get("hostvars",{}); sys.exit(0 if os.environ["H"] in h else 1)'; then \
+				echo "ERROR: REBUILD=1 HOST=$$host is not an exact inventory host." >&2; exit 1; \
+			fi; \
+			vault="inventory/host_vars/$$host/vault.yml"; \
+			if [ -f "$$vault" ]; then \
+				python3 scripts/prune_rebuild_secrets.py "$$vault" \
+					--backup-dir "$(REBUILD_BACKUP_DIR)/$$host" \
+					$(foreach key,$(REBUILD_VAULT_KEYS),--key $(key)); \
+			else \
+				echo "           no vault at $$vault; nothing to prune"; \
+			fi; \
+		fi; \
 	fi
 
 .PHONY: hostkey-init
@@ -338,6 +360,7 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 	echo "host keys refreshed in $$nh"
 
 
+dry-run: PRUNE_REBUILD_SECRETS := 0
 dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
@@ -348,6 +371,7 @@ deploy: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## B
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
 
+host-bootstrap: PRUNE_REBUILD_SECRETS := 0
 host-bootstrap: vault-init rebuild-reset hostkey-init agent-fallback ## Create the iac automation account (bootstrap.yml); REFRESH=1 refreshes host keys first; REBUILD=1 after a host rebuild
 	@set -e; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
