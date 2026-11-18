@@ -26,6 +26,26 @@ Three properties drive every design decision:
 2. **One APDU path is enough.** The module already carries APDUs to the card, so profiling works with the card left in the module (`LPAC_APDU=qmi`). The reader is a fallback, not a per-line requirement.
 3. **Switching a profile drops the line.** Enabling/disabling a profile and re-seating a card both require the module to re-run its card power-up sequence (`AT+CFUN=1,1` or a USB reset). There is no seamless switch.
 
+### When cellular is required
+
+The module is not a given — what it is for depends on how the carrier delivers SMS.
+
+| Path | Radio needed | Why |
+|---|---|---|
+| VoWiFi call | **no** | IMS over the host's IP; the SWu tunnel carries SIP and RTP |
+| SMS over IP (SMSoIP) | **no** | the same tunnel |
+| SMS over NAS (SGs) | **yes** | the message arrives on the signalling plane of an attached line |
+| eSIM profile download | **no**, when a reader is attached | ES9+ is HTTPS from the host; the card is reached over PC/SC |
+| 4G data / backup WAN | **yes** | that is what the radio is for |
+
+Decision order:
+
+1. **Does the carrier carry SMS over IMS?** Test it — the procedure and its interpretation are in [runbook.md](runbook.md#carrier-acceptance-test). If it does, a reader plus the wired network carries calls *and* OTP with no radio at all.
+2. **If it does not**, the module is mandatory for OTP, and the critical path becomes band coverage, antenna placement, and the shielding of whatever encloses the host.
+3. **Profile download never needs the radio when a reader is attached.** `lpac` runs with `LPAC_APDU=pcsc` and reaches the SM-DP+ over the host's own TCP/IP stack.
+
+Consequence: "one module per line" is a decision, not a requirement. It is the right call when the carrier has no SMSoIP or when a data fallback is wanted; it is hardware with no job when the carrier does.
+
 The application side runs in containers with `/dev/ttyUSB*`, `/dev/cdc-wdm*` and `/dev/bus/usb` passed through, on an internal port behind the edge's `chain-private@file`. ModemManager must be disabled on the host — it claims the same QMI devices and will fight the container.
 
 ## Three identities
