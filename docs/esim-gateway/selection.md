@@ -54,26 +54,69 @@ The b-mobile list (`89049032 / 89033023 / 89033024 / 89043051 / 89043052`) is on
 
 ## Reader matrix
 
-| Reader | Slot | Use |
-|---|---|---|
-| **ACR40T** (Standard/Premium, Type-A or Type-C) | ID-000 (SIM size) | **Buy this one.** Purpose-built SIM-size slot, CCID/PC-SC, firmware-upgradeable, in current production; a 4FF card needs one 2FF adapter and no card-sized carrier |
-| ACR39T-A1 | ID-000 (SIM size) | Previous-generation SIM-size reader; same job, older stock |
-| ACR38U-I1 / ACR39U-NF / -N1 | Full-size ID-1 | Contact bank/ID/PKI cards. An eUICC needs a 4FF→2FF→ID-1 adapter stack, and the ACR38U-I1 is end-of-life |
-| Any CCID + T=0 reader | — | Works, but OpenEUICC only supports standard USB CCID with T=0 |
+| Reader | Slot | Interface | Use |
+|---|---|---|---|
+| **ESTKme Dot** | 4FF nano, push-push self-locking | USB-C, CCID / PC-SC | **Primary for nano cards.** Native 4FF and no adapter stack; the ejector pin stores in the body. No BLE, so nothing is paid for a phone path a headless host never uses. Note the vendor states the slot is a consumable **outside warranty** |
+| **ACR40T** (Standard/Premium, Type-A or Type-C) | 2FF (ID-000) | USB, CCID / PC-SC, ISO 7816 A/B/C, T=0/T=1 | **Second leg.** Industrial spec (100k insertions), firmware-upgradeable, in current production; a 4FF card needs a 4FF→2FF shell |
+| ESTKme Red | 4FF nano, low-wear flip cover | USB-C CCID + **BLE CCID** | Only when the card must be written from a phone; BLE is dead weight on a server |
+| ACR39T-A1 | 2FF | USB | Previous-generation; only when the ACR40T is unavailable |
+| ACR38U-I1 / ACR39U-NF / -N1 | Full-size ID-1 | USB | Contact bank/ID/PKI cards. An eUICC needs a 4FF→2FF→ID-1 adapter stack, and the ACR38U-I1 is end-of-life |
+| Any CCID + T=0 reader | — | — | Works, but OpenEUICC only supports standard USB CCID with T=0 |
 
 Vendor: **ACS = Advanced Card Systems Ltd.**, Hong Kong, founded 1995-10-31, main-board listed (SEHK: 2086, transferred from GEM 8210 in 2015), top-3 worldwide PC-linked reader supplier, EMV L1 and PBOC L1 certified. The listed parent has changed hands/name over time; the ACS product line is continuous.
 
-Quantity: **one**. The module already carries APDUs; the reader exists for recovery and for batch-writing when a module's passthrough is broken.
+Quantity: **one**, or two if a dead reader would block provisioning — the vendor calls the ESTKme slot a consumable and excludes it from warranty, so a cheap second unit is cheaper than a stalled deploy. The module already carries APDUs; the reader exists for recovery and for batch-writing when a module's passthrough is broken.
+
+## Antennas inside a metal cabinet
+
+A rack is a steel box, so it behaves as a shielded enclosure: roughly **20–30 dB** of attenuation at 1.8–2.6 GHz once the door is shut. Compare that with the two things antenna shopping actually trades in:
+
+| Property | Effect |
+|---|---|
+| 4 dBi → 6 dBi | +2 dB |
+| 3 m of RG174 at 1.8 GHz | −3 dB |
+| **Inside a closed steel cabinet** | **−20 … −30 dB** |
+
+Placement outside the cabinet dominates every antenna specification. Consequences for this build:
+
+- **A band-specific whip is a trap.** A 433 MHz (LoRa) antenna on a 2.1 GHz module is a random piece of wire: no gain, poor match, and it looks identical to the ones that work.
+- **A directly mounted whip never leaves the box.** Anything that plugs straight into the module's SMA is inside the enclosure by construction; 4 dBi and 6 dBi are both meaningless there.
+- **The antenna worth buying is the one with a cable long enough to leave the cabinet.** A 3 m RG174 whip on the outside beats a 6 dBi whip on the inside by roughly 17 dB net, even after its cable loss. Fit two per line (main + diversity), at least 20 cm apart and cross-polarized.
+- **Cellular may not be needed at all.** `mdd-sim-gateway` lists VoWiFi as available from a plain PC/SC reader with no modem attached: the SWu tunnel needs an IP path and card access, both of which the host already has over Ethernet. In a shielded rack, writing the profile outside the cabinet and running VoWiFi over the wired network is the primary path; the module exists for 4G data and for SMS delivered over NAS.
 
 ## Module matrix
 
-| Module | Bands | Form | Use |
-|---|---|---|---|
-| **Quectel EC25-E** | B1/B3/B7/B20 | mini-PCIe | Europe |
-| **Quectel EC25-AF** | B2/B4/B12/B66 (+B71 on some SKUs) | mini-PCIe | North America |
-| Quectel EM12-G | global | M.2 | One SKU for both regions, higher cost |
+`EC25` is a family of 14 variants, not a module. The suffix is the whole decision: `-E` and `-AF` share the package and share **no** LTE band beyond B5.
 
-Selection is decided by the carrier's bands, not by price. Confirm the SKU, not just "EC25".
+| Variant | LTE-FDD | LTE-TDD | WCDMA | GSM/EDGE |
+|---|---|---|---|---|
+| **EC25-E** | B1/B3/B5/B7/B8/B20 | B38/B40/B41 | B1/B5/B8 | B3/B8 |
+| EC25-EU / -EUX | B1/B3/B7/B8/B20/**B28A** | B38/B40/B41 | B1/B8 | B3/B8 |
+| EC25-EM | B1/B3/B5/B7/B8/B20/B28 | B38/B40/B41 | B1/B5/B8 | B3/B8 |
+| **EC25-AF** | B2/B4/B5/B12/B13/B14/B66/B71 | **none** | B2/B4/B5 | **none** |
+| EC25-AU | B1/B2/B3/B4/B5/B7/B8/B28 | B40 | B1/B2/B5/B8 | quad |
+| **EM12-G** | global (Cat 12) | B38–B43, B46, B48 | B1–B5, B8 | yes |
+
+Form factors: EC25 in **LCC** (29.0 × 32.0 × 2.4 mm, solder-down) or **Mini PCIe** (30 × 51 × 4.9 mm, USB on the edge connector); EM12-G in **M.2 (NGFF) Key B**, 42 × 30 mm. All of them expose one (U)SIM interface plus USB, which is all this gateway uses.
+
+### Carrier coverage
+
+Bands the carriers actually deploy in 4G, and what each module can attach to:
+
+| Carrier | Network bands | EC25-E | EC25-AF | EM12-G |
+|---|---|---|---|---|
+| giffgaff (UK) | O2: B1/B3/B8/B20 | ✅ all | ❌ none | ✅ |
+| T-Mobile US | B2/B4/B12/B66/B71 | ❌ none | ✅ all | ✅ |
+| clubsim (HK) | csl: B1/B3/B7/B8 | ✅ all | ❌ none | ✅ |
+| Vodafone DE | B1/B3/B7/B8/B20 | ✅ all | ❌ none | ✅ |
+| Simyo (DE) | O2: B1/B3/B8/B20 | ✅ all | ❌ none | ✅ |
+| O2 DE | B1/B3/B8/B20 | ✅ all | ❌ none | ✅ |
+
+**No single EC25 SKU covers this set.** `-E` misses North America entirely; `-AF` carries none of B1/B3/B7/B8/B20, so in Europe it attaches to nothing. Covering both means two SKUs (`-E`/`-EU` for EMEA+APAC, `-AF` for North America) or one EM12-G.
+
+Pick the SKU per line, not per fleet: a line bound to T-Mobile US needs `-AF` and can never serve a European profile. `-EU`/`-EUX` over `-E` only when B28 (700 MHz, common across APAC) matters.
+
+**VoWiFi is not available from any of them.** VoLTE is an optional feature of the data+voice EC25 variants; WiFi calling needs an ePDG/IPsec client and an IMS stack over a non-3GPP access, which these module firmwares do not include. SMS arrives over NAS and needs no IMS at all, so the OTP path does not depend on either.
 
 Vendor: **Quectel (移远通信, Shanghai)** — founded 2010, SSE 603236, the largest cellular IoT module vendor by shipments. Upstream: baseband (Qualcomm, MediaTek, UNISOC, ASR), RF front end, memory. Downstream: automotive, CPE, gateways, POS, metering.
 
