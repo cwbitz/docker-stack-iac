@@ -11,34 +11,38 @@ INV      := inventory/hosts.yml
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
 HOST ?=
+
+comma := ,
+HOST_LITERAL_BAD = $(strip $(findstring *,$(HOST))$(findstring ?,$(HOST))$(findstring [,$(HOST))$(findstring ],$(HOST))$(findstring !,$(HOST))$(findstring :,$(HOST)))
+$(if $(HOST_LITERAL_BAD),$(error HOST must be comma-separated literal host names (no Ansible pattern syntax); got '$(HOST)'))
+$(if $(word 2,$(HOST)),$(error HOST must be comma-separated literal host names (no spaces); got '$(HOST)'))
+HOST_LIST = $(strip $(subst $(comma), ,$(HOST)))
+HOST_ARG = $(if $(HOST),--limit '$(HOST):localhost',)
+HOST_SINGLE_GUARD = test "$$(printf '%s' '$(HOST_LIST)' | wc -w)" -le 1 || { echo "ERROR: this target needs exactly one HOST; got '$(HOST)'." >&2; exit 2; }
+
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
 HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
 
-HOST_IP ?=
+IP ?=
 
-$(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
-
-FILE ?=
+$(foreach v,HOST IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
 TAGS ?=
-
-PROVIDER ?= iptv-org
+TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 
 REFRESH ?=
 REBUILD ?=
-PRUNE_REBUILD_SECRETS ?= 1
+REBUILD_PRUNE_SECRETS ?= 1
 REBUILD_BACKUP_DIR ?= backup/vaults
 REBUILD_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
-KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
-HELP_TARGETS := install host-init host-bootstrap hostkey-init vault-init vault-edit vault-view \
-                dry-run deploy discovery list print check-cadence bench restore iptv-playlists \
+HELP_TARGETS := install prep edit view \
+                dry-run deploy discovery list print restore \
                 help
 
 .PHONY: help install \
-        vault-init host-init hostkey-init vault-edit vault-view \
-        dry-run deploy discovery host-bootstrap \
-        list print check-cadence bench restore iptv-playlists
+        vault-init prep hostkeys edit view \
+        dry-run deploy list print restore
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections \
@@ -187,7 +191,7 @@ agent-check: ensure-keychain
 		exit 1; \
 	fi
 
-vault-init: ## One-time: generate the vault password (idempotent)
+vault-init:
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
 	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
 		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
@@ -204,10 +208,10 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
-	@[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
+prep: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
+	@$(HOST_SINGLE_GUARD); \[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
 	host="$(HOST)"; [ -n "$$host" ] || host="$(EFFECTIVE_HOST)"; [ -n "$$host" ] || host="docker-1"; \
-	ip="$(HOST_IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
+	ip="$(IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
 	d="inventory/host_vars/$$host"; mkdir -p "$$d"; \
 	if [ ! -s "$$d/main.yml" ]; then \
 		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/main.yml "$$d/main.yml"; \
@@ -250,11 +254,11 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from th
 		"Scaffold ready: $(INV) (host $$host, ansible_host: $${effective_host:-unset}) + $$d/main.yml + $$d/vault.yml (encrypted)." \
 		"Vault placeholders remaining: $$placeholders (every CHANGE_ME_* value is operator input that must be filled in;" \
 		"generated values — keys, passwords, tokens — fill themselves on the first deploy)." \
-		"  edit the vault: make vault-edit HOST=$$host    verify: make print HOST=$$host"
+		"  edit the vault: make edit HOST=$$host    verify: make print HOST=$$host"
 
-vault-edit: vault-init ## Edit a per-host vault (keys re-sorted alphabetically; refuses a save when the vault changed during the edit; HOST=, FILE=)
-	@$(HOST_GUARD); \
-	f="inventory/host_vars/$(EFFECTIVE_HOST)/$(if $(FILE),$(FILE),vault.yml)"; \
+edit: vault-init ## Edit the per-host vault (keys re-sorted alphabetically; refuses a save when the vault changed during the edit; HOST=)
+	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
+	f="inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
 	if grep -q 'ANSIBLE_VAULT' "$$f"; then :; else \
 		echo "Encrypting plaintext $$f before editing..."; \
@@ -262,9 +266,9 @@ vault-edit: vault-init ## Edit a per-host vault (keys re-sorted alphabetically; 
 	fi; \
 	python3 $(CURDIR)/scripts/edit_vault.py "$$f"
 
-vault-view: vault-init ## View a per-host vault (read-only; HOST=, FILE=; default vault.yml)
-	@$(HOST_GUARD); \
-	for f in $(if $(FILE),$(FILE),vault.yml); do \
+view: vault-init ## View the per-host vault (read-only; HOST=)
+	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
+	for f in vault.yml; do \
 		p="inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
 		printf '\n\033[1m== %s ==\033[0m\n' "$$p"; \
 		if [ ! -f "$$p" ]; then echo "(missing)"; continue; fi; \
@@ -300,11 +304,11 @@ lint: vault-init validate-knob-schema validate-knobs
 
 .PHONY: rebuild-reset
 rebuild-reset: vault-init
-	@set -e; if [ -n "$(REBUILD)" ]; then \
+	@$(HOST_SINGLE_GUARD); set -e; if [ -n "$(REBUILD)" ]; then \
 		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
 		rm -rf .cache/facts; \
-		if [ "$(PRUNE_REBUILD_SECRETS)" != "1" ]; then \
-			echo "           PRUNE_REBUILD_SECRETS=$(PRUNE_REBUILD_SECRETS): leaving host-returned vault secrets untouched"; \
+		if [ "$(REBUILD_PRUNE_SECRETS)" != "1" ]; then \
+			echo "           leaving host-returned vault secrets untouched"; \
 		else \
 			host="$(EFFECTIVE_HOST)"; \
 			if [ -z "$$host" ]; then \
@@ -325,13 +329,13 @@ rebuild-reset: vault-init
 		fi; \
 	fi
 
-.PHONY: hostkey-init
-hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts (FORCE=1 or REBUILD=1 replaces a changed key)
+.PHONY: hostkeys
+hostkeys: vault-init
 	@set -e; \
-	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
+	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
 	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub"' EXIT; \
 	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
-	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$targets" >/dev/null; \
+	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(HOST)' >/dev/null; \
 	python3 -c 'import json,sys; [print("{}\t{}\t{}".format(t["name"],t["host"],t["port"])) for t in json.load(open(sys.argv[1]))]' "$$targets" > "$$tsv"; \
 	mv "$$tsv" "$$targets"; \
 	test -s "$$targets" || { echo "ERROR: no hosts resolved from the inventory."; exit 1; }; \
@@ -360,21 +364,16 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 	echo "host keys refreshed in $$nh"
 
 
-dry-run: PRUNE_REBUILD_SECRETS := 0
-dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses)
+dry-run: REBUILD_PRUNE_SECRETS := 0
+dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses; HOST=<name> targets one host)
 	@set -e; \
-	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(if $(TAGS),--tags $(TAGS))
+	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkeys; fi; \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(HOST_ARG) $(TAGS_ARG)
 
-deploy: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; FLUSH=1 bypasses the fact cache; REFRESH=1 refreshes host keys first; REBUILD=1 after a host rebuild
+deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; HOST=<name> targets one host; after a topology/variable change clear the cache with `rm -rf .cache/facts`; REBUILD=1 after a host rebuild
 	@set -e; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(if $(FLUSH),--flush-cache) $(if $(TAGS),--tags $(TAGS))
-
-host-bootstrap: PRUNE_REBUILD_SECRETS := 0
-host-bootstrap: vault-init rebuild-reset hostkey-init agent-fallback ## Create the iac automation account (bootstrap.yml); REFRESH=1 refreshes host keys first; REBUILD=1 after a host rebuild
-	@set -e; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(HOST_ARG); \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(HOST_ARG) $(TAGS_ARG)
 
 list: vault-init ## List deployed web UI URLs and login usernames
 	@log=$$(mktemp); \
@@ -386,47 +385,13 @@ list: vault-init ## List deployed web UI URLs and login usernames
 	rm -f "$$log"
 
 print: vault-init ## Print resolved host vars (incl. decrypted vault)
-	@$(HOST_GUARD); \
+	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
-check-cadence: vault-init agent-fallback ## Check every pushed exporter series is sampled fast enough for the rate() panels
-	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/check_scrape_cadence.yml
-
-bench: vault-init agent-fallback ## Benchmark GPU paths of the hwaccel containers, failing on a broken GPU (opt-in, serial); ALLOW_FAILURES=1 to only report
-	@$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/gpu_bench.yml $(if $(ALLOW_FAILURES),-e gpu_bench_allow_failures=true)
-
-iptv-metadata: ## Rebuild a provider's metadata.yml from the iptv-org API; PROVIDER=iptv-org
-	$(HOST_GUARD)
-	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/fetch_iptv_metadata.py \
-		$(if $(EPG_SITES),--epg-sites "$(EPG_SITES)") \
-		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml
-
-honk-routing: ## Generate the honk IPTV routing fragments; DEFAULTS=<openwrt 00-default-routing.dae> RESOLVE=1 follows one URL per host
-	$(HOST_GUARD)
-	@test -n "$(DEFAULTS)" || { echo "ERROR: DEFAULTS=<path to the openwrt 00-default-routing.dae> is required (it declares the country groups)."; exit 1; }
-	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_routing.py \
-		--metadata inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml \
-		--defaults "$(DEFAULTS)" \
-		--out inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/22-iptv-routing.dae \
-		$(if $(wildcard inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/iptv-routing-exclude.txt),--exclude-hosts inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/honk/iptv-routing-exclude.txt,) \
-		$(if $(filter 1,$(RESOLVE)),--resolve,)
-
-iptv-playlists: ## Regenerate a provider's base/lineup playlists + EPG list; PROVIDER=iptv-org
-	$(HOST_GUARD)
-	$(if $(ANSIBLE_PYTHON),$(ANSIBLE_PYTHON),python3) scripts/build_iptv_playlists.py \
-		--metadata inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/metadata.yml \
-		--policy inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER)/playlist-policy.yml \
-		--out-dir inventory/host_vars/$(EFFECTIVE_HOST)/.config/dispatcharr/$(PROVIDER) \
-		--epg-out inventory/host_vars/$(EFFECTIVE_HOST)/.config/epg/channels.yml \
-		--referer-map inventory/host_vars/$(EFFECTIVE_HOST)/.config/nginx-iptv/referers.yml
 
 restore: vault-init agent-fallback ## Restore from a borg-ui archive (ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
 	@ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/restore.yml
-
-.PHONY: grafana
-grafana: vault-init agent-fallback ## Ensure the Grafana automation SA+token, kiosk playlist, and correlations (API-driven)
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/grafana.yml
 
 .PHONY: validate-knob-schema
 validate-knob-schema: vault-init

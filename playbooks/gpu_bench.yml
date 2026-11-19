@@ -164,7 +164,7 @@
           GPU path failed for: {{ gpu_bench_report.fails | join(', ') }}.
           Restart the affected containers (a stale injected driver after a host
           driver update is the usual cause), or re-run with
-          -e gpu_bench_allow_failures=true / make bench ALLOW_FAILURES=1 to only
+          -e gpu_bench_allow_failures=true / ALLOW_FAILURES=1 scripts/apps/bench.sh to only
           report.
       when:
         - gpu_bench_report.fails | length > 0

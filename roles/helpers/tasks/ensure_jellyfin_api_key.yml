@@ -24,7 +24,7 @@
     fail_msg: >-
       {{ jellyfin_api_key_var }} is empty and no admin password is available. Add
       {{ jellyfin_api_admin_password_var }} (the Jellyfin admin login) to the
-      encrypted vault once (`make vault-edit FILE=vault.yml`), or create a key in
+      encrypted vault once (`make edit HOST=<host>`), or create a key in
       Dashboard > API Keys and store it in {{ jellyfin_api_key_var }}.
     quiet: true
 

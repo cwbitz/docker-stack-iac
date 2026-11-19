@@ -437,7 +437,7 @@
           {%-   set out.previous = row.role -%}
           {%-   set out.lines = out.lines + ['|' ~ (rc.cells | join('|')) ~ '|'] -%}
           {%- endfor -%}
-          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords live in ' ~ list_vault_path ~ ' — run `make vault-view` to read them.'] -%}
+          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords live in ' ~ list_vault_path ~ ' — run `make view` to read them.'] -%}
           {{ out.lines }}
       no_log: true
 

@@ -3,7 +3,7 @@
 # Container configuration — SAFEST BASELINE scaffold
 # (inventory/host_vars/example/apps.yml)
 # ==============================================================================
-# `make host-init` copies this to inventory/host_vars/<host>/apps.yml.
+# `make prep` copies this to inventory/host_vars/<host>/apps.yml.
 # Every optional container is OFF here: enable what the host should run once its
 # requirements (networks/ports/credentials/storage) are met. The mandatory
 # containers (edge: socket_proxy/traefik/crowdsec/authentik; data: postgres/

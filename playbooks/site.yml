@@ -78,7 +78,7 @@
           '{{ hostvars[item].ansible_host | default('<unset>', true) }}', which is not a
           usable management address. Set the real address in the gitignored
           inventory/hosts.yml, or re-scaffold the host:
-            make host-init HOST={{ item }} HOST_IP=<management-ip>
+            make prep HOST={{ item }} IP=<management-ip>
         quiet: true
       loop: "{{ groups['docker_hosts'] | default([]) }}"
       loop_control:
