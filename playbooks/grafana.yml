@@ -16,6 +16,7 @@
       - netbird
       - remnawave
       - crowdsec
+      - ids
       - traefik
     grafana_correlation_source: "prometheus"
     grafana_correlations:
