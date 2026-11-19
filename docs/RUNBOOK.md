@@ -15,10 +15,10 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 ### Bootstrap and deploy
 
 - [ ] `make dry-run` on a fresh host exits 0; the `CHANGE_ME_HOST_IP` placeholder
-      is refused with `make host-init` named.
-- [ ] `make host-bootstrap`: `iac` created with passwordless sudo and the
-      configured keys, Docker Engine and Compose v2 present; a second run changes
-      nothing.
+      is refused with `make prep` named.
+- [ ] `make deploy` (its bootstrap step): `iac` created with passwordless sudo
+      and the configured keys, Docker Engine and Compose v2 present; a second run
+      changes nothing.
 - [ ] `make deploy`: every enabled stack is up, `make list` matches the deployed
       web UIs, and each URL answers through Traefik with a valid certificate.
 - [ ] A second `make deploy` reports `changed=0` outside the documented
@@ -60,10 +60,10 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       Loki receives container logs and Tempo traces are queryable, all through Alloy.
 - [ ] Adding a host's Alloy `prometheus.scrape` + `prometheus.remote_write` makes
       its series appear without changing the central config; the agent container is
-      healthy and the peer is in its groups, and `make check-cadence` reports every
+      healthy and the peer is in its groups, and `scripts/apps/check-cadence.sh` reports every
       instance `ok` (a 15s stream; a slower one leaves its `rate()` panels empty).
-- [ ] On a GPU host `make bench` passes; on a host without one the target is
-      skipped, and `ALLOW_FAILURES=1` reports without failing.
+- [ ] On a GPU host `scripts/apps/bench.sh` passes; on a host without one the
+      playbook skips it, and `ALLOW_FAILURES=1` reports without failing.
 
 ### Backup and restore
 
@@ -77,14 +77,14 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 
 - [ ] `git ls-files` shows only `example/` under `inventory/host_vars`; `make lint`
       (gitleaks plus the privacy check) is green.
-- [ ] Vault files on disk are `0600` and encrypted; `make vault-view`/`vault-edit`
+- [ ] Vault files on disk are `0600` and encrypted; `make view`/`edit`
       work per host and a no-op edit stays sorted. With a deploy writing to the
-      vault while an editor is open, `make vault-edit` refuses the save, leaves the
+      vault while an editor is open, `make edit` refuses the save, leaves the
       deploy's keys in place and points at the kept edited text.
 - [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
 - [ ] With `firewall_enabled`: default deny, only the documented public ports open,
       and the rule set is identical on a re-run.
-- [ ] With `sshd_hardening_enabled`: password login refused, keyed login works, and
+- [ ] With `sshd.hardening_enabled`: password login refused, keyed login works, and
       a broken verification rolls the config back.
 - [ ] A `-vvv` run of the deploy shows no vault value; `docker inspect` reports a
       read-only Docker socket and no unnecessary published ports or capabilities.

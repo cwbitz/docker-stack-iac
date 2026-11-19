@@ -36,7 +36,7 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 
 Non-secret per-host settings (data identity, base domain, LAN/NetBird topology, component switches, ...) live in `inventory/host_vars/<hostname>/main.yml` — see *Per-host settings* below.
 
-The per-host management address is **not** a vault variable: it lives in the gitignored `inventory/hosts.yml` as `ansible_host` (the committed template carries the `CHANGE_ME_HOST_IP` placeholder), written by `make host-init ... HOST_IP=<address>`.
+The per-host management address is **not** a vault variable: it lives in the gitignored `inventory/hosts.yml` as `ansible_host` (the committed template carries the `CHANGE_ME_HOST_IP` placeholder), written by `make prep ... IP=<address>`.
 
 ### Login passwords (optional — empty = generated once and stored in `vault.yml`)
 
@@ -65,7 +65,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
-- `hwaccel_enabled` / `hwaccel_backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel`); per-component overrides exist for multi-GPU hosts.
+- `hwaccel.enabled` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
 - `apps.backup.borgui` — the borg-ui backup scheme (its repositories and plans are configured in the UI; the passphrase stays in the vault).
 - `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/apps.yml`).
@@ -73,12 +73,12 @@ The single per-host file the user maintains; it overrides the committed baseline
 Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
 
-The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make host-bootstrap` probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
+The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make deploy` (its bootstrap step) probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
 
 ### Control-node prerequisites
 
 - Ansible core within the supported range (pinned in `.tool-versions`, currently `>= 2.19, < 2.20`) with Python 3: install the pinned toolchain + collections with `make install` (or `mise install` for the toolchain alone). Any other install method (apt/pip/pipx) works too — the playbook preflight validates the engine.
-- `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make vault-init` (required when the vault is encrypted).
+- `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make prep` or any deploy target (required when the vault is encrypted).
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
 - Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected. Every SSH-consuming target runs through the shared `scripts/run-with-ssh-agent.sh`, which retries once on a refused-key failure.
 - Connection credentials: an admin or root identity (password or key) to bootstrap with, and optionally an `iac` key; the `iac` password is auto-generated if not supplied.
@@ -116,8 +116,7 @@ Shared credentials (`vault.yml`) are provisioned automatically per host; per-app
 ### Step 1 — Prepare the control node
 
 ```bash
-make install
-make vault-init   # generates ~/.config/projects/docker-stack-iac/ansible_vault_password if missing
+make install   # also generates the vault password (idempotent)
 ```
 
 Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`host_admin_username`, `host_*_ssh_*_file`), passwords in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
@@ -125,13 +124,13 @@ Record the connection identities: account names and key paths in `inventory/host
 ### Step 2 — Scaffold the host, then configure the vault
 
 ```bash
-make host-init HOST=<hostname> HOST_IP=<management-ip>   # scaffolds host_vars/<host> comment-free from the
+make prep HOST=<hostname> IP=<management-ip>   # scaffolds host_vars/<host> comment-free from the
                                                  # example and writes the inventory entry (IP omitted
                                                  # => CHANGE_ME_HOST_IP, rejected by the preflight)
-make vault-edit HOST=<hostname>  # fill the variables (vi)
+make edit HOST=<hostname>  # fill the variables (vi)
 ```
 
-Fill the core variables from the checklist with `make vault-edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make host-init ... HOST_IP=` command to run.
+Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
 
 ### Step 3 — Deploy
 
@@ -141,10 +140,9 @@ make deploy
 
 # Focused run on one component (e.g. deploy only vaultwarden)
 make deploy TAGS=vaultwarden
-ansible-playbook playbooks/site.yml --tags vaultwarden --limit <hostname>
 
-# Bootstrap only (idempotent; when you don't want to run the site deploy)
-make host-bootstrap
+# Focused on one host (one literal host name)
+make deploy HOST=<hostname> TAGS=vaultwarden
 
 # Dry-run before touching a live host
 make dry-run TAGS=<tag>
@@ -155,18 +153,17 @@ The preflight play validates the running ansible-core engine against the support
 
 ### Makefile targets
 
-`make` wraps the common workflows so the vault password is always in place first (every deploy target depends on `vault-init`). Run `make help` for the full list:
+`make` wraps the common workflows so the vault password is always in place first (every deploy target ensures it). Run `make help` for the full list:
 
 | Target | Purpose |
 |---|---|
 | `install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
-| `vault-init` / `host-init` / `vault-edit` / `vault-view` | Generate the vault password, create/edit/view per-host vaults |
-| `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`) |
-| `host-bootstrap` | Bootstrap only: create the `iac`/`admin` accounts (`playbooks/bootstrap.yml`) |
-| `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `FLUSH=1` to bypass the fact cache |
+| `prep` / `edit` / `view` | Scaffold a host (vault password is generated automatically) and edit/view its vault |
+| `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`; `HOST=<name>` targets one host) |
+| `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
-| `bench` | Benchmark GPU paths of the hwaccel containers (opt-in, serial) |
+| `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/playlists/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
 `inventory/knob_schema.yml` expression evaluated against the committed
