@@ -25,8 +25,6 @@ ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).g
 
 netbird_ip_forwarding: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
 
-netbird_management_url: ""
-
 traefik_log_level: "INFO"
 
 traefik_tracing_enabled: >-
@@ -170,9 +168,6 @@ remnawave_hy2_obfs_packet_size: "512-1200"
 remnawave_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/remnawave"
 # Declarative proxy topology, applied through the panel API (optional files).
 remnawave_nodes_config: "{{ remnawave_user_config_dir }}/nodes.yml"
-# Node project that consumes the panel's node key (empty = do not write there).
-remnawave_nodes_project_dir: ""
-remnawave_nodes_project_vault_password_file: "~/.config/projects/remnawave-nodes-iac/ansible_vault_password"
 remnawave_node_secret_var: "vault_remnawave_node_secret_key"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
