@@ -75,7 +75,7 @@ URLs; `iptv-org` serves the full base set (the dot separator needs no
 percent-encoding).
 `.config/dispatcharr/<provider>/metadata.yml` and
 `<provider>/playlist-policy.yml` are the offline generator inputs;
-regenerate them with `make iptv-playlists HOST=<host>`. The generator follows the
+regenerate them with `HOST=<host> scripts/apps/iptv.sh playlists`. The generator follows the
 iptv-org categories: `country_lineups` (`all` or a list, the rest in
 `Others`) selects the country lineups, `country_category_lineups` (the
 `countries` to expand and the `categories` to keep in them) narrows the
@@ -90,14 +90,14 @@ provider's own `<provider>` and `<provider>.*` profiles are managed; a profile
 created in the UI under another name is left alone. A profile is a filtered
 view over the same channels (numbers and guide shared, no duplicate streams); loading a lineup as its own M3U account would import nothing because
 Dispatcharr keys a stream by its URL.
-Every channel name carries its country code (`Aneflix Live (US)`),
-taken from a country named at the start or end of the channel name
-(`NTD TV Canada` → `(CA)`), then the channel id's feed (`RTRPlaneta.ru@US` →
-`(US)`), and otherwise the catalog country, with upstream names left untouched;
-the generated playlists are sorted
-alphabetically with a matching `chno` so Dispatcharr numbers the channels 1..N
-in that order. Jellyfin has no channel-group or country filter, so the profile
-its tuner points at is the filter. A stack rebuilt
+Every channel name carries its country code in brackets in front of the
+upstream name (`[US] Aneflix Live`), taken from a country named at the start or
+end of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
+(`RTRPlaneta.ru@US` → `[US]`), and otherwise the catalog country, with upstream
+names left untouched; the generated playlists are sorted alphabetically by
+country code and then channel name, with a matching `chno` so Dispatcharr
+numbers the channels 1..N in that order. Jellyfin has no channel-group or
+country filter, so the profile its tuner points at is the filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 
@@ -118,7 +118,7 @@ working one.
 `metadata.yml` is regenerated from upstream, so the alternates have to be part
 of that pipeline (or re-applied) to survive a refresh.
 
-**Metadata.** `make iptv-metadata HOST=<host>` rebuilds `<provider>/metadata.yml`
+**Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
 `languages`, `countries`, `categories`, `blocklist`), dropping the excluded
 categories, closed channels and blocklisted ids. An iptv-org feed is a channel
@@ -132,10 +132,10 @@ channel's country. The playlist generator then orders a channel's
 streams by domain host, declared quality, and absence of the `Geo-blocked`
 label, takes the first as the primary and the rest as `alt_urls`.
 
-**Honk routing.** `make honk-routing HOST=<host> DEFAULTS=<openwrt
-00-default-routing.dae>` turns the provider metadata into the honk (dae)
-routing fragments, written next to the rest of the operator data under
-`.config/dispatcharr/honk/` (`22-iptv-routing.dae`, further `2*` chunks,
+**Honk routing.** `HOST=<host> DEFAULTS=<path>/00-default-routing.dae scripts/apps/iptv.sh routing`
+turns each provider's metadata into a honk (dae) routing fragment, written next
+to the rest of the operator data under `.config/dispatcharr/honk/`
+(`22-iptv-routing-<provider>.dae`, further `2*` chunks,
 `iptv-routing-exclude.txt`). Each stream host of a channel is routed to that
 channel's country group, and the fragments are copied into the OpenWrt project's
 `.config/honk/` for deployment; the generator lives here because this project
@@ -149,9 +149,19 @@ that already carries an `xc_password` is adopted into the vault, so a rewritten
 vault never invalidates players that are already configured. Only changing the
 value in the vault rotates the credential; the deploy then reports the affected
 users, and every player must be updated. Dispatcharr throttles failed credential
-attempts per client IP (10 per minute on the pinned 0.33 image) into a one-minute
+attempts per client IP (10 per minute on the pinned image) into a one-minute
 lockout and a single HIGH inbox notice; the offending IP is listed under
 **Stats → System Events** (`login_failed`, reason `XC auth rate limited`).
+
+**Client playlist refreshes.** Dispatcharr renders every channel name, guide
+`<display-name>` and HDHR `GuideName` from the channel row, so a renamed channel
+reaches every client surface as soon as the row changes. A player that caches
+its channel list keeps the old labels until it refetches: an Xtream source
+refetches through `player_api.php`, an M3U source needs a manual playlist
+reload, and a guide-only refresh does not rename channels. A player that never
+requests `player_api.php`/`/output/m3u` after a rename (`docker logs dispatcharr`
+shows only `/live/...` playback) is replaying its local copy; remove and re-add
+the source in the app, or force its playlist reload.
 
 **Referer proxy.** Streams that reject a request without a `Referer` are served
 through the `nginx-iptv` container (`nginx-iptv`) on `hms_net`. The operator
@@ -239,7 +249,7 @@ target paid providers):
 | Plugin | Why |
 |---|---|
 | `epg_janitor` | matches EPG to channels that have none / lost it, and prunes stale mappings |
-| `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead |
+| `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead; the deploy hands it the service-account API key, so a channel returns to its stream once one answers |
 | `event_channel_managarr` | hides event channels with no active event and shows active ones; scope `channel_groups` to the event/sports groups |
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),

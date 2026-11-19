@@ -11,11 +11,25 @@
   check_mode: false
   no_log: true
 
+- name: "[DispatcharrPlugins] Resolve the declared plugin entries"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_plugin_entries: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for entry in dispatcharr_available.json.plugins -%}
+      {%-   set declared = entry.key | default(entry.slug) | regex_replace('-', '_') -%}
+      {%-   if declared in dispatcharr_install_plugins -%}
+      {%-     set _ = ns.items.append(entry | combine({'key': declared})) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
 - name: "[DispatcharrPlugins] Fail when a declared plugin is not offered by the repositories"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
-      - item in (dispatcharr_available.json.plugins | map(attribute='key') | list)
+      - item in (dispatcharr_plugin_entries | map(attribute='key') | list)
     fail_msg: >-
       Plugin '{{ item }}' is listed in install_plugins but none of the configured
       Dispatcharr plugin repositories offers that key.
@@ -40,15 +54,6 @@
       apps.hms.dispatcharr.remove_plugins must be a list of unique plugin keys
       (letters, digits, dot, dash, underscore) and must not overlap
       install_plugins.
-
-- name: "[DispatcharrPlugins] Resolve the declared plugin entries"
-  tags: [dispatcharr]
-  ansible.builtin.set_fact:
-    dispatcharr_plugin_entries: >-
-      {{ dispatcharr_available.json.plugins
-         | selectattr('key', 'in', dispatcharr_install_plugins)
-         | list }}
-  no_log: true
 
 - name: "[DispatcharrPlugins] Stat the plugin manifest"
   tags: [dispatcharr]

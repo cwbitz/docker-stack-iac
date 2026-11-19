@@ -1,65 +1,4 @@
 ---
-- name: "[DispatcharrSources] Check the source manifest"
-  tags: [dispatcharr]
-  delegate_to: localhost
-  become: false
-  ansible.builtin.stat:
-    path: "{{ dispatcharr_sources_config }}"
-  register: dispatcharr_sources_config_stat
-
-- name: "[DispatcharrSources] Load the source manifest"
-  tags: [dispatcharr]
-  when: dispatcharr_sources_config_stat.stat.exists
-  ansible.builtin.set_fact:
-    dispatcharr_sources_manifest: >-
-      {{ lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
-         | default({}, true) }}
-    dispatcharr_playlist_accounts: >-
-      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
-          | default({}, true)).providers | default([], true) }}
-    dispatcharr_xc_users: >-
-      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
-          | default({}, true)).xc_users | default([], true) }}
-
-- name: "[DispatcharrSources] Fail when the manifest still uses accounts"
-  tags: [dispatcharr]
-  when: dispatcharr_sources_config_stat.stat.exists
-  ansible.builtin.assert:
-    that:
-      - dispatcharr_sources_manifest.accounts is not defined
-    fail_msg: >-
-      `accounts` in {{ dispatcharr_sources_config }} is now `providers`;
-      rename the key.
-
-- name: "[DispatcharrSources] Validate the source manifest"
-  tags: [dispatcharr]
-  when: dispatcharr_sources_config_stat.stat.exists
-  ansible.builtin.assert:
-    that:
-      - dispatcharr_playlist_accounts is iterable
-      - dispatcharr_playlist_accounts | length > 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('profile', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('profile', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('playlist', 'defined')
-        | selectattr('url', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('playlist', 'defined')
-        | rejectattr('url', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('playlist', 'defined')
-        | rejectattr('playlist', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('url', 'defined')
-        | rejectattr('url', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
-      - dispatcharr_playlist_accounts | map(attribute='name') | select('search', '\.') | list | length == 0
-      - dispatcharr_playlist_accounts | map(attribute='name') | unique | list | length
-        == dispatcharr_playlist_accounts | length
-    fail_msg: >-
-      {{ dispatcharr_sources_config }} must be a mapping with a non-empty
-      `providers` list; every entry needs a unique `name`, a `profile`, and
-      exactly one of `playlist` (a local file the deploy renders) or `url`
-      (a remote M3U source).
-
 - name: "[DispatcharrSources] Validate the lineup declarations"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
@@ -109,7 +48,7 @@
       Missing lineup manifest(s):
       {{ dispatcharr_lineup_manifest_stats.results | rejectattr('stat.exists')
          | map(attribute='item.lineups_file') | list | join(', ') }}.
-      Generate them with `make iptv-playlists HOST=<host>`.
+      Generate them with `HOST=<host> scripts/apps/iptv.sh playlists`.
 
 - name: "[DispatcharrSources] Resolve the lineup maps"
   tags: [dispatcharr]
@@ -202,7 +141,7 @@
       Missing lineup playlist file(s):
       {{ dispatcharr_lineup_file_stats.results | rejectattr('stat.exists')
          | map(attribute='item.playlist') | list | join(', ') }}.
-      Generate them with `make iptv-playlists HOST=<host>`.
+      Generate them with `HOST=<host> scripts/apps/iptv.sh playlists`.
 
 - name: "[DispatcharrSources] Resolve the playlist files"
   tags: [dispatcharr]

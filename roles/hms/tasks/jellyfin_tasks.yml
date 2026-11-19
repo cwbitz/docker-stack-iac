@@ -138,6 +138,6 @@
       API key: provisioned (vault_jellyfin_api_key).
       {% else %}
       API key: not provisioned — add vault_jellyfin_admin_password to the vault
-      (make vault-edit FILE=vault.yml) and deploy the jellyfin tag, or create a
+      (make edit HOST=<host>) and deploy the jellyfin tag, or create a
       key in Dashboard > API Keys and store it in vault_jellyfin_api_key.
       {% endif %}

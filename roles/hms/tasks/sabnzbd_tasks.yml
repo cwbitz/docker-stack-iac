@@ -1,4 +1,16 @@
 ---
+- name: "[SABnzbd] Require a pinned macvlan address"
+  tags: [sabnzbd]
+  when: sabnzbd_use_macvlan | bool
+  ansible.builtin.assert:
+    that:
+      - (sabnzbd_macvlan_ip | default('', true) | string | trim) | length > 0
+    fail_msg: >-
+      apps.hms.sabnzbd.use_macvlan is on, so the container is macvlan-only
+      (no ingress_net) and needs a pinned macvlan_ip; an unpinned assigned
+      address would break the Traefik file-provider backend and the router rule.
+    quiet: true
+
 - name: "[SABnzbd] Check for the operator's macvlan default-route script"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan

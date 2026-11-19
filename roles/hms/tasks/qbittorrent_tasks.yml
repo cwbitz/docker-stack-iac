@@ -1,4 +1,16 @@
 ---
+- name: "[qBittorrent] Require a pinned macvlan address"
+  tags: [qbittorrent]
+  when: qbittorrent_use_macvlan | bool
+  ansible.builtin.assert:
+    that:
+      - (qbittorrent_macvlan_ip | default('', true) | string | trim) | length > 0
+    fail_msg: >-
+      apps.hms.qbittorrent.use_macvlan is on, so the container is macvlan-only
+      (no ingress_net) and needs a pinned macvlan_ip; an unpinned assigned
+      address would break the Traefik file-provider backend and the router rule.
+    quiet: true
+
 - name: "[qBittorrent] Provide the WebUI admin password"
   tags: [qbittorrent]
   ansible.builtin.include_role:

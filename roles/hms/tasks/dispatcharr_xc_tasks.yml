@@ -1,4 +1,24 @@
 ---
+- name: "[DispatcharrXC] Read the channel profiles"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_xc_profiles
+  check_mode: false
+  no_log: true
+
+- name: "[DispatcharrXC] Resolve the profile ids"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_xc_profile_ids: >-
+      {{ dict((dispatcharr_xc_profiles.json.results | default(dispatcharr_xc_profiles.json))
+              | map(attribute='name')
+              | zip((dispatcharr_xc_profiles.json.results | default(dispatcharr_xc_profiles.json))
+                    | map(attribute='id'))) }}
+
 - name: "[DispatcharrXC] Validate the XC user declarations"
   tags: [dispatcharr]
   ansible.builtin.assert:
@@ -25,12 +45,12 @@
       - dispatcharr_xc_user.profiles | default([], true) | select('string') | list | length
         == dispatcharr_xc_user.profiles | default([], true) | length
       - dispatcharr_xc_user.profiles | default([], true)
-        | difference(dispatcharr_profile_ids.keys() | list) | length == 0
+        | difference(dispatcharr_xc_profile_ids.keys() | list) | length == 0
       - (dispatcharr_xc_user.stream_limit | default(0) | int) >= 0
     fail_msg: >-
       XC user '{{ dispatcharr_xc_user.name | default('?') }}' is invalid: the
       name must match ^[A-Za-z0-9._-]+$ and not be a human/admin account, every
-      `profiles` entry must be a profile created by this deploy, and
+      `profiles` entry must be a channel profile the panel knows, and
       `stream_limit` must be >= 0.
 
 - name: "[DispatcharrXC] Read the existing users"
@@ -159,7 +179,7 @@
       {%-   set _ = ns.items.append({'name': user.name,
                                      'password': dispatcharr_xc_passwords.get(user.name),
                                      'profile_ids': (user.profiles | default([], true)
-                                                     | map('extract', dispatcharr_profile_ids) | list),
+                                                     | map('extract', dispatcharr_xc_profile_ids) | list),
                                      'stream_limit': (user.stream_limit | default(0) | int)}) -%}
       {%- endfor -%}
       {{ ns.items }}

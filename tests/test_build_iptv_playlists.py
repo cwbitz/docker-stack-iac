@@ -65,53 +65,53 @@ def test_named_country_keeps_its_code_and_the_rest_falls_into_others():
     assert MODULE.country_bucket("", NAMED) == "Others"
 
 
-def test_channel_label_appends_the_country_code():
-    assert MODULE.channel_label(channel(), index()) == "Example (US)"
-    assert MODULE.channel_label(channel(country_code=None), index()) == "Example (XX)"
+def test_channel_label_prefixes_the_bracketed_country_code():
+    assert MODULE.channel_label(channel(), index()) == "[US] Example"
+    assert MODULE.channel_label(channel(country_code=None), index()) == "[XX] Example"
 
 
 def test_upstream_country_name_in_the_channel_name_is_preserved():
     ch = channel(name="MTV (Germany)", country="Germany", country_code="DE")
-    assert MODULE.channel_label(ch, index()) == "MTV (Germany) (DE)"
+    assert MODULE.channel_label(ch, index()) == "[DE] MTV (Germany)"
 
 
 def test_a_country_named_at_the_end_of_the_channel_wins():
     ch = channel(name="NTD TV Canada", tvg_id="NTDTVCanada.us@East")
     countries = index()
     assert countries.code(ch) == "CA"
-    assert MODULE.channel_label(ch, countries) == "NTD TV Canada (CA)"
+    assert MODULE.channel_label(ch, countries) == "[CA] NTD TV Canada"
 
 
 def test_a_country_named_at_the_start_of_the_channel_wins():
     ch = channel(name="Afghanistan International", country="United Kingdom", country_code="UK")
-    assert MODULE.channel_label(ch, index()) == "Afghanistan International (AF)"
+    assert MODULE.channel_label(ch, index()) == "[AF] Afghanistan International"
 
 
 def test_a_country_inside_the_name_is_not_used():
     ch = channel(name="30A Georgia Hollywood Review")
-    assert MODULE.channel_label(ch, index()) == "30A Georgia Hollywood Review (US)"
+    assert MODULE.channel_label(ch, index()) == "[US] 30A Georgia Hollywood Review"
 
 
 def test_a_named_feed_wins_when_the_name_has_no_country():
     ch = channel(name="Example", tvg_id="Example.ru@US", country="Russia", country_code="RU")
     countries = index()
     assert countries.code(ch) == "US"
-    assert MODULE.channel_label(ch, countries) == "Example (US)"
+    assert MODULE.channel_label(ch, countries) == "[US] Example"
 
 
 def test_a_two_letter_feed_code_is_used_when_it_is_a_known_country():
     ch = channel(name="Example", tvg_id="Example.ru@US", country="Russia", country_code="RU")
-    assert MODULE.channel_label(ch, index(channel())) == "Example (US)"
+    assert MODULE.channel_label(ch, index(channel())) == "[US] Example"
 
 
 def test_a_quality_feed_does_not_identify_a_country():
     ch = channel(name="Hero", tvg_id="Hero.fi@SD", country="Finland", country_code="FI")
-    assert MODULE.channel_label(ch, index()) == "Hero (FI)"
+    assert MODULE.channel_label(ch, index()) == "[FI] Hero"
 
 
 def test_unknown_feed_falls_back_to_the_channel_country():
     ch = channel(name="Example", tvg_id="Example.us@East")
-    assert MODULE.channel_label(ch, index()) == "Example (US)"
+    assert MODULE.channel_label(ch, index()) == "[US] Example"
 
 
 def test_name_reports_the_country_the_code_resolves_to():
@@ -373,6 +373,21 @@ def test_natural_key_sorts_digit_runs_numerically():
     names = ["CCTV 1", "CCTV 12", "CCTV 16", "CCTV 4", "CCTV 4K", "CCTV 5+", "CCTV 2"]
     assert sorted(names, key=MODULE.natural_key) == [
         "CCTV 1", "CCTV 2", "CCTV 4", "CCTV 4K", "CCTV 5+", "CCTV 12", "CCTV 16"]
+
+
+def test_channel_sort_key_groups_by_country_then_name():
+    countries = index()
+    items = [
+        channel(name="Zulu", tvg_id="Zulu.us@SD"),
+        channel(name="Bravo", tvg_id="Bravo.gb@SD", country="United Kingdom",
+                country_code="UK"),
+        channel(name="CCTV 12", tvg_id="CCTV12.cn@SD", country="China",
+                country_code="CN"),
+        channel(name="Alpha", tvg_id="Alpha.us@SD"),
+    ]
+    ordered = sorted(items, key=lambda item: MODULE.channel_sort_key(item, countries))
+    assert [MODULE.channel_label(item, countries) for item in ordered] == [
+        "[CN] CCTV 12", "[UK] Bravo", "[US] Alpha", "[US] Zulu"]
 
 
 def test_supported_stream_accepts_only_http_schemes():

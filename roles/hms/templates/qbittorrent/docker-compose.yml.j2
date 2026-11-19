@@ -17,12 +17,14 @@ services:
     dns:
       - "{{ qbittorrent_dns }}"
 {% endif %}
+{% if not (qbittorrent_use_macvlan | default(false)) %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.qbittorrent.rule=Host(`qbittorrent.{{ domain_name }}`)"
       - "traefik.http.routers.qbittorrent.entrypoints=websecure"
       - "traefik.http.routers.qbittorrent.middlewares=chain-private@file"
       - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
+{% endif %}
     volumes:
       - qbittorrent_config:/config
       - "{{ data_path }}:/data"
@@ -30,12 +32,14 @@ services:
       - "./custom-init/10-macvlan-default-route.sh:/custom-cont-init.d/10-macvlan-default-route.sh:ro"
 {% endif %}
     networks:
+{% if qbittorrent_use_macvlan | default(false) %}
+      macvlan_net:
+        ipv4_address: "{{ qbittorrent_macvlan_ip }}"
+{% else %}
       ingress_net:
         ipv4_address: "{{ qbittorrent_ingress_ip }}"
         aliases:
           - qbittorrent-ingress
-{% if qbittorrent_use_macvlan | default(false) %}
-      macvlan_net: {{ {} if (qbittorrent_macvlan_ip | default('') | length == 0) else {'ipv4_address': qbittorrent_macvlan_ip} | to_json }}
 {% endif %}
 
 volumes:
@@ -43,9 +47,10 @@ volumes:
     name: qbittorrent_config
 
 networks:
-  ingress_net:
-    external: true
 {% if qbittorrent_use_macvlan | default(false) %}
   macvlan_net:
+    external: true
+{% else %}
+  ingress_net:
     external: true
 {% endif %}

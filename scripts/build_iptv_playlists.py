@@ -153,7 +153,8 @@ class CountryIndex:
 
 
 def channel_label(channel, countries):
-    return f"{channel['name']} ({countries.code(channel)})"
+    """Display name: the country code bracketed in front of the channel name."""
+    return f"[{countries.code(channel)}] {channel['name']}"
 
 
 def channel_tvg_id(channel):
@@ -354,7 +355,7 @@ def natural_key(value):
 
 
 def channel_sort_key(channel, countries):
-    return (natural_key(re.sub(r"^[^0-9A-Za-z]+", "", channel_label(channel, countries))),
+    return (countries.code(channel), natural_key(channel["name"]),
             channel_tvg_id(channel))
 
 

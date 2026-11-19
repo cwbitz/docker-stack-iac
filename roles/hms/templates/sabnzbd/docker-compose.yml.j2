@@ -17,12 +17,14 @@ services:
     dns:
       - "{{ sabnzbd_dns }}"
 {% endif %}
+{% if not (sabnzbd_use_macvlan | default(false)) %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sabnzbd.rule=Host(`sabnzbd.{{ domain_name }}`)"
       - "traefik.http.routers.sabnzbd.entrypoints=websecure"
       - "traefik.http.routers.sabnzbd.middlewares=chain-private@file"
       - "traefik.http.services.sabnzbd.loadbalancer.server.port=8080"
+{% endif %}
     volumes:
       - sabnzbd_config:/config
       - "{{ data_path }}:/data"
@@ -30,9 +32,11 @@ services:
       - "./custom-init/10-macvlan-default-route.sh:/custom-cont-init.d/10-macvlan-default-route.sh:ro"
 {% endif %}
     networks:
-      ingress_net: {{ {} if (sabnzbd_ingress_ip | default('') | length == 0) else {'ipv4_address': sabnzbd_ingress_ip} | to_json }}
 {% if sabnzbd_use_macvlan | default(false) %}
-      macvlan_net: {{ {} if (sabnzbd_macvlan_ip | default('') | length == 0) else {'ipv4_address': sabnzbd_macvlan_ip} | to_json }}
+      macvlan_net:
+        ipv4_address: "{{ sabnzbd_macvlan_ip }}"
+{% else %}
+      ingress_net: {{ {} if (sabnzbd_ingress_ip | default('') | length == 0) else {'ipv4_address': sabnzbd_ingress_ip} | to_json }}
 {% endif %}
 
 volumes:
@@ -40,9 +44,10 @@ volumes:
     name: sabnzbd_config
 
 networks:
-  ingress_net:
-    external: true
 {% if sabnzbd_use_macvlan | default(false) %}
   macvlan_net:
+    external: true
+{% else %}
+  ingress_net:
     external: true
 {% endif %}

@@ -18,6 +18,10 @@
     (dispatcharr_install_plugins | default([], true) | length) > 0
     or (dispatcharr_remove_plugins | default([], true) | length) > 0
 
+- name: "[Dispatcharr] Load the source manifest"
+  tags: [dispatcharr]
+  ansible.builtin.include_tasks: dispatcharr_manifest_tasks.yml
+
 - name: "[Dispatcharr] Provision the playlist sources"
   tags: [dispatcharr]
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0

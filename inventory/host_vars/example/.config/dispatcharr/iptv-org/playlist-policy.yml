@@ -1,5 +1,5 @@
 ---
-# The offline generator (`make iptv-playlists HOST=<host>`) derives the base
+# The offline generator (`HOST=<host> scripts/apps/iptv.sh playlists`) derives the base
 # playlist plus the country and country/category lineups from metadata.yml;
 # every generated file is declared in lineups.yml.
 #

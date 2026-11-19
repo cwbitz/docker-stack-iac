@@ -29,6 +29,39 @@
       - /data/could-not-dispatch.png
   changed_when: true
 
+- name: "[DispatcharrSlate] Read the plugin settings"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_slate_plugin
+  check_mode: false
+  no_log: true
+
+- name: "[DispatcharrSlate] Hand the service-account key to the plugin"
+  tags: [dispatcharr]
+  vars:
+    dispatcharr_slate_settings: >-
+      {{ (dispatcharr_slate_plugin.json.plugins
+          | selectattr('key', 'equalto', 'could_not_dispatch') | first
+          ).settings | default({}, true) }}
+  when: >-
+    (dispatcharr_slate_settings.api_key | default('', true) | string)
+    != (vault_dispatcharr_api_key | string)
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/could_not_dispatch/settings/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      settings: "{{ dispatcharr_slate_settings | combine({'api_key': vault_dispatcharr_api_key}) }}"
+    validate_certs: true
+    status_code: [200]
+  changed_when: true
+  no_log: true
+
 - name: "[DispatcharrSlate] Apply the plugin settings"
   tags: [dispatcharr]
   ansible.builtin.uri:

@@ -7,10 +7,11 @@ Accepted=true
 MigrationVersion={{ qbittorrent_migration_version }}
 
 [Preferences]
-# Bind the WebUI to the static ingress_net address so it is reachable only via
-# Traefik (chain-private), not the macvlan LAN IP (which would bypass
-# allowlist/CrowdSec/TLS). Login is the vault PBKDF2 secret.
-WebUI\Address={{ qbittorrent_ingress_ip }}
+# Bind the WebUI to the container's only address: the ingress_net address when
+# the downloader joins the shared bridge, the macvlan address when it is
+# macvlan-only. Routed only through Traefik (chain-private); the LAN/DMZ segment
+# itself has no allowlisted path to the port. Login is the vault PBKDF2 secret.
+WebUI\Address={{ qbittorrent_webui_address }}
 WebUI\Port=8080
 WebUI\LocalHostAuth=false
 WebUI\Username={{ qbittorrent_webui_username }}

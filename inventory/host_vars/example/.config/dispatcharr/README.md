@@ -49,8 +49,9 @@ channel number) across every profile that lists it.
   matching playlist, otherwise a stack rebuilt without its `dispatcharr_data`
   volume loses them.
 - `<provider>/playlist-policy.yml` and `<provider>/metadata.yml` are operator
-  inputs for the offline generator (`make iptv-playlists HOST=<host>
-  PROVIDER=<name>`); the deploy reads only the generated
+  inputs for the offline generator (`HOST=<host> scripts/apps/iptv.sh playlists
+); every provider directory is
+  regenerated; the deploy reads only the generated
   `<provider>/playlists/playlist-full.yml`, the
   `<provider>/playlists/playlist-<country>[-<category>].yml` lineups, the manifest
   and `.config/epg/channels.yml`.
@@ -140,7 +141,7 @@ upstream. To follow an iptv-org update:
    classification, the selected stream and its guide mapping. The generator
    drops a channel only when upstream offers no stream at all. `languages` is
    the selected feed's ISO 639-3 code list.
-2. `make iptv-playlists HOST=<host>` (optionally `PROVIDER=<name>`) — rewrites
+2. `HOST=<host> scripts/apps/iptv.sh playlists` — rewrites
    the provider's base playlist, country and country/category lineups,
    `lineups.yml` and `.config/epg/channels.yml`, and prunes generated files that
    are not part of the current run. The base omits streams whose scheme is not
@@ -192,7 +193,7 @@ Dispatcharr lists them alphabetically instead of appending the new one at the
 end. Only the account's own profiles (`<account>` and `<account>.*`) are
 managed; a profile created in the UI under another name is left alone.
 Regenerate the playlists after editing the policy
-(`make iptv-playlists HOST=<host>`), then deploy again. The generator prunes
+(`HOST=<host> scripts/apps/iptv.sh playlists`), then deploy again. The generator prunes
 generated files that are not part of the current run and leaves any hand-written
 file alone.
 
@@ -238,7 +239,7 @@ mappings:
   alone does not beat that.
 - The longest matching `scheme://host` + `path` wins.
 
-`make iptv-playlists HOST=<host>` rewrites every matching stream URL to
+`HOST=<host> scripts/apps/iptv.sh playlists` rewrites every matching stream URL to
 `http://nginx-iptv/<id>/<rest>` and writes the normalized map to
 `referer-proxy.json`. The deploy starts `nginx-iptv` when the map has at least
 one entry and removes it when the list is empty. Because the generated
