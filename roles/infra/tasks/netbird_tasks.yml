@@ -33,3 +33,14 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "[NetBird] Check the overlay daemon health"
+  ansible.builtin.command: docker exec netbird netbird status --check live
+  register: netbird_health
+  changed_when: false
+  failed_when: false
+
+- name: "[NetBird] Restart a needs-login overlay container"
+  ansible.builtin.command: docker restart netbird
+  changed_when: true
+  when: netbird_health.rc | default(0) != 0
