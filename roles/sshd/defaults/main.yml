@@ -1,3 +1,0 @@
----
-sshd_hardening_enabled: false
-sshd_permit_root_login: "no"

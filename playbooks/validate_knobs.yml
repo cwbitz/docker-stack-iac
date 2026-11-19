@@ -19,6 +19,19 @@
       loop_control:
         label: "{{ item.key }}"
 
+    - name: Validate every nested operator knob
+      ansible.builtin.assert:
+        that:
+          - "{{ item.value }}"
+        fail_msg: >-
+          {{ inventory_hostname }}: {{ item.key }} =
+          {{ vars[item.key.split('.')[0]] | default('<unset>') | to_json }}
+          violates inventory/knob_schema.yml
+        quiet: true
+      loop: "{{ nested_knob_schema | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
     - name: Load the container knob schema
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../inventory/apps_schema.yml"

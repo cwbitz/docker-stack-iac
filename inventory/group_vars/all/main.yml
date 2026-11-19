@@ -40,6 +40,29 @@ media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
 downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
 default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
 
+docker_network_ingress_subnet: "{{ (docker_networks | default({})).get('ingress', {}).get('subnet', '172.20.0.0/16') }}"
+docker_network_backend_subnet: "{{ (docker_networks | default({})).get('backend', {}).get('subnet', '172.21.0.0/16') }}"
+docker_network_hms_subnet: "{{ (docker_networks | default({})).get('hms', {}).get('subnet', '172.22.0.0/16') }}"
+docker_network_egress_subnet: "{{ (docker_networks | default({})).get('egress', {}).get('subnet', '172.23.0.0/16') }}"
+docker_network_macvlan_subnet: "{{ (docker_networks | default({})).get('macvlan', {}).get('subnet', '') }}"
+docker_network_macvlan_gateway: "{{ (docker_networks | default({})).get('macvlan', {}).get('gateway', '') }}"
+docker_network_macvlan_parent: "{{ (docker_networks | default({})).get('macvlan', {}).get('parent', '') }}"
+docker_network_macvlan_dns: "{{ (docker_networks | default({})).get('macvlan', {}).get('dns', '') }}"
+
+github_proxy: "{{ (image_mirrors | default({})).get('github', '') }}"
+gitlab_registry_mirror: "{{ (image_mirrors | default({})).get('gitlab', '') }}"
+
+hwaccel_enabled: "{{ (hwaccel | default({})).get('enabled', false) | bool }}"
+hwaccel_backend: "{{ (hwaccel | default({})).get('backend', 'auto') }}"
+
+netbird_management_url: >-
+  {{ ((lookup('ansible.builtin.file',
+             inventory_dir ~ '/host_vars/' ~ inventory_hostname ~ '/.config/netbird/config.yml',
+             errors='ignore') | default('', true) | from_yaml | default({}, true)).get('management_url', '')) }}
+
+sshd_hardening_enabled: "{{ (sshd | default({})).get('hardening_enabled', false) | bool }}"
+sshd_permit_root_login: "{{ (sshd | default({})).get('permit_root_login', 'no') }}"
+
 arcane_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
 dockhand_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
 grafana_oidc_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"

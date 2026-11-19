@@ -2,27 +2,17 @@
 # ==============================================================================
 # Per-host configuration template (inventory/host_vars/example/main.yml)
 # ==============================================================================
-# `make host-init` copies this file to inventory/host_vars/<hostname>/main.yml.
+# `make prep` copies this file to inventory/host_vars/<hostname>/main.yml.
 # Every knob is listed with its default (empty = optional). Secrets live in
 # vault.yml; containers are switched and tuned in apps.yml in the same
 # directory, next to the switch of the container they belong to.
-
-# --- Data identity ------------------------------------------------------------
-# Shared data identity (user + uid/gid) that owns app data; the deployed
-# containers run as this PUID/PGID.
-data_user: "CHANGE_ME_DATA_USER"
-data_puid: 5000
-data_pgid: 5000
 
 # --- SSH connection identities ------------------------------------------------
 # The aliases (iac/admin/root) are wired in the committed
 # inventory/group_vars/all/main.yml. The optional human `admin` account name and
 # the key paths are non-secret and live here; passwords stay in vault.yml.
-# `make host-bootstrap` probes [iac, admin, root] and uses the first that
-# works; `iac` is a fixed account name. The `admin` account exists only while
-# create_admin_account is true (it always gets a password; its key is
-# additional).
-create_admin_account: false
+# `make deploy` (its bootstrap step) probes [iac, admin, root] and uses the first that
+# works; `iac` is a fixed account name.
 host_admin_username: "admin"
 host_iac_ssh_pubkey_file: ""
 host_iac_ssh_privkey_file: ""
@@ -31,18 +21,94 @@ host_admin_ssh_privkey_file: ""
 host_root_ssh_pubkey_file: ""
 host_root_ssh_privkey_file: ""
 
-# --- Host basics: timezone + storage roots ------------------------------------
+# --- Accounts & data identity -------------------------------------------------
+# The `admin` account exists only while create_admin_account is true (it always
+# gets a password; its key is additional). The shared data identity (user +
+# uid/gid) owns app data; the deployed containers run as this PUID/PGID.
+create_admin_account: false
+data_user: "CHANGE_ME_DATA_USER"
+data_puid: 5000
+data_pgid: 5000
+
+# --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
+# Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
+# root when permit_root_login allows it); the role verifies and rolls back.
+sshd:
+  hardening_enabled: false
+  permit_root_login: "no"
+
+# --- Host basics: timezone ----------------------------------------------------
 # Empty timezone = resolve the host's IANA timezone once and reuse it (containers
 # do NOT inherit the host timezone). A different value is written to the host.
 timezone: ""
 
-# Subdirectories created under data_path.
+# --- Container engine: mirrors & page reclaim ---------------------------------
+# All mirrors default to empty (direct). Docker Hub uses the daemon
+# registry-mirrors; GHCR and GitLab use the image proxies below.
+docker_registry_mirrors: []
+# Image source proxies: a GitHub / GHCR proxy (also prepended to GitHub
+# release/raw URLs), e.g. "https://gh-proxy.com/", and a GitLab Container
+# Registry mirror host (replaces registry.gitlab.com), e.g. "glcr.example.net".
+image_mirrors:
+  github: ""
+  gitlab: ""
+# vm.swappiness of the managed host (0-100): low keeps container working sets
+# resident and reclaims page cache first, which suits a batch/backup workload.
+docker_vm_swappiness: 10
+
+# --- Storage roots ------------------------------------------------------------
+# The data root and the subdirectories created under it.
 data_path: "/mnt/data"
 media_dir: "media"
 downloads_dir: "downloads"
 app_config_dir: "stacks"
 
-# --- Runtime & cloud credentials ----------------------------------------------
+# --- Host monitoring: node_exporter -------------------------------------------
+# Deploys the host-side node_exporter (Debian package) and pins it to this host's
+# LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
+monitoring_enabled: false
+
+# --- LAN & NetBird topology (per host, not secrets) ---------------------------
+# Container network plan: the four bridge subnets plus the optional physical LAN
+# segment the macvlan containers join. Change the bridge subnets when they
+# overlap the LAN or a VPN.
+docker_networks:
+  ingress:
+    subnet: "172.20.0.0/16"
+  backend:
+    subnet: "172.21.0.0/16"
+  hms:
+    subnet: "172.22.0.0/16"
+  egress:
+    subnet: "172.23.0.0/16"
+  # The physical LAN / DMZ segment handed to the macvlan containers. Empty
+  # subnet = the macvlan network is not created on this host.
+  macvlan:
+    subnet: ""
+    gateway: ""
+    # Parent interface (empty = the host's default IPv4 interface). A VLAN
+    # sub-interface such as eth0.70 puts macvlan containers on a separate
+    # segment.
+    parent: ""
+    # Resolver handed to macvlan containers (empty = the macvlan gateway).
+    dns: ""
+# Drop new lateral connections from the downloaders on the host. Requires a
+# macvlan leg so their own egress does not depend on the bridge.
+downloader_isolation_enabled: false
+
+# The NetBird management server the agent joins lives in
+# .config/netbird/config.yml (empty = NetBird Cloud); the netbird exporter reads
+# the same URL. A URL change needs a new setup key and a reset netbird_config
+# volume (the persisted profile wins over the env).
+
+# --- Hardware acceleration -----------------------------------------------------
+# true enables GPU detection for the GPU-capable apps. auto = detect the backend;
+# a component can pin its own backend/device in apps.yml.
+hwaccel:
+  enabled: false
+  backend: "auto"
+
+# --- Runtime identity & application settings ----------------------------------
 # domain_name is the base domain routed by Traefik. The contact emails are
 # non-secret: set them here. The Cloudflare DNS-01 token is a secret and lives
 # only in vault.yml (vault_cloudflare_api_token).
@@ -55,63 +121,8 @@ acme_email: "acme@example.com"
 # lives in roles/infra/defaults/main.yml.
 sso_username: "authentik"
 
-# --- LAN & NetBird topology (per host, not secrets) ---------------------------
-# The macvlan network: the physical LAN subnet/gateway the macvlan containers
-# join. Empty subnet = the macvlan network is not created on this host.
-docker_network_macvlan_subnet: ""
-docker_network_macvlan_gateway: ""
-# Parent interface for the macvlan network (empty = the host's default IPv4
-# interface). A VLAN sub-interface such as eth0.70 puts macvlan containers on
-# a separate segment.
-docker_network_macvlan_parent: ""
-# Resolver handed to macvlan containers (empty = the macvlan gateway).
-docker_network_macvlan_dns: ""
-# Drop new lateral connections from the downloaders on the host. Requires a
-# macvlan leg so their own egress does not depend on the bridge.
-downloader_isolation_enabled: false
-
-# NetBird management API base URL (empty = NetBird Cloud): used by the agent
-# (NB_MANAGEMENT_URL) and the netbird exporter.
-netbird_management_url: ""
-
-# --- Hardware acceleration -----------------------------------------------------
-# true enables GPU detection for the GPU-capable apps. auto = detect the backend;
-# a component can pin its own backend/device in apps.yml.
-hwaccel_enabled: false
-hwaccel_backend: "auto"
-
-# --- Container engine source & mirrors ----------------------------------------
-# All mirrors default to empty (direct). Docker Hub uses the daemon
-# registry-mirrors; GHCR and GitLab use the proxies below.
-docker_registry_mirrors: []
-# Docker bridge network subnets; change these when they overlap the LAN or a VPN.
-docker_network_ingress_subnet: "172.20.0.0/16"
-docker_network_backend_subnet: "172.21.0.0/16"
-docker_network_hms_subnet: "172.22.0.0/16"
-docker_network_egress_subnet: "172.23.0.0/16"
-# vm.swappiness of the managed host (0-100): low keeps container working sets
-# resident and reclaims page cache first, which suits a batch/backup workload.
-docker_vm_swappiness: 10
-# GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
-# "https://gh-proxy.com/".
-github_proxy: ""
-# GitLab Container Registry mirror host (replaces registry.gitlab.com), e.g.
-# "glcr.example.net".
-gitlab_registry_mirror: ""
-
-# --- Host monitoring: node_exporter -------------------------------------------
-# Deploys the host-side node_exporter (Debian package) and pins it to this host's
-# LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
-monitoring_enabled: false
-
-# --- Grafana provisioning mode ------------------------------------------------
-# true = datasources, dashboards and alert rules are file-provisioned (UI
-# read-only); false = no provisioning files, everything lives in Grafana's DB
-# and must be maintained in the UI (the provisioned objects are removed).
+# Grafana provisioning mode: true = datasources, dashboards and alert rules are
+# file-provisioned (UI read-only); false = no provisioning files, everything
+# lives in Grafana's DB and must be maintained in the UI (the provisioned
+# objects are removed).
 grafana_file_provisioning_enabled: true
-
-# --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
-# Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
-# root when sshd_permit_root_login allows it); the role verifies and rolls back.
-sshd_hardening_enabled: false
-sshd_permit_root_login: "no"

@@ -157,8 +157,8 @@ vault_borgui_oidc_client_secret: ""
 vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 
 # NetBird mesh VPN agent join credential (agent env NB_SETUP_KEY). The management
-# URL is a per-host setting (netbird_management_url in host_vars/<host>/main.yml);
-# e.g. https://api.netbird.io (Cloud, omit the port for 443).
+# server is per-host, in .config/netbird/config.yml (management_url); e.g.
+# https://api.netbird.io (Cloud, omit the port for 443).
 vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 
 # NetBird API token for the management API (observability integration): the

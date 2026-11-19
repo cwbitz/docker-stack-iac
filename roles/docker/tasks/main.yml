@@ -1,4 +1,59 @@
 ---
+- name: "[Docker] Guard the pinned macvlan segment"
+  tags: [network]
+  when:
+    - docker_network_macvlan_subnet | default('', true) | string | trim | length > 0
+    - docker_network_macvlan_parent | default('', true) | string | trim | length > 0
+  block:
+    - name: "[Docker] Read the macvlan parent link"
+      check_mode: false
+      ansible.builtin.command:
+        argv: ["ip", "-o", "link", "show", "dev", "{{ docker_network_macvlan_parent }}"]
+      register: docker_macvlan_parent_link
+      changed_when: false
+      failed_when: false
+
+    - name: "[Docker] Read the route to the macvlan gateway"
+      check_mode: false
+      ansible.builtin.command:
+        argv: ["ip", "route", "get", "{{ docker_network_macvlan_gateway }}"]
+      register: docker_macvlan_gateway_route
+      changed_when: false
+      failed_when: false
+
+    - name: "[Docker] Assert the pinned macvlan parent exists and is up"
+      ansible.builtin.assert:
+        that:
+          - docker_network_macvlan_gateway | default('', true) | string | trim | length > 0
+          - docker_macvlan_parent_link.rc | default(1) == 0
+          - docker_macvlan_parent_link.stdout | default('') is search('state (UP|UNKNOWN)')
+        fail_msg: >-
+          docker_networks.macvlan.parent="{{ docker_network_macvlan_parent }}" must
+          exist and be up, and the macvlan gateway
+          (docker_networks.macvlan.gateway) must be set. Observed:
+          {{ docker_macvlan_parent_link.stdout | default('', true) | trim
+             | default(docker_macvlan_parent_link.stderr | default('parent interface missing', true) | trim, true) }}
+          Create the VLAN sub-interface on the host (host supply layer) at boot and
+          leave it unnumbered: an address on it puts the host back in the macvlan L2
+          domain, where the parent/child filter blocks host-to-container traffic.
+        quiet: true
+
+    - name: "[Docker] Assert the macvlan segment is reached through the router"
+      ansible.builtin.assert:
+        that:
+          - docker_macvlan_gateway_route.rc | default(1) == 0
+          - "' via ' in (docker_macvlan_gateway_route.stdout | default(''))"
+        fail_msg: >-
+          {{ inventory_hostname }} reaches the macvlan gateway
+          {{ docker_network_macvlan_gateway }} directly instead of through the
+          router, so the host would ARP the macvlan children itself and the
+          parent/child filter would drop every host-to-container packet. Observed:
+          {{ docker_macvlan_gateway_route.stdout | default('', true) | trim
+             | default(docker_macvlan_gateway_route.stderr | default('no route to the gateway', true) | trim, true) }}
+          Remove the address/route that puts the host inside the macvlan subnet;
+          the host keeps a leg on its own VLAN only.
+        quiet: true
+
 - name: "[Docker] Read the existing daemon.json"
   ansible.builtin.slurp:
     src: /etc/docker/daemon.json

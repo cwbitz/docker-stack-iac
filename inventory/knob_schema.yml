@@ -19,46 +19,18 @@ operator_knob_schema:
   media_dir: "media_dir is not defined or media_dir is string"
   downloads_dir: "downloads_dir is not defined or downloads_dir is string"
   app_config_dir: "app_config_dir is not defined or app_config_dir is string"
-  hwaccel_enabled: "hwaccel_enabled is not defined or hwaccel_enabled is boolean"
-  hwaccel_backend: "hwaccel_backend is not defined or hwaccel_backend is string"
+  hwaccel: "hwaccel is not defined or hwaccel is mapping"
   create_admin_account: "create_admin_account is not defined or create_admin_account is boolean"
-  docker_network_ingress_subnet: >-
-    docker_network_ingress_subnet is not defined or (docker_network_ingress_subnet is string and
-    docker_network_ingress_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
-  docker_network_backend_subnet: >-
-    docker_network_backend_subnet is not defined or (docker_network_backend_subnet is string and
-    docker_network_backend_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
-  docker_network_hms_subnet: >-
-    docker_network_hms_subnet is not defined or (docker_network_hms_subnet is string and
-    docker_network_hms_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
-  docker_network_egress_subnet: >-
-    docker_network_egress_subnet is not defined or (docker_network_egress_subnet is string and
-    docker_network_egress_subnet is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_networks: "docker_networks is not defined or docker_networks is mapping"
   docker_vm_swappiness: >-
     docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
   docker_registry_mirrors: >-
     docker_registry_mirrors is not defined or ((docker_registry_mirrors is sequence) and not (docker_registry_mirrors is string) and not
     (docker_registry_mirrors is mapping))
-  github_proxy: "github_proxy is not defined or github_proxy is string or github_proxy is number"
-  gitlab_registry_mirror: "gitlab_registry_mirror is not defined or gitlab_registry_mirror is string or gitlab_registry_mirror is number"
-  sshd_hardening_enabled: "sshd_hardening_enabled is not defined or sshd_hardening_enabled is boolean"
-  sshd_permit_root_login: >-
-    sshd_permit_root_login is not defined or (sshd_permit_root_login | string) in ["yes", "no", "prohibit-password", "without-password"]
+  image_mirrors: "image_mirrors is not defined or image_mirrors is mapping"
+  sshd: "sshd is not defined or sshd is mapping"
   monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
-  docker_network_macvlan_subnet: >-
-    (docker_network_macvlan_subnet | default('', true) | string | trim) == '' or (docker_network_macvlan_subnet | string) is
-    match('^[0-9a-fA-F:.]+/[0-9]{1,3}$')
-  docker_network_macvlan_gateway: >-
-    docker_network_macvlan_gateway is not defined or docker_network_macvlan_gateway is string or docker_network_macvlan_gateway is number
-  docker_network_macvlan_parent: >-
-    (docker_network_macvlan_parent | default('', true) | string | trim) == '' or (docker_network_macvlan_parent | string) is
-    match('^[A-Za-z0-9_.:-]+$')
-  docker_network_macvlan_dns: >-
-    (docker_network_macvlan_dns | default('', true) | string | trim) == '' or (docker_network_macvlan_dns | string) is
-    match('^[0-9a-fA-F:.]+$')
   downloader_isolation_enabled: "downloader_isolation_enabled is not defined or downloader_isolation_enabled is boolean"
-  netbird_management_url: >-
-    (netbird_management_url | default('', true) | string | trim) == '' or (netbird_management_url | string) is match('^https?://[^\s]+$')
   domain_name: >-
     (domain_name is not defined or domain_name is string) and (domain_name is defined) and ((domain_name | default('', true) | string | trim |
     length) > 0)
@@ -67,3 +39,70 @@ operator_knob_schema:
   acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
   sso_username: "sso_username is not defined or sso_username is string"
   grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
+
+nested_knob_schema:
+  docker_networks.shape: >-
+    (docker_networks | default({}, true) | length) == 0 or
+    ((docker_networks is mapping)
+     and ((docker_networks.keys() | difference(['ingress', 'backend', 'hms', 'egress', 'macvlan']) | length) == 0)
+     and ((docker_networks.values() | select('mapping') | list | length) == (docker_networks.values() | list | length)))
+  docker_networks.bridge_attrs: >-
+    (docker_networks | default({}, true) | length) == 0 or
+    ((docker_networks | dict2items | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
+      | map('dict2items') | flatten(levels=1)
+      | rejectattr('key', 'in', ['subnet']) | list | length) == 0)
+  docker_networks.bridge_subnets: >-
+    (docker_networks | default({}, true) | length) == 0 or
+    ((docker_networks | dict2items | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
+      | map(attribute='subnet', default='') | reject('eq', '')
+      | reject('match', '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$') | list | length) == 0)
+  docker_networks.macvlan_attrs: >-
+    ((docker_networks | default({}, true)).get('macvlan', {}) | dict2items
+     | rejectattr('key', 'in', ['subnet', 'gateway', 'parent', 'dns']) | list | length) == 0
+  docker_networks.macvlan.subnet: >-
+    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string | trim) == ''
+    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string)
+        is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker_networks.macvlan.gateway: >-
+    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string | trim) == ''
+    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string)
+        is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
+  docker_networks.macvlan.parent: >-
+    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string | trim) == ''
+    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string)
+        is match('^[A-Za-z0-9_.:-]+$'))
+  docker_networks.macvlan.dns: >-
+    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string | trim) == ''
+    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string)
+        is match('^[0-9a-fA-F:.]+$'))
+  image_mirrors.shape: >-
+    (image_mirrors | default({}, true) | length) == 0 or
+    ((image_mirrors is mapping)
+     and ((image_mirrors.keys() | difference(['github', 'gitlab']) | length) == 0)
+     and ((image_mirrors.values() | select('string') | list | length) == (image_mirrors.values() | list | length)))
+  image_mirrors.github: >-
+    ((image_mirrors | default({}, true)).get('github', '') | string | trim) == ''
+    or (((image_mirrors | default({}, true)).get('github', '') | string) is match('^https?://[^\s]+$'))
+  image_mirrors.gitlab: >-
+    ((image_mirrors | default({}, true)).get('gitlab', '') | string | trim) == ''
+    or (((image_mirrors | default({}, true)).get('gitlab', '') | string) is match('^[A-Za-z0-9._:-]+(/[^\s]*)?$'))
+  sshd.shape: >-
+    (sshd | default({}, true) | length) == 0 or
+    ((sshd is mapping) and ((sshd.keys() | difference(['hardening_enabled', 'permit_root_login']) | length) == 0))
+  sshd.hardening_enabled: "((sshd | default({}, true)).get('hardening_enabled', false)) is boolean"
+  sshd.permit_root_login: >-
+    (((sshd | default({}, true)).get('permit_root_login', 'no') | string)
+     in ['yes', 'no', 'prohibit-password', 'without-password'])
+  hwaccel.shape: >-
+    (hwaccel | default({}, true) | length) == 0 or
+    ((hwaccel is mapping) and ((hwaccel.keys() | difference(['enabled', 'backend']) | length) == 0))
+  hwaccel.enabled: "((hwaccel | default({}, true)).get('enabled', false)) is boolean"
+  hwaccel.backend: >-
+    (((hwaccel | default({}, true)).get('backend', 'auto') | string)
+     in ['auto', 'nvidia', 'amd', 'intel', 'none'])
+  # Read from .config/netbird/config.yml (management_url); the agent and the
+  # exporter consume it.
+  netbird_management_url: >-
+    netbird_management_url is not defined
+    or (netbird_management_url | string | trim) == ''
+    or (netbird_management_url | string) is match('^https?://[^\s]+$')

@@ -7,9 +7,9 @@ and the host-side control that closes the remaining path.
 
 ## What the VLAN placement covers
 
-Both containers join `macvlan_net`, which is created on
-`docker_network_macvlan_parent` with the per-host `docker_network_macvlan_subnet`
-/ `_gateway`. Pointing that parent at a trunked VLAN sub-interface (`eth0.70`)
+Both containers join `macvlan_net`, which is created from the per-host
+`docker_networks.macvlan` entry (`subnet` / `gateway`) on its `parent`
+interface. Pointing that parent at a trunked VLAN sub-interface (`eth0.70`)
 puts their only physical leg on the DMZ:
 
 - the frame leaves the host tagged for the DMZ VLAN, so the router's inter-VLAN
@@ -63,9 +63,9 @@ macvlan gateway, otherwise the rules would cut them.
 - the switch port is a trunk carrying the DMZ VLAN tagged (the main LAN stays the
   untagged/native VLAN so the management address keeps working);
 - the VLAN sub-interface exists at boot and is up before Docker starts;
-- `docker_network_macvlan_parent` names that sub-interface and
-  `docker_network_macvlan_subnet` / `_gateway` match the DMZ;
-- `docker_network_macvlan_dns` (or the gateway) answers DNS from the DMZ;
+- `docker_networks.macvlan.parent` names that sub-interface and
+  `docker_networks.macvlan.subnet` / `.gateway` match the DMZ;
+- `docker_networks.macvlan.dns` (or the gateway) answers DNS from the DMZ;
 - the DMZ address is pinned and reserved outside the router's DHCP pool;
 - the router allows what the downloaders still need (WAN egress, DNS, the
   inbound peer port) and nothing toward other VLANs.
