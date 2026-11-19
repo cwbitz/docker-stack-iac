@@ -1,0 +1,5 @@
+# NetBird client agent configuration (host_vars/<hostname>/.config/netbird/).
+# The agent joins the management server below (NB_MANAGEMENT_URL); the netbird
+# exporter reads the same URL. Empty = NetBird Cloud. A self-hosted instance is
+# e.g. "https://netbird.example.com" (no port for 443).
+management_url: ""
