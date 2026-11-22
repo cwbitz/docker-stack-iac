@@ -68,12 +68,14 @@ def country_bucket(country_code, named):
 class CountryIndex:
     """Resolve the country a channel belongs to.
 
-    Three signals, strongest first: a country named at the start or the end of
-    the channel name (the brand states where it belongs), the regional feed in
-    the channel id (`RTRPlaneta.ru@US`), and finally the country iptv-org
-    registers the channel under. A registered country is the licence country,
-    so a UK-licensed channel aimed at another market is labelled for that market
-    when its name says so.
+    Three signals, strongest first: an explicit `country_overrides` pin, a
+    country named at the start or the end of the channel name (the brand states
+    where it belongs), the regional feed in the channel id
+    (`RTRPlaneta.ru@US`), and finally the country iptv-org registers the channel
+    under. A registered country is the licence country, so a UK-licensed
+    channel aimed at another market is labelled for that market when its name
+    says so; the pin covers a brand that carries a country word without
+    belonging to it.
     """
 
     QUALITY_FEEDS = {"SD", "HD", "FHD", "UHD", "4K", "8K"}
@@ -100,10 +102,14 @@ class CountryIndex:
         "burma": "MM",
     }
 
-    def __init__(self, metadata):
+    def __init__(self, metadata, country_overrides=None):
         self.name_to_code = {}
         self.code_to_name = {}
         self.codes = set()
+        self.overrides = {
+            str(tvg_id): str(code).strip().upper()
+            for tvg_id, code in (country_overrides or {}).items()
+        }
         for channel in metadata:
             name = (channel.get("country") or "").strip()
             code = (channel.get("country_code") or "").strip().upper()
@@ -131,6 +137,9 @@ class CountryIndex:
         return best[0] if best else None
 
     def code(self, channel):
+        override = self.overrides.get(str(channel.get("tvg_id") or ""))
+        if override:
+            return override
         named = self.name_code(channel.get("name"))
         if named:
             return named
@@ -377,6 +386,42 @@ def stream_urls(channel):
     urls = [channel.get("url")] if supported_stream(channel.get("url")) else []
     urls += [url for url in channel.get("alt_urls") or [] if supported_stream(url)]
     return urls
+
+
+def load_country_overrides(policy, metadata):
+    """The operator's per-channel country labels, validated against the catalog.
+
+    A brand can carry a country word that is not its licence country (NTD TV
+    China is a US channel), so the policy may pin the ISO code per tvg_id.
+    """
+    raw = policy.get("country_overrides")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SystemExit("country_overrides must map a tvg_id to a two-letter code")
+    known = {entry.get("tvg_id") for entry in metadata}
+    codes = {str(entry.get("country_code") or "").strip().upper() for entry in metadata}
+    overrides = {}
+    unknown = []
+    invalid = []
+    for tvg_id, code in raw.items():
+        channel_id = str(tvg_id or "").strip()
+        value = str(code or "").strip().upper()
+        if channel_id not in known:
+            unknown.append(channel_id)
+        if not re.fullmatch(r"[A-Z]{2}", value) or value not in codes:
+            invalid.append(value)
+        overrides[channel_id] = value
+    if unknown:
+        raise SystemExit(
+            "country_overrides names tvg_ids absent from metadata.yml: "
+            + ", ".join(sorted(unknown))
+        )
+    if invalid:
+        raise SystemExit(
+            "country_overrides has unknown country codes: " + ", ".join(sorted(invalid))
+        )
+    return overrides
 
 
 def select_stream_urls(channel):
@@ -702,7 +747,8 @@ def main():
     overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
     metadata = apply_stream_overrides(metadata, overrides)
 
-    countries = CountryIndex(metadata)
+    country_overrides = load_country_overrides(policy, metadata)
+    countries = CountryIndex(metadata, country_overrides)
     base = [c for c in metadata
             if c.get("group") not in excluded and stream_urls(c)]
     unsupported = sum(1 for c in metadata

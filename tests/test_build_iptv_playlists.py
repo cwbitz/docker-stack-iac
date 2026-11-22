@@ -589,3 +589,23 @@ def test_load_stream_overrides_rejects_a_non_http_stream(tmp_path, monkeypatch):
         "overrides": {"A.us@SD": "rtmp://example.com/live"}})
     with pytest.raises(SystemExit, match="non-HTTP"):
         MODULE.load_stream_overrides(str(path))
+
+
+def test_country_override_wins_over_a_brand_country_word():
+    item = channel(name="NTD TV China", tvg_id="NTDTVChina.us@SD",
+                   country="United States", country_code="US")
+    index = MODULE.CountryIndex([item, channel()], {"NTDTVChina.us@SD": "US"})
+    assert index.code(item) == "US"
+    assert index.name(item) == "United States"
+
+
+def test_country_overrides_reject_an_unknown_channel_id():
+    with pytest.raises(SystemExit, match="absent from metadata.yml"):
+        MODULE.load_country_overrides(
+            {"country_overrides": {"Missing.us@SD": "US"}}, [channel()])
+
+
+def test_country_overrides_reject_an_unknown_country_code():
+    with pytest.raises(SystemExit, match="unknown country codes"):
+        MODULE.load_country_overrides(
+            {"country_overrides": {"Example.us@SD": "ZZ"}}, [channel()])

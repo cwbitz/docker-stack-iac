@@ -139,7 +139,8 @@ def reload_playlists(config, provider):
     overrides_path = os.path.join(out_dir, "stream-overrides.yml")
     overrides = playlists.load_stream_overrides(overrides_path)
     entries = playlists.apply_stream_overrides(entries, overrides)
-    countries = playlists.CountryIndex(entries)
+    countries = playlists.CountryIndex(
+        entries, playlists.load_country_overrides(policy, entries))
     base = [entry for entry in entries
             if entry.get("group") not in excluded and playlists.stream_urls(entry)]
     lineups = playlists.build_lineups(

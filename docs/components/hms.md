@@ -95,8 +95,12 @@ end of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
 (`RTRPlaneta.ru@US` → `[US]`), and otherwise the catalog country, with upstream
 names left untouched; the generated playlists are sorted alphabetically by
 country code and then channel name, with a matching `chno` so Dispatcharr
-numbers the channels 1..N in that order. Jellyfin has no channel-group or
-country filter, so the profile its tuner points at is the filter. A stack rebuilt
+numbers the channels 1..N in that order. The policy's `country_overrides`
+pins the code per `tvg_id` for a brand that carries a country word without
+belonging to that country (a US channel named `... China`); an id the catalog
+does not carry, or a code it does not use, fails the run. Jellyfin has no
+channel-group or country filter, so the profile its tuner points at is the
+filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 

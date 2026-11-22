@@ -212,6 +212,17 @@ of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
 left untouched (`MTV (Germany)` becomes `[DE] MTV (Germany)`). The base
 `playlists/playlist-full.yml` holds the same channels in alphabetical order.
 
+`country_overrides` in the policy pins the code for a channel whose brand
+carries a country word without belonging to that country:
+
+```yaml
+country_overrides:
+  NTDTVChina.us@SD: US   # a US channel whose name ends with "China"
+```
+
+An id the catalog does not carry, or a code the catalog does not use, fails the
+run.
+
 ## Honk routing lists
 
 `.config/dispatcharr/honk/` holds the two operator lists the routing generator
