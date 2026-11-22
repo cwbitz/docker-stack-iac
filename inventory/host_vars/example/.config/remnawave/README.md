@@ -48,22 +48,6 @@ unknown name instead of silently emptying the user. A subscriber with no
 `internal_squads` gets no squad (and therefore an empty subscription) — declare
 the squads in `squads.yml` first.
 
-## Node key
-
-The node `SECRET_KEY` is **panel-wide**, not per node: `GET /api/keygen` returns
-a signed token built from the panel's keygen material, and every node uses it.
-When at least one declared node is not connected (or the key is not stored yet),
-the deploy fetches a fresh token and writes it to this host's vault as
-`vault_remnawave_node_secret_key`.
-
-Copy that value into each node's own project vault as
-`vault_remnanode_secret_key` (`make print HOST=<hostname>` prints the stored
-value); this project never writes into another repository. Once all nodes are
-connected the refresh is skipped, so a steady-state deploy does not rewrite the
-vault. After the panel database is rebuilt the keygen material changes, the
-nodes show as disconnected, and the next deploy re-issues the token — copy it to
-the nodes again.
-
 ## Best-practice knobs worth setting here
 
 ```env

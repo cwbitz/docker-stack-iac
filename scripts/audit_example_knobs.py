@@ -266,7 +266,6 @@ INTERNAL = {
     "remnawave_nodes_config",
     "remnawave_subscribers_config",
     "remnawave_squads_config",
-    "remnawave_node_secret_var",
 
     "borgui_user_config_dir",
     "observability_user_config_dir",

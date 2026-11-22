@@ -168,7 +168,6 @@ remnawave_hy2_obfs_packet_size: "512-1200"
 remnawave_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/remnawave"
 # Declarative proxy topology, applied through the panel API (optional files).
 remnawave_nodes_config: "{{ remnawave_user_config_dir }}/nodes.yml"
-remnawave_node_secret_var: "vault_remnawave_node_secret_key"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
