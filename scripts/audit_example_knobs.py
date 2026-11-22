@@ -247,6 +247,7 @@ TOOLING = {
 }
 
 INTERNAL = {
+    "apt_lock_timeout",
     "alloy_user_config_dir",
     "dispatcharr_api_username",
     "traefik_user_config_dir",

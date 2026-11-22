@@ -217,6 +217,7 @@
     name: sudo
     state: present
     update_cache: true
+    lock_timeout: "{{ apt_lock_timeout }}"
   when:
     - (bootstrap_sudo_nopasswd_users | length
        + bootstrap_sudo_password_users | length) > 0
