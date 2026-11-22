@@ -259,7 +259,9 @@ browser-fetch proxy.
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
 accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates
-an empty `noguide` XMLTV source (a channel declaration, no programmes) for
+an empty `noguide` XMLTV source (a channel declaration plus one filler programme
+titled `No programme data`, so a client without guide data shows that instead of
+repeating the channel name) for
 channels the guide does not declare at all, so those channels show no data
 instead of Dispatcharr's built-in dummy programmes. It validates every declared
 grab site against the running image and fails with the unsupported names, so a
