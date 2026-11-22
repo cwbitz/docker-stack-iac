@@ -63,6 +63,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 The single per-host file the user maintains; it overrides the committed baseline in `inventory/group_vars/all/`:
 
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
+- `is_test_host` — test-purpose host: `make deploy`/`dry-run` without `HOST` skip it; an explicit `HOST=<name>` still deploys it.
 - `mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
@@ -131,6 +132,11 @@ make prep HOST=<hostname> IP=<management-ip>   # scaffolds host_vars/<host> comm
 make edit HOST=<hostname>  # fill the variables (vi)
 ```
 
+`HOST` may be omitted on `prep`, `edit`, `view` and `print` when the inventory
+holds exactly one host: the target resolves it from the inventory. An explicit
+`HOST` always wins, and a multi-host inventory without `HOST` fails with the
+list of choices instead of guessing.
+
 Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
 
 ### Step 3 — Deploy
@@ -163,7 +169,7 @@ The preflight play validates the running ansible-core engine against the support
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`; `HOST=<name>` targets one host) |
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
-| `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values) |
+| `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
 | `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/playlists/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every

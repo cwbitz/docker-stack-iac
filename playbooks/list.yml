@@ -332,6 +332,9 @@
         user: admin
         note: "borg-ui panel; own scheduler"
   tasks:
+    - name: "[list] Verify the managed host is reachable"
+      ansible.builtin.ping:
+
     - name: "[list] Read rendered compose stacks in one pass"  # noqa: risky-shell-pipe
       ansible.builtin.shell: >-
         find {{ default_app_config_root | quote }} -mindepth 2 -maxdepth 2 -name docker-compose.yml

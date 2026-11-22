@@ -7,6 +7,11 @@
 # vault.yml; containers are switched and tuned in apps.yml in the same
 # directory, next to the switch of the container they belong to.
 
+# --- Deployment scope ---------------------------------------------------------
+# Test-purpose host: `make deploy` without HOST skips it; an explicit
+# HOST=<name> still deploys it.
+is_test_host: false
+
 # --- SSH connection identities ------------------------------------------------
 # The aliases (iac/admin/root) are wired in the committed
 # inventory/group_vars/all/main.yml. The optional human `admin` account name and

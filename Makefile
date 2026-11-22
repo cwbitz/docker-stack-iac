@@ -19,9 +19,13 @@ $(if $(word 2,$(HOST)),$(error HOST must be comma-separated literal host names (
 HOST_LIST = $(strip $(subst $(comma), ,$(HOST)))
 HOST_ARG = $(if $(HOST),--limit '$(HOST):localhost',)
 HOST_SINGLE_GUARD = test "$$(printf '%s' '$(HOST_LIST)' | wc -w)" -le 1 || { echo "ERROR: this target needs exactly one HOST; got '$(HOST)'." >&2; exit 2; }
+DEPLOY_GROUP := docker_hosts
+DEPLOY_HOSTS  = $(if $(HOST),$(HOST),$(shell python3 $(CURDIR)/scripts/deploy_hosts.py $(INV) $(DEPLOY_GROUP) 2>/dev/null))
+DEPLOY_ARG    = $(if $(DEPLOY_HOSTS),--limit '$(DEPLOY_HOSTS):localhost',)
 
-EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory --list 2>/dev/null | python3 -c "import sys,json; h=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); print(next(iter(h)) if len(h)==1 else '')" 2>/dev/null))
-HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST (no single managed host); pass HOST=<hostname>."; exit 1; }
+INVENTORY_HOST_COUNT = $(or $(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import sys,json; print(len(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}))' 2>/dev/null),0)
+EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import sys,json; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")' 2>/dev/null))
+HOST_GUARD = test -n "$(EFFECTIVE_HOST)" || { echo "ERROR: could not determine HOST: $(INV) does not hold exactly one host; pass HOST=<hostname>." >&2; exit 1; }
 
 IP ?=
 
@@ -37,7 +41,8 @@ REBUILD_BACKUP_DIR ?= backup/vaults
 REBUILD_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
 
 HELP_TARGETS := install prep edit view \
-                dry-run deploy discovery list print restore \
+                deploy list restore dry-run \
+                print \
                 help
 
 .PHONY: help install \
@@ -45,7 +50,7 @@ HELP_TARGETS := install prep edit view \
         dry-run deploy list print restore
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        ensure-ansible-collections \
+        ensure-ansible-collections check-nvml-tag \
         agent-needed agent-fallback agent-ensure agent-load agent-check lint
 
 help: ## Show this help
@@ -150,7 +155,7 @@ ensure-keychain: verify-keychain-pin
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
-install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, collections, and control-node dependencies
+install: ensure-sshpass ensure-keychain ## Install the pinned toolchain, Ansible collections and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -209,9 +214,13 @@ vault-init:
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-prep: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the example (comment-free); HOST= (auto-detected, else docker-1), IP= (omitted => CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
+prep: vault-init ## Scaffold a host: inventory entry and host_vars pair; HOST=<host>, IP=<address>, FORCE=1 overwrites
 	@$(HOST_SINGLE_GUARD); \[ -e $(INV) ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example $(INV); echo "created $(INV) from example (comments stripped)"; }; \
-	host="$(HOST)"; [ -n "$$host" ] || host="$(EFFECTIVE_HOST)"; [ -n "$$host" ] || host="docker-1"; \
+	host="$(EFFECTIVE_HOST)"; \
+	if [ -z "$$host" ] && [ "$(INVENTORY_HOST_COUNT)" -gt 1 ]; then \
+		echo "ERROR: $(INV) holds $(INVENTORY_HOST_COUNT) hosts; pass HOST=<hostname>." >&2; exit 1; \
+	fi; \
+	[ -n "$$host" ] || host="docker-1"; \
 	ip="$(IP)"; [ -n "$$ip" ] || ip="CHANGE_ME_HOST_IP"; \
 	d="inventory/host_vars/$$host"; mkdir -p "$$d"; \
 	if [ ! -s "$$d/main.yml" ]; then \
@@ -257,8 +266,8 @@ prep: vault-init ## Scaffold host_vars/<HOST> + the inventory entry from the exa
 		"generated values — keys, passwords, tokens — fill themselves on the first deploy)." \
 		"  edit the vault: make edit HOST=$$host    verify: make print HOST=$$host"
 
-edit: vault-init ## Edit the per-host vault (keys re-sorted alphabetically; refuses a save when the vault changed during the edit; HOST=)
-	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
+edit: vault-init ## Edit a host vault, keys sorted; HOST=<host> required when the inventory has several hosts
+	@$(HOST_SINGLE_GUARD); $(HOST_GUARD); \
 	f="inventory/host_vars/$(EFFECTIVE_HOST)/vault.yml"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
 	if grep -q 'ANSIBLE_VAULT' "$$f"; then :; else \
@@ -267,8 +276,8 @@ edit: vault-init ## Edit the per-host vault (keys re-sorted alphabetically; refu
 	fi; \
 	python3 $(CURDIR)/scripts/edit_vault.py "$$f"
 
-view: vault-init ## View the per-host vault (read-only; HOST=)
-	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
+view: vault-init ## Print a host vault; HOST=<host> required when the inventory has several hosts
+	@$(HOST_SINGLE_GUARD); $(HOST_GUARD); \
 	for f in vault.yml; do \
 		p="inventory/host_vars/$(EFFECTIVE_HOST)/$$f"; \
 		printf '\n\033[1m== %s ==\033[0m\n' "$$p"; \
@@ -336,7 +345,7 @@ hostkeys: vault-init
 	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
 	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub"' EXIT; \
 	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
-	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(HOST)' >/dev/null; \
+	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(DEPLOY_HOSTS)' >/dev/null; \
 	python3 -c 'import json,sys; [print("{}\t{}\t{}".format(t["name"],t["host"],t["port"])) for t in json.load(open(sys.argv[1]))]' "$$targets" > "$$tsv"; \
 	mv "$$tsv" "$$targets"; \
 	test -s "$$targets" || { echo "ERROR: no hosts resolved from the inventory."; exit 1; }; \
@@ -366,31 +375,33 @@ hostkeys: vault-init
 
 
 dry-run: REBUILD_PRUNE_SECRETS := 0
-dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Dry-run (--check --diff; TAGS=... focuses; HOST=<name> targets one host)
+dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkeys; fi; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(HOST_ARG) $(TAGS_ARG)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(DEPLOY_ARG) $(TAGS_ARG)
 
-deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then full baseline deploy; TAGS=... focuses; HOST=<name> targets one host; after a topology/variable change clear the cache with `rm -rf .cache/facts`; REBUILD=1 after a host rebuild
+deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then apply the full baseline; HOST=<hosts>, TAGS=<tags>, REBUILD=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	@set -e; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(HOST_ARG); \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(HOST_ARG) $(TAGS_ARG)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(DEPLOY_ARG); \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(DEPLOY_ARG) $(TAGS_ARG)
 
-list: vault-init ## List deployed web UI URLs and login usernames
+list: vault-init ## List the deployed web UIs and their login names; HOST=<host>
 	@log=$$(mktemp); \
-	if $(ANS_PLAY) playbooks/list.yml >"$$log" 2>&1; then \
+	trap 'rm -f "$$log"' EXIT; \
+	if $(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/list.yml $(HOST_ARG) >"$$log" 2>&1; then \
 		cat .cache/endpoints.txt; \
 	else \
-		cat "$$log"; rm -f "$$log"; exit 1; \
-	fi; \
-	rm -f "$$log"
+		cat "$$log"; exit 1; \
+	fi
 
-print: vault-init ## Print resolved host vars (incl. decrypted vault)
-	@$(HOST_SINGLE_GUARD) $(HOST_GUARD); \
+print: vault-init ## Print a host's resolved variables, including decrypted vault values; HOST=<host>
+	@$(HOST_SINGLE_GUARD); $(HOST_GUARD); \
 	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
 
 
-restore: vault-init agent-fallback ## Restore from a borg-ui archive (ARCHIVE=latest ONLY=comp1,comp2 PASSPHRASE=...)
+restore: vault-init agent-fallback ## Restore volumes, databases and GitLab from a borg-ui archive; ARCHIVE=<name>, ONLY=<list>, PASSPHRASE=<pass>
 	@ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/restore.yml
 

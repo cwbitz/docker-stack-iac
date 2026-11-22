@@ -49,6 +49,7 @@ EXTRA = {
     "mirrors",
     "ssh_keys",
     "admin_username",
+    "is_test_host",
     "docker_networks",
     "hwaccel",
     "sshd",
