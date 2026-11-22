@@ -188,6 +188,7 @@
     ansible_ssh_common_args: "{{ hostvars[inventory_hostname].bootstrap_conn.common_args }}"
     ansible_become: "{{ hostvars[inventory_hostname].bootstrap_conn.become }}"
     ansible_become_password: "{{ hostvars[inventory_hostname].bootstrap_conn.password }}"
+    apt_mirror: "{{ ((mirrors | default({}, true)).apt | default('', true)) }}"
   roles:
     - role: bootstrap
       tags: [bootstrap]

@@ -1,0 +1,6 @@
+# Managed by docker-stack-iac (roles/bootstrap). Do not edit on the host.
+# The distro source definitions are backed up next to them as *.bak.bootstrap.
+deb {{ apt_mirror }} {{ bootstrap_apt_codename }} main contrib non-free non-free-firmware
+deb {{ apt_mirror }} {{ bootstrap_apt_codename }}-updates main contrib non-free non-free-firmware
+deb {{ apt_mirror }} {{ bootstrap_apt_codename }}-backports main contrib non-free non-free-firmware
+deb {{ bootstrap_apt_security_mirror }} {{ bootstrap_apt_codename }}-security main contrib non-free non-free-firmware

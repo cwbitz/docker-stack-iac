@@ -53,8 +53,9 @@ docker_network_macvlan_gateway: "{{ (docker_networks | default({})).get('macvlan
 docker_network_macvlan_parent: "{{ (docker_networks | default({})).get('macvlan', {}).get('parent', '') }}"
 docker_network_macvlan_dns: "{{ (docker_networks | default({})).get('macvlan', {}).get('dns', '') }}"
 
-github_proxy: "{{ (image_mirrors | default({})).get('github', '') }}"
-gitlab_registry_mirror: "{{ (image_mirrors | default({})).get('gitlab', '') }}"
+github_proxy: "{{ ((mirrors | default({}, true)).github | default('')) }}"
+gitlab_registry_mirror: "{{ ((mirrors | default({}, true)).gitlab | default('')) }}"
+docker_registry_mirrors: "{{ ((mirrors | default({}, true)).docker_registry | default([])) }}"
 
 hwaccel_enabled: "{{ (hwaccel | default({})).get('enabled', false) | bool }}"
 hwaccel_backend: "{{ (hwaccel | default({})).get('backend', 'auto') }}"

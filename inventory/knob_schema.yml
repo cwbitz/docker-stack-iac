@@ -21,6 +21,19 @@ operator_knob_schema:
   data_puid: "data_puid is not defined or ((data_puid is number) and not (data_puid is boolean))"
   data_pgid: "data_pgid is not defined or ((data_pgid is number) and not (data_pgid is boolean))"
   timezone: "timezone is not defined or timezone is string or timezone is number"
+  mirrors: >-
+    mirrors is not defined
+    or ((mirrors is mapping)
+        and ((mirrors.keys() | difference(['apt', 'docker_registry', 'github', 'gitlab']) | length) == 0)
+        and ((((mirrors | default({}, true)).apt | default('', true)) | string | trim) == ''
+             or (((mirrors | default({}, true)).apt | string) is match('^https?://[^\s]+/debian/?$')))
+        and (((mirrors | default({}, true)).docker_registry | default([])) is sequence)
+        and (((mirrors | default({}, true)).docker_registry | default([])) is not string)
+        and (((mirrors | default({}, true)).docker_registry | default([])) is not mapping)
+        and ((((mirrors | default({}, true)).github | default('')) | string | trim) == ''
+             or (((mirrors | default({}, true)).github | string) is match('^https?://[^\s]+$')))
+        and ((((mirrors | default({}, true)).gitlab | default('')) | string | trim) == ''
+             or (((mirrors | default({}, true)).gitlab | string) is match('^[A-Za-z0-9._:-]+(/[^\s]*)?$'))))
   data_path: >-
     (data_path is not defined or data_path is string) and (data_path is defined) and ((data_path | default('', true) | string | trim | length) >
     0)
@@ -32,10 +45,6 @@ operator_knob_schema:
   docker_networks: "docker_networks is not defined or docker_networks is mapping"
   docker_vm_swappiness: >-
     docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
-  docker_registry_mirrors: >-
-    docker_registry_mirrors is not defined or ((docker_registry_mirrors is sequence) and not (docker_registry_mirrors is string) and not
-    (docker_registry_mirrors is mapping))
-  image_mirrors: "image_mirrors is not defined or image_mirrors is mapping"
   sshd: "sshd is not defined or sshd is mapping"
   monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
   downloader_isolation_enabled: "downloader_isolation_enabled is not defined or downloader_isolation_enabled is boolean"
@@ -83,17 +92,6 @@ nested_knob_schema:
     (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string | trim) == ''
     or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string)
         is match('^[0-9a-fA-F:.]+$'))
-  image_mirrors.shape: >-
-    (image_mirrors | default({}, true) | length) == 0 or
-    ((image_mirrors is mapping)
-     and ((image_mirrors.keys() | difference(['github', 'gitlab']) | length) == 0)
-     and ((image_mirrors.values() | select('string') | list | length) == (image_mirrors.values() | list | length)))
-  image_mirrors.github: >-
-    ((image_mirrors | default({}, true)).get('github', '') | string | trim) == ''
-    or (((image_mirrors | default({}, true)).get('github', '') | string) is match('^https?://[^\s]+$'))
-  image_mirrors.gitlab: >-
-    ((image_mirrors | default({}, true)).get('gitlab', '') | string | trim) == ''
-    or (((image_mirrors | default({}, true)).get('gitlab', '') | string) is match('^[A-Za-z0-9._:-]+(/[^\s]*)?$'))
   sshd.shape: >-
     (sshd | default({}, true) | length) == 0 or
     ((sshd is mapping) and ((sshd.keys() | difference(['hardening_enabled', 'permit_root_login']) | length) == 0))

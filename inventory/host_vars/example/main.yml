@@ -47,13 +47,15 @@ sshd:
 timezone: ""
 
 # --- Container engine: mirrors & page reclaim ---------------------------------
-# All mirrors default to empty (direct). Docker Hub uses the daemon
+# All mirrors default to empty (direct). <mirrors.apt> is the Debian suite root
+# (the security suite derives from it); Docker Hub uses the daemon
 # registry-mirrors; GHCR and GitLab use the image proxies below.
-docker_registry_mirrors: []
-# Image source proxies: a GitHub / GHCR proxy (also prepended to GitHub
-# release/raw URLs), e.g. "https://gh-proxy.com/", and a GitLab Container
-# Registry mirror host (replaces registry.gitlab.com), e.g. "glcr.example.net".
-image_mirrors:
+mirrors:
+  apt: ""
+  docker_registry: []
+  # A GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
+  # "https://gh-proxy.com/", and a GitLab Container Registry mirror host
+  # (replaces registry.gitlab.com), e.g. "glcr.example.net".
   github: ""
   gitlab: ""
 # vm.swappiness of the managed host (0-100): low keeps container working sets

@@ -212,6 +212,102 @@
     path: /etc/debian_version
   register: bootstrap_debian_family
 
+- name: "[Bootstrap] Configure the APT mirror"
+  when: apt_mirror | default('', true) | length > 0
+  vars:
+    bootstrap_apt_security_mirror: >-
+      {{ apt_mirror | default('', true) | regex_replace('/debian/?$', '') ~ '/debian-security' }}
+    bootstrap_apt_mirror_file: "/etc/apt/sources.list.d/docker-stack-mirror.list"
+  block:
+    - name: "[Bootstrap] Validate the APT mirror settings"
+      ansible.builtin.assert:
+        that:
+          - bootstrap_debian_family.stat.exists | default(false)
+        fail_msg: >-
+          mirrors.apt is set, but the host is not Debian-family.
+          Example: mirrors.apt: https://mirrors.tuna.tsinghua.edu.cn/debian
+
+    - name: "[Bootstrap] Read the distro identification"
+      ansible.builtin.slurp:
+        src: /etc/os-release
+      register: bootstrap_os_release
+
+    - name: "[Bootstrap] Resolve the Debian suite codename"
+      ansible.builtin.set_fact:
+        bootstrap_apt_codename: >-
+          {{ (bootstrap_os_release.content | b64decode
+              | regex_findall('(?m)^VERSION_CODENAME=(.+)$') | first | default(''))
+             | trim('"') }}
+
+    - name: "[Bootstrap] Assert the Debian suite codename"
+      ansible.builtin.assert:
+        that:
+          - bootstrap_apt_codename | default('', true) | length > 0
+        fail_msg: >-
+          Could not read VERSION_CODENAME from /etc/os-release on
+          {{ inventory_hostname }}; mirrors.apt cannot render the APT sources.
+
+    - name: "[Bootstrap] Read the one-line APT sources file"
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list
+      register: bootstrap_apt_sources_legacy
+
+    - name: "[Bootstrap] Find the distro APT source definitions in sources.list.d"
+      ansible.builtin.find:
+        paths: /etc/apt/sources.list.d
+        patterns:
+          - "*.list"
+          - "*.sources"
+        contains: '(?im)^\s*signed-by\s*[=:]\s*\S*(debian|ubuntu)-archive-keyring\.gpg'
+        read_whole_file: true
+        file_type: file
+      register: bootstrap_apt_sources_found
+
+    - name: "[Bootstrap] Resolve the distro APT source definitions"
+      ansible.builtin.set_fact:
+        bootstrap_apt_sources: >-
+          {{ (([{'path': '/etc/apt/sources.list'}]
+               if bootstrap_apt_sources_legacy.stat.exists | default(false)
+               else [])
+              + (bootstrap_apt_sources_found.files | default([])))
+             | rejectattr('path', 'equalto', bootstrap_apt_mirror_file) | list }}
+
+    - name: "[Bootstrap] Back up the distro APT source definitions (once)"
+      ansible.builtin.copy:
+        src: "{{ item.path }}"
+        dest: "{{ item.path }}.bak.bootstrap"
+        remote_src: true
+        force: false
+        mode: "0644"
+      loop: "{{ bootstrap_apt_sources | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: "[Bootstrap] Disable the distro APT source definitions"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ bootstrap_apt_sources | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: "[Bootstrap] Render the APT sources from the mirror"
+      ansible.builtin.template:
+        src: apt_sources.list.j2
+        dest: "{{ bootstrap_apt_mirror_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: bootstrap_apt_sources_rendered
+
+    - name: "[Bootstrap] Refresh the APT cache"
+      ansible.builtin.apt:
+        update_cache: true
+        lock_timeout: "{{ apt_lock_timeout }}"
+      when:
+        - bootstrap_apt_sources_rendered is changed
+        - apt_mirror | default('', true) | length > 0
+
 - name: "[Bootstrap] Ensure sudo is installed for the sudoers grants"
   ansible.builtin.apt:
     name: sudo

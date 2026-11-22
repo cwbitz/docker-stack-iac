@@ -63,6 +63,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 The single per-host file the user maintains; it overrides the committed baseline in `inventory/group_vars/all/`:
 
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
+- `mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
 - `data_user` / `data_puid` / `data_pgid` — shared data identity.
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel.enabled` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.

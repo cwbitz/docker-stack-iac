@@ -35,12 +35,10 @@ EXAMPLE = "inventory/host_vars/example/main.yml"
 REQUIRED = {
 "create_admin_user",
 "docker_networks",
-"docker_registry_mirrors",
 "docker_vm_swappiness",
 "downloader_isolation_enabled",
 "grafana_file_provisioning_enabled",
 "hwaccel",
-"image_mirrors",
 "monitoring_enabled",
 "sshd",
 "timezone",
@@ -48,12 +46,11 @@ REQUIRED = {
 
 EXTRA = {
     "acme_email",
+    "mirrors",
     "ssh_keys",
     "admin_username",
-    "docker_registry_mirrors",
     "docker_networks",
     "hwaccel",
-    "image_mirrors",
     "sshd",
     "timezone",
     "app_admin_email",
