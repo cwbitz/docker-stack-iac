@@ -79,8 +79,7 @@ regenerate them with `HOST=<host> scripts/apps/iptv.sh playlists`. The generator
 iptv-org categories: `country_lineups` (`all` or a list, the rest in
 `Others`) selects the country lineups, `country_category_lineups` (the
 `countries` to expand and the `categories` to keep in them) narrows the
-country/category ones, and `lineup_min_channels` folds small countries into
-`Others` (country/category lineups always generate) — next to the base
+country/category ones — next to the base
 `playlists/playlist-full.yml` and the `lineups.yml` manifest. `lineups_file` on
 the provider in `sources.yml` maps a lineup key to each playlist; the deploy
 prefixes the key with the provider name and dots (`iptv-org.US.News`), enables

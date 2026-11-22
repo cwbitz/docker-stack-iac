@@ -159,25 +159,21 @@ refresh is also the way to correct a guide site.
 `<provider>/playlist-policy.yml` controls the lineup dimensions:
 
 - `country_lineups: all` derives one country lineup per country code in the
-  catalog; a country below `lineup_min_channels` joins the `Others` lineup. A
-  list keeps the named buckets and sends every other country to `Others`. Each
-  country playlist is `playlists/playlist-<country>.yml`.
+  catalog, however few channels it holds. A list keeps the named buckets and
+  sends every other country to `Others`. Each country playlist is
+  `playlists/playlist-<country>.yml`.
 - `country_category_lineups` adds the country+category lineups: `countries`
   lists the buckets, `categories` lists the categories to keep in them, matched
   case-insensitively against the channel group (`all` keeps every category).
   Omit the mapping to generate no country/category lineups. They are
   `playlists/playlist-<country>-<category>.yml`.
-- `lineup_min_channels` applies to country lineups only: a country with fewer
-  channels joins the `Others` lineup instead of getting its own file. Country/
-  category lineups are always generated, however small.
 
-Every channel name carries its two-letter country code
-(`Aneflix Live (US)`). The code comes from a country named at the start or end
-of the channel name (`NTD TV Canada` → `(CA)`), then the channel id's feed
-(`RTRPlaneta.ru@US` → `(US)`), otherwise the catalog country; upstream names are
-left untouched (`MTV (Germany)`
-becomes `MTV (Germany) (DE)`). The base `playlists/playlist-full.yml` holds the
-same channels in alphabetical order.
+Every channel name carries its two-letter country code as a prefix
+(`[US] CNN`). The code comes from a country named at the start or end
+of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
+(`RTRPlaneta.ru@US` → `[US]`), otherwise the catalog country; upstream names are
+left untouched (`MTV (Germany)` becomes `[DE] MTV (Germany)`). The base
+`playlists/playlist-full.yml` holds the same channels in alphabetical order.
 
 `sources.yml` points the provider at the generated `lineups.yml`:
 

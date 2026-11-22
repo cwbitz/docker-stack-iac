@@ -273,7 +273,6 @@ def test_category_lineups_keep_only_the_selected_categories():
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["US"], "categories": ["kids"]},
-        "lineup_min_channels": 1,
     })
     assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
     assert [entry[1] for entry in lineups] == ["playlist-us.yml", "playlist-us-kids.yml"]
@@ -284,7 +283,6 @@ def test_category_names_are_case_insensitive():
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["US"], "categories": ["KiDs"]},
-        "lineup_min_channels": 1,
     })
     assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
 
@@ -385,33 +383,31 @@ def test_rewrite_url_uses_the_longest_referer_prefix():
         "https://example.com/live/ch.m3u8"
 
 
-def test_small_countries_join_others_instead_of_disappearing():
+def test_every_country_list_holds_exactly_its_own_channels():
     catalog = [
         channel(name="A", country_code="US", country="United States"),
         channel(name="B", country_code="FR", country="France"),
         channel(name="C", country_code="FR", country="France"),
     ]
-    _, lineups = lineups_for(
-        catalog, {"country_lineups": "all", "lineup_min_channels": 2})
-    assert [entry[0] for entry in lineups] == ["FR", "Others"]
+    _, lineups = lineups_for(catalog, {"country_lineups": "all"})
+    assert [entry[0] for entry in lineups] == ["FR", "US"]
     assert [entry[1] for entry in lineups] == [
-        "playlist-fr.yml", "playlist-others.yml"]
-    assert [entry[2][0]["name"] for entry in lineups] == ["B", "A"]
+        "playlist-fr.yml", "playlist-us.yml"]
+    assert [len(entry[2]) for entry in lineups] == [2, 1]
 
 
-def test_category_lineups_ignore_the_min_channel_threshold():
+def test_every_country_and_category_list_holds_its_own_channels():
     catalog = [
         channel(name="K", group="Kids", country_code="TW", country="Taiwan"),
     ]
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["TW"], "categories": ["Kids"]},
-        "lineup_min_channels": 5,
     })
-    assert [entry[0] for entry in lineups] == ["Others", "TW.Kids"]
+    assert [entry[0] for entry in lineups] == ["TW", "TW.Kids"]
     assert [entry[1] for entry in lineups] == [
-        "playlist-others.yml", "playlist-tw-kids.yml"]
-    assert len(lineups[1][2]) == 1
+        "playlist-tw.yml", "playlist-tw-kids.yml"]
+    assert [len(entry[2]) for entry in lineups] == [1, 1]
 
 
 def test_natural_key_sorts_digit_runs_numerically():

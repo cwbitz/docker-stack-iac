@@ -6,9 +6,8 @@ The country scheme follows the iptv-org categories: every category except the
 excluded ones becomes one playlist per country bucket (``country_lineups`` as a
 list, everything else in ``Others``, or one bucket per country code with
 ``all``). ``country_category_lineups`` selects the country buckets that get
-category lineups and the categories to keep in them; ``lineup_min_channels``
-folds a country below the threshold into ``Others`` (country/category lineups
-have no minimum). Channels keep their metadata ``tvg_id`` so the guide can
+category lineups and the categories to keep in them; every bucket keeps its own
+lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` so the guide can
 match them; the deploy points the ones without a guide entry at an empty guide
 source instead of letting Dispatcharr invent programmes.
 
@@ -271,19 +270,15 @@ def resolve_scopes(policy, known_groups=()):
             "`categories`."
         )
 
-    try:
-        min_channels = max(1, int(policy.get("lineup_min_channels", 1)))
-    except (TypeError, ValueError):
-        raise SystemExit("lineup_min_channels must be an integer.")
-    return country_mode, category_countries, category_names, min_channels
+    return country_mode, category_countries, category_names
 
 
 def country_lineups(base, countries, country_mode, category_countries,
-                    category_names, min_channels):
+                    category_names):
     """Country lineups plus the selected country/category lineups.
 
-    A country below ``min_channels`` joins the ``Others`` lineup instead of
-    getting its own; country/category lineups have no minimum.
+    Every bucket gets a lineup, however few channels it holds; a channel whose
+    country cannot be resolved still lands in ``Others``.
     """
     if country_mode != ALL and not country_mode:
         return []
@@ -300,9 +295,6 @@ def country_lineups(base, countries, country_mode, category_countries,
             by_bucket[country_bucket(countries.code(channel), named)].append(channel)
 
     country_buckets = {bucket: list(items) for bucket, items in by_bucket.items()}
-    for bucket in [name for name, items in country_buckets.items()
-                   if name != OTHERS and len(items) < min_channels]:
-        country_buckets.setdefault(OTHERS, []).extend(country_buckets.pop(bucket))
 
     lineups = []
     for bucket in sorted(country_buckets, key=lambda value: bucket_key(value, named)):
@@ -341,10 +333,10 @@ def country_lineups(base, countries, country_mode, category_countries,
 def build_lineups(base, countries, policy, known_groups=None):
     groups = (known_groups if known_groups is not None
               else {channel.get("group") for channel in base if channel.get("group")})
-    country_mode, category_countries, category_names, min_channels = \
+    country_mode, category_countries, category_names = \
         resolve_scopes(policy, groups)
     return country_lineups(base, countries, country_mode, category_countries,
-                           category_names, min_channels)
+                           category_names)
 
 
 def natural_key(value):

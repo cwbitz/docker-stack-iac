@@ -29,9 +29,9 @@ hls_relaxed_hosts: []
 # other stream leave the lineups.
 dead_host_confirmations: 3
 
-# `all` derives one country lineup per country code in the catalog (a country
-# below `lineup_min_channels` joins `Others`); a list keeps the named buckets
-# and sends every other country to `Others`.
+# `all` derives one country lineup per country code in the catalog, however few
+# channels it holds; a list keeps the named buckets and sends every other
+# country to `Others`.
 country_lineups: all
 
 # Country+category lineups: one per listed country and category. The country
@@ -55,7 +55,3 @@ country_category_lineups:
     - Animation
     - Family
     - Kids
-
-# Country lineups only: a country with fewer channels joins the `Others`
-# lineup; country/category lineups are always generated.
-lineup_min_channels: 5
