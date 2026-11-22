@@ -400,7 +400,7 @@
     state: absent
 
 - name: "[Observability] Deploy the NetBird API exporter"
-  tags: [observability]
+  tags: [observability, netbird_exporter]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: deploy_compose_stack
@@ -415,7 +415,7 @@
   when: netbird_exporter_enabled | bool
 
 - name: "[Observability] Tear down the NetBird API exporter when disabled"
-  tags: [observability]
+  tags: [observability, netbird_exporter]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack

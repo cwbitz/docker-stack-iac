@@ -1,7 +1,7 @@
 ---
 - name: "[Observability] Deploy the observability stack"
   ansible.builtin.include_tasks: observability_tasks.yml
-  tags: [observability]
+  tags: [observability, netbird_exporter]
   when: observability_enabled
 
 - name: "[Observability] Remove the observability stack (disabled)"
