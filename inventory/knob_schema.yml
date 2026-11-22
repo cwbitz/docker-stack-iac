@@ -1,12 +1,20 @@
 ---
 operator_knob_schema:
-  host_admin_username: "host_admin_username is not defined or host_admin_username is string"
-  host_iac_ssh_pubkey_file: "host_iac_ssh_pubkey_file is not defined or host_iac_ssh_pubkey_file is string"
-  host_iac_ssh_privkey_file: "host_iac_ssh_privkey_file is not defined or host_iac_ssh_privkey_file is string"
-  host_admin_ssh_pubkey_file: "host_admin_ssh_pubkey_file is not defined or host_admin_ssh_pubkey_file is string"
-  host_admin_ssh_privkey_file: "host_admin_ssh_privkey_file is not defined or host_admin_ssh_privkey_file is string"
-  host_root_ssh_pubkey_file: "host_root_ssh_pubkey_file is not defined or host_root_ssh_pubkey_file is string"
-  host_root_ssh_privkey_file: "host_root_ssh_privkey_file is not defined or host_root_ssh_privkey_file is string"
+  admin_username: "admin_username is not defined or admin_username is string"
+  ssh_keys: >-
+    ssh_keys is not defined
+    or ((ssh_keys is mapping)
+        and ((ssh_keys.keys() | difference(['iac', 'admin', 'root']) | length) == 0)
+        and ((ssh_keys | dict2items | map(attribute='value') | select('mapping') | list | length)
+             == (ssh_keys | length))
+        and ((ssh_keys | dict2items | map(attribute='value') | map('dict2items') | flatten(levels=1)
+              | rejectattr('key', 'in', ['pubkey', 'privkey']) | list | length) == 0)
+        and ((ssh_keys | dict2items | map(attribute='value')
+              | map(attribute='pubkey', default='') | select('string') | list | length)
+             == (ssh_keys | length))
+        and ((ssh_keys | dict2items | map(attribute='value')
+              | map(attribute='privkey', default='') | select('string') | list | length)
+             == (ssh_keys | length)))
   data_user: >-
     (data_user is not defined or data_user is string) and (data_user is defined) and ((data_user | default('', true) | string | trim | length) >
     0)
@@ -20,7 +28,7 @@ operator_knob_schema:
   downloads_dir: "downloads_dir is not defined or downloads_dir is string"
   app_config_dir: "app_config_dir is not defined or app_config_dir is string"
   hwaccel: "hwaccel is not defined or hwaccel is mapping"
-  create_admin_account: "create_admin_account is not defined or create_admin_account is boolean"
+  create_admin_user: "create_admin_user is not defined or create_admin_user is boolean"
   docker_networks: "docker_networks is not defined or docker_networks is mapping"
   docker_vm_swappiness: >-
     docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))

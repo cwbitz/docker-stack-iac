@@ -1,5 +1,5 @@
 ---
-create_admin_account: false
+create_admin_user: false
 
 iac_uid: 6000
 iac_gid: 6000

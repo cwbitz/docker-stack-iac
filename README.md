@@ -29,9 +29,9 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 
 | Variable | Purpose |
 |---|---|
-| `vault_host_iac_password` / `host_iac_ssh_pubkey_file` / `host_iac_ssh_privkey_file` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `host_admin_username` / `vault_host_admin_password` / `host_admin_ssh_pubkey_file` / `host_admin_ssh_privkey_file` | Bootstrap identity probed after `iac`, before `root`; created only when `create_admin_account` is set (always given a password) |
-| `vault_host_root_password` / `host_root_ssh_pubkey_file` / `host_root_ssh_privkey_file` | Fallback bootstrap identity (user is always root) |
+| `vault_host_iac_password` / `ssh_keys.iac.pubkey` / `ssh_keys.iac.privkey` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `admin_username` / `vault_host_admin_password` / `ssh_keys.admin.pubkey` / `ssh_keys.admin.privkey` | Bootstrap identity probed after `iac`, before `root`; created only when `create_admin_user` is set (always given a password) |
+| `vault_host_root_password` / `ssh_keys.root.pubkey` / `ssh_keys.root.privkey` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 
 Non-secret per-host settings (data identity, base domain, LAN/NetBird topology, component switches, ...) live in `inventory/host_vars/<hostname>/main.yml` — see *Per-host settings* below.
@@ -73,7 +73,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
 
-The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make deploy` (its bootstrap step) probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_account` is set; `root` always exists.
+The SSH connection identities are wiring, not user input: they are defined once in the committed `inventory/group_vars/all/main.yml` from the per-host vault values. `make deploy` (its bootstrap step) probes `[iac, admin, root]`, creates/repairs the `iac` automation account (unless already connected as it) and creates the `admin` account when `create_admin_user` is set; `root` always exists.
 
 ### Control-node prerequisites
 
@@ -119,7 +119,7 @@ Shared credentials (`vault.yml`) are provisioned automatically per host; per-app
 make install   # also generates the vault password (idempotent)
 ```
 
-Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`host_admin_username`, `host_*_ssh_*_file`), passwords in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
+Record the connection identities: account names and key paths in `inventory/host_vars/<hostname>/main.yml` (`admin_username`, `ssh_keys.<id>.{pubkey,privkey}`), passwords in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
 
 ### Step 2 — Scaffold the host, then configure the vault
 

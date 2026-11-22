@@ -87,7 +87,7 @@
 - name: "[Bootstrap] Resolve the admin identity settings"
   ansible.builtin.set_fact:
     bootstrap_admin: "{{ ssh_identities.admin }}"
-    bootstrap_admin_defined: "{{ create_admin_account | default(false) | bool }}"
+    bootstrap_admin_defined: "{{ create_admin_user | default(false) | bool }}"
 
   no_log: true
 - name: "[Bootstrap] Provision the admin password (enabled, none supplied)"

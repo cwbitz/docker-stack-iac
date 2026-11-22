@@ -6,7 +6,7 @@
     ansible_host: "{{ ansible_host }}"
     ansible_user: "iac"
     ansible_password: "{{ vault_host_iac_password | default('', true) }}"
-    ansible_ssh_private_key_file: "{{ host_iac_ssh_privkey_file | default('', true) }}"
+    ansible_ssh_private_key_file: "{{ ((ssh_keys | default({}, true)).iac | default({}, true)).privkey | default('', true) }}"
     ansible_ssh_common_args: "-o PreferredAuthentications=publickey,password"
     ansible_become_password: "{{ vault_host_iac_password | default('', true) }}"
   no_log: true

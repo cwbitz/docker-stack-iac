@@ -19,16 +19,16 @@
 # --- Connection identities ----------------------------------------------------
 # `make host-bootstrap` probes [iac, admin, root] and uses the first that
 # works. Account names and key paths are non-secret and live in
-# host_vars/<host>/main.yml (host_admin_username, host_<id>_ssh_{pub,priv}key_file);
+# host_vars/<host>/main.yml (admin_username, ssh_keys.<id>.{pubkey,privkey});
 # this file holds only the passwords.
 
 # Steady-state automation account (key-first); the account name is fixed.
 vault_host_iac_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
 
 # Preferred bootstrap identity (least privilege). Created only when
-# create_admin_account: true; ALWAYS gets a password (generated when empty) for
+# create_admin_user: true; ALWAYS gets a password (generated when empty) for
 # console login and sudo.
-vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml when create_admin_account
+vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml when create_admin_user
 
 # Fallback bootstrap identity (user is always root).
 vault_host_root_password: "CHANGE_ME_ROOT_PASSWORD"

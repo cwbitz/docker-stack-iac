@@ -13,19 +13,23 @@
 # the key paths are non-secret and live here; passwords stay in vault.yml.
 # `make deploy` (its bootstrap step) probes [iac, admin, root] and uses the first that
 # works; `iac` is a fixed account name.
-host_admin_username: "admin"
-host_iac_ssh_pubkey_file: ""
-host_iac_ssh_privkey_file: ""
-host_admin_ssh_pubkey_file: ""
-host_admin_ssh_privkey_file: ""
-host_root_ssh_pubkey_file: ""
-host_root_ssh_privkey_file: ""
+create_admin_user: false
+admin_username: "admin"
+ssh_keys:
+  root:
+    pubkey: ""
+    privkey: ""
+  admin:
+    pubkey: ""
+    privkey: ""
+  iac:
+    pubkey: ""
+    privkey: ""
 
 # --- Accounts & data identity -------------------------------------------------
-# The `admin` account exists only while create_admin_account is true (it always
+# The `admin` account exists only while create_admin_user is true (it always
 # gets a password; its key is additional). The shared data identity (user +
 # uid/gid) owns app data; the deployed containers run as this PUID/PGID.
-create_admin_account: false
 data_user: "CHANGE_ME_DATA_USER"
 data_puid: 5000
 data_pgid: 5000

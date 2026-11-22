@@ -33,7 +33,7 @@ import sys
 EXAMPLE = "inventory/host_vars/example/main.yml"
 
 REQUIRED = {
-"create_admin_account",
+"create_admin_user",
 "docker_networks",
 "docker_registry_mirrors",
 "docker_vm_swappiness",
@@ -48,6 +48,8 @@ REQUIRED = {
 
 EXTRA = {
     "acme_email",
+    "ssh_keys",
+    "admin_username",
     "docker_registry_mirrors",
     "docker_networks",
     "hwaccel",
@@ -62,13 +64,6 @@ EXTRA = {
     "data_user",
     "domain_name",
     "downloads_dir",
-    "host_admin_ssh_privkey_file",
-    "host_admin_ssh_pubkey_file",
-    "host_admin_username",
-    "host_iac_ssh_privkey_file",
-    "host_iac_ssh_pubkey_file",
-    "host_root_ssh_privkey_file",
-    "host_root_ssh_pubkey_file",
     "media_dir",
     "sso_username",
 }
