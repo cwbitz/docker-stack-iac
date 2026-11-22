@@ -473,6 +473,72 @@ def supported_stream(url):
     return str(url or "").strip().lower().startswith(("http://", "https://"))
 
 
+def excluded_stream_hosts(policy, source="playlist-policy.yml",
+                          key="exclude_stream_hosts"):
+    """Host suffixes from a policy list (``exclude_stream_hosts`` and friends)."""
+    raw = (policy or {}).get(key) or []
+    if not isinstance(raw, list):
+        raise SystemExit(f"{source}: {key} must be a list of host names")
+    hosts = []
+    for entry in raw:
+        host = str(entry or "").strip().lower().strip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", host) or ".." in host:
+            raise SystemExit(f"{source}: invalid {key} entry {entry!r}")
+        hosts.append(host)
+    return hosts
+
+
+def stream_host(url):
+    """Lower-cased host of a stream URL ('' when it has none)."""
+    return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+
+
+def host_excluded(host, suffixes):
+    """True when the host is one of the suffixes or a subdomain of one."""
+    return any(host == suffix or host.endswith("." + suffix) for suffix in suffixes)
+
+
+def drop_excluded_streams(entries, hosts):
+    """Drop the streams on an excluded host; a channel left with none is dropped."""
+    if not hosts:
+        return list(entries)
+    kept = []
+    for entry in entries:
+        rows = entry.get("streams") or []
+        if rows:
+            remaining = [
+                row for row in rows
+                if not host_excluded(stream_host(row.get("url")), hosts)
+            ]
+            if not remaining:
+                continue
+            kept.append(dict(entry, streams=remaining))
+            continue
+        entry = dict(entry)
+        if host_excluded(stream_host(entry.get("url")), hosts):
+            entry["url"] = ""
+        entry["alt_urls"] = [
+            url for url in entry.get("alt_urls") or []
+            if not host_excluded(stream_host(url), hosts)
+        ]
+        if stream_urls(entry):
+            kept.append(entry)
+    return kept
+
+
+def load_dead_hosts(path):
+    """Hosts confirmed dead by ``scripts/audit_iptv_hosts.py`` (comments allowed)."""
+    if not path or not os.path.isfile(path):
+        return []
+    hosts = []
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            host = raw.split("#", 1)[0].strip().lower().strip(".")
+            if host:
+                hosts.append(host)
+    return hosts
+
+
 def load_referer_map(path):
     """The operator-managed Referer proxy map; empty when the file is absent."""
     if not path or not os.path.isfile(path):
@@ -543,11 +609,15 @@ def main():
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--epg-out", required=True)
     parser.add_argument("--referer-map", help="operator-managed Referer proxy map; defaults to no rewrite")
+    parser.add_argument("--dead-hosts", help="hosts confirmed dead by audit_iptv_hosts.py")
     args = parser.parse_args()
 
     metadata = yaml.safe_load(open(args.metadata)) or []
     policy = yaml.safe_load(open(args.policy)) or {}
     excluded = set(policy.get("exclude_categories") or EXCLUDED_CATEGORIES)
+    policy_hosts = excluded_stream_hosts(policy, args.policy)
+    drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
+    metadata = drop_excluded_streams(metadata, drop_hosts)
 
     countries = CountryIndex(metadata)
     base = [c for c in metadata
@@ -629,6 +699,8 @@ def main():
         "metadata": len(metadata),
         "base": len(base),
         "excluded": sorted(excluded),
+        "excluded_stream_hosts": policy_hosts,
+        "dead_stream_hosts": drop_hosts[len(policy_hosts):],
         "unsupported_streams": unsupported,
         "referer_mappings": len(referer_map.get("mappings") or []),
         "lineup_channels": len(base),

@@ -131,6 +131,51 @@ def lineups_for(catalog, policy):
     return base, MODULE.build_lineups(base, MODULE.CountryIndex(catalog), policy)
 
 
+def test_dead_hosts_file_is_read_as_a_plain_list(tmp_path):
+    path = tmp_path / "dead-hosts.txt"
+    path.write_text("# Generated\n# comment\ndead.example  # misses=3 last_check=x\n"
+                    "Other.Example\n")
+    assert MODULE.load_dead_hosts(str(path)) == ["dead.example", "other.example"]
+    assert MODULE.load_dead_hosts(str(tmp_path / "absent.txt")) == []
+
+
+def test_stream_hosts_match_themselves_and_their_subdomains():
+    hosts = MODULE.excluded_stream_hosts({"exclude_stream_hosts": ["amagi.tv"]})
+    assert hosts == ["amagi.tv"]
+    assert MODULE.host_excluded("amagi.tv", hosts)
+    assert MODULE.host_excluded("amg00047.playouts.amagi.tv", hosts)
+    assert not MODULE.host_excluded("notamagi.tv", hosts)
+
+
+def test_invalid_stream_host_entry_is_rejected():
+    with pytest.raises(SystemExit):
+        MODULE.excluded_stream_hosts({"exclude_stream_hosts": ["https://amagi.tv/x"]})
+
+
+def test_excluded_streams_drop_urls_and_orphan_channels():
+    catalog = [
+        channel(name="Keep", streams=[
+            {"url": "https://amg.x.playouts.now.amagi.tv/playlist.m3u8", "quality": "1080p"},
+            {"url": "https://cdn.example.com/live.m3u8", "quality": "720p"},
+        ]),
+        channel(name="Gone", streams=[
+            {"url": "https://amg.y.playouts.now.amagi.tv/playlist.m3u8", "quality": "720p"},
+        ]),
+    ]
+    kept = MODULE.drop_excluded_streams(catalog, ["playouts.now.amagi.tv"])
+    assert [c["name"] for c in kept] == ["Keep"]
+    assert [row["url"] for row in kept[0]["streams"]] == ["https://cdn.example.com/live.m3u8"]
+
+
+def test_excluded_streams_apply_to_the_url_shape():
+    entry = channel(url="https://amg.x.playouts.now.amagi.tv/playlist.m3u8",
+                    alt_urls=["https://cdn.example.com/live.m3u8"])
+    kept = MODULE.drop_excluded_streams([entry], ["playouts.now.amagi.tv"])
+    assert kept[0]["url"] == ""
+    assert kept[0]["alt_urls"] == ["https://cdn.example.com/live.m3u8"]
+    assert MODULE.stream_urls(kept[0]) == ["https://cdn.example.com/live.m3u8"]
+
+
 def test_lineups_skip_excluded_categories():
     catalog = [
         channel(name="A", group="Movies"),

@@ -101,6 +101,40 @@ country filter, so the profile its tuner points at is the filter. A stack rebuil
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 
+**Unplayable stream hosts.** Two policy knobs in
+`<provider>/playlist-policy.yml` decide what happens to a stream the proxy cannot
+play; both match the host itself and every subdomain, and a channel keeps its
+remaining `alt_urls` (it leaves the lineups only when none is left).
+
+`exclude_stream_hosts` drops a host outright, before the playlists are written.
+`hls_relaxed_hosts` keeps the stream and hands its channel a dedicated stream
+profile instead: amagi's beacon variant playlists list segment URLs without a
+file extension (`.../beacon/<id>?bcn=1&...`), which the bundled ffmpeg refuses
+(`is not in allowed_segment_extensions`), leaving the input without streams — the
+proxy then logs `Failed to set value '0' for option 'map'` and serves nothing.
+`-extension_picky 0 -allowed_extensions ALL` plays those sources, but the options
+are HLS-only: on a plain MPEG-TS input ffmpeg aborts with `Option extension_picky
+not found`, so they cannot go into the default profile. The refresh therefore
+keeps an unlocked `FFmpeg (HLS)` profile whose parameters mirror the built-in
+`FFmpeg` profile with those two input options, and assigns it only to a channel
+whose whole stream chain is HLS and touches a relaxed host; a channel that
+carries a plain MPEG-TS source keeps the default. The panel's own
+`could_not_dispatch` slate is ignored when deciding. Measured first bytes on
+`playouts.now.amagi.tv` are 22-31 s, which is why `stream_startup_timeout`
+defaults to 40 s.
+
+A host that stops resolving is not excluded by hand. `<provider>/host-health.yml`
+records one DNS confirmation per host per run (`scripts/apps/iptv.sh health`, and
+the host refresh on every run); the queries go to a public DoH endpoint, so a
+local resolver or filter list cannot mark a live host dead. An answer of "no
+address" adds a miss, a reply resets it, and a temporary failure neither counts
+nor clears. `<provider>/dead-hosts.txt`
+lists the hosts with `dead_host_confirmations` misses (default 3) and the
+playlist generator drops those URLs like an exclusion; a host that comes back
+leaves the file on the next run. A run in which most hosts answer "no address" is
+refused as a resolver outage, so it can never accumulate confirmations towards a
+deletion.
+
 **Fallback streams.** A channel entry may declare `alt_urls`: further stream
 URLs for the same channel, tried after the primary one. Dispatcharr keys a
 stream by its URL, so an alternate cannot ride in the M3U import — each extra

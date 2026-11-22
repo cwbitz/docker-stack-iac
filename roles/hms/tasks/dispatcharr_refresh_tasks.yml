@@ -38,6 +38,8 @@
     dest: "{{ dispatcharr_refresh_stage }}/{{ item.dest }}"
     mode: "0644"
   loop:
+    - src: "{{ playbook_dir }}/../scripts/audit_iptv_hosts.py"
+      dest: scripts/audit_iptv_hosts.py
     - src: "{{ playbook_dir }}/../scripts/build_iptv_playlists.py"
       dest: scripts/build_iptv_playlists.py
     - src: "{{ playbook_dir }}/../scripts/fetch_iptv_metadata.py"

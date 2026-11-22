@@ -6,11 +6,16 @@ cd "$repo_root"
 
 usage() {
   cat >&2 <<'EOF'
-usage: scripts/apps/iptv.sh <metadata|playlists|routing> [options]
+usage: scripts/apps/iptv.sh <metadata|health|playlists|routing> [options]
 
   metadata    rebuild every provider's metadata.yml (EPG_SITES=<id,id> optional)
+  health      record one DNS confirmation per stream host; CONFIRMATIONS=3
   playlists   regenerate every provider's playlists + EPG list
-  routing     generate honk routing fragments (DEFAULTS=<path>, RESOLVE=1 optional)
+  routing     generate honk routing fragments (DEFAULTS=<path>; RESOLVE=1 or
+              RESOLVE_ALL=1 to probe redirects; SHARED_GROUP=<name> is the group for
+              hosts shared by several countries, default IPTV; honk/iptv-shared-hosts.txt
+              pins extra hosts and *.suffix families to it; honk/iptv-direct-hosts.txt
+              pins hosts that must stay direct)
 
 HOST=<name> selects the host; a single-host inventory implies it.
 EOF
@@ -42,6 +47,19 @@ case "$command" in
       args=()
       [ -n "${EPG_SITES:-}" ] && args+=(--epg-sites "$EPG_SITES")
       python3 scripts/fetch_iptv_metadata.py "${args[@]}" --out "$dir/metadata.yml"
+    done
+    ;;
+  health)
+    for dir in "$root"/*/; do
+      [ -f "$dir/metadata.yml" ] || continue
+      provider="$(basename "$dir")"
+      echo "[iptv] health: $provider"
+      args=()
+      [ -n "${CONFIRMATIONS:-}" ] && args+=(--confirmations "$CONFIRMATIONS")
+      python3 scripts/audit_iptv_hosts.py \
+        --metadata "$dir/metadata.yml" \
+        --state "$dir/host-health.yml" \
+        --dead-out "$dir/dead-hosts.txt" "${args[@]}"
     done
     ;;
   playlists)
