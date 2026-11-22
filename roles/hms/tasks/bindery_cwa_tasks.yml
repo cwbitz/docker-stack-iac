@@ -1,11 +1,11 @@
 ---
-- name: "[BinderyCwa] Ensure the config volume exists"
+- name: "BinderyCwa | Ensure the config volume exists"
   tags: [bindery_cwa]
   community.docker.docker_volume:
     name: "{{ bindery_instances['cwa'].config_volume }}"
     state: present
 
-- name: "[BinderyCwa] Own the config volume by the data identity"
+- name: "BinderyCwa | Own the config volume by the data identity"
   tags: [bindery_cwa]
   community.docker.docker_container:
     name: bindery_cwa_volume_init
@@ -18,7 +18,7 @@
       - "{{ bindery_instances['cwa'].config_volume }}:/config"
   changed_when: false
 
-- name: "[BinderyCwa] Ensure bindery downloads and library subfolders exist"
+- name: "BinderyCwa | Ensure bindery downloads and library subfolders exist"
   tags: [bindery_cwa]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -30,7 +30,7 @@
     - "{{ downloads_storage_root }}/{{ bindery_instances['cwa'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ bindery_instances['cwa'].library_subdir }}"
 
-- name: "[BinderyCwa] Deploy Bindery (CWA) stack"
+- name: "BinderyCwa | Deploy Bindery (CWA) stack"
   tags: [bindery_cwa]
   ansible.builtin.include_role:
     name: helpers

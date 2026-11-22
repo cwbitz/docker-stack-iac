@@ -7,13 +7,13 @@
     gpu_bench_matmul_n: ""
     gpu_bench_allow_failures: false
   tasks:
-    - name: "[GPUBench] Read the host available memory"
+    - name: "GPUBench | Read the host available memory"
       tags: [gpu_bench]
       ansible.builtin.shell: "awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo"
       register: gpu_bench_mem_mb
       changed_when: false
 
-    - name: "[GPUBench] Choose the matmul size"
+    - name: "GPUBench | Choose the matmul size"
       tags: [gpu_bench]
       ansible.builtin.set_fact:
         gpu_bench_matmul_n: >-
@@ -21,7 +21,7 @@
              else (4096 if (gpu_bench_mem_mb.stdout | int) >= 8192
                    else (2048 if (gpu_bench_mem_mb.stdout | int) >= 2048 else 1024)) }}
 
-    - name: "[GPUBench] jellyfin: NVENC HEVC 1080p60 encode (1200 frames)"
+    - name: "GPUBench | jellyfin: NVENC HEVC 1080p60 encode (1200 frames)"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
@@ -40,7 +40,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[GPUBench] subgen: torch FP16 matmul"
+    - name: "GPUBench | subgen: torch FP16 matmul"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
@@ -71,7 +71,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[GPUBench] immich_ml: ONNX Runtime CUDA FP16 matmul"
+    - name: "GPUBench | immich_ml: ONNX Runtime CUDA FP16 matmul"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
@@ -106,7 +106,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[GPUBench] storyteller: whisper.cpp CUDA (ggml-tiny.en)"
+    - name: "GPUBench | storyteller: whisper.cpp CUDA (ggml-tiny.en)"
       tags: [gpu_bench]
       ansible.builtin.shell: |
         set -o pipefail
@@ -131,7 +131,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[GPUBench] Collect results"
+    - name: "GPUBench | Collect results"
       tags: [gpu_bench]
       ansible.builtin.set_fact:
         gpu_bench_report: >-
@@ -149,7 +149,7 @@
           {%- endfor -%}
           {{ {'rows': ns.rows, 'fails': ns.fails} }}
 
-    - name: "[GPUBench] Results"
+    - name: "GPUBench | Results"
       tags: [gpu_bench]
       ansible.builtin.debug:
         msg: |
@@ -157,7 +157,7 @@
           {% for row in gpu_bench_report.rows %}  {{ row }}
           {% endfor %}
 
-    - name: "[GPUBench] Fail when a deployed GPU path is unavailable"
+    - name: "GPUBench | Fail when a deployed GPU path is unavailable"
       tags: [gpu_bench]
       ansible.builtin.fail:
         msg: >-

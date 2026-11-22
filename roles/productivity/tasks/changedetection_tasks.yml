@@ -1,5 +1,5 @@
 ---
-- name: "[Changedetection] Deploy changedetection.io stack"
+- name: "Changedetection | Deploy changedetection.io stack"
   tags: [changedetection]
   ansible.builtin.include_role:
     name: helpers

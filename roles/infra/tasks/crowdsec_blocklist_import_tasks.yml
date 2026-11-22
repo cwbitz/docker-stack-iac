@@ -1,5 +1,5 @@
 ---
-- name: "[BlocklistImport] Deploy the blocklist importer"
+- name: "BlocklistImport | Deploy the blocklist importer"
   tags: [crowdsec_blocklist_import]
   ansible.builtin.include_role:
     name: helpers

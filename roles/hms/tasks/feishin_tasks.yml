@@ -1,5 +1,5 @@
 ---
-- name: "[Feishin] Deploy Feishin stack"
+- name: "Feishin | Deploy Feishin stack"
   tags: [feishin]
   ansible.builtin.include_role:
     name: helpers

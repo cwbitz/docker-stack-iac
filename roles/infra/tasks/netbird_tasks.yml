@@ -1,5 +1,5 @@
 ---
-- name: "[NetBird] Ensure IPv4 forwarding is enabled on the host"
+- name: "NetBird | Ensure IPv4 forwarding is enabled on the host"
   tags: [netbird]
   ansible.posix.sysctl:
     name: net.ipv4.ip_forward
@@ -10,7 +10,7 @@
     sysctl_file: /etc/sysctl.d/99-netbird.conf
   when: (netbird_ip_forwarding | default({}, true)).get('v4', true) | bool
 
-- name: "[NetBird] Ensure IPv6 forwarding is enabled on the host"
+- name: "NetBird | Ensure IPv6 forwarding is enabled on the host"
   tags: [netbird]
   ansible.posix.sysctl:
     name: net.ipv6.conf.all.forwarding
@@ -21,7 +21,7 @@
     sysctl_file: /etc/sysctl.d/99-netbird.conf
   when: (netbird_ip_forwarding | default({}, true)).get('v6', false) | bool
 
-- name: "[NetBird] Deploy NetBird agent stack"
+- name: "NetBird | Deploy NetBird agent stack"
   tags: [netbird]
   ansible.builtin.include_role:
     name: helpers
@@ -34,13 +34,13 @@
         mode: "0600"
         secret: true
 
-- name: "[NetBird] Check the overlay daemon health"
+- name: "NetBird | Check the overlay daemon health"
   ansible.builtin.command: docker exec netbird netbird status --check live
   register: netbird_health
   changed_when: false
   failed_when: false
 
-- name: "[NetBird] Restart a needs-login overlay container"
+- name: "NetBird | Restart a needs-login overlay container"
   ansible.builtin.command: docker restart netbird
   changed_when: true
   when: netbird_health.rc | default(0) != 0

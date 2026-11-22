@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrEPGMatch] Check the guide channel list"
+- name: "DispatcharrEPGMatch | Check the guide channel list"
   tags: [dispatcharr]
   delegate_to: localhost
   become: false
@@ -7,7 +7,7 @@
     path: "{{ epg_user_config_dir }}/channels.yml"
   register: dispatcharr_epg_match_guide_stat
 
-- name: "[DispatcharrEPGMatch] Load the guide channel list"
+- name: "DispatcharrEPGMatch | Load the guide channel list"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_epg_match_guide_ids: >-
@@ -21,7 +21,7 @@
     dispatcharr_epg_match_unguided_ids: []
     dispatcharr_epg_match_lagging_ids: []
 
-- name: "[DispatcharrEPGMatch] Read the guide sources"
+- name: "DispatcharrEPGMatch | Read the guide sources"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/epg/sources/"
@@ -32,7 +32,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Resolve the managed guide source"
+- name: "DispatcharrEPGMatch | Resolve the managed guide source"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_epg_match_source: >-
@@ -40,13 +40,13 @@
          | selectattr('name', 'equalto', dispatcharr_epg_source_name)
          | list | first | default({}, true) }}
 
-- name: "[DispatcharrEPGMatch] Decide whether the guide can be matched"
+- name: "DispatcharrEPGMatch | Decide whether the guide can be matched"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_epg_match_ready: >-
       {{ (dispatcharr_epg_match_source.epg_data_count | default(0) | int) > 0 }}
 
-- name: "[DispatcharrEPGMatch] Read the first page of channels"
+- name: "DispatcharrEPGMatch | Read the first page of channels"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.uri:
@@ -58,7 +58,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Resolve the channel pages"
+- name: "DispatcharrEPGMatch | Resolve the channel pages"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.set_fact:
@@ -67,7 +67,7 @@
            / (dispatcharr_epg_match_first.json.results | default([]) | length or 1))
           | round(0, 'ceil') | int) }}
 
-- name: "[DispatcharrEPGMatch] Read the remaining channel pages"
+- name: "DispatcharrEPGMatch | Read the remaining channel pages"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.uri:
@@ -80,7 +80,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Index the channels"
+- name: "DispatcharrEPGMatch | Index the channels"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.set_fact:
@@ -91,7 +91,7 @@
              + (dispatcharr_epg_match_rest.results | default([])
                 | map(attribute='json') | map(attribute='results') | flatten) }}
 
-- name: "[DispatcharrEPGMatch] Read the guide entries"
+- name: "DispatcharrEPGMatch | Read the guide entries"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.uri:
@@ -103,7 +103,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Index the guide entries"
+- name: "DispatcharrEPGMatch | Index the guide entries"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.set_fact:
@@ -132,13 +132,13 @@
       {%- endfor -%}
       {{ ns.map }}
 
-- name: "[DispatcharrEPGMatch] Decide whether the guide carries entries"
+- name: "DispatcharrEPGMatch | Decide whether the guide carries entries"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_ready | bool
   ansible.builtin.set_fact:
     dispatcharr_epg_match_can_map: "{{ (dispatcharr_epg_match_entry_map | length) > 0 }}"
 
-- name: "[DispatcharrEPGMatch] Select the guide-covered channels"
+- name: "DispatcharrEPGMatch | Select the guide-covered channels"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_can_map | bool
   ansible.builtin.set_fact:
@@ -194,7 +194,7 @@
       {%- endfor -%}
       {{ ns.ids }}
 
-- name: "[DispatcharrEPGMatch] Assign the guide to the covered channels"
+- name: "DispatcharrEPGMatch | Assign the guide to the covered channels"
   tags: [dispatcharr]
   when: (dispatcharr_epg_match_covered_ids | length) > 0
   ansible.builtin.uri:
@@ -210,7 +210,7 @@
   changed_when: (dispatcharr_epg_match_covered_result.json.channels_updated | default(0) | int) > 0
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Point the channels the guide does not declare at the empty guide"
+- name: "DispatcharrEPGMatch | Point the channels the guide does not declare at the empty guide"
   tags: [dispatcharr]
   when:
     - dispatcharr_epg_match_noguide_id | int > 0
@@ -233,7 +233,7 @@
   changed_when: (dispatcharr_epg_match_noguide_result.json.channels_updated | default(0) | int) > 0
   no_log: true
 
-- name: "[DispatcharrEPGMatch] Report an empty guide"
+- name: "DispatcharrEPGMatch | Report an empty guide"
   tags: [dispatcharr]
   when:
     - dispatcharr_epg_match_ready | bool
@@ -243,7 +243,7 @@
       The managed EPG source has no guide entries yet; channel matching is
       skipped until a later run.
 
-- name: "[DispatcharrEPGMatch] Report the guide mapping"
+- name: "DispatcharrEPGMatch | Report the guide mapping"
   tags: [dispatcharr]
   when: dispatcharr_epg_match_can_map | bool
   ansible.builtin.debug:

@@ -1,10 +1,10 @@
 ---
-- name: "[Dev] Deploy NetBox"
+- name: "Dev | Deploy NetBox"
   ansible.builtin.include_tasks: netbox_tasks.yml
   tags: [netbox]
   when: netbox_enabled
 
-- name: "[Dev] Remove NetBox (disabled)"
+- name: "Dev | Remove NetBox (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -13,12 +13,12 @@
   tags: [netbox]
   when: not netbox_enabled
 
-- name: "[Dev] Deploy GitLab CE"
+- name: "Dev | Deploy GitLab CE"
   ansible.builtin.include_tasks: gitlab_tasks.yml
   tags: [gitlab]
   when: gitlab_enabled
 
-- name: "[Dev] Remove GitLab CE (disabled)"
+- name: "Dev | Remove GitLab CE (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -27,12 +27,12 @@
   tags: [gitlab]
   when: not gitlab_enabled
 
-- name: "[Dev] Deploy Infisical"
+- name: "Dev | Deploy Infisical"
   ansible.builtin.include_tasks: infisical_tasks.yml
   tags: [infisical]
   when: infisical_enabled
 
-- name: "[Dev] Remove Infisical (disabled)"
+- name: "Dev | Remove Infisical (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -41,12 +41,12 @@
   tags: [infisical]
   when: not infisical_enabled
 
-- name: "[Dev] Deploy it-tools"
+- name: "Dev | Deploy it-tools"
   ansible.builtin.include_tasks: it_tools_tasks.yml
   tags: [it_tools]
   when: it_tools_enabled
 
-- name: "[Dev] Remove it-tools (disabled)"
+- name: "Dev | Remove it-tools (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack

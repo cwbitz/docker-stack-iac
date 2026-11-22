@@ -1,5 +1,5 @@
 ---
-- name: "[Prowlarr] Provision per-host API key in the encrypted vault"
+- name: "Prowlarr | Provision per-host API key in the encrypted vault"
   tags: [prowlarr]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "base64"
         length: 32
 
-- name: "[Prowlarr] Deploy Prowlarr stack"
+- name: "Prowlarr | Deploy Prowlarr stack"
   tags: [prowlarr]
   ansible.builtin.include_role:
     name: helpers

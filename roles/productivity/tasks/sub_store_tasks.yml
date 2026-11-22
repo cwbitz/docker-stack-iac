@@ -1,5 +1,5 @@
 ---
-- name: "[SubStore] Provide the backend path"
+- name: "SubStore | Provide the backend path"
   tags: [sub_store]
   ansible.builtin.include_role:
     name: helpers
@@ -11,13 +11,13 @@
       - -c
       - "printf '/substore-%s' \"$(openssl rand -hex 12)\""
 
-- name: "[SubStore] Set the backend path fact"
+- name: "SubStore | Set the backend path fact"
   tags: [sub_store]
   ansible.builtin.set_fact:
     substore_backend_path: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[SubStore] Fail when the backend path is missing"
+- name: "SubStore | Fail when the backend path is missing"
   tags: [sub_store]
   ansible.builtin.assert:
     that:
@@ -27,7 +27,7 @@
       The Sub-Store backend path (vault_substore_backend_path) must be a single
       URL path such as /substore-<hex>; it is generated into vault.yml when empty.
 
-- name: "[SubStore] Deploy Sub-Store stack"
+- name: "SubStore | Deploy Sub-Store stack"
   tags: [sub_store]
   ansible.builtin.include_role:
     name: helpers

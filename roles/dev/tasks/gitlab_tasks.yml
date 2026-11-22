@@ -1,5 +1,5 @@
 ---
-- name: "[GitLab] Render the omnibus configuration (required minimum + user fragments)"
+- name: "GitLab | Render the omnibus configuration (required minimum + user fragments)"
   tags: [gitlab]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/gitlab/etc"
@@ -8,7 +8,7 @@
     group: root
     mode: "0775"
 
-- name: "[GitLab] Seed the configuration (startup minimum + user fragments)"
+- name: "GitLab | Seed the configuration (startup minimum + user fragments)"
   tags: [gitlab]
   ansible.builtin.include_role:
     name: helpers
@@ -24,7 +24,7 @@
     seed_config_secret: true
     seed_config_restart_container: "gitlab"
 
-- name: "[GitLab] Deploy GitLab CE stack"
+- name: "GitLab | Deploy GitLab CE stack"
   tags: [gitlab]
   ansible.builtin.include_role:
     name: helpers

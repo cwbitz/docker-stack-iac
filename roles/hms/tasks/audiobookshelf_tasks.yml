@@ -1,5 +1,5 @@
 ---
-- name: "[AudioBookShelf] Ensure the audiobook and podcast libraries exist"
+- name: "AudioBookShelf | Ensure the audiobook and podcast libraries exist"
   tags: [audiobookshelf]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -11,7 +11,7 @@
     - "{{ media_storage_root }}/audiobooks"
     - "{{ media_storage_root }}/podcasts"
 
-- name: "[AudioBookShelf] Own the config volumes by the data identity"
+- name: "AudioBookShelf | Own the config volumes by the data identity"
   tags: [audiobookshelf]
   community.docker.docker_container:
     name: audiobookshelf_volume_init
@@ -25,7 +25,7 @@
       - "audiobookshelf_metadata:/metadata"
   changed_when: false
 
-- name: "[AudioBookShelf] Deploy AudioBookShelf stack"
+- name: "AudioBookShelf | Deploy AudioBookShelf stack"
   tags: [audiobookshelf]
   ansible.builtin.include_role:
     name: helpers

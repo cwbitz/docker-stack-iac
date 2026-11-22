@@ -1,15 +1,15 @@
 ---
-- name: "[ComposeStack] Resolve the caller role's templates directory"
+- name: "ComposeStack | Resolve the caller role's templates directory"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.set_fact:
     infra_stack_templates_dir: >-
       {{ (ansible_parent_role_paths | default([role_path]))[0] }}/templates
 
-- name: "[ComposeStack] Resolve the effective timezone"
+- name: "ComposeStack | Resolve the effective timezone"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.include_tasks: resolve_timezone.yml
 
-- name: "[ComposeStack] Ensure stack directory exists"
+- name: "ComposeStack | Ensure stack directory exists"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/{{ infra_stack_name }}"
@@ -18,7 +18,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[ComposeStack] Create stack subdirectories"
+- name: "ComposeStack | Create stack subdirectories"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/{{ infra_stack_name }}/{{ item.path | default(item) }}"
@@ -28,7 +28,7 @@
     mode: "{{ (item.mode if item is mapping else '0755') | default(omit) }}"
   loop: "{{ infra_stack_subdirs | default([]) }}"
 
-- name: "[ComposeStack] Render auxiliary stack configuration files"
+- name: "ComposeStack | Render auxiliary stack configuration files"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.template:
     src: "{{ infra_stack_templates_dir }}/{{ item.src }}"
@@ -39,7 +39,7 @@
   when: item.src | default('') | length > 0 and item.dest | default('') | length > 0 and item.mode | default('') | length > 0
   loop: "{{ infra_stack_files | default([]) | rejectattr('secret', 'defined') | list }}"
 
-- name: "[ComposeStack] Render secret auxiliary stack configuration files"
+- name: "ComposeStack | Render secret auxiliary stack configuration files"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.template:
     src: "{{ infra_stack_templates_dir }}/{{ item.src }}"
@@ -51,7 +51,7 @@
   loop: "{{ infra_stack_files | default([]) | selectattr('secret', 'defined') | list }}"
   no_log: true
 
-- name: "[ComposeStack] Render docker-compose.yml"
+- name: "ComposeStack | Render docker-compose.yml"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.template:
     src: "{{ infra_stack_templates_dir }}/{{ infra_stack_name }}/docker-compose.yml.j2"
@@ -60,7 +60,7 @@
     group: "{{ data_user }}"
     mode: "0644"
 
-- name: "[ComposeStack] Read the rendered environment file checksum"
+- name: "ComposeStack | Read the rendered environment file checksum"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/{{ infra_stack_name }}/.env"
@@ -68,14 +68,14 @@
   register: infra_stack_env_file
   failed_when: false
 
-- name: "[ComposeStack] Read the last applied environment file checksum"
+- name: "ComposeStack | Read the last applied environment file checksum"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/{{ infra_stack_name }}/.env.sha256"
   register: infra_stack_env_file_applied
   failed_when: false
 
-- name: "[ComposeStack] Decide whether the stack must be recreated for its environment"
+- name: "ComposeStack | Decide whether the stack must be recreated for its environment"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.set_fact:
     infra_stack_env_recreate: >-
@@ -85,7 +85,7 @@
                  != (infra_stack_env_file_applied.content | default('') | b64decode | trim))
          else 'auto' }}
 
-- name: "[ComposeStack] Deploy stack via Docker Compose"
+- name: "ComposeStack | Deploy stack via Docker Compose"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   community.docker.docker_compose_v2:
     project_src: "{{ default_app_config_root }}/{{ infra_stack_name }}"
@@ -97,7 +97,7 @@
   retries: 3
   delay: 10
 
-- name: "[ComposeStack] Record the applied environment file checksum"
+- name: "ComposeStack | Record the applied environment file checksum"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"
   ansible.builtin.copy:
     content: "{{ infra_stack_env_file.stat.checksum }}\n"

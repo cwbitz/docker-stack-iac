@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrLineup] Resolve the lineup inputs"
+- name: "DispatcharrLineup | Resolve the lineup inputs"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_lineup_path: >-
@@ -7,14 +7,14 @@
          else dispatcharr_sources_config_dir ~ '/' ~ dispatcharr_lineup.value }}
     dispatcharr_lineup_profile_id: "{{ dispatcharr_profile_ids[dispatcharr_lineup.key] }}"
 
-- name: "[DispatcharrLineup] Load the lineup playlist"
+- name: "DispatcharrLineup | Load the lineup playlist"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_lineup_channels: >-
       {{ (lookup('ansible.builtin.file', dispatcharr_lineup_path) | from_yaml
           | default({}, true)).channels | default([], true) }}
 
-- name: "[DispatcharrLineup] Resolve the desired channels"
+- name: "DispatcharrLineup | Resolve the desired channels"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_lineup_desired: >-
@@ -23,7 +23,7 @@
          | map('extract', dispatcharr_account_channel_ids)
          | unique | list }}
 
-- name: "[DispatcharrLineup] Read the current membership"
+- name: "DispatcharrLineup | Read the current membership"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/channels/?channel_profile_id={{ dispatcharr_lineup_profile_id }}&page_size=10000&visibility_filter=all"
@@ -34,7 +34,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrLineup] Resolve the membership changes"
+- name: "DispatcharrLineup | Resolve the membership changes"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_lineup_enable: >-
@@ -46,7 +46,7 @@
          | map(attribute='id') | list
          | difference(dispatcharr_lineup_desired) }}
 
-- name: "[DispatcharrLineup] Reconcile the profile membership"
+- name: "DispatcharrLineup | Reconcile the profile membership"
   tags: [dispatcharr]
   when: ((dispatcharr_lineup_enable | length) + (dispatcharr_lineup_disable | length)) > 0
   ansible.builtin.uri:
@@ -68,7 +68,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrLineup] Report the lineup"
+- name: "DispatcharrLineup | Report the lineup"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-

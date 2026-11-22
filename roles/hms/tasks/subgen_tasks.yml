@@ -1,5 +1,5 @@
 ---
-- name: "[Subgen] Ensure nsfw media subfolder exists"
+- name: "Subgen | Ensure nsfw media subfolder exists"
   tags: [subgen]
   ansible.builtin.file:
     path: "{{ media_storage_root }}/nsfw"
@@ -8,7 +8,7 @@
     group: "{{ data_pgid }}"
     mode: "0770"
 
-- name: "[Subgen] Detect host GPU for hardware-accelerated transcription"
+- name: "Subgen | Detect host GPU for hardware-accelerated transcription"
   tags: [subgen, gpu_detect]
   ansible.builtin.include_role:
     name: helpers
@@ -20,7 +20,7 @@
     gpu_detect_device: "{{ subgen_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
-- name: "[Subgen] Deploy SubGen stack"
+- name: "Subgen | Deploy SubGen stack"
   tags: [subgen]
   ansible.builtin.include_role:
     name: helpers

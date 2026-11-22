@@ -1,5 +1,5 @@
 ---
-- name: "[Cleanuparr] Deploy Cleanuparr stack"
+- name: "Cleanuparr | Deploy Cleanuparr stack"
   tags: [cleanuparr]
   ansible.builtin.include_role:
     name: helpers

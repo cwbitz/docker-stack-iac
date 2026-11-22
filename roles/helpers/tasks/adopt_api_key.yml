@@ -1,5 +1,5 @@
 ---
-- name: "[APIKey] Read the app-generated key ({{ adopt_api_key_var }})"
+- name: "APIKey | Read the app-generated key ({{ adopt_api_key_var }})"
   tags: "{{ adopt_api_key_tag | default('api_key') }}"
   community.docker.docker_container_exec:
     container: "{{ adopt_api_key_container }}"
@@ -13,7 +13,7 @@
   failed_when: false
   when: (lookup('vars', adopt_api_key_var, default='') | default('')) | length == 0
 
-- name: "[APIKey] Store the adopted key in the vault ({{ adopt_api_key_var }})"
+- name: "APIKey | Store the adopted key in the vault ({{ adopt_api_key_var }})"
   tags: "{{ adopt_api_key_tag | default('api_key') }}"
   ansible.builtin.include_role:
     name: helpers

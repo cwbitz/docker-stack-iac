@@ -1,5 +1,5 @@
 ---
-- name: "[DB-Valkey] Ensure the stack directory exists"
+- name: "DB-Valkey | Ensure the stack directory exists"
   tags: [valkey]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/valkey"
@@ -8,7 +8,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[DB-Valkey] Seed the configuration (startup minimum + user fragments)"
+- name: "DB-Valkey | Seed the configuration (startup minimum + user fragments)"
   tags: [valkey]
   ansible.builtin.include_role:
     name: helpers
@@ -34,7 +34,7 @@
       - 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli ping'
     seed_config_wait_stdout: "PONG"
 
-- name: "[DB-Valkey] Deploy shared Valkey stack"
+- name: "DB-Valkey | Deploy shared Valkey stack"
   tags: [valkey]
   ansible.builtin.include_role:
     name: helpers

@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrApi] Provision the API service-account key"
+- name: "DispatcharrApi | Provision the API service-account key"
   tags: [dispatcharr]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "hex"
         length: 40
 
-- name: "[DispatcharrApi] Ensure the API service account exists"
+- name: "DispatcharrApi | Ensure the API service account exists"
   tags: [dispatcharr]
   when: not ansible_check_mode
   community.docker.docker_container_exec:
@@ -52,7 +52,7 @@
   changed_when: "'RESULT changed' in (dispatcharr_api_account.stdout | default(''))"
   no_log: true
 
-- name: "[DispatcharrApi] Fail when the key was not provisioned"
+- name: "DispatcharrApi | Fail when the key was not provisioned"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -61,13 +61,13 @@
       vault_dispatcharr_api_key is empty after secret provisioning; cannot
       create the Dispatcharr API service account.
 
-- name: "[DispatcharrApi] Set the API key request header"
+- name: "DispatcharrApi | Set the API key request header"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_api_headers:
       X-API-Key: "{{ vault_dispatcharr_api_key }}"
 
-- name: "[DispatcharrApi] Wait for the panel to answer"
+- name: "DispatcharrApi | Wait for the panel to answer"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
@@ -82,7 +82,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrApi] Verify the API key"
+- name: "DispatcharrApi | Verify the API key"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
@@ -94,7 +94,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrApi] Fail when the API rejects the key"
+- name: "DispatcharrApi | Fail when the API rejects the key"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:

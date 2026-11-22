@@ -1,5 +1,5 @@
 ---
-- name: "[DB-Postgres] Ensure the stack directory exists"
+- name: "DB-Postgres | Ensure the stack directory exists"
   tags: [postgres]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/postgres"
@@ -8,7 +8,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[DB-Postgres] Seed the configuration (startup minimum + user fragments)"
+- name: "DB-Postgres | Seed the configuration (startup minimum + user fragments)"
   tags: [postgres]
   ansible.builtin.include_role:
     name: helpers
@@ -31,7 +31,7 @@
       - "-d"
       - "postgres"
 
-- name: "[DB-Postgres] Deploy shared Postgres stack"
+- name: "DB-Postgres | Deploy shared Postgres stack"
   tags: [postgres]
   ansible.builtin.include_role:
     name: helpers
@@ -50,7 +50,7 @@
         mode: "0600"
         secret: true
 
-- name: "[DB-Postgres] Wait for Postgres to accept connections"
+- name: "DB-Postgres | Wait for Postgres to accept connections"
   tags: [postgres]
   when: not ansible_check_mode
   ansible.builtin.command: "docker exec postgres pg_isready -U postgres -d postgres"
@@ -60,7 +60,7 @@
   until: postgres_pg_isready.rc == 0
   changed_when: false
 
-- name: "[DB-Postgres] Ensure app roles and databases exist (idempotent)"
+- name: "DB-Postgres | Ensure app roles and databases exist (idempotent)"
   tags: [postgres]
   ansible.builtin.shell: >-
     docker exec -i postgres psql -U postgres -d postgres

@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrSources] Check the source manifest"
+- name: "DispatcharrSources | Check the source manifest"
   tags: [dispatcharr]
   delegate_to: localhost
   become: false
@@ -7,7 +7,7 @@
     path: "{{ dispatcharr_sources_config }}"
   register: dispatcharr_sources_config_stat
 
-- name: "[DispatcharrSources] Load the source manifest"
+- name: "DispatcharrSources | Load the source manifest"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -21,7 +21,7 @@
       {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).xc_users | default([], true) }}
 
-- name: "[DispatcharrSources] Fail when the manifest still uses accounts"
+- name: "DispatcharrSources | Fail when the manifest still uses accounts"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
@@ -31,7 +31,7 @@
       `accounts` in {{ dispatcharr_sources_config }} is now `providers`;
       rename the key.
 
-- name: "[DispatcharrSources] Validate the source manifest"
+- name: "DispatcharrSources | Validate the source manifest"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:

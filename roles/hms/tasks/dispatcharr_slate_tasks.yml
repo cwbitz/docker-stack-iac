@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrSlate] Check the slate image"
+- name: "DispatcharrSlate | Check the slate image"
   tags: [dispatcharr]
   ansible.builtin.command:
     argv: [docker, exec, dispatcharr, test, -s, /data/could-not-dispatch.png]
@@ -8,7 +8,7 @@
   failed_when: false
   check_mode: false
 
-- name: "[DispatcharrSlate] Render the slate image"
+- name: "DispatcharrSlate | Render the slate image"
   tags: [dispatcharr]
   when: dispatcharr_slate_image.rc | default(1) != 0
   ansible.builtin.command:
@@ -29,7 +29,7 @@
       - /data/could-not-dispatch.png
   changed_when: true
 
-- name: "[DispatcharrSlate] Read the plugin settings"
+- name: "DispatcharrSlate | Read the plugin settings"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/plugins/"
@@ -40,7 +40,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrSlate] Hand the service-account key to the plugin"
+- name: "DispatcharrSlate | Hand the service-account key to the plugin"
   tags: [dispatcharr]
   vars:
     dispatcharr_slate_settings: >-
@@ -62,7 +62,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrSlate] Apply the plugin settings"
+- name: "DispatcharrSlate | Apply the plugin settings"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/plugins/could_not_dispatch/run/"
@@ -77,7 +77,7 @@
   failed_when: false
   no_log: true
 
-- name: "[DispatcharrSlate] Report the slate"
+- name: "DispatcharrSlate | Report the slate"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-

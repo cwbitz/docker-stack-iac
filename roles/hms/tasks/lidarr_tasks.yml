@@ -1,5 +1,5 @@
 ---
-- name: "[Lidarr] Ensure music media/downloads subfolders exist"
+- name: "Lidarr | Ensure music media/downloads subfolders exist"
   tags: [lidarr]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -11,7 +11,7 @@
     - "{{ media_storage_root }}/music"
     - "{{ downloads_storage_root }}/music"
 
-- name: "[Lidarr] Provision per-host API key in the encrypted vault"
+- name: "Lidarr | Provision per-host API key in the encrypted vault"
   tags: [lidarr]
   ansible.builtin.include_role:
     name: helpers
@@ -24,7 +24,7 @@
         type: "base64"
         length: 32
 
-- name: "[Lidarr] Deploy Lidarr stack"
+- name: "Lidarr | Deploy Lidarr stack"
   tags: [lidarr]
   ansible.builtin.include_role:
     name: helpers
@@ -37,7 +37,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Lidarr] Require the Forms WebUI login"
+- name: "Lidarr | Require the Forms WebUI login"
   tags: [lidarr]
   ansible.builtin.include_role:
     name: helpers

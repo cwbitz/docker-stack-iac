@@ -1,10 +1,10 @@
 ---
-- name: "[Productivity] Deploy Vaultwarden"
+- name: "Productivity | Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
   when: vaultwarden_enabled
 
-- name: "[Productivity] Remove Vaultwarden (disabled)"
+- name: "Productivity | Remove Vaultwarden (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -13,12 +13,12 @@
   tags: [vaultwarden]
   when: not vaultwarden_enabled
 
-- name: "[Productivity] Deploy n8n"
+- name: "Productivity | Deploy n8n"
   ansible.builtin.include_tasks: n8n_tasks.yml
   tags: [n8n]
   when: n8n_enabled
 
-- name: "[Productivity] Remove n8n (disabled)"
+- name: "Productivity | Remove n8n (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -27,12 +27,12 @@
   tags: [n8n]
   when: not n8n_enabled
 
-- name: "[Productivity] Deploy SearXNG Metasearch"
+- name: "Productivity | Deploy SearXNG Metasearch"
   ansible.builtin.include_tasks: searxng_tasks.yml
   tags: [searxng]
   when: searxng_enabled
 
-- name: "[Productivity] Remove SearXNG Metasearch (disabled)"
+- name: "Productivity | Remove SearXNG Metasearch (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -41,12 +41,12 @@
   tags: [searxng]
   when: not searxng_enabled
 
-- name: "[Productivity] Deploy Sub-Store"
+- name: "Productivity | Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml
   tags: [sub_store]
   when: substore_enabled
 
-- name: "[Productivity] Remove Sub-Store (disabled)"
+- name: "Productivity | Remove Sub-Store (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -55,12 +55,12 @@
   tags: [sub_store]
   when: not substore_enabled
 
-- name: "[Productivity] Deploy Nextcloud"
+- name: "Productivity | Deploy Nextcloud"
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
   when: nextcloud_enabled
 
-- name: "[Productivity] Remove Nextcloud (disabled)"
+- name: "Productivity | Remove Nextcloud (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -69,12 +69,12 @@
   tags: [nextcloud]
   when: not nextcloud_enabled
 
-- name: "[Productivity] Deploy Collabora Online"
+- name: "Productivity | Deploy Collabora Online"
   ansible.builtin.include_tasks: collabora_tasks.yml
   tags: [collabora]
   when: collabora_enabled
 
-- name: "[Productivity] Remove Collabora Online (disabled)"
+- name: "Productivity | Remove Collabora Online (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -83,12 +83,12 @@
   tags: [collabora]
   when: not collabora_enabled
 
-- name: "[Productivity] Deploy Obsidian LiveSync (CouchDB)"
+- name: "Productivity | Deploy Obsidian LiveSync (CouchDB)"
   ansible.builtin.include_tasks: obsidian_tasks.yml
   tags: [obsidian]
   when: obsidian_enabled
 
-- name: "[Productivity] Remove Obsidian LiveSync (disabled)"
+- name: "Productivity | Remove Obsidian LiveSync (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -97,12 +97,12 @@
   tags: [obsidian]
   when: not obsidian_enabled
 
-- name: "[Productivity] Deploy ntfy"
+- name: "Productivity | Deploy ntfy"
   ansible.builtin.include_tasks: ntfy_tasks.yml
   tags: [ntfy]
   when: ntfy_enabled
 
-- name: "[Productivity] Remove ntfy (disabled)"
+- name: "Productivity | Remove ntfy (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -111,12 +111,12 @@
   tags: [ntfy]
   when: not ntfy_enabled
 
-- name: "[Productivity] Deploy Apprise API"
+- name: "Productivity | Deploy Apprise API"
   ansible.builtin.include_tasks: apprise_tasks.yml
   tags: [apprise]
   when: apprise_enabled
 
-- name: "[Productivity] Remove Apprise API (disabled)"
+- name: "Productivity | Remove Apprise API (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -125,12 +125,12 @@
   tags: [apprise]
   when: not apprise_enabled
 
-- name: "[Productivity] Deploy changedetection.io"
+- name: "Productivity | Deploy changedetection.io"
   ansible.builtin.include_tasks: changedetection_tasks.yml
   tags: [changedetection]
   when: changedetection_enabled
 
-- name: "[Productivity] Remove changedetection.io (disabled)"
+- name: "Productivity | Remove changedetection.io (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack
@@ -139,12 +139,12 @@
   tags: [changedetection]
   when: not changedetection_enabled
 
-- name: "[Productivity] Deploy MDD Sim Gateway"
+- name: "Productivity | Deploy MDD Sim Gateway"
   ansible.builtin.include_tasks: mdd_sim_gateway_tasks.yml
   tags: [mdd_sim_gateway]
   when: mdd_sim_gateway_enabled
 
-- name: "[Productivity] Remove MDD Sim Gateway (disabled)"
+- name: "Productivity | Remove MDD Sim Gateway (disabled)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: teardown_compose_stack

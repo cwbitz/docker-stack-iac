@@ -1,5 +1,5 @@
 ---
-- name: "[Obsidian] Ensure data directory exists"
+- name: "Obsidian | Ensure data directory exists"
   tags: [obsidian]
   ansible.builtin.file:
     path: "{{ data_path }}/obsidian"
@@ -8,7 +8,7 @@
     group: "5984"
     mode: "0750"
 
-- name: "[Obsidian] Provide the CouchDB admin password"
+- name: "Obsidian | Provide the CouchDB admin password"
   tags: [obsidian]
   ansible.builtin.include_role:
     name: helpers
@@ -17,13 +17,13 @@
     admin_secret_var: "vault_obsidian_couchdb_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
 
-- name: "[Obsidian] Set CouchDB admin password fact"
+- name: "Obsidian | Set CouchDB admin password fact"
   tags: [obsidian]
   ansible.builtin.set_fact:
     obsidian_couchdb_password: "{{ admin_secret | default('', true) }}"
   no_log: true
 
-- name: "[Obsidian] Ensure the stack directory exists"
+- name: "Obsidian | Ensure the stack directory exists"
   tags: [obsidian]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/obsidian"
@@ -32,20 +32,20 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Obsidian] Check for a directory at the local.ini path"
+- name: "Obsidian | Check for a directory at the local.ini path"
   tags: [obsidian]
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/obsidian/local.ini"
   register: obsidian_local_ini
 
-- name: "[Obsidian] Remove a directory at the local.ini path"
+- name: "Obsidian | Remove a directory at the local.ini path"
   tags: [obsidian]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/obsidian/local.ini"
     state: absent
   when: obsidian_local_ini.stat.isdir | default(false)
 
-- name: "[Obsidian] Seed the configuration (startup minimum + user fragments)"
+- name: "Obsidian | Seed the configuration (startup minimum + user fragments)"
   tags: [obsidian]
   ansible.builtin.include_role:
     name: helpers
@@ -59,7 +59,7 @@
     seed_config_comment: ";"
     seed_config_file_mode: "0644"
 
-- name: "[Obsidian] Deploy CouchDB stack"
+- name: "Obsidian | Deploy CouchDB stack"
   tags: [obsidian]
   ansible.builtin.include_role:
     name: helpers
@@ -72,21 +72,21 @@
         mode: "0600"
         secret: true
 
-- name: "[Obsidian] Read the rendered config checksum"
+- name: "Obsidian | Read the rendered config checksum"
   tags: [obsidian]
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/obsidian/local.ini"
     checksum_algorithm: sha256
   register: obsidian_config
 
-- name: "[Obsidian] Read the applied config checksum"
+- name: "Obsidian | Read the applied config checksum"
   tags: [obsidian]
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/obsidian/.config.sha256"
   register: obsidian_config_applied
   failed_when: false
 
-- name: "[Obsidian] Restart CouchDB to apply config changes"
+- name: "Obsidian | Restart CouchDB to apply config changes"
   tags: [obsidian]
   ansible.builtin.command:
     argv:
@@ -98,7 +98,7 @@
     (obsidian_config.stat.checksum | default(''))
     != (obsidian_config_applied.content | default('') | b64decode | trim)
 
-- name: "[Obsidian] Record the applied config checksum"
+- name: "Obsidian | Record the applied config checksum"
   tags: [obsidian]
   ansible.builtin.copy:
     content: "{{ obsidian_config.stat.checksum }}"

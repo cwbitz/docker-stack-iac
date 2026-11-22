@@ -1,5 +1,5 @@
 ---
-- name: "[it-tools] Deploy the it-tools stack"
+- name: "It-tools | Deploy the it-tools stack"
   tags: [it_tools]
   ansible.builtin.include_role:
     name: helpers

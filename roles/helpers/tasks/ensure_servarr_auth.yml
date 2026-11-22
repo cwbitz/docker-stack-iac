@@ -1,5 +1,5 @@
 ---
-- name: "[Servarr] Read the authentication config ({{ servarr_container }})"
+- name: "Servarr | Read the authentication config ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.uri:
     url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
@@ -15,7 +15,7 @@
   check_mode: false
   no_log: true
 
-- name: "[Servarr] Fail when the API key is rejected ({{ servarr_container }})"
+- name: "Servarr | Fail when the API key is rejected ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.assert:
     that:
@@ -25,7 +25,7 @@
       (HTTP {{ servarr_auth_current.status | default('no response') }}); check
       the instance's API key in the vault.
 
-- name: "[Servarr] Decide whether the app is already configured ({{ servarr_container }})"
+- name: "Servarr | Decide whether the app is already configured ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.set_fact:
     servarr_auth_configured: >-
@@ -34,7 +34,7 @@
       {{ ((servarr_auth_current.json.authenticationMethod | default('none') | string) | lower) == 'forms'
          and ((servarr_auth_current.json.authenticationRequired | default('') | string) | lower) == 'enabled' }}
 
-- name: "[Servarr] Keep the first-run setup open ({{ servarr_container }})"
+- name: "Servarr | Keep the first-run setup open ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.debug:
     msg: >-
@@ -43,7 +43,7 @@
       the setup in the Web UI — the Forms login is enforced on a later deploy.
   when: not (servarr_auth_configured | bool)
 
-- name: "[Servarr] Require the Forms login ({{ servarr_container }})"
+- name: "Servarr | Require the Forms login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   when:
     - servarr_auth_configured | bool

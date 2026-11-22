@@ -1,10 +1,10 @@
 ---
-- name: "[BorgUI] Deploy"
+- name: "BorgUI | Deploy"
   tags: [borgui]
   ansible.builtin.include_tasks: borgui_tasks.yml
   when: borgui_enabled | bool
 
-- name: "[BorgUI] Remove (disabled)"
+- name: "BorgUI | Remove (disabled)"
   tags: [borgui]
   ansible.builtin.include_role:
     name: helpers

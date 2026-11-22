@@ -1,5 +1,5 @@
 ---
-- name: "[Sonarr4k] Ensure 4K media/downloads subfolders exist"
+- name: "Sonarr4k | Ensure 4K media/downloads subfolders exist"
   tags: [sonarr, sonarr_4k]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -11,7 +11,7 @@
     - "{{ media_storage_root }}/{{ arr_4k_instances['sonarr'].media_subdir }}"
     - "{{ downloads_storage_root }}/{{ arr_4k_instances['sonarr'].downloads_subdir }}"
 
-- name: "[Sonarr4k] Provision per-host 4K API key in the encrypted vault"
+- name: "Sonarr4k | Provision per-host 4K API key in the encrypted vault"
   tags: [sonarr, sonarr_4k]
   ansible.builtin.include_role:
     name: helpers
@@ -24,7 +24,7 @@
         type: "base64"
         length: 32
 
-- name: "[Sonarr4k] Deploy Sonarr 4K stack"
+- name: "Sonarr4k | Deploy Sonarr 4K stack"
   tags: [sonarr, sonarr_4k]
   ansible.builtin.include_role:
     name: helpers
@@ -38,7 +38,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Sonarr4k] Require the Forms WebUI login"
+- name: "Sonarr4k | Require the Forms WebUI login"
   tags: [sonarr, sonarr_4k]
   ansible.builtin.include_role:
     name: helpers

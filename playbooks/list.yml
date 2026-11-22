@@ -332,10 +332,10 @@
         user: admin
         note: "borg-ui panel; own scheduler"
   tasks:
-    - name: "[list] Verify the managed host is reachable"
+    - name: "List | Verify the managed host is reachable"
       ansible.builtin.ping:
 
-    - name: "[list] Read rendered compose stacks in one pass"  # noqa: risky-shell-pipe
+    - name: "List | Read rendered compose stacks in one pass"  # noqa: risky-shell-pipe
       ansible.builtin.shell: >-
         find {{ default_app_config_root | quote }} -mindepth 2 -maxdepth 2 -name docker-compose.yml
         | while IFS= read -r file; do printf '===FILE===%s\n' "$file"; base64 -w0 "$file"; printf '\n'; done
@@ -343,7 +343,7 @@
       changed_when: false
       no_log: true
 
-    - name: "[list] Extract the UI container and its Host rule"
+    - name: "List | Extract the UI container and its Host rule"
       ansible.builtin.set_fact:
         list_entries: >-
           {%- set ns = namespace(entries=[]) -%}
@@ -368,13 +368,13 @@
           {{ ns.entries | unique(attribute='container') | list }}
       no_log: true
 
-    - name: "[list] List running containers"
+    - name: "List | List running containers"
       ansible.builtin.command: docker ps --format json
       register: list_running
       changed_when: false
       no_log: true
 
-    - name: "[list] Keep only endpoints whose container is running"
+    - name: "List | Keep only endpoints whose container is running"
       ansible.builtin.set_fact:
         list_entries: >-
           {{ list_entries | selectattr('container', 'in', list_running_names) | list }}
@@ -384,7 +384,7 @@
              | map('from_json') | map(attribute='Names') | list }}
       no_log: true
 
-    - name: "[list] Build the ordered, de-duplicated rows"
+    - name: "List | Build the ordered, de-duplicated rows"
       ansible.builtin.set_fact:
         list_rows: >-
           {%- set ns = namespace(rows=[], hosts=[]) -%}
@@ -406,7 +406,7 @@
           {{ ns.rows }}
       no_log: true
 
-    - name: "[list] Render the endpoint table"
+    - name: "List | Render the endpoint table"
       ansible.builtin.set_fact:
         list_lines: >-
           {%- set rows = list_rows -%}
@@ -444,7 +444,7 @@
           {{ out.lines }}
       no_log: true
 
-    - name: "[list] Ensure the output directory exists"
+    - name: "List | Ensure the output directory exists"
       ansible.builtin.file:
         path: "{{ list_output_dir }}"
         state: directory
@@ -454,7 +454,7 @@
       vars:
         ansible_become: false
 
-    - name: "[list] Write the endpoint table"
+    - name: "List | Write the endpoint table"
       ansible.builtin.copy:
         dest: "{{ list_output_file }}"
         content: "{{ list_lines | join('\n') }}\n"

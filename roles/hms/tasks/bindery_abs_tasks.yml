@@ -1,11 +1,11 @@
 ---
-- name: "[BinderyAbs] Ensure the config volume exists"
+- name: "BinderyAbs | Ensure the config volume exists"
   tags: [bindery_abs]
   community.docker.docker_volume:
     name: "{{ bindery_instances['abs'].config_volume }}"
     state: present
 
-- name: "[BinderyAbs] Own the config volume by the data identity"
+- name: "BinderyAbs | Own the config volume by the data identity"
   tags: [bindery_abs]
   community.docker.docker_container:
     name: bindery_abs_volume_init
@@ -18,7 +18,7 @@
       - "{{ bindery_instances['abs'].config_volume }}:/config"
   changed_when: false
 
-- name: "[BinderyAbs] Ensure bindery downloads and library subfolders exist"
+- name: "BinderyAbs | Ensure bindery downloads and library subfolders exist"
   tags: [bindery_abs]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -30,7 +30,7 @@
     - "{{ downloads_storage_root }}/{{ bindery_instances['abs'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ bindery_instances['abs'].library_subdir }}"
 
-- name: "[BinderyAbs] Deploy Bindery (ABS) stack"
+- name: "BinderyAbs | Deploy Bindery (ABS) stack"
   tags: [bindery_abs]
   ansible.builtin.include_role:
     name: helpers

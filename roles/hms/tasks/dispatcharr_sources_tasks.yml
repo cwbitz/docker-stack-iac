@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrSources] Validate the lineup declarations"
+- name: "DispatcharrSources | Validate the lineup declarations"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
@@ -22,7 +22,7 @@
     loop_var: dispatcharr_account
     label: "{{ dispatcharr_account.name }}"
 
-- name: "[DispatcharrSources] Resolve the lineup manifests"
+- name: "DispatcharrSources | Resolve the lineup manifests"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -36,7 +36,7 @@
     label: "{{ item.name }}"
   register: dispatcharr_lineup_manifest_stats
 
-- name: "[DispatcharrSources] Fail when a lineup manifest is missing"
+- name: "DispatcharrSources | Fail when a lineup manifest is missing"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -50,7 +50,7 @@
          | map(attribute='item.lineups_file') | list | join(', ') }}.
       Generate them with `HOST=<host> scripts/apps/iptv.sh playlists`.
 
-- name: "[DispatcharrSources] Resolve the lineup maps"
+- name: "DispatcharrSources | Resolve the lineup maps"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -81,7 +81,7 @@
       {%- endfor -%}
       {{ ns.map }}
 
-- name: "[DispatcharrSources] Resolve the lineup playlists"
+- name: "DispatcharrSources | Resolve the lineup playlists"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -96,7 +96,7 @@
       {%- endfor -%}
       {{ ns.files }}
 
-- name: "[DispatcharrSources] Resolve the profile names"
+- name: "DispatcharrSources | Resolve the profile names"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -104,7 +104,7 @@
       {{ ((dispatcharr_playlist_accounts | map(attribute='profile') | list)
           + (dispatcharr_lineup_files | map(attribute='profile') | list)) | unique | sort }}
 
-- name: "[DispatcharrSources] Fail when a lineup profile is declared twice"
+- name: "DispatcharrSources | Fail when a lineup profile is declared twice"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
@@ -115,7 +115,7 @@
       A lineup profile may only be declared once across the providers in
       {{ dispatcharr_sources_config }}.
 
-- name: "[DispatcharrSources] Resolve the lineup files"
+- name: "DispatcharrSources | Resolve the lineup files"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -129,7 +129,7 @@
     label: "{{ item.account }}/{{ item.profile }}"
   register: dispatcharr_lineup_file_stats
 
-- name: "[DispatcharrSources] Fail when a lineup playlist is missing"
+- name: "DispatcharrSources | Fail when a lineup playlist is missing"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -143,7 +143,7 @@
          | map(attribute='item.playlist') | list | join(', ') }}.
       Generate them with `HOST=<host> scripts/apps/iptv.sh playlists`.
 
-- name: "[DispatcharrSources] Resolve the playlist files"
+- name: "DispatcharrSources | Resolve the playlist files"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   delegate_to: localhost
@@ -155,7 +155,7 @@
     label: "{{ item.name }}"
   register: dispatcharr_playlist_file_stats
 
-- name: "[DispatcharrSources] Fail when a playlist file is missing"
+- name: "DispatcharrSources | Fail when a playlist file is missing"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
@@ -166,7 +166,7 @@
       {{ dispatcharr_playlist_file_stats.results | rejectattr('stat.exists')
          | map(attribute='item.playlist') | list | join(', ') }}.
 
-- name: "[DispatcharrSources] Resolve the channel profiles"
+- name: "DispatcharrSources | Resolve the channel profiles"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
@@ -178,7 +178,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrSources] Resolve the managed channel profiles"
+- name: "DispatcharrSources | Resolve the managed channel profiles"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -193,7 +193,7 @@
       {%- endfor -%}
       {{ ns.items }}
 
-- name: "[DispatcharrSources] Decide whether the profiles must be rebuilt in name order"
+- name: "DispatcharrSources | Decide whether the profiles must be rebuilt in name order"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -205,7 +205,7 @@
                    | map(attribute='name') | list)
                   != (dispatcharr_profile_names | sort | list))) }}
 
-- name: "[DispatcharrSources] Remove the managed channel profiles to rebuild them in name order"
+- name: "DispatcharrSources | Remove the managed channel profiles to rebuild them in name order"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -221,7 +221,7 @@
     label: "{{ item.name }}"
   no_log: true
 
-- name: "[DispatcharrSources] Re-read the channel profiles"
+- name: "DispatcharrSources | Re-read the channel profiles"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
@@ -233,7 +233,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrSources] Create missing channel profiles"
+- name: "DispatcharrSources | Create missing channel profiles"
   tags: [dispatcharr]
   when:
     - dispatcharr_sources_config_stat.stat.exists
@@ -253,7 +253,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrSources] Read the channel profiles after creation"
+- name: "DispatcharrSources | Read the channel profiles after creation"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.uri:
@@ -265,7 +265,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrSources] Resolve the profile ids"
+- name: "DispatcharrSources | Resolve the profile ids"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.set_fact:
@@ -274,7 +274,7 @@
               | map(attribute='name') | zip((dispatcharr_profiles_final.json.results | default(dispatcharr_profiles_final.json))
               | map(attribute='id'))) }}
 
-- name: "[DispatcharrSources] Fail when a profile id is missing"
+- name: "DispatcharrSources | Fail when a profile id is missing"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
@@ -284,7 +284,7 @@
       Dispatcharr did not return an id for channel profile '{{ item }}'.
   loop: "{{ dispatcharr_profile_names }}"
 
-- name: "[DispatcharrSources] Provision each playlist account"
+- name: "DispatcharrSources | Provision each playlist account"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.include_tasks: dispatcharr_account_tasks.yml

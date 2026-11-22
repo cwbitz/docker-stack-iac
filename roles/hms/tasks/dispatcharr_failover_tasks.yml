@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrFailover] Resolve the provider playlists"
+- name: "DispatcharrFailover | Resolve the provider playlists"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_failover_playlists: >-
@@ -12,13 +12,13 @@
       {%- endfor -%}
       {{ ns.items }}
 
-- name: "[DispatcharrFailover] Reconcile the fallback streams"
+- name: "DispatcharrFailover | Reconcile the fallback streams"
   tags: [dispatcharr]
   when: (dispatcharr_failover_playlists | default([], true) | length) > 0
   delegate_to: localhost
   become: false
   block:
-    - name: "[DispatcharrFailover] Create a temporary API key file"
+    - name: "DispatcharrFailover | Create a temporary API key file"
       tags: [dispatcharr]
       ansible.builtin.tempfile:
         state: file
@@ -27,7 +27,7 @@
       changed_when: false
       check_mode: false
 
-    - name: "[DispatcharrFailover] Write the temporary API key file"
+    - name: "DispatcharrFailover | Write the temporary API key file"
       tags: [dispatcharr]
       ansible.builtin.copy:
         content: "{{ vault_dispatcharr_api_key }}\n"
@@ -37,7 +37,7 @@
       changed_when: false
       check_mode: false
 
-    - name: "[DispatcharrFailover] Attach the declared fallback streams"
+    - name: "DispatcharrFailover | Attach the declared fallback streams"
       tags: [dispatcharr]
       ansible.builtin.command:
         argv: >-
@@ -57,7 +57,7 @@
         and ((item.stdout | default('{}') | from_json).changed_channels | default(0) | int) > 0
       check_mode: false
   always:
-    - name: "[DispatcharrFailover] Remove the temporary API key file"
+    - name: "DispatcharrFailover | Remove the temporary API key file"
       tags: [dispatcharr]
       ansible.builtin.file:
         path: "{{ dispatcharr_failover_key_file.path }}"
@@ -68,7 +68,7 @@
       changed_when: false
       check_mode: false
 
-- name: "[DispatcharrFailover] Report the fallback streams"
+- name: "DispatcharrFailover | Report the fallback streams"
   tags: [dispatcharr]
   when: dispatcharr_failover_runs is defined
   ansible.builtin.debug:

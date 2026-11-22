@@ -1,5 +1,5 @@
 ---
-- name: "[Autobrr] Deploy Autobrr stack"
+- name: "Autobrr | Deploy Autobrr stack"
   tags: [autobrr]
   ansible.builtin.include_role:
     name: helpers

@@ -1,5 +1,5 @@
 ---
-- name: "[Infisical] Provision per-host secrets in the encrypted vault"
+- name: "Infisical | Provision per-host secrets in the encrypted vault"
   tags: [infisical]
   ansible.builtin.include_role:
     name: helpers
@@ -18,7 +18,7 @@
         type: "base64"
         length: 32
 
-- name: "[Infisical] Ensure the stack directory exists"
+- name: "Infisical | Ensure the stack directory exists"
   tags: [infisical]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/infisical"
@@ -27,7 +27,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Infisical] Seed the Redis configuration (startup minimum + user fragments)"
+- name: "Infisical | Seed the Redis configuration (startup minimum + user fragments)"
   tags: [infisical]
   ansible.builtin.include_role:
     name: helpers
@@ -44,7 +44,7 @@
     seed_config_owner: "999"
     seed_config_group: "999"
 
-- name: "[Infisical] Deploy Infisical stack"
+- name: "Infisical | Deploy Infisical stack"
   tags: [infisical]
   ansible.builtin.include_role:
     name: helpers

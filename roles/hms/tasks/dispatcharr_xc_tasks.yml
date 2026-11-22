@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrXC] Read the channel profiles"
+- name: "DispatcharrXC | Read the channel profiles"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
@@ -10,7 +10,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrXC] Resolve the profile ids"
+- name: "DispatcharrXC | Resolve the profile ids"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_profile_ids: >-
@@ -19,7 +19,7 @@
               | zip((dispatcharr_xc_profiles.json.results | default(dispatcharr_xc_profiles.json))
                     | map(attribute='id'))) }}
 
-- name: "[DispatcharrXC] Validate the XC user declarations"
+- name: "DispatcharrXC | Validate the XC user declarations"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -30,7 +30,7 @@
       `xc_users` must be a list of unique entries; each entry needs a `name`
       and may declare `profiles` and `stream_limit`.
 
-- name: "[DispatcharrXC] Validate each XC user"
+- name: "DispatcharrXC | Validate each XC user"
   tags: [dispatcharr]
   loop: "{{ dispatcharr_xc_users }}"
   loop_control:
@@ -53,7 +53,7 @@
       `profiles` entry must be a channel profile the panel knows, and
       `stream_limit` must be >= 0.
 
-- name: "[DispatcharrXC] Read the existing users"
+- name: "DispatcharrXC | Read the existing users"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/accounts/users/?page_size=1000"
@@ -64,7 +64,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrXC] Read the vault"
+- name: "DispatcharrXC | Read the vault"
   tags: [dispatcharr]
   ansible.builtin.include_role:
     name: helpers
@@ -74,7 +74,7 @@
     read_vault_file: "vault.yml"
     read_vault_var: dispatcharr_xc_vault
 
-- name: "[DispatcharrXC] Resolve the stored XC passwords"
+- name: "DispatcharrXC | Resolve the stored XC passwords"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_passwords: >-
@@ -93,7 +93,7 @@
     dispatcharr_xc_generate: []
   no_log: true
 
-- name: "[DispatcharrXC] Resolve the passwords the panel already holds"
+- name: "DispatcharrXC | Resolve the passwords the panel already holds"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_panel_passwords: >-
@@ -111,7 +111,7 @@
       {{ ns.items }}
   no_log: true
 
-- name: "[DispatcharrXC] Adopt the panel passwords the vault does not hold"
+- name: "DispatcharrXC | Adopt the panel passwords the vault does not hold"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_adopted: >-
@@ -128,14 +128,14 @@
          | difference(dispatcharr_xc_panel_passwords.keys() | list) }}
   no_log: true
 
-- name: "[DispatcharrXC] Keep the adopted XC passwords"
+- name: "DispatcharrXC | Keep the adopted XC passwords"
   tags: [dispatcharr]
   when: (dispatcharr_xc_adopted | length) > 0
   ansible.builtin.set_fact:
     dispatcharr_xc_passwords: "{{ dispatcharr_xc_passwords | combine(dispatcharr_xc_adopted) }}"
   no_log: true
 
-- name: "[DispatcharrXC] Generate the missing XC passwords"
+- name: "DispatcharrXC | Generate the missing XC passwords"
   tags: [dispatcharr]
   when: dispatcharr_xc_generate | length > 0
   ansible.builtin.command: "openssl rand -hex 24"
@@ -145,7 +145,7 @@
   loop: "{{ dispatcharr_xc_generate }}"
   no_log: true
 
-- name: "[DispatcharrXC] Merge the generated XC passwords"
+- name: "DispatcharrXC | Merge the generated XC passwords"
   tags: [dispatcharr]
   when: dispatcharr_xc_generate | length > 0
   ansible.builtin.set_fact:
@@ -157,7 +157,7 @@
                         | list)) }}
   no_log: true
 
-- name: "[DispatcharrXC] Persist the XC passwords in the vault"
+- name: "DispatcharrXC | Persist the XC passwords in the vault"
   tags: [dispatcharr]
   when: ((dispatcharr_xc_adopted | length) + (dispatcharr_xc_generate | length)) > 0
   ansible.builtin.include_role:
@@ -170,7 +170,7 @@
       {{ dispatcharr_xc_vault
          | combine({'vault_dispatcharr_xc_password': dispatcharr_xc_passwords}) }}
 
-- name: "[DispatcharrXC] Resolve the XC user specs"
+- name: "DispatcharrXC | Resolve the XC user specs"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_users_resolved: >-
@@ -185,7 +185,7 @@
       {{ ns.items }}
   no_log: true
 
-- name: "[DispatcharrXC] Plan the user operations"
+- name: "DispatcharrXC | Plan the user operations"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_creates: >-
@@ -222,7 +222,7 @@
       {{ ns.items }}
   no_log: true
 
-- name: "[DispatcharrXC] Create the missing XC users"
+- name: "DispatcharrXC | Create the missing XC users"
   tags: [dispatcharr]
   loop: "{{ dispatcharr_xc_creates }}"
   loop_control:
@@ -245,7 +245,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrXC] Update the declared XC users"
+- name: "DispatcharrXC | Update the declared XC users"
   tags: [dispatcharr]
   loop: "{{ dispatcharr_xc_updates }}"
   loop_control:
@@ -266,7 +266,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrXC] Resolve the credential provenance"
+- name: "DispatcharrXC | Resolve the credential provenance"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_xc_rotated: >-
@@ -293,7 +293,7 @@
       {{ ns.items }}
   no_log: true
 
-- name: "[DispatcharrXC] Report the XC users"
+- name: "DispatcharrXC | Report the XC users"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-

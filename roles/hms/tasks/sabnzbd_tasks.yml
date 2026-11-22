@@ -1,5 +1,5 @@
 ---
-- name: "[SABnzbd] Require a pinned macvlan address"
+- name: "SABnzbd | Require a pinned macvlan address"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan | bool
   ansible.builtin.assert:
@@ -11,7 +11,7 @@
       address would break the Traefik file-provider backend and the router rule.
     quiet: true
 
-- name: "[SABnzbd] Check for the operator's macvlan default-route script"
+- name: "SABnzbd | Check for the operator's macvlan default-route script"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan
   delegate_to: localhost
@@ -20,7 +20,7 @@
     path: "{{ sabnzbd_user_config_dir }}/macvlan-default-route.sh"
   register: sabnzbd_macvlan_route
 
-- name: "[SABnzbd] Require the macvlan default-route script"
+- name: "SABnzbd | Require the macvlan default-route script"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan
   ansible.builtin.assert:
@@ -31,7 +31,7 @@
       is missing; add it (see the committed example) or turn use_macvlan off.
     quiet: true
 
-- name: "[SABnzbd] Ensure the custom-init directory exists"
+- name: "SABnzbd | Ensure the custom-init directory exists"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan
   ansible.builtin.file:
@@ -41,7 +41,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[SABnzbd] Install the macvlan default-route script"
+- name: "SABnzbd | Install the macvlan default-route script"
   tags: [sabnzbd]
   when: sabnzbd_use_macvlan
   ansible.builtin.copy:
@@ -51,7 +51,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[SABnzbd] Deploy SABnzbd stack"
+- name: "SABnzbd | Deploy SABnzbd stack"
   tags: [sabnzbd]
   ansible.builtin.include_role:
     name: helpers
@@ -60,7 +60,7 @@
     infra_stack_name: "sabnzbd"
     infra_stack_subdirs: "{{ ['custom-init'] if sabnzbd_use_macvlan else [] }}"
 
-- name: "[SABnzbd] Wait for the container config file to appear"
+- name: "SABnzbd | Wait for the container config file to appear"
   tags: [sabnzbd]
   when: not ansible_check_mode
   ansible.builtin.command:
@@ -78,7 +78,7 @@
   delay: 5
   until: sabnzbd_ini_wait.rc == 0
 
-- name: "[SABnzbd] Read the persisted host whitelist and local ranges"
+- name: "SABnzbd | Read the persisted host whitelist and local ranges"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -93,7 +93,7 @@
   changed_when: false
   failed_when: false
 
-- name: "[SABnzbd] Evaluate which persisted config entries are missing"
+- name: "SABnzbd | Evaluate which persisted config entries are missing"
   tags: [sabnzbd]
   ansible.builtin.set_fact:
     sabnzbd_host_missing: >-
@@ -102,7 +102,7 @@
     sabnzbd_ranges_missing: "{{ ('local_ranges = ' ~ (sabnzbd_local_ranges | join(',')) ~ ',') not in (sabnzbd_ini.stdout | default('')) }}"
     sabnzbd_url_missing: "{{ ('url_base = /sabnzbd') not in (sabnzbd_ini.stdout | default('')) }}"
 
-- name: "[SABnzbd] Stop the container to edit its config safely"
+- name: "SABnzbd | Stop the container to edit its config safely"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -113,7 +113,7 @@
   changed_when: sabnzbd_stop.rc == 0
   when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool or sabnzbd_url_missing | bool
 
-- name: "[SABnzbd] Whitelist the public hostname"
+- name: "SABnzbd | Whitelist the public hostname"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -134,7 +134,7 @@
   changed_when: true
   when: sabnzbd_host_missing | bool
 
-- name: "[SABnzbd] Add the CGNAT range to the local ranges"
+- name: "SABnzbd | Add the CGNAT range to the local ranges"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -154,7 +154,7 @@
   changed_when: true
   when: sabnzbd_ranges_missing | bool
 
-- name: "[SABnzbd] Pin the URL base"
+- name: "SABnzbd | Pin the URL base"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -173,7 +173,7 @@
   changed_when: true
   when: sabnzbd_url_missing | bool
 
-- name: "[SABnzbd] Start the container with the updated config"
+- name: "SABnzbd | Start the container with the updated config"
   tags: [sabnzbd]
   ansible.builtin.command:
     argv:
@@ -184,7 +184,7 @@
   changed_when: sabnzbd_start.rc == 0
   when: sabnzbd_host_missing | bool or sabnzbd_ranges_missing | bool or sabnzbd_url_missing | bool
 
-- name: "[Sabnzbd] Adopt the API key into the vault"
+- name: "Sabnzbd | Adopt the API key into the vault"
   tags: [sabnzbd]
   ansible.builtin.include_role:
     name: helpers

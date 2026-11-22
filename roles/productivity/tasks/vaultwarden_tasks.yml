@@ -1,5 +1,5 @@
 ---
-- name: "[Vaultwarden] Provide the admin panel password"
+- name: "Vaultwarden | Provide the admin panel password"
   tags: [vaultwarden]
   ansible.builtin.include_role:
     name: helpers
@@ -8,7 +8,7 @@
     admin_secret_var: "vault_vaultwarden_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/vaultwarden/.bootstrap_password"
 
-- name: "[Vaultwarden] Ensure stack directory exists"
+- name: "Vaultwarden | Ensure stack directory exists"
   tags: [vaultwarden]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/vaultwarden"
@@ -17,7 +17,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Vaultwarden] Derive and cache the admin token hash from the admin password"
+- name: "Vaultwarden | Derive and cache the admin token hash from the admin password"
   tags: [vaultwarden]
   ansible.builtin.include_role:
     name: helpers
@@ -32,14 +32,14 @@
   when: admin_secret | default('', true) | length > 0
   no_log: true
 
-- name: "[Vaultwarden] Set the admin token hash fact"
+- name: "Vaultwarden | Set the admin token hash fact"
   tags: [vaultwarden]
   ansible.builtin.set_fact:
     vaultwarden_admin_token_hash: "{{ hash_password_digest | default('') }}"
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
-- name: "[Vaultwarden] Seed the environment (startup minimum + user fragments)"
+- name: "Vaultwarden | Seed the environment (startup minimum + user fragments)"
   tags: [vaultwarden]
   ansible.builtin.include_role:
     name: helpers
@@ -54,7 +54,7 @@
     seed_config_file_mode: "0600"
     seed_config_secret: true
 
-- name: "[Vaultwarden] Deploy Vaultwarden stack"
+- name: "Vaultwarden | Deploy Vaultwarden stack"
   tags: [vaultwarden]
   ansible.builtin.include_role:
     name: helpers

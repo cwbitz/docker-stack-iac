@@ -1,5 +1,5 @@
 ---
-- name: "[CrowdSec] Provision bouncer API key in the encrypted per-host vault"
+- name: "CrowdSec | Provision bouncer API key in the encrypted per-host vault"
   tags: [crowdsec]
   ansible.builtin.include_role:
     name: helpers
@@ -13,7 +13,7 @@
              {'var': 'vault_crowdsec_blacklist_import_bouncer_key', 'type': 'hex', 'length': 32}]
             if crowdsec_blocklist_import_enabled | bool else []) }}
 
-- name: "[CrowdSec] Ensure the Traefik access log directory exists"
+- name: "CrowdSec | Ensure the Traefik access log directory exists"
   tags: [crowdsec]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/traefik/logs"
@@ -22,7 +22,7 @@
     group: "{{ data_user }}"
     mode: "0750"
 
-- name: "[CrowdSec] Ensure the Traefik access log file exists"
+- name: "CrowdSec | Ensure the Traefik access log file exists"
   tags: [crowdsec]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/traefik/logs/access.log"
@@ -33,7 +33,7 @@
     modification_time: preserve
     access_time: preserve
 
-- name: "[CrowdSec] Ensure the stack and acquisition directories exist"
+- name: "CrowdSec | Ensure the stack and acquisition directories exist"
   tags: [crowdsec]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/crowdsec/{{ item }}"
@@ -45,7 +45,7 @@
     - ""
     - acquis.d
 
-- name: "[CrowdSec] Seed the per-host acquisition files"
+- name: "CrowdSec | Seed the per-host acquisition files"
   tags: [crowdsec]
   ansible.builtin.include_role:
     name: helpers
@@ -60,7 +60,7 @@
     seed_config_prune_pattern: "*.yaml"
     seed_config_restart_container: "crowdsec"
 
-- name: "[CrowdSec] Seed the operator's configuration files"
+- name: "CrowdSec | Seed the operator's configuration files"
   tags: [crowdsec]
   ansible.builtin.include_role:
     name: helpers
@@ -77,7 +77,7 @@
     seed_config_dest: "{{ default_app_config_root }}/crowdsec"
     seed_config_restart_container: "crowdsec"
 
-- name: "[CrowdSec] Deploy CrowdSec security stack"
+- name: "CrowdSec | Deploy CrowdSec security stack"
   tags: [crowdsec]
   ansible.builtin.include_role:
     name: helpers
@@ -90,7 +90,7 @@
         mode: "0600"
         secret: true
 
-- name: "[CrowdSec] List the LAPI machine accounts"
+- name: "CrowdSec | List the LAPI machine accounts"
   tags: [crowdsec]
   when: (crowdsec_web_ui_enabled | bool) or (crowdsec_blocklist_import_enabled | bool)
   community.docker.docker_container_exec:
@@ -101,7 +101,7 @@
   failed_when: false
   no_log: true
 
-- name: "[CrowdSec] Assert the web UI machine passwords are set"
+- name: "CrowdSec | Assert the web UI machine passwords are set"
   tags: [crowdsec]
   ansible.builtin.assert:
     that:
@@ -112,7 +112,7 @@
       it with `openssl rand -hex 32`) so the web UI can log in to this LAPI.
   when: crowdsec_web_ui_enabled | bool
 
-- name: "[CrowdSec] Assert every remote LAPI has a machine password"
+- name: "CrowdSec | Assert every remote LAPI has a machine password"
   tags: [crowdsec]
   ansible.builtin.assert:
     that:
@@ -126,7 +126,7 @@
     label: "{{ item.name }}"
   when: crowdsec_web_ui_enabled | bool
 
-- name: "[CrowdSec] Register the web UI machine account"
+- name: "CrowdSec | Register the web UI machine account"
   tags: [crowdsec]
   when:
     - crowdsec_web_ui_enabled | bool
@@ -144,7 +144,7 @@
   changed_when: true
   no_log: true
 
-- name: "[CrowdSec] Register the blocklist importer machine account"
+- name: "CrowdSec | Register the blocklist importer machine account"
   tags: [crowdsec]
   when:
     - crowdsec_blocklist_import_enabled | bool
@@ -162,7 +162,7 @@
   changed_when: true
   no_log: true
 
-- name: "[CrowdSec] Ensure the configured hub collections are installed"
+- name: "CrowdSec | Ensure the configured hub collections are installed"
   tags: [crowdsec]
   community.docker.docker_container_exec:
     container: crowdsec
@@ -179,7 +179,7 @@
     and ('Nothing to do' not in (crowdsec_collections.stdout | default('')))
   failed_when: false
 
-- name: "[CrowdSec] Warn when the hub collections could not be installed"
+- name: "CrowdSec | Warn when the hub collections could not be installed"
   tags: [crowdsec]
   when: (crowdsec_collections.rc | default(0)) != 0
   ansible.builtin.debug:
@@ -189,13 +189,13 @@
       the collections already present in the crowdsec_config volume; retry when
       the hub is reachable.
 
-- name: "[CrowdSec] Resolve the bouncers this host registers"
+- name: "CrowdSec | Resolve the bouncers this host registers"
   tags: [crowdsec]
   ansible.builtin.set_fact:
     crowdsec_bouncers: >-
       {{ ['traefik'] + (['blocklist_import'] if crowdsec_blocklist_import_enabled | bool else []) }}
 
-- name: "[CrowdSec] List the registered bouncers"
+- name: "CrowdSec | List the registered bouncers"
   tags: [crowdsec]
   community.docker.docker_container_exec:
     container: crowdsec
@@ -204,7 +204,7 @@
   changed_when: false
   check_mode: false
 
-- name: "[CrowdSec] Probe every managed key against the LAPI"
+- name: "CrowdSec | Probe every managed key against the LAPI"
   tags: [crowdsec]
   community.docker.docker_container_exec:
     container: crowdsec
@@ -219,7 +219,7 @@
   changed_when: false
   check_mode: false
 
-- name: "[CrowdSec] Record the keys the LAPI does not accept and the names that
+- name: "CrowdSec | Record the keys the LAPI does not accept and the names that
         carry auto-created per-IP records"
   tags: [crowdsec]
   ansible.builtin.set_fact:
@@ -231,7 +231,7 @@
          | reject('equalto', '') | map('regex_replace', '^([^,]*),.*$', '\1') | list }}
 
 
-- name: "[CrowdSec] Drop a bouncer whose registered key the LAPI rejects
+- name: "CrowdSec | Drop a bouncer whose registered key the LAPI rejects
         (BOUNCER_KEY_* is only applied while the name is new, so a rotated key never lands)"
   tags: [crowdsec]
   community.docker.docker_container_exec:
@@ -242,7 +242,7 @@
     label: "{{ item }}"
   failed_when: false
 
-- name: "[CrowdSec] Re-register the bouncers that were dropped
+- name: "CrowdSec | Re-register the bouncers that were dropped
         (a rotated key and a re-created container both leave a record the current
         BOUNCER_KEY_* no longer matches)"
   tags: [crowdsec]
@@ -257,7 +257,7 @@
     label: "{{ item }}"
   no_log: true
 
-- name: "[CrowdSec] Inspect the LAPI and the clients that authenticate against it"
+- name: "CrowdSec | Inspect the LAPI and the clients that authenticate against it"
   tags: [crowdsec]
   community.docker.docker_container_info:
     name: "{{ item }}"
@@ -266,14 +266,14 @@
   failed_when: false
 
   no_log: true
-- name: "[CrowdSec] Record when the LAPI started"
+- name: "CrowdSec | Record when the LAPI started"
   tags: [crowdsec]
   ansible.builtin.set_fact:
     crowdsec_started: >-
       {{ (crowdsec_dependents.results | selectattr('item', 'equalto', 'crowdsec') | first).container.State.StartedAt
          | default('') }}
 
-- name: "[CrowdSec] Restart clients holding a session from before the current LAPI"
+- name: "CrowdSec | Restart clients holding a session from before the current LAPI"
   tags: [crowdsec]
   ansible.builtin.command:
     argv: [docker, restart, "{{ item.item }}"]

@@ -1,5 +1,5 @@
 ---
-- name: "[Apprise] Ensure the stack and state directories exist"
+- name: "Apprise | Ensure the stack and state directories exist"
   tags: [apprise]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/apprise/{{ item }}"
@@ -11,7 +11,7 @@
     - config
     - attach
 
-- name: "[Apprise] Provide the config key"
+- name: "Apprise | Provide the config key"
   tags: [apprise]
   ansible.builtin.include_role:
     name: helpers
@@ -20,13 +20,13 @@
     admin_secret_var: "vault_apprise_config_key"
     admin_secret_command: ["openssl", "rand", "-hex", "12"]
 
-- name: "[Apprise] Set the config key fact"
+- name: "Apprise | Set the config key fact"
   tags: [apprise]
   ansible.builtin.set_fact:
     apprise_config_key: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Apprise] Fail when the config key is invalid"
+- name: "Apprise | Fail when the config key is invalid"
   tags: [apprise]
   ansible.builtin.assert:
     that:
@@ -35,7 +35,7 @@
       The Apprise config key (vault_apprise_config_key) must match
       ^[A-Za-z0-9._~-]+$; it is generated into vault.yml when empty.
 
-- name: "[Apprise] Render the notification configuration"
+- name: "Apprise | Render the notification configuration"
   tags: [apprise]
   ansible.builtin.template:
     src: "apprise/config.j2"
@@ -45,7 +45,7 @@
     mode: "0600"
 
   no_log: true
-- name: "[Apprise] Deploy Apprise stack"
+- name: "Apprise | Deploy Apprise stack"
   tags: [apprise]
   ansible.builtin.include_role:
     name: helpers
@@ -53,7 +53,7 @@
   vars:
     infra_stack_name: "apprise"
 
-- name: "[Apprise] Report the notification endpoint"
+- name: "Apprise | Report the notification endpoint"
   tags: [apprise]
   ansible.builtin.debug:
     msg: >-

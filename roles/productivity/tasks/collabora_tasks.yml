@@ -1,5 +1,5 @@
 ---
-- name: "[Collabora] Provide the admin console password"
+- name: "Collabora | Provide the admin console password"
   tags: [collabora]
   ansible.builtin.include_role:
     name: helpers
@@ -7,13 +7,13 @@
   vars:
     admin_secret_var: "vault_collabora_admin_password"
 
-- name: "[Collabora] Set the admin password fact"
+- name: "Collabora | Set the admin password fact"
   tags: [collabora]
   ansible.builtin.set_fact:
     collabora_admin_password: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Collabora] Deploy Collabora stack"
+- name: "Collabora | Deploy Collabora stack"
   tags: [collabora]
   ansible.builtin.include_role:
     name: helpers
@@ -26,12 +26,12 @@
         mode: "0600"
         secret: true
 
-- name: "[Collabora] Resolve whether the Nextcloud wiring applies"
+- name: "Collabora | Resolve whether the Nextcloud wiring applies"
   tags: [collabora]
   ansible.builtin.set_fact:
     collabora_active: "{{ collabora_enabled | bool and nextcloud_enabled | bool }}"
 
-- name: "[Collabora] Set the richdocuments wiring facts"
+- name: "Collabora | Set the richdocuments wiring facts"
   tags: [collabora]
   ansible.builtin.set_fact:
     collabora_richdocuments_settings:
@@ -40,7 +40,7 @@
       wopi_allowlist: "{{ docker_network_ingress_subnet }},{{ docker_network_backend_subnet }},{{ docker_network_egress_subnet }}"
   when: collabora_active | bool
 
-- name: "[Collabora] Read the Nextcloud app list"
+- name: "Collabora | Read the Nextcloud app list"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -56,7 +56,7 @@
   failed_when: false
   when: collabora_active | bool
 
-- name: "[Collabora] Install the richdocuments app"
+- name: "Collabora | Install the richdocuments app"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -76,7 +76,7 @@
       collabora_active | bool
       and 'richdocuments' not in (collabora_nc_apps.stdout | default(''))
 
-- name: "[Collabora] Enable the richdocuments app"
+- name: "Collabora | Enable the richdocuments app"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -91,7 +91,7 @@
   failed_when: false
   when: collabora_active | bool
 
-- name: "[Collabora] Read the current richdocuments settings"
+- name: "Collabora | Read the current richdocuments settings"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -111,7 +111,7 @@
   failed_when: false
   when: collabora_active | bool
 
-- name: "[Collabora] Apply the richdocuments settings"
+- name: "Collabora | Apply the richdocuments settings"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -136,7 +136,7 @@
       collabora_active | bool
       and (item.stdout | default('') | trim) != item.item.value
 
-- name: "[Collabora] Read the allow_local_remote_servers setting"
+- name: "Collabora | Read the allow_local_remote_servers setting"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -152,7 +152,7 @@
   failed_when: false
   when: collabora_active | bool
 
-- name: "[Collabora] Allow Nextcloud to reach its private services"
+- name: "Collabora | Allow Nextcloud to reach its private services"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -174,7 +174,7 @@
       collabora_active | bool
       and (collabora_allow_local.stdout | default('') | trim) not in ['1', 'true']
 
-- name: "[Collabora] Fetch the WOPI discovery and apply the connector config"
+- name: "Collabora | Fetch the WOPI discovery and apply the connector config"
   tags: [collabora]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -192,7 +192,7 @@
     - not ansible_check_mode
     - collabora_active | bool
 
-- name: "[Collabora] Report the document server"
+- name: "Collabora | Report the document server"
   tags: [collabora]
   ansible.builtin.debug:
     msg: >-

@@ -1,5 +1,5 @@
 ---
-- name: "[Bootstrap] Register the iac identity for a connection test"
+- name: "Bootstrap | Register the iac identity for a connection test"
   ansible.builtin.add_host:
     name: "{{ inventory_hostname }}__verify"
     groups: bootstrap_verify

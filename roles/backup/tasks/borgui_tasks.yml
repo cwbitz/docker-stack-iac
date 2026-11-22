@@ -1,5 +1,5 @@
 ---
-- name: "[BorgUI] Provision per-host secrets in the encrypted vault"
+- name: "BorgUI | Provision per-host secrets in the encrypted vault"
   tags: [borgui]
   ansible.builtin.include_role:
     name: helpers
@@ -15,7 +15,7 @@
         type: "base64"
         length: 36
 
-- name: "[BorgUI] Provide the initial admin password"
+- name: "BorgUI | Provide the initial admin password"
   tags: [borgui]
   ansible.builtin.include_role:
     name: helpers
@@ -24,7 +24,7 @@
     admin_secret_var: "vault_borgui_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/borgui/.bootstrap_password"
 
-- name: "[BorgUI] Ensure the local repository root exists"
+- name: "BorgUI | Ensure the local repository root exists"
   tags: [borgui]
   ansible.builtin.file:
     path: "{{ backup_root }}/borgui"
@@ -33,7 +33,7 @@
     group: "{{ data_user }}"
     mode: "0750"
 
-- name: "[BorgUI] Ensure the host Postgres dump directory exists"
+- name: "BorgUI | Ensure the host Postgres dump directory exists"
   tags: [borgui]
   ansible.builtin.file:
     path: "{{ backup_dumps_dir }}"
@@ -42,7 +42,7 @@
     group: "{{ data_user }}"
     mode: "0750"
 
-- name: "[BorgUI] Ensure the restore work directory exists"
+- name: "BorgUI | Ensure the restore work directory exists"
   tags: [borgui]
   ansible.builtin.file:
     path: "{{ backup_work_dir }}"
@@ -51,7 +51,7 @@
     group: "{{ data_user }}"
     mode: "0750"
 
-- name: "[BorgUI] Deploy the borg-ui stack"
+- name: "BorgUI | Deploy the borg-ui stack"
   tags: [borgui]
   ansible.builtin.include_role:
     name: helpers
@@ -64,7 +64,7 @@
         mode: "0600"
         secret: true
 
-- name: "[BorgUI] New installation hint"
+- name: "BorgUI | New installation hint"
   tags: [borgui]
   ansible.builtin.debug:
     msg: >-
@@ -73,13 +73,13 @@
       repositories/schedules. If borgui_oidc_enabled, finish the OIDC settings in
       Settings > System > OIDC using vault_borgui_oidc_client_id/secret.
 
-- name: "[BorgUI] Configure repository + plan via the API"
+- name: "BorgUI | Configure repository + plan via the API"
   tags: [borgui]
   ansible.builtin.include_tasks: borgui_api.yml
   vars:
     borgui_api_password: "{{ admin_secret }}"
 
-- name: "[BorgUI] Resolve the operator's backup heartbeat files"
+- name: "BorgUI | Resolve the operator's backup heartbeat files"
   tags: [borgui]
   when: borgui_enabled | bool
   delegate_to: localhost
@@ -92,7 +92,7 @@
     - timer
   register: borgui_heartbeat_files
 
-- name: "[BorgUI] Resolve the backup heartbeat state"
+- name: "BorgUI | Resolve the backup heartbeat state"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_heartbeat_count: >-
@@ -100,7 +100,7 @@
           | selectattr('stat.exists') | list | length)
          if (borgui_heartbeat_files.results is defined) else 0 }}
 
-- name: "[BorgUI] Require either all or none of the backup heartbeat files"
+- name: "BorgUI | Require either all or none of the backup heartbeat files"
   tags: [borgui]
   when: borgui_enabled | bool
   ansible.builtin.assert:
@@ -113,7 +113,7 @@
       ones, or remove all three to disable the heartbeat.
     quiet: true
 
-- name: "[BorgUI] Install the backup heartbeat script"
+- name: "BorgUI | Install the backup heartbeat script"
   tags: [borgui]
   when:
     - borgui_enabled | bool
@@ -125,7 +125,7 @@
     group: root
     mode: "0755"
 
-- name: "[BorgUI] Install the backup heartbeat unit and timer"
+- name: "BorgUI | Install the backup heartbeat unit and timer"
   tags: [borgui]
   when:
     - borgui_enabled | bool
@@ -140,7 +140,7 @@
     - service
     - timer
 
-- name: "[BorgUI] Schedule the backup heartbeat"
+- name: "BorgUI | Schedule the backup heartbeat"
   tags: [borgui]
   when:
     - not ansible_check_mode
@@ -152,7 +152,7 @@
     state: started
     daemon_reload: true
 
-- name: "[BorgUI] Stop the backup heartbeat timer"
+- name: "BorgUI | Stop the backup heartbeat timer"
   tags: [borgui]
   when: >-
     not (borgui_enabled | bool and borgui_heartbeat_count | int == 3)
@@ -163,7 +163,7 @@
     daemon_reload: true
   failed_when: false
 
-- name: "[BorgUI] Remove the backup heartbeat units, script and metric"
+- name: "BorgUI | Remove the backup heartbeat units, script and metric"
   tags: [borgui]
   when: >-
     not (borgui_enabled | bool and borgui_heartbeat_count | int == 3)

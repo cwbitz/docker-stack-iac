@@ -1,5 +1,5 @@
 ---
-- name: "[Seerr] Provision per-host secrets in the encrypted vault"
+- name: "Seerr | Provision per-host secrets in the encrypted vault"
   tags: [seerr]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "base64"
         length: 32
 
-- name: "[Seerr] Deploy Seerr stack"
+- name: "Seerr | Deploy Seerr stack"
   tags: [seerr]
   ansible.builtin.include_role:
     name: helpers

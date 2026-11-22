@@ -1,5 +1,5 @@
 ---
-- name: "[SearXNG] Provision per-host secrets in the encrypted vault"
+- name: "SearXNG | Provision per-host secrets in the encrypted vault"
   tags: [searxng]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "hex"
         length: 32
 
-- name: "[SearXNG] Render the settings (required minimum + user fragments)"
+- name: "SearXNG | Render the settings (required minimum + user fragments)"
   tags: [searxng]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/searxng"
@@ -21,7 +21,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[SearXNG] Merge the per-host settings fragments"
+- name: "SearXNG | Merge the per-host settings fragments"
   tags: [searxng]
   ansible.builtin.include_role:
     name: helpers
@@ -33,7 +33,7 @@
     seed_config_fragments_glob: "{{ searxng_user_config_dir }}/*.yml"
     seed_config_dest: "{{ default_app_config_root }}/searxng/settings.yml"
 
-- name: "[SearXNG] Assert the fragments keep the stack wiring"
+- name: "SearXNG | Assert the fragments keep the stack wiring"
   tags: [searxng]
   ansible.builtin.assert:
     that:
@@ -44,7 +44,7 @@
       public base URL is rendered into .env as SEARXNG_BASE_URL.
     quiet: true
 
-- name: "[SearXNG] Deploy SearXNG stack"
+- name: "SearXNG | Deploy SearXNG stack"
   tags: [searxng]
   ansible.builtin.include_role:
     name: helpers
@@ -57,7 +57,7 @@
         mode: "0600"
         secret: true
 
-- name: "[SearXNG] Read the rendered config checksums"
+- name: "SearXNG | Read the rendered config checksums"
   tags: [searxng]
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/searxng/{{ item }}"
@@ -67,14 +67,14 @@
     - .env
   register: searxng_config
 
-- name: "[SearXNG] Read the applied config checksums"
+- name: "SearXNG | Read the applied config checksums"
   tags: [searxng]
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/searxng/.config.sha256"
   register: searxng_config_applied
   failed_when: false
 
-- name: "[SearXNG] Restart SearXNG to apply config changes"
+- name: "SearXNG | Restart SearXNG to apply config changes"
   tags: [searxng]
   ansible.builtin.command:
     argv:
@@ -86,7 +86,7 @@
     (searxng_config.results | map(attribute='stat.checksum') | join('|'))
     != (searxng_config_applied.content | default('') | b64decode | trim)
 
-- name: "[SearXNG] Record the applied config checksums"
+- name: "SearXNG | Record the applied config checksums"
   tags: [searxng]
   ansible.builtin.copy:
     content: "{{ searxng_config.results | map(attribute='stat.checksum') | join('|') }}"

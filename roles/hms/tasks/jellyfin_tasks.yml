@@ -1,5 +1,5 @@
 ---
-- name: "[Jellyfin] Detect host GPU for hardware transcoding"
+- name: "Jellyfin | Detect host GPU for hardware transcoding"
   tags: [jellyfin, gpu_detect]
   ansible.builtin.include_role:
     name: helpers
@@ -11,7 +11,7 @@
     gpu_detect_device: "{{ jellyfin_hwaccel_device | default('') }}"
   when: hwaccel_enabled
 
-- name: "[Jellyfin] Ensure the stack directory exists"
+- name: "Jellyfin | Ensure the stack directory exists"
   tags: [jellyfin]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/jellyfin"
@@ -20,7 +20,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Jellyfin] Look for operator encoding overrides"
+- name: "Jellyfin | Look for operator encoding overrides"
   tags: [jellyfin]
   delegate_to: localhost
   become: false
@@ -28,7 +28,7 @@
     path: "{{ jellyfin_user_config_dir }}/encoding.yml"
   register: jellyfin_encoding_override_file
 
-- name: "[Jellyfin] Read the operator encoding overrides"
+- name: "Jellyfin | Read the operator encoding overrides"
   tags: [jellyfin]
   delegate_to: localhost
   become: false
@@ -38,31 +38,31 @@
           | from_yaml | default({}, true))
          if jellyfin_encoding_override_file.stat.exists | default(false) else {} }}
 
-- name: "[Jellyfin] Resolve the effective encoding settings"
+- name: "Jellyfin | Resolve the effective encoding settings"
   tags: [jellyfin]
   ansible.builtin.set_fact:
     jellyfin_encoding_effective: >-
       {{ jellyfin_encoding | combine(jellyfin_encoding_overrides | default({}), recursive=True) }}
 
-- name: "[Jellyfin] Render the managed encoding.xml"
+- name: "Jellyfin | Render the managed encoding.xml"
   tags: [jellyfin]
   ansible.builtin.set_fact:
     jellyfin_encoding_xml: "{{ lookup('ansible.builtin.template', 'jellyfin/encoding.xml.j2') }}"
 
-- name: "[Jellyfin] Read the applied encoding checksum"
+- name: "Jellyfin | Read the applied encoding checksum"
   tags: [jellyfin]
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/jellyfin/.encoding.sha256"
   register: jellyfin_encoding_stamp
   failed_when: false
 
-- name: "[Jellyfin] Apply the managed encoding configuration"
+- name: "Jellyfin | Apply the managed encoding configuration"
   tags: [jellyfin]
   when: >-
     (jellyfin_encoding_stamp.content | default('') | b64decode | trim)
     != (jellyfin_encoding_xml | hash('sha256'))
   block:
-    - name: "[Jellyfin] Stage the rendered encoding.xml"
+    - name: "Jellyfin | Stage the rendered encoding.xml"
       ansible.builtin.copy:
         content: "{{ jellyfin_encoding_xml }}"
         dest: "{{ default_app_config_root }}/jellyfin/encoding.xml"
@@ -70,7 +70,7 @@
         group: "{{ data_user }}"
         mode: "0644"
 
-    - name: "[Jellyfin] Stop Jellyfin before seeding its encoding config"
+    - name: "Jellyfin | Stop Jellyfin before seeding its encoding config"
       ansible.builtin.command:
         argv:
           - docker
@@ -79,7 +79,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[Jellyfin] Seed encoding.xml into the config volume"
+    - name: "Jellyfin | Seed encoding.xml into the config volume"
       ansible.builtin.command:
         argv:
           - docker
@@ -99,7 +99,7 @@
             chown {{ data_puid }}:{{ data_pgid }} /config/config/encoding.xml
       changed_when: true
 
-    - name: "[Jellyfin] Record the applied encoding checksum"
+    - name: "Jellyfin | Record the applied encoding checksum"
       ansible.builtin.copy:
         content: "{{ jellyfin_encoding_xml | hash('sha256') }}"
         dest: "{{ default_app_config_root }}/jellyfin/.encoding.sha256"
@@ -107,7 +107,7 @@
         group: "{{ data_user }}"
         mode: "0644"
 
-- name: "[Jellyfin] Deploy Jellyfin stack"
+- name: "Jellyfin | Deploy Jellyfin stack"
   tags: [jellyfin]
   ansible.builtin.include_role:
     name: helpers
@@ -115,7 +115,7 @@
   vars:
     infra_stack_name: "jellyfin"
 
-- name: "[Jellyfin] Create the admin API key when a bootstrap credential is available"
+- name: "Jellyfin | Create the admin API key when a bootstrap credential is available"
   tags: [jellyfin]
   when: >-
     ((vault_jellyfin_admin_password | default('', true) | string) | trim | length > 0)
@@ -130,7 +130,7 @@
     jellyfin_api_admin_username: "{{ jellyfin_admin_username }}"
     jellyfin_api_tag: "jellyfin"
 
-- name: "[Jellyfin] Report the API key status"
+- name: "Jellyfin | Report the API key status"
   tags: [jellyfin]
   ansible.builtin.debug:
     msg: >-

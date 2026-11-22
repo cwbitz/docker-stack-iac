@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrNoGuide] Read the guide sources"
+- name: "DispatcharrNoGuide | Read the guide sources"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/epg/sources/"
@@ -10,7 +10,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrNoGuide] Resolve the empty guide source"
+- name: "DispatcharrNoGuide | Resolve the empty guide source"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_noguide_source: >-
@@ -18,7 +18,7 @@
          | selectattr('name', 'equalto', dispatcharr_noguide_source_name)
          | list | first | default({}, true) }}
 
-- name: "[DispatcharrNoGuide] Create the empty guide source"
+- name: "DispatcharrNoGuide | Create the empty guide source"
   tags: [dispatcharr]
   when: dispatcharr_noguide_source.id is not defined
   ansible.builtin.uri:
@@ -38,7 +38,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrNoGuide] Resolve the empty guide source id"
+- name: "DispatcharrNoGuide | Resolve the empty guide source id"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_noguide_source_id: >-
@@ -46,7 +46,7 @@
          if dispatcharr_noguide_created is defined and dispatcharr_noguide_created.json is defined
          else (dispatcharr_noguide_source.id | default(0) | int) }}
 
-- name: "[DispatcharrNoGuide] Fill the empty guide source when it has no channels"
+- name: "DispatcharrNoGuide | Fill the empty guide source when it has no channels"
   tags: [dispatcharr]
   when:
     - dispatcharr_noguide_source_id | int > 0
@@ -63,7 +63,7 @@
     status_code: [200, 202]
   no_log: true
 
-- name: "[DispatcharrNoGuide] Wait for the empty guide channel"
+- name: "DispatcharrNoGuide | Wait for the empty guide channel"
   tags: [dispatcharr]
   when:
     - dispatcharr_noguide_source_id | int > 0
@@ -80,7 +80,7 @@
   delay: 3
   no_log: true
 
-- name: "[DispatcharrNoGuide] Report the empty guide source"
+- name: "DispatcharrNoGuide | Report the empty guide source"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-

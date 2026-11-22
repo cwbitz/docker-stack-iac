@@ -1,5 +1,5 @@
 ---
-- name: "[NetBox] Provision per-host secrets in the encrypted vault"
+- name: "NetBox | Provision per-host secrets in the encrypted vault"
   tags: [netbox]
   ansible.builtin.include_role:
     name: helpers
@@ -15,7 +15,7 @@
         type: "hex"
         length: 64
 
-- name: "[NetBox] Provide the initial superuser password"
+- name: "NetBox | Provide the initial superuser password"
   tags: [netbox]
   ansible.builtin.include_role:
     name: helpers
@@ -24,13 +24,13 @@
     admin_secret_var: "vault_netbox_superuser_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/netbox/.bootstrap_password"
 
-- name: "[NetBox] Set superuser password fact"
+- name: "NetBox | Set superuser password fact"
   tags: [netbox]
   ansible.builtin.set_fact:
     netbox_superuser_password: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[NetBox] Deploy NetBox stack"
+- name: "NetBox | Deploy NetBox stack"
   tags: [netbox]
   ansible.builtin.include_role:
     name: helpers
@@ -43,6 +43,6 @@
         mode: "0600"
         secret: true
 
-- name: "[NetBox] Reconcile the declared topology"
+- name: "NetBox | Reconcile the declared topology"
   tags: [netbox]
   ansible.builtin.include_tasks: netbox_topology.yml

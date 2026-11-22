@@ -1,5 +1,5 @@
 ---
-- name: "[Dockhand] Deploy Dockhand container management panel"
+- name: "Dockhand | Deploy Dockhand container management panel"
   tags: [dockhand]
   ansible.builtin.include_role:
     name: helpers

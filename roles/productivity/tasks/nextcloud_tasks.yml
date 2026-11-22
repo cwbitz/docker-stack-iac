@@ -1,5 +1,5 @@
 ---
-- name: "[Nextcloud] Provision per-host secrets in the encrypted vault"
+- name: "Nextcloud | Provision per-host secrets in the encrypted vault"
   tags: [nextcloud]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "hex"
         length: 32
 
-- name: "[Nextcloud] Ensure data directory exists"
+- name: "Nextcloud | Ensure data directory exists"
   tags: [nextcloud]
   ansible.builtin.file:
     path: "{{ data_path }}/nextcloud"
@@ -21,7 +21,7 @@
     group: "{{ data_pgid }}"
     mode: "0750"
 
-- name: "[Nextcloud] Provide the initial admin password"
+- name: "Nextcloud | Provide the initial admin password"
   tags: [nextcloud]
   ansible.builtin.include_role:
     name: helpers
@@ -30,13 +30,13 @@
     admin_secret_var: "vault_nextcloud_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/nextcloud/.bootstrap_password"
 
-- name: "[Nextcloud] Set admin password fact"
+- name: "Nextcloud | Set admin password fact"
   tags: [nextcloud]
   ansible.builtin.set_fact:
     nextcloud_admin_password: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Nextcloud] Deploy Nextcloud stack"
+- name: "Nextcloud | Deploy Nextcloud stack"
   tags: [nextcloud]
   ansible.builtin.include_role:
     name: helpers
@@ -52,7 +52,7 @@
         dest: "entrypoint-wrapper.sh"
         mode: "0700"
 
-- name: "[Nextcloud] Converge the persisted database + cache endpoints"
+- name: "Nextcloud | Converge the persisted database + cache endpoints"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -78,7 +78,7 @@
   register: nextcloud_db_converge
   changed_when: "'CHANGED' in nextcloud_db_converge.stdout"
 
-- name: "[Nextcloud] Read the background jobs mode"
+- name: "Nextcloud | Read the background jobs mode"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -94,7 +94,7 @@
   failed_when: false
   when: nextcloud_cron_enabled
 
-- name: "[Nextcloud] Switch background jobs to the cron sidecar"
+- name: "Nextcloud | Switch background jobs to the cron sidecar"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -116,7 +116,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Read the trusted reverse proxies"
+- name: "Nextcloud | Read the trusted reverse proxies"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -131,7 +131,7 @@
   changed_when: false
   failed_when: false
 
-- name: "[Nextcloud] Trust the Docker bridge networks as reverse proxies"
+- name: "Nextcloud | Trust the Docker bridge networks as reverse proxies"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -157,7 +157,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Read the trusted domains"
+- name: "Nextcloud | Read the trusted domains"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -172,7 +172,7 @@
   changed_when: false
   failed_when: false
 
-- name: "[Nextcloud] Converge the trusted domains (edge FQDN + container name)"
+- name: "Nextcloud | Converge the trusted domains (edge FQDN + container name)"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -198,7 +198,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Read the X-Forwarded-For header setting"
+- name: "Nextcloud | Read the X-Forwarded-For header setting"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -213,7 +213,7 @@
   changed_when: false
   failed_when: false
 
-- name: "[Nextcloud] Read the real client IP from X-Forwarded-For"
+- name: "Nextcloud | Read the real client IP from X-Forwarded-For"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -236,7 +236,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Check the installed notify_push app version"
+- name: "Nextcloud | Check the installed notify_push app version"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -253,7 +253,7 @@
   failed_when: false
   when: nextcloud_push_enabled
 
-- name: "[Nextcloud] Remove an outdated notify_push app directory"
+- name: "Nextcloud | Remove an outdated notify_push app directory"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -264,7 +264,7 @@
       - /var/www/html/apps/notify_push
   when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Download the notify_push app release"
+- name: "Nextcloud | Download the notify_push app release"
   tags: [nextcloud]
   ansible.builtin.get_url:
     url: >-
@@ -278,7 +278,7 @@
     mode: "0644"
   when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Copy the notify_push app archive into the container"
+- name: "Nextcloud | Copy the notify_push app archive into the container"
   tags: [nextcloud]
   ansible.builtin.command:
     cmd: >-
@@ -288,7 +288,7 @@
   when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
   changed_when: true
 
-- name: "[Nextcloud] Extract the notify_push app into the apps directory"
+- name: "Nextcloud | Extract the notify_push app into the apps directory"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -302,7 +302,7 @@
       - --no-same-owner
   when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Remove the notify_push app archive from the container"
+- name: "Nextcloud | Remove the notify_push app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -312,7 +312,7 @@
       - /tmp/notify_push-app.tar.gz
   when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Enable the notify_push app"
+- name: "Nextcloud | Enable the notify_push app"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -326,7 +326,7 @@
   changed_when: "'already' not in nextcloud_occ_app_enable_push.stdout"
   when: nextcloud_push_enabled
 
-- name: "[Nextcloud] Read the notify_push endpoint"
+- name: "Nextcloud | Read the notify_push endpoint"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -343,7 +343,7 @@
   failed_when: false
   when: nextcloud_push_enabled
 
-- name: "[Nextcloud] Configure notify_push endpoint"
+- name: "Nextcloud | Configure notify_push endpoint"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -366,7 +366,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Check the installed whiteboard app version"
+- name: "Nextcloud | Check the installed whiteboard app version"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -383,7 +383,7 @@
   failed_when: false
   when: nextcloud_whiteboard_enabled
 
-- name: "[Nextcloud] Remove an outdated whiteboard app directory"
+- name: "Nextcloud | Remove an outdated whiteboard app directory"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -394,7 +394,7 @@
       - /var/www/html/apps/whiteboard
   when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Download the whiteboard app release"
+- name: "Nextcloud | Download the whiteboard app release"
   tags: [nextcloud]
   ansible.builtin.get_url:
     url: >-
@@ -408,7 +408,7 @@
     mode: "0644"
   when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Copy the whiteboard app archive into the container"
+- name: "Nextcloud | Copy the whiteboard app archive into the container"
   tags: [nextcloud]
   ansible.builtin.command:
     cmd: >-
@@ -418,7 +418,7 @@
   when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
   changed_when: true
 
-- name: "[Nextcloud] Extract the whiteboard app into the apps directory"
+- name: "Nextcloud | Extract the whiteboard app into the apps directory"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -432,7 +432,7 @@
       - --no-same-owner
   when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Remove the whiteboard app archive from the container"
+- name: "Nextcloud | Remove the whiteboard app archive from the container"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -442,7 +442,7 @@
       - /tmp/whiteboard-app.tar.gz
   when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
-- name: "[Nextcloud] Enable the whiteboard app"
+- name: "Nextcloud | Enable the whiteboard app"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -456,7 +456,7 @@
   changed_when: "'already' not in nextcloud_occ_app_enable_whiteboard.stdout"
   when: nextcloud_whiteboard_enabled
 
-- name: "[Nextcloud] Read the whiteboard collaboration backend URL"
+- name: "Nextcloud | Read the whiteboard collaboration backend URL"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -473,7 +473,7 @@
   failed_when: false
   when: nextcloud_whiteboard_enabled
 
-- name: "[Nextcloud] Point whiteboard collaboration at the whiteboard server"
+- name: "Nextcloud | Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -498,7 +498,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Read the whiteboard JWT secret"
+- name: "Nextcloud | Read the whiteboard JWT secret"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -516,7 +516,7 @@
   when: nextcloud_whiteboard_enabled
 
   no_log: true
-- name: "[Nextcloud] Set whiteboard JWT secret"
+- name: "Nextcloud | Set whiteboard JWT secret"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -542,7 +542,7 @@
     - not ansible_check_mode
     - nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
-- name: "[Nextcloud] Read allow_local_remote_servers"
+- name: "Nextcloud | Read allow_local_remote_servers"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -557,7 +557,7 @@
   changed_when: false
   failed_when: false
 
-- name: "[Nextcloud] Allow the OIDC provider on a private Docker address"
+- name: "Nextcloud | Allow the OIDC provider on a private Docker address"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -574,7 +574,7 @@
   changed_when: nextcloud_occ_allow_local.rc == 0
   when: (nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
 
-- name: "[Nextcloud] Read the Imaginary preview URL"
+- name: "Nextcloud | Read the Imaginary preview URL"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -590,7 +590,7 @@
   failed_when: false
   when: nextcloud_imaginary_enabled
 
-- name: "[Nextcloud] Point preview generation at Imaginary"
+- name: "Nextcloud | Point preview generation at Imaginary"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -612,7 +612,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Read the enabled preview providers"
+- name: "Nextcloud | Read the enabled preview providers"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -628,7 +628,7 @@
   failed_when: false
   when: nextcloud_imaginary_enabled
 
-- name: "[Nextcloud] Enable Imaginary preview provider"
+- name: "Nextcloud | Enable Imaginary preview provider"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -655,7 +655,7 @@
   retries: 30
   delay: 10
 
-- name: "[Nextcloud] Check the user_oidc app is enabled"
+- name: "Nextcloud | Check the user_oidc app is enabled"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -670,7 +670,7 @@
   failed_when: false
   when: nextcloud_oidc_enabled | bool
 
-- name: "[Nextcloud] Install the user_oidc app"
+- name: "Nextcloud | Install the user_oidc app"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -684,7 +684,7 @@
     nextcloud_oidc_enabled | bool
     and 'user_oidc' not in (nextcloud_app_list.stdout | default(''))
 
-- name: "[Nextcloud] Configure the Authentik OIDC provider"
+- name: "Nextcloud | Configure the Authentik OIDC provider"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app
@@ -709,7 +709,7 @@
   no_log: true
   when: nextcloud_oidc_enabled | bool
 
-- name: "[Nextcloud] Remove the Authentik OIDC provider when OIDC is disabled"
+- name: "Nextcloud | Remove the Authentik OIDC provider when OIDC is disabled"
   tags: [nextcloud]
   community.docker.docker_container_exec:
     container: nextcloud_app

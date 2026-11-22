@@ -1,11 +1,11 @@
 ---
-- name: "[Staging] Load the canonical dump-mode map"
+- name: "Staging | Load the canonical dump-mode map"
   tags: [staging]
   ansible.builtin.include_role:
     name: helpers
     tasks_from: dump_modes
 
-- name: "[Staging] Resolve the dump actions from dump_modes"
+- name: "Staging | Resolve the dump actions from dump_modes"
   tags: [staging]
   ansible.builtin.set_fact:
     backup_api_volumes: >-
@@ -20,7 +20,7 @@
              | selectattr('value.cache', 'defined') | selectattr('value.cache', 'equalto', 'quiesce')
              | map(attribute='value.container') | list)) | unique }}
 
-- name: "[Staging] Create backup staging + dump directories"
+- name: "Staging | Create backup staging + dump directories"
   tags: [staging]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -32,7 +32,7 @@
     - "{{ backup_staging_dir }}"
     - "{{ backup_dumps_dir }}"
 
-- name: "[Staging] Deploy the SQLite volume backup helper"
+- name: "Staging | Deploy the SQLite volume backup helper"
   tags: [staging]
   ansible.builtin.template:
     src: "staging/backup-sqlite-volume.sh.j2"
@@ -41,7 +41,7 @@
     group: root
     mode: "0700"
 
-- name: "[Staging] Deploy volume staging script"
+- name: "Staging | Deploy volume staging script"
   tags: [staging]
   ansible.builtin.template:
     src: "staging/stage-backup-volumes.sh.j2"
@@ -50,7 +50,7 @@
     group: root
     mode: "0700"
 
-- name: "[Staging] Deploy backup systemd service"
+- name: "Staging | Deploy backup systemd service"
   tags: [staging]
   ansible.builtin.template:
     src: "staging/backup-staging.service.j2"
@@ -59,7 +59,7 @@
     group: root
     mode: "0644"
 
-- name: "[Staging] Deploy backup systemd timer"
+- name: "Staging | Deploy backup systemd timer"
   tags: [staging]
   ansible.builtin.template:
     src: "staging/backup-staging.timer.j2"
@@ -68,12 +68,12 @@
     group: root
     mode: "0644"
 
-- name: "[Staging] Reload systemd"
+- name: "Staging | Reload systemd"
   tags: [staging]
   ansible.builtin.systemd:
     daemon_reload: true
 
-- name: "[Staging] Enable backup timer"
+- name: "Staging | Enable backup timer"
   tags: [staging]
   when: not ansible_check_mode
   ansible.builtin.systemd:

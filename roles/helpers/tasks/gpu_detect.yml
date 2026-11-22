@@ -1,5 +1,5 @@
 ---
-- name: "[GPUDetect] Assert the requested backend is valid"
+- name: "GPUDetect | Assert the requested backend is valid"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.assert:
     that:
@@ -8,7 +8,7 @@
       Invalid hwaccel backend '{{ (gpu_detect_backend | default('')) or 'auto' }}' for
       {{ gpu_detect_prefix }}: must be auto|nvidia|amd|intel|none.
 
-- name: "[GPUDetect] Probe GPU devices, groups and driver state"
+- name: "GPUDetect | Probe GPU devices, groups and driver state"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.shell: |
     set -o pipefail
@@ -39,7 +39,7 @@
   failed_when: false
   check_mode: false
 
-- name: "[GPUDetect] Detect display devices with no kernel driver bound"
+- name: "GPUDetect | Detect display devices with no kernel driver bound"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.shell: |
     set -o pipefail
@@ -57,7 +57,7 @@
   failed_when: false
   check_mode: false
 
-- name: "[GPUDetect] Parse the probe output"
+- name: "GPUDetect | Parse the probe output"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.set_fact:
     "{{ gpu_detect_prefix }}_nvidia_devices": >-
@@ -77,7 +77,7 @@
     "{{ gpu_detect_prefix }}_has_kfd": >-
       {{ (gpu_detect_probe.stdout | default('') | regex_findall('kfd=([a-z]*)') | first | default('no')) | trim }}
 
-- name: "[GPUDetect] Resolve the hardware-acceleration backend"
+- name: "GPUDetect | Resolve the hardware-acceleration backend"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.set_fact:
     "{{ gpu_detect_prefix }}_hwaccel": >-
@@ -94,7 +94,7 @@
       {{- 'nvidia' if nv else ('amd' if amd else ('intel' if intel else 'none')) }}
       {%- else -%}none{%- endif -%}
 
-- name: "[GPUDetect] Fail when a forced backend has no matching device"
+- name: "GPUDetect | Fail when a forced backend has no matching device"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.assert:
     that:
@@ -107,7 +107,7 @@
       Intel /dev/dri/renderD128). Install the GPU driver, or set the backend to
       auto.
 
-- name: "[GPUDetect] Fail when a display device exists but has no driver"
+- name: "GPUDetect | Fail when a display device exists but has no driver"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.assert:
     that:
@@ -121,7 +121,7 @@
       supply layer (image / cloud-init / install script). Detected:
       {{ gpu_detect_undriven.stdout | default('') | trim }}
 
-- name: "[GPUDetect] Resolve stable device ids for the active backend"
+- name: "GPUDetect | Resolve stable device ids for the active backend"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.set_fact:
     "{{ gpu_detect_prefix }}_device_ids": >-
@@ -144,7 +144,7 @@
       {%-   endif -%}
       {%- else -%}{{ [] }}{%- endif -%}
 
-- name: "[GPUDetect] Resolve the DRI device mounts"
+- name: "GPUDetect | Resolve the DRI device mounts"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.set_fact:
     "{{ gpu_detect_prefix }}_dri_mounts": >-
@@ -155,7 +155,7 @@
       {{- mounts + (['/dev/kfd'] if backend == 'amd' else []) }}
       {%- else -%}{{ [] }}{%- endif -%}
 
-- name: "[GPUDetect] Fail when a pinned device was not found"
+- name: "GPUDetect | Fail when a pinned device was not found"
   tags: "{{ gpu_detect_tag | default('gpu_detect') }}"
   ansible.builtin.assert:
     that:

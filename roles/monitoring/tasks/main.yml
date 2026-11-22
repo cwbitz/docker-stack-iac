@@ -1,5 +1,5 @@
 ---
-- name: "[Monitoring] Assert a Debian-family host"
+- name: "Monitoring | Assert a Debian-family host"
   ansible.builtin.assert:
     that:
       - ansible_os_family == 'Debian'
@@ -8,7 +8,7 @@
       unsupported hosts.
   when: monitoring_enabled | default(false) | bool
 
-- name: "[Monitoring] Install node_exporter"
+- name: "Monitoring | Install node_exporter"
   ansible.builtin.apt:
     name: "{{ pkg_node_exporter }}"
     state: present
@@ -19,7 +19,7 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 
-- name: "[Monitoring] Read the current node_exporter args"
+- name: "Monitoring | Read the current node_exporter args"
   ansible.builtin.slurp:
     src: "{{ node_exporter_conf }}"
   register: monitoring_node_exporter_conf
@@ -28,7 +28,7 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 
-- name: "[Monitoring] Compose the listen address and collector arguments"
+- name: "Monitoring | Compose the listen address and collector arguments"
   ansible.builtin.set_fact:
     node_exporter_args: >-
       {{ ((monitoring_node_exporter_conf.content | default('') | b64decode)
@@ -46,7 +46,7 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 
-- name: "[Monitoring] Set the single listen address in the args file"
+- name: "Monitoring | Set the single listen address in the args file"
   ansible.builtin.replace:
     path: "{{ node_exporter_conf }}"
     regexp: '(?m)^ARGS=.*$'
@@ -55,9 +55,9 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
     - (monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS=')
-  notify: "[Monitoring] Restart node_exporter"
+  notify: "Monitoring | Restart node_exporter"
 
-- name: "[Monitoring] Write the args file when the package ships none"
+- name: "Monitoring | Write the args file when the package ships none"
   ansible.builtin.lineinfile:
     path: "{{ node_exporter_conf }}"
     line: 'ARGS="{{ node_exporter_args | trim }}"'
@@ -69,9 +69,9 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
     - not ((monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS='))
-  notify: "[Monitoring] Restart node_exporter"
+  notify: "Monitoring | Restart node_exporter"
 
-- name: "[Monitoring] Enable and start node_exporter"
+- name: "Monitoring | Enable and start node_exporter"
   ansible.builtin.systemd_service:
     name: "{{ svc_node_exporter }}"
     enabled: true
@@ -81,7 +81,7 @@
     - monitoring_enabled | default(false) | bool
     - node_exporter_enabled | default(true) | bool
 
-- name: "[Monitoring] Verify the exporter is bound to the pinned address"
+- name: "Monitoring | Verify the exporter is bound to the pinned address"
   ansible.builtin.command:
     argv: [ss, -lnt]
   register: monitoring_listen
@@ -91,7 +91,7 @@
     - node_exporter_enabled | default(true) | bool
     - not ansible_check_mode
 
-- name: "[Monitoring] Fail when the pinned address is not bound"
+- name: "Monitoring | Fail when the pinned address is not bound"
   ansible.builtin.assert:
     that:
       - monitoring_listen.stdout is search((ansible_host | default(inventory_hostname)) ~ ':' ~ (node_exporter_port | string))

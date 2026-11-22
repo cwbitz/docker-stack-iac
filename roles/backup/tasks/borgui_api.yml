@@ -1,5 +1,5 @@
 ---
-- name: "[BorgUI-API] Validate the API configuration"
+- name: "BorgUI-API | Validate the API configuration"
   tags: [borgui]
   ansible.builtin.assert:
     that:
@@ -11,7 +11,7 @@
       borg-ui API automation requires borgui_api_base_url, the admin password and
       a repository name/path.
 
-- name: "[BorgUI-API] Wait for the panel to answer"
+- name: "BorgUI-API | Wait for the panel to answer"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/health"
@@ -23,7 +23,7 @@
   delay: 5
   until: borgui_api_health.status == 200
 
-- name: "[BorgUI-API] Log in"
+- name: "BorgUI-API | Log in"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/auth/login"
@@ -37,7 +37,7 @@
   no_log: true
   check_mode: false
 
-- name: "[BorgUI-API] Fail when TOTP or a password change is pending"
+- name: "BorgUI-API | Fail when TOTP or a password change is pending"
   tags: [borgui]
   ansible.builtin.assert:
     that:
@@ -47,13 +47,13 @@
       borg-ui login returned totp_required or must_change_password; complete that
       out-of-band (or fix the admin credential) before API automation.
 
-- name: "[BorgUI-API] Record the access token"
+- name: "BorgUI-API | Record the access token"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_token: "{{ borgui_api_login.json.access_token }}"
   no_log: true
 
-- name: "[BorgUI-API] List repositories"
+- name: "BorgUI-API | List repositories"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/"
@@ -65,7 +65,7 @@
   check_mode: false
   no_log: true
 
-- name: "[BorgUI-API] Find the repository by name"
+- name: "BorgUI-API | Find the repository by name"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_repo_id: >-
@@ -73,7 +73,7 @@
          | selectattr('name', 'equalto', borgui_api_repo_name)
          | map(attribute='id') | list | first | default(0) }}
 
-- name: "[BorgUI-API] Create the repository"
+- name: "BorgUI-API | Create the repository"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/"
@@ -92,7 +92,7 @@
   when: borgui_api_repo_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Re-list repositories until the new one appears"
+- name: "BorgUI-API | Re-list repositories until the new one appears"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/"
@@ -110,7 +110,7 @@
   when: borgui_api_repo_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Resolve the repository id"
+- name: "BorgUI-API | Resolve the repository id"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_repo_id: >-
@@ -120,14 +120,14 @@
   when: borgui_api_repo_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Assert the repository now exists"
+- name: "BorgUI-API | Assert the repository now exists"
   tags: [borgui]
   ansible.builtin.assert:
     that:
       - borgui_api_repo_id | int > 0
     fail_msg: "borg-ui repository '{{ borgui_api_repo_name }}' could not be created or found."
 
-- name: "[BorgUI-API] Read the repository"
+- name: "BorgUI-API | Read the repository"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/{{ borgui_api_repo_id | int }}"
@@ -139,7 +139,7 @@
   check_mode: false
   no_log: true
 
-- name: "[BorgUI-API] Reconcile the repository path"
+- name: "BorgUI-API | Reconcile the repository path"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/{{ borgui_api_repo_id | int }}"
@@ -155,7 +155,7 @@
   register: borgui_api_repo_updated
   no_log: true
 
-- name: "[BorgUI-API] List backup plans"
+- name: "BorgUI-API | List backup plans"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/backup-plans/"
@@ -167,7 +167,7 @@
   check_mode: false
   no_log: true
 
-- name: "[BorgUI-API] Find the plan by name"
+- name: "BorgUI-API | Find the plan by name"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_plan_id: >-
@@ -175,7 +175,7 @@
          | selectattr('name', 'equalto', borgui_api_plan_name)
          | map(attribute='id') | list | first | default(0) }}
 
-- name: "[BorgUI-API] Create the backup plan"
+- name: "BorgUI-API | Create the backup plan"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/backup-plans/"
@@ -201,7 +201,7 @@
   when: borgui_api_plan_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Re-list plans until the new one appears"
+- name: "BorgUI-API | Re-list plans until the new one appears"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/backup-plans/"
@@ -219,7 +219,7 @@
   when: borgui_api_plan_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Resolve the plan id"
+- name: "BorgUI-API | Resolve the plan id"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_plan_id: >-
@@ -229,14 +229,14 @@
   when: borgui_api_plan_id | int == 0
   no_log: true
 
-- name: "[BorgUI-API] Assert the plan now exists"
+- name: "BorgUI-API | Assert the plan now exists"
   tags: [borgui]
   ansible.builtin.assert:
     that:
       - borgui_api_plan_id | int > 0
     fail_msg: "borg-ui backup plan '{{ borgui_api_plan_name }}' could not be created or found."
 
-- name: "[BorgUI-API] Reconcile the plan settings"
+- name: "BorgUI-API | Reconcile the plan settings"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/backup-plans/{{ borgui_api_plan_id | int }}"
@@ -261,7 +261,7 @@
   register: borgui_api_plan_updated
   no_log: true
 
-- name: "[BorgUI-API] Produce fresh staging artifacts before the validation run"
+- name: "BorgUI-API | Produce fresh staging artifacts before the validation run"
   tags: [borgui]
   ansible.builtin.systemd:
     name: backup-staging.service
@@ -270,7 +270,7 @@
     - borgui_api_run_after_configure | bool
     - backup_needs_staging | bool
 
-- name: "[BorgUI-API] Run the plan now"
+- name: "BorgUI-API | Run the plan now"
   tags: [borgui]
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/backup-plans/{{ borgui_api_plan_id | int }}/run"
@@ -282,7 +282,7 @@
   when: borgui_api_run_after_configure | bool
   no_log: true
 
-- name: "[BorgUI-API] Summary"
+- name: "BorgUI-API | Summary"
   tags: [borgui]
   ansible.builtin.debug:
     msg: >-

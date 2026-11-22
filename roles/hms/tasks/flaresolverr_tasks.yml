@@ -1,12 +1,12 @@
 ---
-- name: "[FlareSolverr] Resolve the settings path"
+- name: "FlareSolverr | Resolve the settings path"
   tags: [flaresolverr]
   ansible.builtin.set_fact:
     flaresolverr_settings_path: >-
       {{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/flaresolverr/settings.yml
     flaresolverr_settings: {}
 
-- name: "[FlareSolverr] Check the settings"
+- name: "FlareSolverr | Check the settings"
   tags: [flaresolverr]
   delegate_to: localhost
   become: false
@@ -14,13 +14,13 @@
     path: "{{ flaresolverr_settings_path }}"
   register: flaresolverr_settings_stat
 
-- name: "[FlareSolverr] Load the settings"
+- name: "FlareSolverr | Load the settings"
   tags: [flaresolverr]
   when: flaresolverr_settings_stat.stat.exists
   ansible.builtin.set_fact:
     flaresolverr_settings: "{{ lookup('ansible.builtin.file', flaresolverr_settings_path) | from_yaml }}"
 
-- name: "[FlareSolverr] Deploy FlareSolverr stack"
+- name: "FlareSolverr | Deploy FlareSolverr stack"
   tags: [flaresolverr]
   ansible.builtin.include_role:
     name: helpers

@@ -1,5 +1,5 @@
 ---
-- name: "[DumpModes] Load the canonical dump-mode map"
+- name: "DumpModes | Load the canonical dump-mode map"
   tags: [backup, staging]
   ansible.builtin.include_vars:
     file: "{{ role_path }}/vars/dump_modes.yml"

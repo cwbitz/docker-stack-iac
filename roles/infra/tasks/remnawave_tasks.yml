@@ -1,5 +1,5 @@
 ---
-- name: "[Remnawave] Provision per-host secrets in the encrypted vault"
+- name: "Remnawave | Provision per-host secrets in the encrypted vault"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -21,7 +21,7 @@
         type: "hex"
         length: 32
 
-- name: "[Remnawave] Provide the initial superadmin password"
+- name: "Remnawave | Provide the initial superadmin password"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -34,18 +34,18 @@
       - -c
       - "printf 'Aa1%s' \"$(openssl rand -hex 16)\""
 
-- name: "[Remnawave] Set the superadmin password fact"
+- name: "Remnawave | Set the superadmin password fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_admin_password: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Remnawave] Resolve the superadmin username"
+- name: "Remnawave | Resolve the superadmin username"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_superadmin_username: "{{ remnawave_admin_username | default('admin') }}"
 
-- name: "[Remnawave] Provide the REALITY private key"
+- name: "Remnawave | Provide the REALITY private key"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -57,13 +57,13 @@
       - -c
       - "openssl genpkey -algorithm X25519 -outform DER | tail -c 32 | base64 -w0 | tr '+/' '-_' | tr -d '='"
 
-- name: "[Remnawave] Set the REALITY private key fact"
+- name: "Remnawave | Set the REALITY private key fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_reality_privkey: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Remnawave] Provide the Hysteria2 obfuscation password"
+- name: "Remnawave | Provide the Hysteria2 obfuscation password"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   ansible.builtin.include_role:
@@ -73,14 +73,14 @@
     admin_secret_var: "vault_remnawave_hy2_obfs_password"
     admin_secret_command: ["openssl", "rand", "-hex", "24"]
 
-- name: "[Remnawave] Set the Hysteria2 obfuscation password fact"
+- name: "Remnawave | Set the Hysteria2 obfuscation password fact"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_hy2_obfs_password: >-
       {{ admin_secret | default('', true) if remnawave_hy2_enabled | bool else '' }}
 
   no_log: true
-- name: "[Remnawave] Look for the topology file"
+- name: "Remnawave | Look for the topology file"
   tags: [remnawave]
   delegate_to: localhost
   become: false
@@ -90,7 +90,7 @@
 
 # The profile (ports, camouflage SNI, shortIds, HY2 domain) belongs to the
 # topology file, not to apps.yml: one file describes the whole proxy service.
-- name: "[Remnawave] Load the topology and apply its profile settings"
+- name: "Remnawave | Load the topology and apply its profile settings"
   tags: [remnawave]
   when: remnawave_topology_stat.stat.exists | default(false)
   vars:
@@ -119,7 +119,7 @@
       {{ (remnawave_hy2_raw.server_name | default(remnawave_hy2_server_name, true)
           | string | trim) | length > 0 }}
 
-- name: "[Remnawave] Warn when the Hysteria2 inbound is disabled"
+- name: "Remnawave | Warn when the Hysteria2 inbound is disabled"
   tags: [remnawave]
   ansible.builtin.debug:
     msg: >-
@@ -127,7 +127,7 @@
       inbound is omitted from the Config Profile and no TLS certificate is issued.
   when: not (remnawave_hy2_enabled | bool)
 
-- name: "[Remnawave] Read the vault for the REALITY shortIds"
+- name: "Remnawave | Read the vault for the REALITY shortIds"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -137,7 +137,7 @@
     read_vault_file: "vault.yml"
     read_vault_var: remnawave_vault_data
 
-- name: "[Remnawave] Validate the REALITY shortId count"
+- name: "Remnawave | Validate the REALITY shortId count"
   tags: [remnawave]
   ansible.builtin.assert:
     that:
@@ -145,7 +145,7 @@
       - (remnawave_reality_shortid_count | int) <= 16
     fail_msg: "remnawave_reality_shortid_count must be between 1 and 16."
 
-- name: "[Remnawave] Generate the missing REALITY shortIds"
+- name: "Remnawave | Generate the missing REALITY shortIds"
   tags: [remnawave]
   ansible.builtin.command:
     argv: ["openssl", "rand", "-hex", "8"]
@@ -163,7 +163,7 @@
   vars:
     ansible_become: false
 
-- name: "[Remnawave] Set the REALITY shortIds"
+- name: "Remnawave | Set the REALITY shortIds"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_short_ids_new: >-
@@ -174,7 +174,7 @@
          + (remnawave_short_ids_generated.results | default([])
             | selectattr('stdout', 'defined') | map(attribute='stdout') | map('trim') | list) }}
 
-- name: "[Remnawave] Persist the REALITY shortIds in the vault"
+- name: "Remnawave | Persist the REALITY shortIds in the vault"
   tags: [remnawave]
   when: (remnawave_short_ids_new | default([]) | length) > 0
   delegate_to: localhost
@@ -186,7 +186,7 @@
       {{ remnawave_vault_data
          | combine({'vault_remnawave_reality_shortids': remnawave_reality_shortids}) }}
   block:
-    - name: "[Remnawave] Write the merged vault"
+    - name: "Remnawave | Write the merged vault"
       ansible.builtin.include_role:
         name: helpers
         tasks_from: write_vault
@@ -195,7 +195,7 @@
         write_vault_file: "vault.yml"
         write_vault_data: "{{ _remnawave_vault_merged }}"
 
-- name: "[Remnawave] Merge the panel environment (startup minimum + user fragments)"
+- name: "Remnawave | Merge the panel environment (startup minimum + user fragments)"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -210,7 +210,7 @@
     seed_config_file_mode: "0600"
     seed_config_secret: true
 
-- name: "[Remnawave] Deploy Remnawave stack"
+- name: "Remnawave | Deploy Remnawave stack"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -223,7 +223,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Remnawave] Wait for the panel API to answer"
+- name: "Remnawave | Wait for the panel API to answer"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/status"
@@ -235,7 +235,7 @@
   retries: 60
   delay: 5
 
-- name: "[Remnawave] Probe the existing API token"
+- name: "Remnawave | Probe the existing API token"
   tags: [remnawave]
   when: (vault_remnawave_api_token | default('', true) | length) > 0
   ansible.builtin.uri:
@@ -250,7 +250,7 @@
   check_mode: false
   no_log: true
 
-- name: "[Remnawave] Determine whether the configured API token is usable"
+- name: "Remnawave | Determine whether the configured API token is usable"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_token_invalid: >-
@@ -258,7 +258,7 @@
          and (remnawave_token_probe.status | default(200)) != 200 }}
   no_log: true
 
-- name: "[Remnawave] Determine whether the API token must be bootstrapped"
+- name: "Remnawave | Determine whether the API token must be bootstrapped"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_needs_bootstrap: >-
@@ -266,11 +266,11 @@
          or (remnawave_token_invalid | bool)
          or (remnawave_status.json.response.isRegisterAllowed | default(false) | bool) }}
 
-- name: "[Remnawave] Bootstrap the superadmin account and API token"
+- name: "Remnawave | Bootstrap the superadmin account and API token"
   tags: [remnawave]
   when: remnawave_needs_bootstrap | bool
   block:
-    - name: "[Remnawave] Validate the superadmin password policy"
+    - name: "Remnawave | Validate the superadmin password policy"
       ansible.builtin.assert:
         that:
           - remnawave_admin_password is regex('^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{24,}$')
@@ -280,7 +280,7 @@
           vault_remnawave_admin_password accordingly, or leave it empty to
           auto-generate a compliant one.
 
-    - name: "[Remnawave] Register the first superadmin"
+    - name: "Remnawave | Register the first superadmin"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/register"
         method: POST
@@ -294,7 +294,7 @@
       no_log: true
       when: remnawave_status.json.response.isRegisterAllowed | bool
 
-    - name: "[Remnawave] Log in as an existing superadmin"
+    - name: "Remnawave | Log in as an existing superadmin"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/auth/login"
         method: POST
@@ -308,7 +308,7 @@
       no_log: true
       when: not (remnawave_status.json.response.isRegisterAllowed | bool)
 
-    - name: "[Remnawave] Record the superadmin access token"
+    - name: "Remnawave | Record the superadmin access token"
       ansible.builtin.set_fact:
         remnawave_access_token: >-
           {{ remnawave_register.json.response.accessToken
@@ -316,7 +316,7 @@
              else remnawave_login.json.response.accessToken }}
       no_log: true
 
-    - name: "[Remnawave] Create the subscription-page API token"
+    - name: "Remnawave | Create the subscription-page API token"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/tokens"
         method: POST
@@ -332,7 +332,7 @@
       register: remnawave_api_token_created
       no_log: true
 
-    - name: "[Remnawave] Persist the subscription-page API token in the encrypted vault"
+    - name: "Remnawave | Persist the subscription-page API token in the encrypted vault"
       ansible.builtin.include_role:
         name: helpers
         tasks_from: store_secret
@@ -344,12 +344,12 @@
         secret_store_force: "{{ remnawave_token_invalid | bool }}"
       no_log: true
 
-    - name: "[Remnawave] Expose the created API token to this run"
+    - name: "Remnawave | Expose the created API token to this run"
       ansible.builtin.set_fact:
         vault_remnawave_api_token: "{{ remnawave_api_token_created.json.response.token }}"
       no_log: true
 
-- name: "[Remnawave] Deploy the subscription page with the API token"
+- name: "Remnawave | Deploy the subscription page with the API token"
   tags: [remnawave]
   ansible.builtin.include_role:
     name: helpers
@@ -363,7 +363,7 @@
         secret: true
   when: remnawave_needs_bootstrap | bool
 
-- name: "[Remnawave] Ensure the certificate directories exist"
+- name: "Remnawave | Ensure the certificate directories exist"
   tags: [remnawave]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -376,7 +376,7 @@
     - "{{ remnawave_certbot_dir }}"
     - "{{ remnawave_certbot_dir }}/letsencrypt"
 
-- name: "[Remnawave] Validate Cloudflare access to the HY2 zone"
+- name: "Remnawave | Validate Cloudflare access to the HY2 zone"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   vars:
@@ -389,7 +389,7 @@
     name: helpers
     tasks_from: validate_dns_zone_access
 
-- name: "[Remnawave] Render the Cloudflare ACME credentials"
+- name: "Remnawave | Render the Cloudflare ACME credentials"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
@@ -400,7 +400,7 @@
     mode: "0600"
   no_log: true
 
-- name: "[Remnawave] Install the certificate renewal script"
+- name: "Remnawave | Install the certificate renewal script"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
@@ -410,7 +410,7 @@
     group: root
     mode: "0700"
 
-- name: "[Remnawave] Issue/renew the HY2 TLS certificate"
+- name: "Remnawave | Issue/renew the HY2 TLS certificate"
   tags: [remnawave]
   when:
     - not ansible_check_mode
@@ -423,7 +423,7 @@
   retries: 5
   delay: 15
 
-- name: "[Remnawave] Install the certificate renewal systemd service"
+- name: "Remnawave | Install the certificate renewal systemd service"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
@@ -433,7 +433,7 @@
     group: root
     mode: "0644"
 
-- name: "[Remnawave] Install the certificate renewal systemd timer"
+- name: "Remnawave | Install the certificate renewal systemd timer"
   tags: [remnawave]
   when: remnawave_hy2_enabled | bool
   ansible.builtin.template:
@@ -443,7 +443,7 @@
     group: root
     mode: "0644"
 
-- name: "[Remnawave] Enable the certificate renewal timer"
+- name: "Remnawave | Enable the certificate renewal timer"
   tags: [remnawave]
   when:
     - not ansible_check_mode
@@ -454,16 +454,16 @@
     state: started
     daemon_reload: true
 
-- name: "[Remnawave] Disable the certificate renewal timer when HY2 is disabled"
+- name: "Remnawave | Disable the certificate renewal timer when HY2 is disabled"
   tags: [remnawave]
   when: not (remnawave_hy2_enabled | bool)
   block:
-    - name: "[Remnawave] Check for the certificate renewal timer unit"
+    - name: "Remnawave | Check for the certificate renewal timer unit"
       ansible.builtin.stat:
         path: /etc/systemd/system/remnawave-cert-renew.timer
       register: remnawave_cert_timer_unit
 
-    - name: "[Remnawave] Stop and disable the certificate renewal timer"
+    - name: "Remnawave | Stop and disable the certificate renewal timer"
       ansible.builtin.systemd:
         name: remnawave-cert-renew.timer
         enabled: false
@@ -471,7 +471,7 @@
         daemon_reload: true
       when: remnawave_cert_timer_unit.stat.exists
 
-- name: "[Remnawave] Render the managed Config Profile config"
+- name: "Remnawave | Render the managed Config Profile config"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_profile_config: >-
@@ -479,7 +479,7 @@
                 role_path ~ '/templates/remnawave/config-profile-reality-hy2.json.j2') | from_json }}
   no_log: true
 
-- name: "[Remnawave] List the existing Config Profiles"
+- name: "Remnawave | List the existing Config Profiles"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
@@ -492,7 +492,7 @@
   check_mode: false
   no_log: true
 
-- name: "[Remnawave] Look up the managed Config Profile"
+- name: "Remnawave | Look up the managed Config Profile"
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_profile_uuid: >-
@@ -505,7 +505,7 @@
           | map(attribute='config') | list | first) | default({}, true) }}
   no_log: true
 
-- name: "[Remnawave] Create the Config Profile"
+- name: "Remnawave | Create the Config Profile"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
@@ -520,7 +520,7 @@
   no_log: true
   when: remnawave_profile_uuid | length == 0
 
-- name: "[Remnawave] Update the Config Profile"
+- name: "Remnawave | Update the Config Profile"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles"
@@ -541,7 +541,7 @@
     - (remnawave_profile_current | to_nice_json)
       != (remnawave_profile_config | to_nice_json)
 
-- name: "[Remnawave] List the proxy Nodes"
+- name: "Remnawave | List the proxy Nodes"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
@@ -554,7 +554,7 @@
   check_mode: false
   no_log: true
 
-- name: "[Remnawave] Warn when the stock config profile is still referenced by a Node"
+- name: "Remnawave | Warn when the stock config profile is still referenced by a Node"
   tags: [remnawave]
   ansible.builtin.debug:
     msg: >-
@@ -566,7 +566,7 @@
     - (remnawave_nodes.json.response | default([])
        | selectattr('configProfileUuid', 'equalto', remnawave_stock_profile_uuid) | list | length) > 0
 
-- name: "[Remnawave] Remove the stock config profile when present and unused"
+- name: "Remnawave | Remove the stock config profile when present and unused"
   tags: [remnawave]
   ansible.builtin.uri:
     url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/config-profiles/{{ remnawave_stock_profile_uuid }}"
@@ -588,17 +588,17 @@
 # in `.config/remnawave/{nodes,hosts}.yml` makes a batch of proxy servers a
 # single deploy instead of a form per node.
 
-- name: "[Remnawave] Load the declared nodes"
+- name: "Remnawave | Load the declared nodes"
   tags: [remnawave]
   when: remnawave_topology_doc is defined
   ansible.builtin.set_fact:
     remnawave_nodes_declared: "{{ remnawave_topology_doc.nodes | default([], true) }}"
 
-- name: "[Remnawave] Read the panel topology"
+- name: "Remnawave | Read the panel topology"
   tags: [remnawave]
   when: (remnawave_nodes_declared | default([]) | length) > 0
   block:
-    - name: "[Remnawave] Read the config profiles and nodes"
+    - name: "Remnawave | Read the config profiles and nodes"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
         headers:
@@ -614,7 +614,7 @@
       register: remnawave_topology
       no_log: true
 
-    - name: "[Remnawave] Build the node plan"
+    - name: "Remnawave | Build the node plan"
       ansible.builtin.set_fact:
         remnawave_nodes_plan: >-
           {%- set ns = namespace(items=[]) -%}
@@ -683,7 +683,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Remnawave] Fail on an undecidable node declaration"
+    - name: "Remnawave | Fail on an undecidable node declaration"
       ansible.builtin.assert:
         that:
           - (remnawave_nodes_plan | rejectattr('error', 'defined') | list | length) == (remnawave_nodes_declared | length)
@@ -693,7 +693,7 @@
              | map('join', ': ') | join('; ') }}.
           Declare a config profile that exists ({{ remnawave_profile_name }} is the managed one).
 
-    - name: "[Remnawave] Create the missing nodes"
+    - name: "Remnawave | Create the missing nodes"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
         method: POST
@@ -709,7 +709,7 @@
       register: remnawave_nodes_created
       no_log: true
 
-    - name: "[Remnawave] Update the drifted nodes"
+    - name: "Remnawave | Update the drifted nodes"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/nodes"
         method: PATCH
@@ -726,7 +726,7 @@
       changed_when: true
       no_log: true
 
-- name: "[Remnawave] Look for the squads file"
+- name: "Remnawave | Look for the squads file"
   tags: [remnawave]
   delegate_to: localhost
   become: false
@@ -734,7 +734,7 @@
     path: "{{ remnawave_squads_config }}"
   register: remnawave_squads_file
 
-- name: "[Remnawave] Load the declared squads"
+- name: "Remnawave | Load the declared squads"
   tags: [remnawave]
   when: remnawave_squads_file.stat.exists | default(false)
   ansible.builtin.set_fact:
@@ -747,13 +747,13 @@
 
 # Only declared squads are touched: the panel's own Default-Squad is never
 # modified and no squad is created when the file is absent.
-- name: "[Remnawave] Apply the declared squads"
+- name: "Remnawave | Apply the declared squads"
   tags: [remnawave]
   when: >-
     (remnawave_internal_squads_declared | default([]) | length) > 0
     or (remnawave_external_squads_declared | default([]) | length) > 0
   block:
-    - name: "[Remnawave] Read the profiles, internal squads and external squads"
+    - name: "Remnawave | Read the profiles, internal squads and external squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
         headers:
@@ -769,7 +769,7 @@
       register: remnawave_squad_topology
       no_log: true
 
-    - name: "[Remnawave] Build the internal squad plan"
+    - name: "Remnawave | Build the internal squad plan"
       ansible.builtin.set_fact:
         remnawave_internal_squads_plan: >-
           {%- set ns = namespace(items=[]) -%}
@@ -799,7 +799,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Remnawave] Build the external squad plan"
+    - name: "Remnawave | Build the external squad plan"
       ansible.builtin.set_fact:
         remnawave_external_squads_plan: >-
           {%- set ns = namespace(items=[]) -%}
@@ -826,7 +826,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Remnawave] Create the missing internal squads"
+    - name: "Remnawave | Create the missing internal squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
         method: POST
@@ -842,7 +842,7 @@
       changed_when: true
       no_log: true
 
-    - name: "[Remnawave] Update the drifted internal squads"
+    - name: "Remnawave | Update the drifted internal squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/internal-squads"
         method: PATCH
@@ -858,7 +858,7 @@
       changed_when: true
       no_log: true
 
-    - name: "[Remnawave] Create the missing external squads"
+    - name: "Remnawave | Create the missing external squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/external-squads"
         method: POST
@@ -874,7 +874,7 @@
       changed_when: true
       no_log: true
 
-    - name: "[Remnawave] Update the drifted external squads"
+    - name: "Remnawave | Update the drifted external squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/external-squads"
         method: PATCH
@@ -890,7 +890,7 @@
       changed_when: true
       no_log: true
 
-- name: "[Remnawave] Look for the subscribers file"
+- name: "Remnawave | Look for the subscribers file"
   tags: [remnawave]
   delegate_to: localhost
   become: false
@@ -898,7 +898,7 @@
     path: "{{ remnawave_subscribers_config }}"
   register: remnawave_subscribers_file
 
-- name: "[Remnawave] Load the declared subscribers"
+- name: "Remnawave | Load the declared subscribers"
   tags: [remnawave]
   when: remnawave_subscribers_file.stat.exists | default(false)
   ansible.builtin.set_fact:
@@ -906,11 +906,11 @@
       {{ (lookup('ansible.builtin.file', remnawave_subscribers_config) | from_yaml | default({}, true)).subscribers
          | default([], true) }}
 
-- name: "[Remnawave] Apply the declared subscribers"
+- name: "Remnawave | Apply the declared subscribers"
   tags: [remnawave]
   when: (remnawave_subscribers | default([]) | length) > 0
   block:
-    - name: "[Remnawave] Read the users, internal squads and external squads"
+    - name: "Remnawave | Read the users, internal squads and external squads"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
         headers:
@@ -926,7 +926,7 @@
       register: remnawave_subscriber_topology
       no_log: true
 
-    - name: "[Remnawave] Build the subscriber plan"
+    - name: "Remnawave | Build the subscriber plan"
       ansible.builtin.set_fact:
         remnawave_subscribers_plan: >-
           {%- set ns = namespace(items=[]) -%}
@@ -996,7 +996,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Remnawave] Fail when a subscriber references an unknown squad"
+    - name: "Remnawave | Fail when a subscriber references an unknown squad"
       ansible.builtin.assert:
         that:
           - (remnawave_subscribers_plan | map(attribute='missing_squads') | flatten | length) == 0
@@ -1006,7 +1006,7 @@
           Declare them in .config/remnawave/squads.yml or fix the spelling in
           subscribers.yml.
 
-    - name: "[Remnawave] Create the missing subscribers"
+    - name: "Remnawave | Create the missing subscribers"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
         method: POST
@@ -1027,7 +1027,7 @@
       changed_when: true
       no_log: true
 
-    - name: "[Remnawave] Update the drifted subscribers"
+    - name: "Remnawave | Update the drifted subscribers"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/users"
         method: PATCH
@@ -1044,7 +1044,7 @@
       changed_when: true
       no_log: true
 
-    - name: "[Remnawave] Report the subscribers"
+    - name: "Remnawave | Report the subscribers"
       ansible.builtin.debug:
         msg: >-
           Subscribers: {{ remnawave_subscribers | map(attribute='username') | join(', ') }}
@@ -1052,7 +1052,7 @@
           {{ remnawave_subscribers_updated.results | default([]) | length }}).
           Each subscription is https://{{ remnawave_subscription_subdomain }}.{{ domain_name }}/<shortUuid>.
 
-- name: "[Remnawave] Collect the declared hosts from the node inbounds"
+- name: "Remnawave | Collect the declared hosts from the node inbounds"
   tags: [remnawave]
   when: (remnawave_nodes_declared | default([]) | length) > 0
   ansible.builtin.set_fact:
@@ -1070,11 +1070,11 @@
       {%- endfor -%}
       {{ ns.items }}
 
-- name: "[Remnawave] Apply the declared subscription hosts"
+- name: "Remnawave | Apply the declared subscription hosts"
   tags: [remnawave]
   when: (remnawave_hosts_list | default([]) | length) > 0
   block:
-    - name: "[Remnawave] Read the profiles, nodes and hosts"
+    - name: "Remnawave | Read the profiles, nodes and hosts"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/{{ item.path }}"
         headers:
@@ -1090,7 +1090,7 @@
       register: remnawave_host_topology
       no_log: true
 
-    - name: "[Remnawave] Build the host plan"
+    - name: "Remnawave | Build the host plan"
       ansible.builtin.set_fact:
         remnawave_hosts_plan: >-
           {%- set ns = namespace(items=[]) -%}
@@ -1166,7 +1166,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Remnawave] Fail on an undecidable host declaration"
+    - name: "Remnawave | Fail on an undecidable host declaration"
       ansible.builtin.assert:
         that:
           - (remnawave_hosts_plan | rejectattr('error', 'defined') | list | length) == (remnawave_hosts_list | length)
@@ -1176,7 +1176,7 @@
              | map('join', ': ') | join('; ') }}.
           Declare an existing node and inbound tag.
 
-    - name: "[Remnawave] Create the missing hosts"
+    - name: "Remnawave | Create the missing hosts"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/hosts"
         method: POST
@@ -1192,7 +1192,7 @@
       register: remnawave_hosts_created
       no_log: true
 
-    - name: "[Remnawave] Update the drifted hosts"
+    - name: "Remnawave | Update the drifted hosts"
       ansible.builtin.uri:
         url: "https://{{ remnawave_subdomain }}.{{ domain_name }}/api/hosts"
         method: PATCH
@@ -1209,7 +1209,7 @@
       changed_when: true
       no_log: true
 
-- name: "[Remnawave] Report the applied proxy topology"
+- name: "Remnawave | Report the applied proxy topology"
   tags: [remnawave]
   ansible.builtin.debug:
     msg: >-

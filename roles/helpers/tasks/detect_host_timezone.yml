@@ -1,5 +1,5 @@
 ---
-- name: "[Timezone] Read the host IANA timezone"
+- name: "Timezone | Read the host IANA timezone"
   tags: [timezone]
   ansible.builtin.shell: |
     tz=""
@@ -23,7 +23,7 @@
   changed_when: false
   check_mode: false
 
-- name: "[Timezone] Set the host timezone fact"
+- name: "Timezone | Set the host timezone fact"
   tags: [timezone]
   ansible.builtin.set_fact:
     host_timezone: "{{ host_timezone_cmd.stdout | default('') | trim | default('UTC', true) }}"

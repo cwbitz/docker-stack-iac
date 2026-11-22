@@ -1,16 +1,16 @@
 ---
-- name: "[Isolation] Remove the isolation unit when disabled"
+- name: "Isolation | Remove the isolation unit when disabled"
   tags: [isolation]
   when: not (downloader_isolation_enabled | bool)
   block:
-    - name: "[Isolation] Stop the isolation unit"
+    - name: "Isolation | Stop the isolation unit"
       ansible.builtin.systemd_service:
         name: "{{ downloader_isolation_unit }}"
         state: stopped
         enabled: false
       failed_when: false
 
-    - name: "[Isolation] Remove the isolation unit and script"
+    - name: "Isolation | Remove the isolation unit and script"
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -19,11 +19,11 @@
         - "{{ downloader_isolation_script }}"
       notify: Reload the systemd manager configuration
 
-- name: "[Isolation] Apply the isolation policy"
+- name: "Isolation | Apply the isolation policy"
   tags: [isolation]
   when: downloader_isolation_enabled | bool
   block:
-    - name: "[Isolation] Resolve the downloader bridge addresses"
+    - name: "Isolation | Resolve the downloader bridge addresses"
       ansible.builtin.set_fact:
         downloader_isolation_addresses: >-
           {{ ([qbittorrent_ingress_ip] if (qbittorrent_enabled | bool) else [])
@@ -31,7 +31,7 @@
                                           and (sabnzbd_ingress_ip | default('') | length) > 0)
                 else []) }}
 
-    - name: "[Isolation] Require pinned addresses and a macvlan egress"
+    - name: "Isolation | Require pinned addresses and a macvlan egress"
       ansible.builtin.assert:
         that:
           - (not (qbittorrent_enabled | bool)) or (qbittorrent_ingress_ip | length) > 0
@@ -44,7 +44,7 @@
           and the container's own egress.
         quiet: true
 
-    - name: "[Isolation] Render the isolation script"
+    - name: "Isolation | Render the isolation script"
       ansible.builtin.template:
         src: isolation/downloader-isolation.sh.j2
         dest: "{{ downloader_isolation_script }}"
@@ -53,7 +53,7 @@
         mode: "0750"
       register: downloader_isolation_script_file
 
-    - name: "[Isolation] Render the isolation unit"
+    - name: "Isolation | Render the isolation unit"
       ansible.builtin.template:
         src: isolation/downloader-isolation.service.j2
         dest: "/etc/systemd/system/{{ downloader_isolation_unit }}"
@@ -62,7 +62,7 @@
         mode: "0644"
       register: downloader_isolation_unit_file
 
-    - name: "[Isolation] Enable and start the isolation unit"
+    - name: "Isolation | Enable and start the isolation unit"
       when: not ansible_check_mode
       ansible.builtin.systemd_service:
         name: "{{ downloader_isolation_unit }}"

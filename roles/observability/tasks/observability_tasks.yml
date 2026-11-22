@@ -1,12 +1,12 @@
 ---
-- name: "[Observability] Resolve the Loki publish address"
+- name: "Observability | Resolve the Loki publish address"
   tags: [observability]
   ansible.builtin.set_fact:
     loki_publish_addr_final: >-
       {{ '0.0.0.0' if (loki_publish_addr | default('auto', true) | string | trim) == 'auto'
          else (loki_publish_addr | default('', true) | string | trim) }}
 
-- name: "[Observability] Probe the host node_exporter on :9100"
+- name: "Observability | Probe the host node_exporter on :9100"
   tags: [observability]
   ansible.builtin.uri:
     url: "http://{{ ansible_host }}:9100/metrics"
@@ -17,12 +17,12 @@
   failed_when: false
   changed_when: false
 
-- name: "[Observability] Record node_exporter availability"
+- name: "Observability | Record node_exporter availability"
   tags: [observability]
   ansible.builtin.set_fact:
     node_exporter_present: "{{ node_exporter_probe.status | default(0) == 200 }}"
 
-- name: "[Observability] Assert the NVIDIA GPU exporter backend is valid"
+- name: "Observability | Assert the NVIDIA GPU exporter backend is valid"
   tags: [observability, nvidia_gpu_exporter]
   ansible.builtin.assert:
     that:
@@ -32,7 +32,7 @@
       '{{ nvidia_gpu_exporter_backend }}': set it to exec (nvidia-smi based) or
       nvml (driver library, adds XID/energy/PCIe/MIG metrics).
 
-- name: "[Observability] Detect the host GPU for the NVIDIA GPU exporter"
+- name: "Observability | Detect the host GPU for the NVIDIA GPU exporter"
   tags: [observability, gpu_detect]
   ansible.builtin.include_role:
     name: helpers
@@ -46,14 +46,14 @@
     (nvidia_gpu_exporter_enabled | bool or amd_gpu_exporter_enabled | bool)
     and hwaccel_enabled | default(false) | bool
 
-- name: "[Observability] Resolve the Prometheus publish address"
+- name: "Observability | Resolve the Prometheus publish address"
   tags: [observability]
   ansible.builtin.set_fact:
     prometheus_publish_addr_final: >-
       {{ '0.0.0.0' if (prometheus_publish_addr | default('auto', true) | string | trim) == 'auto'
          else (prometheus_publish_addr | default('', true) | string | trim) }}
 
-- name: "[Observability] Provide the Grafana secret key"
+- name: "Observability | Provide the Grafana secret key"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -62,13 +62,13 @@
     admin_secret_var: "vault_grafana_secret_key"
     admin_secret_command: ["openssl", "rand", "-base64", "32"]
 
-- name: "[Observability] Set the Grafana secret key fact"
+- name: "Observability | Set the Grafana secret key fact"
   tags: [observability]
   ansible.builtin.set_fact:
     grafana_secret_key: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Observability] Ensure the Grafana provisioning directories exist"
+- name: "Observability | Ensure the Grafana provisioning directories exist"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/grafana/provisioning/{{ item }}"
@@ -80,7 +80,7 @@
     - dashboards
     - alerting
 
-- name: "[Observability] Copy the per-host Grafana provisioning files"
+- name: "Observability | Copy the per-host Grafana provisioning files"
   tags: [observability]
   when: grafana_file_provisioning_enabled | bool
   ansible.builtin.copy:
@@ -96,12 +96,12 @@
     - {src: "{{ grafana_user_config_dir }}/alerting/notification-policies.yml", dest: "alerting/notification-policies.yml"}
   loop_control:
     label: "{{ item.dest }}"
-  notify: "[Observability] Restart Grafana"
+  notify: "Observability | Restart Grafana"
   # a host that has not written one of the files yet simply has no such
   # provisioning: the copy is skipped instead of failing the deploy
   failed_when: false
 
-- name: "[Observability] Find the file-provisioned Grafana dashboards"
+- name: "Observability | Find the file-provisioned Grafana dashboards"
   tags: [observability]
   when: not (grafana_file_provisioning_enabled | bool)
   ansible.builtin.find:
@@ -109,7 +109,7 @@
     patterns: "*.json"
   register: observability_grafana_provisioned_files
 
-- name: "[Observability] Remove the file-provisioned Grafana resources"
+- name: "Observability | Remove the file-provisioned Grafana resources"
   tags: [observability]
   when: not (grafana_file_provisioning_enabled | bool)
   ansible.builtin.file:
@@ -124,9 +124,9 @@
          default_app_config_root ~ '/observability/grafana/provisioning/alerting/contact-points.yml',
          default_app_config_root ~ '/observability/grafana/provisioning/alerting/notification-policies.yml',
        ] }}
-  notify: "[Observability] Restart Grafana"
+  notify: "Observability | Restart Grafana"
 
-- name: "[Observability] Seed the per-host Grafana dashboards"
+- name: "Observability | Seed the per-host Grafana dashboards"
   tags: [observability]
   when: grafana_file_provisioning_enabled | bool
   ansible.builtin.include_role:
@@ -140,15 +140,15 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
     seed_config_prune: true
     seed_config_prune_pattern: "*.json"
-    seed_config_notify: "[Observability] Restart Grafana"
+    seed_config_notify: "Observability | Restart Grafana"
 
-- name: "[Observability] Resolve the per-host Grafana alert rules"
+- name: "Observability | Resolve the per-host Grafana alert rules"
   tags: [observability]
   ansible.builtin.set_fact:
     observability_grafana_rules: >-
       {{ query('ansible.builtin.fileglob', grafana_user_config_dir ~ '/alerting/rules.yml') }}
 
-- name: "[Observability] Copy the per-host Grafana alert rules"
+- name: "Observability | Copy the per-host Grafana alert rules"
   tags: [observability]
   ansible.builtin.copy:
     src: "{{ observability_grafana_rules | first }}"
@@ -159,9 +159,9 @@
   when:
     - grafana_file_provisioning_enabled | bool
     - (observability_grafana_rules | length) > 0
-  notify: "[Observability] Restart Grafana"
+  notify: "Observability | Restart Grafana"
 
-- name: "[Observability] Remove the Grafana alert rules when absent"
+- name: "Observability | Remove the Grafana alert rules when absent"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
@@ -169,9 +169,9 @@
   when:
     - grafana_file_provisioning_enabled | bool
     - (observability_grafana_rules | length) == 0
-  notify: "[Observability] Restart Grafana"
+  notify: "Observability | Restart Grafana"
 
-- name: "[Observability] Ensure the Prometheus rules directory exists"
+- name: "Observability | Ensure the Prometheus rules directory exists"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/prometheus/rules"
@@ -180,7 +180,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Observability] Seed the per-host Prometheus rules"
+- name: "Observability | Seed the per-host Prometheus rules"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -193,9 +193,9 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/rules"
     seed_config_prune: true
     seed_config_prune_pattern: "*.yml"
-    seed_config_notify: "[Observability] Reload Prometheus"
+    seed_config_notify: "Observability | Reload Prometheus"
 
-- name: "[Observability] Ensure the signal-store configuration directories exist"
+- name: "Observability | Ensure the signal-store configuration directories exist"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/{{ item }}"
@@ -209,7 +209,7 @@
     - pyroscope
     - alloy
 
-- name: "[Observability] Render the Prometheus configuration (required minimum + user fragments)"
+- name: "Observability | Render the Prometheus configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -225,9 +225,9 @@
     # (its interval, its targets) without two entries of the same job_name.
     seed_config_list_key: "job_name"
     seed_config_list_path: "scrape_configs"
-    seed_config_notify: "[Observability] Reload Prometheus"
+    seed_config_notify: "Observability | Reload Prometheus"
 
-- name: "[Observability] Ensure the Prometheus targets directory exists"
+- name: "Observability | Ensure the Prometheus targets directory exists"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/prometheus/targets.d"
@@ -236,7 +236,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[Observability] Seed the per-host Prometheus target files"
+- name: "Observability | Seed the per-host Prometheus target files"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -249,9 +249,9 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/prometheus/targets.d"
     seed_config_prune: true
     seed_config_prune_pattern: "*.yml"
-    seed_config_notify: "[Observability] Reload Prometheus"
+    seed_config_notify: "Observability | Reload Prometheus"
 
-- name: "[Observability] Render the Loki configuration (required minimum + user fragments)"
+- name: "Observability | Render the Loki configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -265,7 +265,7 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/loki/loki.yml"
     seed_config_restart_container: "loki"
 
-- name: "[Observability] Render the Tempo configuration (required minimum + user fragments)"
+- name: "Observability | Render the Tempo configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -279,7 +279,7 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/tempo/tempo.yml"
     seed_config_restart_container: "tempo"
 
-- name: "[Observability] Render the Pyroscope configuration (required minimum + user fragments)"
+- name: "Observability | Render the Pyroscope configuration (required minimum + user fragments)"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -293,13 +293,13 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
     seed_config_restart_container: "pyroscope"
 
-- name: "[Observability] Remove the retired single-file Alloy configuration"
+- name: "Observability | Remove the retired single-file Alloy configuration"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
     state: absent
 
-- name: "[Observability] Seed the per-host Alloy fragments"
+- name: "Observability | Seed the per-host Alloy fragments"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -314,7 +314,7 @@
     seed_config_prune_pattern: "*.alloy"
     seed_config_restart_container: "alloy"
 
-- name: "[Observability] Deploy the observability compose stack"
+- name: "Observability | Deploy the observability compose stack"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -346,7 +346,7 @@
         group: "{{ data_pgid }}"
         secret: true
 
-- name: "[Observability] Check for the operator's overlay-publish unit"
+- name: "Observability | Check for the operator's overlay-publish unit"
   tags: [observability]
   delegate_to: localhost
   become: false
@@ -354,7 +354,7 @@
     path: "{{ observability_user_config_dir }}/overlay-publish-wait.service"
   register: observability_overlay_wait_source
 
-- name: "[Observability] Install the operator's overlay-publish unit"
+- name: "Observability | Install the operator's overlay-publish unit"
   tags: [observability]
   when: observability_overlay_wait_source.stat.exists | default(false)
   ansible.builtin.copy:
@@ -364,7 +364,7 @@
     group: root
     mode: "0644"
 
-- name: "[Observability] Enable and start the overlay-publish wait unit"
+- name: "Observability | Enable and start the overlay-publish wait unit"
   tags: [observability]
   when:
     - not ansible_check_mode
@@ -375,13 +375,13 @@
     state: started
     daemon_reload: true
 
-- name: "[Observability] Stat the overlay-publish wait unit"
+- name: "Observability | Stat the overlay-publish wait unit"
   tags: [observability]
   ansible.builtin.stat:
     path: /etc/systemd/system/observability-overlay-publish.service
   register: observability_overlay_wait_unit
 
-- name: "[Observability] Disable the overlay-publish wait unit when unused"
+- name: "Observability | Disable the overlay-publish wait unit when unused"
   tags: [observability]
   when:
     - not (observability_overlay_wait_source.stat.exists | default(false))
@@ -392,14 +392,14 @@
     state: stopped
     daemon_reload: true
 
-- name: "[Observability] Remove the overlay-publish wait unit when unused"
+- name: "Observability | Remove the overlay-publish wait unit when unused"
   tags: [observability]
   when: not (observability_overlay_wait_source.stat.exists | default(false))
   ansible.builtin.file:
     path: /etc/systemd/system/observability-overlay-publish.service
     state: absent
 
-- name: "[Observability] Deploy the NetBird API exporter"
+- name: "Observability | Deploy the NetBird API exporter"
   tags: [observability, netbird_exporter]
   ansible.builtin.include_role:
     name: helpers
@@ -414,7 +414,7 @@
         secret: true
   when: netbird_exporter_enabled | bool
 
-- name: "[Observability] Tear down the NetBird API exporter when disabled"
+- name: "Observability | Tear down the NetBird API exporter when disabled"
   tags: [observability, netbird_exporter]
   ansible.builtin.include_role:
     name: helpers
@@ -424,7 +424,7 @@
     infra_stack_tag: "netbird_exporter"
   when: not (netbird_exporter_enabled | bool)
 
-- name: "[Observability] Deploy the blackbox exporter"
+- name: "Observability | Deploy the blackbox exporter"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -438,7 +438,7 @@
         mode: "0644"
   when: blackbox_exporter_enabled | bool
 
-- name: "[Observability] Tear down the blackbox exporter when disabled"
+- name: "Observability | Tear down the blackbox exporter when disabled"
   tags: [observability]
   ansible.builtin.include_role:
     name: helpers
@@ -448,11 +448,11 @@
     infra_stack_tag: "blackbox_exporter"
   when: not (blackbox_exporter_enabled | bool)
 
-- name: "[Observability] Apply pending Grafana restarts"
+- name: "Observability | Apply pending Grafana restarts"
   tags: [observability]
   ansible.builtin.meta: flush_handlers
 
-- name: "[Observability] Inspect the Grafana container"
+- name: "Observability | Inspect the Grafana container"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -463,7 +463,7 @@
   register: grafana_container_info
 
   no_log: true
-- name: "[Observability] Resolve the Grafana API base URL"
+- name: "Observability | Resolve the Grafana API base URL"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -475,7 +475,7 @@
                  | dict2items | selectattr('key', 'ne', 'ingress_net')
                  | map(attribute='value') | first).IPAddress }}:3000
 
-- name: "[Observability] Delete Grafana's built-in empty contact point"
+- name: "Observability | Delete Grafana's built-in empty contact point"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -494,7 +494,7 @@
   retries: 36
   delay: 5
 
-- name: "[Observability] Fail when the built-in empty contact point could not be deleted"
+- name: "Observability | Fail when the built-in empty contact point could not be deleted"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -510,7 +510,7 @@
       that the ntfy notification policy is applied (Grafana applies alerting
       provisioning at startup).
 
-- name: "[Observability] Stop the superseded contact point self-test timer"
+- name: "Observability | Stop the superseded contact point self-test timer"
   tags: [observability]
   ansible.builtin.systemd:
     name: grafana-contact-point-test.timer
@@ -518,7 +518,7 @@
     state: stopped
   failed_when: false
 
-- name: "[Observability] Remove the superseded contact point self-test units and script"
+- name: "Observability | Remove the superseded contact point self-test units and script"
   tags: [observability]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -529,13 +529,13 @@
     - "{{ default_app_config_root }}/observability/contact-point-test.sh"
   register: observability_contact_point_superseded
 
-- name: "[Observability] Reload systemd after removing the superseded units"  # noqa: no-handler
+- name: "Observability | Reload systemd after removing the superseded units"  # noqa: no-handler
   tags: [observability]
   when: observability_contact_point_superseded.changed | default(false)
   ansible.builtin.systemd:
     daemon_reload: true
 
-- name: "[Observability] Resolve the operator's contact point heartbeat files"
+- name: "Observability | Resolve the operator's contact point heartbeat files"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -551,7 +551,7 @@
     - timer
   register: grafana_heartbeat_files
 
-- name: "[Observability] Resolve the contact point heartbeat state"
+- name: "Observability | Resolve the contact point heartbeat state"
   tags: [observability]
   ansible.builtin.set_fact:
     grafana_heartbeat_count: >-
@@ -559,7 +559,7 @@
           | selectattr('stat.exists') | list | length)
          if (grafana_heartbeat_files.results is defined) else 0 }}
 
-- name: "[Observability] Require either all or none of the contact point heartbeat files"
+- name: "Observability | Require either all or none of the contact point heartbeat files"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -575,7 +575,7 @@
       Add the missing ones, or remove all three to disable the heartbeat.
     quiet: true
 
-- name: "[Observability] Install the contact point heartbeat script"
+- name: "Observability | Install the contact point heartbeat script"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -589,7 +589,7 @@
     group: root
     mode: "0700"
 
-- name: "[Observability] Install the contact point heartbeat unit and timer"
+- name: "Observability | Install the contact point heartbeat unit and timer"
   tags: [observability]
   when:
     - grafana_enabled | bool
@@ -606,7 +606,7 @@
     - service
     - timer
 
-- name: "[Observability] Schedule the contact point heartbeat"
+- name: "Observability | Schedule the contact point heartbeat"
   tags: [observability]
   when:
     - not ansible_check_mode
@@ -620,7 +620,7 @@
     state: started
     daemon_reload: true
 
-- name: "[Observability] Stop the contact point heartbeat timer"
+- name: "Observability | Stop the contact point heartbeat timer"
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
@@ -633,7 +633,7 @@
     daemon_reload: true
   failed_when: false
 
-- name: "[Observability] Remove the contact point heartbeat units and script"
+- name: "Observability | Remove the contact point heartbeat units and script"
   tags: [observability]
   when: >-
     not (grafana_enabled | bool and ntfy_enabled | bool
@@ -650,7 +650,7 @@
     - /etc/systemd/system/grafana-contact-point-test.timer
     - "{{ default_app_config_root }}/observability/contact-point-test.sh"
 
-- name: "[Observability] Check the rendered Alloy configuration (advisory)"
+- name: "Observability | Check the rendered Alloy configuration (advisory)"
   tags: [observability]
   ansible.builtin.command:
     argv:
@@ -674,7 +674,7 @@
     - alloy_enabled | bool
     - not ansible_check_mode
 
-- name: "[Observability] Warn when the Alloy config check reports problems"
+- name: "Observability | Warn when the Alloy config check reports problems"
   tags: [observability]
   ansible.builtin.debug:
     msg: >-
@@ -685,7 +685,7 @@
     - not ansible_check_mode
     - observability_alloy_validate.rc | default(0) != 0
 
-- name: "[Observability] Remove the retired discovery cron entry"
+- name: "Observability | Remove the retired discovery cron entry"
   tags: [observability]
   ansible.builtin.cron:
     name: "observability-discovery"
@@ -695,7 +695,7 @@
   vars:
     ansible_become: false
 
-- name: "[Observability] Reload Prometheus configuration"
+- name: "Observability | Reload Prometheus configuration"
   tags: [observability]
   community.docker.docker_container_exec:
     container: prometheus

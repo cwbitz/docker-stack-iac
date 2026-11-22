@@ -1,5 +1,5 @@
 ---
-- name: "[ZoneAccess] Validate the call contract"
+- name: "ZoneAccess | Validate the call contract"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.assert:
     that:
@@ -8,12 +8,12 @@
       - dns_zone_label | length > 0
     fail_msg: "validate_dns_zone_access requires dns_zone_api_token, dns_zone_hostnames and dns_zone_label."
 
-- name: "[ZoneAccess] Reset the zone-name candidate list"
+- name: "ZoneAccess | Reset the zone-name candidate list"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.set_fact:
     dns_zone_candidates: []
 
-- name: "[ZoneAccess] Build the zone-name candidates"
+- name: "ZoneAccess | Build the zone-name candidates"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.set_fact:
     dns_zone_candidates: >-
@@ -25,7 +25,7 @@
   when: (item.0.split('.') | length) > (item.1 + 1)
 
   no_log: true
-- name: "[ZoneAccess] Resolve candidate zones with the API token"
+- name: "ZoneAccess | Resolve candidate zones with the API token"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.uri:
     url: "https://api.cloudflare.com/client/v4/zones?name={{ item.zone }}"
@@ -46,7 +46,7 @@
   no_log: true
   check_mode: false
 
-- name: "[ZoneAccess] Determine which required hostnames are manageable"
+- name: "ZoneAccess | Determine which required hostnames are manageable"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.set_fact:
     dns_zone_resolved: >-
@@ -56,7 +56,7 @@
          | map(attribute='item.host') | unique | list }}
   no_log: true
 
-- name: "[ZoneAccess] Fail when the token cannot manage a required zone"
+- name: "ZoneAccess | Fail when the token cannot manage a required zone"
   tags: "{{ dns_zone_tag | default('dns_zone') }}"
   ansible.builtin.assert:
     that:

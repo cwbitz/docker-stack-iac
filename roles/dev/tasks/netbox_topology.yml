@@ -1,5 +1,5 @@
 ---
-- name: "[NetBox] Locate the declared topology"
+- name: "NetBox | Locate the declared topology"
   tags: [netbox]
   ansible.builtin.stat:
     path: "{{ netbox_user_config_dir }}/topology.yml"
@@ -8,17 +8,17 @@
   become: false
   check_mode: false
 
-- name: "[NetBox] Reconcile the topology when it is declared"
+- name: "NetBox | Reconcile the topology when it is declared"
   tags: [netbox]
   when: netbox_topology_file.stat.exists | default(false)
   block:
-    - name: "[NetBox] Read the stored API token"
+    - name: "NetBox | Read the stored API token"
       tags: [netbox]
       ansible.builtin.set_fact:
         netbox_api_token: "{{ vault_netbox_api_token | default('', true) }}"
       no_log: true
 
-    - name: "[NetBox] Wait for the NetBox web endpoint"
+    - name: "NetBox | Wait for the NetBox web endpoint"
       tags: [netbox]
       ansible.builtin.uri:
         url: "{{ netbox_url }}/login/"
@@ -30,19 +30,19 @@
       delay: 5
       check_mode: false
 
-    - name: "[NetBox] Record whether the API token is missing"
+    - name: "NetBox | Record whether the API token is missing"
       tags: [netbox]
       ansible.builtin.set_fact:
         netbox_api_token_missing: "{{ netbox_api_token | length == 0 }}"
       no_log: true
 
-    - name: "[NetBox] Provision an API token when none is stored"
+    - name: "NetBox | Provision an API token when none is stored"
       tags: [netbox]
       when:
         - netbox_api_token_missing | bool
         - not ansible_check_mode
       block:
-        - name: "[NetBox] Provision the API token"
+        - name: "NetBox | Provision the API token"
           tags: [netbox]
           ansible.builtin.uri:
             url: "{{ netbox_url }}/api/users/tokens/provision/"
@@ -61,13 +61,13 @@
           delay: 5
           no_log: true
 
-        - name: "[NetBox] Compose the v2 API token"
+        - name: "NetBox | Compose the v2 API token"
           tags: [netbox]
           ansible.builtin.set_fact:
             netbox_api_token: "nbt_{{ netbox_topology_token.json.key }}.{{ netbox_topology_token.json.token }}"
           no_log: true
 
-        - name: "[NetBox] Persist the API token in the encrypted vault"
+        - name: "NetBox | Persist the API token in the encrypted vault"
           tags: [netbox]
           ansible.builtin.include_role:
             name: helpers
@@ -78,7 +78,7 @@
             secret_store_var: "vault_netbox_api_token"
             secret_store_value: "{{ netbox_api_token }}"
 
-    - name: "[NetBox] Report the skipped preview without a stored token"
+    - name: "NetBox | Report the skipped preview without a stored token"
       tags: [netbox]
       ansible.builtin.debug:
         msg: >-
@@ -88,7 +88,7 @@
         - netbox_api_token | length == 0
         - ansible_check_mode
 
-    - name: "[NetBox] Apply the declared topology"
+    - name: "NetBox | Apply the declared topology"
       tags: [netbox]
       when: netbox_api_token | length > 0
       delegate_to: localhost
@@ -96,7 +96,7 @@
       vars:
         ansible_become: false
       block:
-        - name: "[NetBox] Create a temporary token file"
+        - name: "NetBox | Create a temporary token file"
           tags: [netbox]
           ansible.builtin.tempfile:
             state: file
@@ -105,7 +105,7 @@
           changed_when: false
           check_mode: false
 
-        - name: "[NetBox] Write the temporary token file"
+        - name: "NetBox | Write the temporary token file"
           tags: [netbox]
           ansible.builtin.copy:
             content: "{{ netbox_api_token }}\n"
@@ -115,7 +115,7 @@
           changed_when: false
           check_mode: false
 
-        - name: "[NetBox] Build the reconciler arguments"
+        - name: "NetBox | Build the reconciler arguments"
           tags: [netbox]
           ansible.builtin.set_fact:
             netbox_topology_argv:
@@ -128,7 +128,7 @@
               - "--token-file"
               - "{{ netbox_topology_token_file.path }}"
 
-        - name: "[NetBox] Reconcile the declared topology"
+        - name: "NetBox | Reconcile the declared topology"
           tags: [netbox]
           ansible.builtin.command:
             argv: "{{ netbox_topology_argv + (['--check'] if ansible_check_mode else []) }}"
@@ -139,7 +139,7 @@
             netbox_topology_run.rc | default(1) == 0
             and ((netbox_topology_run.stdout | default('{}') | from_json).changed | default(false))
       always:
-        - name: "[NetBox] Remove the temporary token file"
+        - name: "NetBox | Remove the temporary token file"
           tags: [netbox]
           ansible.builtin.file:
             path: "{{ netbox_topology_token_file.path }}"

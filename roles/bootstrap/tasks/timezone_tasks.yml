@@ -1,11 +1,11 @@
 ---
-- name: "[Bootstrap] Detect the host timezone"
+- name: "Bootstrap | Detect the host timezone"
   when: (timezone | default('')) | length > 0
   ansible.builtin.include_role:
     name: helpers
     tasks_from: detect_host_timezone
 
-- name: "[Bootstrap] Apply the operator-specified timezone when it differs"
+- name: "Bootstrap | Apply the operator-specified timezone when it differs"
   community.general.timezone:
     name: "{{ timezone }}"
   when:

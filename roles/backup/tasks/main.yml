@@ -1,12 +1,12 @@
 ---
-- name: "[Backup] Resolve the registered backup schemes"
+- name: "Backup | Resolve the registered backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
     backup_schemes_registered: "{{ ['borgui'] }}"
     backup_schemes_enabled: >-
       {{ ['borgui'] if (borgui_enabled | bool) else [] }}
 
-- name: "[Backup] No backup scheme enabled"
+- name: "Backup | No backup scheme enabled"
   tags: [backup]
   ansible.builtin.debug:
     msg: >-
@@ -14,7 +14,7 @@
       (backup.borgui.enabled); its repositories and plans are configured in the UI.
   when: backup_schemes_enabled | length == 0
 
-- name: "[Backup] Remove the legacy borgmatic stack"
+- name: "Backup | Remove the legacy borgmatic stack"
   tags: [backup]
   ansible.builtin.include_role:
     name: helpers
@@ -22,12 +22,12 @@
   vars:
     infra_stack_name: "borgmatic"
 
-- name: "[Backup] Deploy backup staging + scheduling"
+- name: "Backup | Deploy backup staging + scheduling"
   ansible.builtin.include_tasks: staging_tasks.yml
   tags: [backup, staging]
   when: backup_needs_staging | bool
 
-- name: "[Backup] Stop backup staging (no backend needs it)"
+- name: "Backup | Stop backup staging (no backend needs it)"
   ansible.builtin.systemd:
     name: backup-staging.timer
     state: stopped
@@ -36,7 +36,7 @@
   tags: [backup, staging]
   when: not (backup_needs_staging | bool)
 
-- name: "[Backup] Dispatch each registered backup scheme"
+- name: "Backup | Dispatch each registered backup scheme"
   tags: [backup]
   ansible.builtin.include_tasks: "{{ backup_scheme_current }}.yml"
   loop: "{{ backup_schemes_registered }}"

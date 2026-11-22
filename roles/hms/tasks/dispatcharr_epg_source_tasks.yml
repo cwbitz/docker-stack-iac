@@ -1,5 +1,5 @@
 ---
-- name: "[DispatcharrEPG] Read the existing EPG sources"
+- name: "DispatcharrEPG | Read the existing EPG sources"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/epg/sources/"
@@ -10,14 +10,14 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrEPG] Resolve the managed EPG source"
+- name: "DispatcharrEPG | Resolve the managed EPG source"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_epg_source: >-
       {{ (dispatcharr_epg_sources.json.results | default(dispatcharr_epg_sources.json))
          | selectattr('name', 'equalto', dispatcharr_epg_source_name) | list | first | default({}, true) }}
 
-- name: "[DispatcharrEPG] Create the EPG source"
+- name: "DispatcharrEPG | Create the EPG source"
   tags: [dispatcharr]
   when: dispatcharr_epg_source.id is not defined
   ansible.builtin.uri:
@@ -37,7 +37,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrEPG] Point an existing EPG source at the guide"
+- name: "DispatcharrEPG | Point an existing EPG source at the guide"
   tags: [dispatcharr]
   when:
     - dispatcharr_epg_source.id is defined

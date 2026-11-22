@@ -1,8 +1,8 @@
 ---
-- name: "[Monitoring] Gather the service facts"
+- name: "Monitoring | Gather the service facts"
   ansible.builtin.service_facts:
 
-- name: "[Monitoring] Stop and disable the node_exporter service"
+- name: "Monitoring | Stop and disable the node_exporter service"
   ansible.builtin.systemd_service:
     name: "{{ svc_node_exporter }}"
     state: stopped

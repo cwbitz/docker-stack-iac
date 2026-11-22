@@ -7,7 +7,7 @@
   vars:
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   tasks:
-    - name: "[Preflight] Read the running ansible-core version"
+    - name: "Preflight | Read the running ansible-core version"
       tags: [always]
       ansible.builtin.command:
         argv:
@@ -19,7 +19,7 @@
       failed_when: false
       check_mode: false
 
-    - name: "[Preflight] Resolve the ansible-core version"
+    - name: "Preflight | Resolve the ansible-core version"
       tags: [always]
       ansible.builtin.set_fact:
         preflight_ansible_core_version: >-
@@ -27,7 +27,7 @@
              if (preflight_ansible_core_cmd.rc | default(1)) == 0
              else 'unknown' }}
 
-    - name: "[Preflight] Verify the ansible-core version is supported"
+    - name: "Preflight | Verify the ansible-core version is supported"
       tags: [always]
       ansible.builtin.assert:
         that:
@@ -45,7 +45,7 @@
             pip install "ansible-core>=2.19,<2.20"
           To deliberately run an untested engine: -e ansible_core_allow_untested=true
 
-    - name: "[Preflight] Warn when bypassing the ansible-core version check"
+    - name: "Preflight | Warn when bypassing the ansible-core version check"
       tags: [always]
       ansible.builtin.debug:
         msg: >-
@@ -66,7 +66,7 @@
   gather_facts: false
   tags: [always]
   tasks:
-    - name: "[Preflight] Require a real management address for every host"
+    - name: "Preflight | Require a real management address for every host"
       ansible.builtin.assert:
         that:
           - (hostvars[item].ansible_host | default('', true) | string | trim | length) > 0
@@ -90,7 +90,7 @@
   gather_facts: false
   tags: [always]
   tasks:
-    - name: "[Preflight] Check Docker Engine and Compose v2 plugin"
+    - name: "Preflight | Check Docker Engine and Compose v2 plugin"
       ansible.builtin.command:
         argv:
           - docker
@@ -101,7 +101,7 @@
       failed_when: false
       check_mode: false
 
-    - name: "[Preflight] Verify Docker Engine and Compose v2 plugin are installed"
+    - name: "Preflight | Verify Docker Engine and Compose v2 plugin are installed"
       ansible.builtin.assert:
         that: preflight_docker_cmd.rc | default(1) == 0
         fail_msg: |-
@@ -111,7 +111,7 @@
           playbook; this project does not install Docker.
         success_msg: "Docker available: {{ preflight_docker_cmd.stdout | trim }}"
 
-    - name: "[Preflight] Reject a switch on a mandatory container"
+    - name: "Preflight | Reject a switch on a mandatory container"
       ansible.builtin.assert:
         that:
           - not (item.value.enabled is defined)
@@ -134,7 +134,7 @@
   gather_facts: false
   tags: [always]
   tasks:
-    - name: "[Preflight] Read the effective sshd configuration"
+    - name: "Preflight | Read the effective sshd configuration"
       ansible.builtin.command:
         argv:
           - /usr/sbin/sshd
@@ -144,7 +144,7 @@
       failed_when: false
       check_mode: false
 
-    - name: "[Preflight] Verify the iac account has a usable login path"
+    - name: "Preflight | Verify the iac account has a usable login path"
       ansible.builtin.assert:
         that:
           - >-
@@ -189,7 +189,7 @@
     - role: observability
       tags: [observability]
   tasks:
-    - name: "[Monitoring] Retire the monitoring slice when disabled"
+    - name: "Monitoring | Retire the monitoring slice when disabled"
       ansible.builtin.include_role:
         name: monitoring
         tasks_from: cleanup
@@ -243,7 +243,7 @@
   vars_files:
     - ../roles/sshd/vars/main.yml
   pre_tasks:
-    - name: "[SSHD] Remove the hardening drop-in when disabled"
+    - name: "SSHD | Remove the hardening drop-in when disabled"
       tags: [sshd]
       ansible.builtin.file:
         path: "{{ sshd_conf }}"
@@ -251,7 +251,7 @@
       register: sshd_dropin_removal
       when: not (sshd_hardening_enabled | default(false) | bool)
 
-    - name: "[SSHD] Reload sshd after removing the drop-in"  # noqa: no-handler
+    - name: "SSHD | Reload sshd after removing the drop-in"  # noqa: no-handler
       tags: [sshd]
       ansible.builtin.systemd:
         name: "{{ sshd_service_name }}"

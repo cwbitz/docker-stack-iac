@@ -37,24 +37,24 @@
           target:
             expr: '{ resource.service.name = "${__value.raw}" }'
   tasks:
-    - name: "[Grafana] Require an admin credential"
+    - name: "Grafana | Require an admin credential"
       ansible.builtin.assert:
         that:
           - grafana_api_password | length > 0
         fail_msg: "Set vault_grafana_admin_password in inventory/host_vars/<host>/vault.yml."
 
-    - name: "[Grafana] Inspect the Grafana container"
+    - name: "Grafana | Inspect the Grafana container"
       community.docker.docker_container_info:
         name: grafana
       register: grafana_info
 
-    - name: "[Grafana] Resolve the API base URL"
+    - name: "Grafana | Resolve the API base URL"
       ansible.builtin.set_fact:
         grafana_base: >-
           http://{{ (grafana_info.container.NetworkSettings.Networks
                      | dict2items | selectattr('key', 'ne', 'ingress_net') | map(attribute='value') | first).IPAddress }}:3000
 
-    - name: "[Grafana] Resolve the playlist items"
+    - name: "Grafana | Resolve the playlist items"
       ansible.builtin.set_fact:
         grafana_playlist_items: >-
           {%- set ns = namespace(items=[]) -%}
@@ -63,7 +63,7 @@
           {%- endfor -%}
           {{ ns.items }}
 
-    - name: "[Grafana] Look up the automation service account"
+    - name: "Grafana | Look up the automation service account"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/serviceaccounts/search?query={{ grafana_sa_name }}"
         url_username: "{{ grafana_api_username }}"
@@ -74,7 +74,7 @@
       register: grafana_sa_search
       no_log: true
 
-    - name: "[Grafana] Create the automation service account"
+    - name: "Grafana | Create the automation service account"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/serviceaccounts"
         method: POST
@@ -94,7 +94,7 @@
         (grafana_sa_search.json.serviceAccounts | default([])
          | selectattr('name', 'equalto', grafana_sa_name) | list | length) == 0
 
-    - name: "[Grafana] Record the automation service account id"
+    - name: "Grafana | Record the automation service account id"
       ansible.builtin.set_fact:
         grafana_sa_id: >-
           {{ (grafana_sa_created.json.id if (grafana_sa_created is defined and grafana_sa_created.json is defined)
@@ -102,7 +102,7 @@
                     | selectattr('name', 'equalto', grafana_sa_name) | map(attribute='id') | first)) }}
       no_log: true
 
-    - name: "[Grafana] Create a service-account token when the vault has none"
+    - name: "Grafana | Create a service-account token when the vault has none"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/serviceaccounts/{{ grafana_sa_id }}/tokens"
         method: POST
@@ -118,7 +118,7 @@
       no_log: true
       when: (vault_grafana_service_admin_access_token | default('', true) | length) == 0
 
-    - name: "[Grafana] Persist the service-account token in the vault"
+    - name: "Grafana | Persist the service-account token in the vault"
       ansible.builtin.include_role:
         name: helpers
         tasks_from: store_secret
@@ -131,7 +131,7 @@
         - grafana_sa_token.json is defined
         - (grafana_sa_token.json.key | default('', true)) | length > 0
 
-    - name: "[Grafana] Look up the playlist"
+    - name: "Grafana | Look up the playlist"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/apis/playlist.grafana.app/v1/namespaces/default/playlists/{{ grafana_playlist_uid }}"
         url_username: "{{ grafana_api_username }}"
@@ -141,7 +141,7 @@
       register: grafana_playlist_get
       changed_when: false
 
-    - name: "[Grafana] Create the playlist"
+    - name: "Grafana | Create the playlist"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/apis/playlist.grafana.app/v1/namespaces/default/playlists"
         method: POST
@@ -162,7 +162,7 @@
       register: grafana_playlist_create
       when: grafana_playlist_get.status == 404
 
-    - name: "[Grafana] Look up the existing correlations"
+    - name: "Grafana | Look up the existing correlations"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/datasources/uid/{{ grafana_correlation_source }}/correlations"
         url_username: "{{ grafana_api_username }}"
@@ -174,7 +174,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[Grafana] Create missing correlations"
+    - name: "Grafana | Create missing correlations"
       ansible.builtin.uri:
         url: "{{ grafana_base }}/api/datasources/uid/{{ grafana_correlation_source }}/correlations"
         method: POST
@@ -190,7 +190,7 @@
       when: >-
         item.label not in (grafana_corr.json | default([]) | map(attribute='label') | list)
 
-    - name: "[Grafana] Update drifted correlations"
+    - name: "Grafana | Update drifted correlations"
       ansible.builtin.uri:
         url: >-
           {{ grafana_base }}/api/datasources/uid/{{ grafana_correlation_source }}/correlations/{{
@@ -209,7 +209,7 @@
         - item.label in (grafana_corr.json | default([]) | map(attribute='label') | list)
         - (grafana_corr.json | selectattr('label', 'equalto', item.label) | first).config != item.config
 
-    - name: "[Grafana] Report"
+    - name: "Grafana | Report"
       ansible.builtin.debug:
         msg: >-
           Service account '{{ grafana_sa_name }}' ensured

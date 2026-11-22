@@ -1,5 +1,5 @@
 ---
-- name: "[Arcane] Provision per-host secrets in the encrypted vault"
+- name: "Arcane | Provision per-host secrets in the encrypted vault"
   tags: [arcane]
   ansible.builtin.include_role:
     name: helpers
@@ -15,7 +15,7 @@
         type: "hex"
         length: 32
 
-- name: "[Arcane] Deploy Arcane management stack"
+- name: "Arcane | Deploy Arcane management stack"
   tags: [arcane]
   ansible.builtin.include_role:
     name: helpers

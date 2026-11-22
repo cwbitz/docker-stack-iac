@@ -1,11 +1,11 @@
 ---
-- name: "[ntfy] Ensure the data volume exists"
+- name: "Ntfy | Ensure the data volume exists"
   tags: [ntfy]
   community.docker.docker_volume:
     name: ntfy_data
     state: present
 
-- name: "[ntfy] Own the data volume by the data identity"
+- name: "Ntfy | Own the data volume by the data identity"
   tags: [ntfy]
   community.docker.docker_container:
     name: ntfy_volume_init
@@ -18,7 +18,7 @@
       - ntfy_data:/data
   changed_when: false
 
-- name: "[ntfy] Provide the admin password"
+- name: "Ntfy | Provide the admin password"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
@@ -27,7 +27,7 @@
     admin_secret_var: "vault_ntfy_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
 
-- name: "[ntfy] Ensure stack directory exists"
+- name: "Ntfy | Ensure stack directory exists"
   tags: [ntfy]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/ntfy"
@@ -36,7 +36,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[ntfy] Derive and cache the admin bcrypt hash"
+- name: "Ntfy | Derive and cache the admin bcrypt hash"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
@@ -51,14 +51,14 @@
   when: admin_secret | default('', true) | length > 0
   no_log: true
 
-- name: "[ntfy] Set the admin bcrypt hash fact"
+- name: "Ntfy | Set the admin bcrypt hash fact"
   tags: [ntfy]
   ansible.builtin.set_fact:
     ntfy_admin_hash: "{{ hash_password_digest | default('') }}"
   no_log: true
   when: admin_secret | default('', true) | length > 0
 
-- name: "[ntfy] Ensure the stack directory exists"
+- name: "Ntfy | Ensure the stack directory exists"
   tags: [ntfy]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/ntfy"
@@ -67,7 +67,7 @@
     group: "{{ data_user }}"
     mode: "0755"
 
-- name: "[ntfy] Seed the server configuration (startup minimum + user fragments)"
+- name: "Ntfy | Seed the server configuration (startup minimum + user fragments)"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
@@ -83,7 +83,7 @@
     seed_config_secret: true
     seed_config_restart_container: "ntfy"
 
-- name: "[ntfy] Assert the fragments keep the stack wiring"
+- name: "Ntfy | Assert the fragments keep the stack wiring"
   tags: [ntfy]
   ansible.builtin.assert:
     that:
@@ -97,7 +97,7 @@
       stays :80 (Traefik), the auth database and require-login stay enabled.
     quiet: true
 
-- name: "[ntfy] Deploy ntfy stack"
+- name: "Ntfy | Deploy ntfy stack"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
@@ -107,7 +107,7 @@
     infra_stack_subdirs:
       - templates
 
-- name: "[ntfy] Seed the Grafana message template (per-host override or fallback)"
+- name: "Ntfy | Seed the Grafana message template (per-host override or fallback)"
   tags: [ntfy]
   ansible.builtin.include_role:
     name: helpers
@@ -122,21 +122,21 @@
     seed_config_dest: "{{ default_app_config_root }}/ntfy/templates/grafana.yml"
     seed_config_restart_container: "ntfy"
 
-- name: "[ntfy] Read the rendered server config checksum"
+- name: "Ntfy | Read the rendered server config checksum"
   tags: [ntfy]
   ansible.builtin.stat:
     path: "{{ default_app_config_root }}/ntfy/server.yml"
     checksum_algorithm: sha256
   register: ntfy_server_config
 
-- name: "[ntfy] Read the last applied server config checksum"
+- name: "Ntfy | Read the last applied server config checksum"
   tags: [ntfy]
   ansible.builtin.slurp:
     src: "{{ default_app_config_root }}/ntfy/.server-config.sha256"
   register: ntfy_server_config_applied
   failed_when: false
 
-- name: "[ntfy] Restart ntfy to apply server config changes"
+- name: "Ntfy | Restart ntfy to apply server config changes"
   tags: [ntfy]
   ansible.builtin.command:
     argv:
@@ -148,7 +148,7 @@
     (ntfy_server_config.stat.checksum | default(''))
     != (ntfy_server_config_applied.content | default('') | b64decode | trim)
 
-- name: "[ntfy] Record the applied server config checksum"
+- name: "Ntfy | Record the applied server config checksum"
   tags: [ntfy]
   ansible.builtin.copy:
     content: "{{ ntfy_server_config.stat.checksum }}"

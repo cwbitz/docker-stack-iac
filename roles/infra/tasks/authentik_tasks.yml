@@ -1,5 +1,5 @@
 ---
-- name: "[Authentik] Provision per-host secrets in the encrypted vault"
+- name: "Authentik | Provision per-host secrets in the encrypted vault"
   tags: [authentik]
   ansible.builtin.include_role:
     name: helpers
@@ -58,7 +58,7 @@
         length: 32
   no_log: true
 
-- name: "[Authentik] Provide the initial akadmin password"
+- name: "Authentik | Provide the initial akadmin password"
   tags: [authentik]
   ansible.builtin.include_role:
     name: helpers
@@ -67,13 +67,13 @@
     admin_secret_var: "vault_authentik_admin_password"
     admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.bootstrap_password"
 
-- name: "[Authentik] Set the akadmin password fact"
+- name: "Authentik | Set the akadmin password fact"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_admin_password: "{{ admin_secret | default('', true) }}"
 
   no_log: true
-- name: "[Authentik] Deploy Authentik IdP stack"
+- name: "Authentik | Deploy Authentik IdP stack"
   tags: [authentik]
   ansible.builtin.include_role:
     name: helpers
@@ -89,7 +89,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Authentik] Select the enabled forward-auth apps"
+- name: "Authentik | Select the enabled forward-auth apps"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_sso_active: >-
@@ -107,14 +107,14 @@
          | selectattr('value.enabled', 'defined') | rejectattr('value.enabled')
          | map(attribute='key') | list }}
 
-- name: "[Authentik] Compute the forward-auth apps to prune"
+- name: "Authentik | Compute the forward-auth apps to prune"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_sso_stale_slugs: >-
       {{ authentik_sso_apps | map(attribute='slug') | list
          | reject('in', authentik_sso_active | map(attribute='slug') | list) | list }}
 
-- name: "[Authentik] Wait for the API to accept the bootstrap token"
+- name: "Authentik | Wait for the API to accept the bootstrap token"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=1"
@@ -130,7 +130,7 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
-- name: "[Authentik] List forward-auth providers to prune"
+- name: "Authentik | List forward-auth providers to prune"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
@@ -142,7 +142,7 @@
   when: authentik_sso_stale_slugs | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Delete stale forward-auth applications"
+- name: "Authentik | Delete stale forward-auth applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
@@ -157,7 +157,7 @@
   when: authentik_sso_stale_slugs | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Delete stale forward-auth providers"
+- name: "Authentik | Delete stale forward-auth providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/{{ item.pk }}/"
@@ -174,7 +174,7 @@
   when: authentik_sso_stale_slugs | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Look up the default provider flows"
+- name: "Authentik | Look up the default provider flows"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/flows/instances/?slug={{ item }}"
@@ -189,7 +189,7 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
-- name: "[Authentik] Record the default provider flow ids"
+- name: "Authentik | Record the default provider flow ids"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_authorization_flow: >-
@@ -202,7 +202,7 @@
           | first).json.results[0].pk }}
   when: authentik_sso_active | length > 0
 
-- name: "[Authentik] List existing forward-auth providers"
+- name: "Authentik | List existing forward-auth providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
@@ -214,7 +214,7 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
-- name: "[Authentik] Create missing forward-auth providers"
+- name: "Authentik | Create missing forward-auth providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/"
@@ -234,7 +234,7 @@
   register: authentik_provider_created
   no_log: true
 
-- name: "[Authentik] Look up existing SSO applications by slug"
+- name: "Authentik | Look up existing SSO applications by slug"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ sso_app.slug }}/"
@@ -251,7 +251,7 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
-- name: "[Authentik] List forward-auth providers with final ids"
+- name: "Authentik | List forward-auth providers with final ids"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/?page_size=200"
@@ -263,7 +263,7 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
-- name: "[Authentik] Create missing applications"
+- name: "Authentik | Create missing applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/"
@@ -286,7 +286,7 @@
   register: authentik_application_created
   no_log: true
 
-- name: "[Authentik] Find the embedded outpost"
+- name: "Authentik | Find the embedded outpost"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/outposts/instances/?page_size=200"
@@ -298,7 +298,7 @@
   when: authentik_sso_active | length > 0
   no_log: true
 
-- name: "[Authentik] Record the embedded outpost id and desired config"
+- name: "Authentik | Record the embedded outpost id and desired config"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_embedded_outpost: >-
@@ -313,7 +313,7 @@
            }) }}
   when: authentik_sso_active | length > 0
 
-- name: "[Authentik] Configure and bind the embedded outpost"
+- name: "Authentik | Configure and bind the embedded outpost"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/outposts/instances/{{ authentik_embedded_outpost }}/"
@@ -340,7 +340,7 @@
   when: authentik_sso_active | length > 0
   no_log: true
 
-- name: "[Authentik] Select the apps that use app-level OIDC"
+- name: "Authentik | Select the apps that use app-level OIDC"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_oidc_active: >-
@@ -351,14 +351,14 @@
     label: "{{ item.key }}"
   when: authentik_oidc_catalog | length > 0
 
-- name: "[Authentik] Compute the app-level OIDC apps to prune"
+- name: "Authentik | Compute the app-level OIDC apps to prune"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_oidc_stale: >-
       {{ (authentik_oidc_catalog.keys() | list)
          | reject('in', authentik_oidc_active | default([])) | list }}
 
-- name: "[Authentik] Look up the default OIDC scope mappings"
+- name: "Authentik | Look up the default OIDC scope mappings"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/propertymappings/all/?page_size=200"
@@ -370,7 +370,7 @@
   when: authentik_oidc_active | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Create the email-verified scope mapping"
+- name: "Authentik | Create the email-verified scope mapping"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/propertymappings/provider/scope/"
@@ -391,7 +391,7 @@
       not in (authentik_scope_mappings.json.results | map(attribute='name') | list)
   no_log: true
 
-- name: "[Authentik] Reload the OIDC scope mappings"
+- name: "Authentik | Reload the OIDC scope mappings"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/propertymappings/all/?page_size=200"
@@ -403,7 +403,7 @@
   when: authentik_oidc_active | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Look up the default signing certificate"
+- name: "Authentik | Look up the default signing certificate"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/crypto/certificatekeypairs/?page_size=200"
@@ -415,7 +415,7 @@
   when: authentik_oidc_active | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] List existing OAuth2 providers"
+- name: "Authentik | List existing OAuth2 providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
@@ -427,7 +427,7 @@
   when: authentik_oidc_active | default([]) | length > 0
 
   no_log: true
-- name: "[Authentik] Resolve the OIDC scope mappings per app"
+- name: "Authentik | Resolve the OIDC scope mappings per app"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_oidc_mapping_ids: >-
@@ -450,7 +450,7 @@
     - authentik_oidc_active | default([]) | length > 0
     - item.key in authentik_oidc_active | default([])
 
-- name: "[Authentik] Create missing app-level OAuth2 providers"
+- name: "Authentik | Create missing app-level OAuth2 providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/"
@@ -495,7 +495,7 @@
     not in (authentik_oauth2_providers.json.results | map(attribute='name') | list)
   no_log: true
 
-- name: "[Authentik] List OAuth2 providers with final ids"
+- name: "Authentik | List OAuth2 providers with final ids"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
@@ -507,7 +507,7 @@
   when: authentik_oidc_active | default([]) | length > 0
 
   no_log: true
-- name: "[Authentik] Ensure catalog OAuth2 providers allow authorization_code"
+- name: "Authentik | Ensure catalog OAuth2 providers allow authorization_code"
   tags: [authentik]
   vars:
     authentik_oidc_provider_pk: >-
@@ -538,7 +538,7 @@
   changed_when: true
   no_log: true
 
-- name: "[Authentik] Align the OAuth2 redirect URIs with the catalog"
+- name: "Authentik | Align the OAuth2 redirect URIs with the catalog"
   tags: [authentik]
   vars:
     authentik_oidc_provider: >-
@@ -569,7 +569,7 @@
   changed_when: true
   no_log: true
 
-- name: "[Authentik] Align the OAuth2 scope mappings with the catalog"
+- name: "Authentik | Align the OAuth2 scope mappings with the catalog"
   tags: [authentik]
   vars:
     authentik_oidc_provider: >-
@@ -596,7 +596,7 @@
   changed_when: true
   no_log: true
 
-- name: "[Authentik] Look up the OIDC applications by slug"
+- name: "Authentik | Look up the OIDC applications by slug"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ oidc_slug }}/"
@@ -613,7 +613,7 @@
   when: authentik_oidc_active | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Create missing OIDC applications"
+- name: "Authentik | Create missing OIDC applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/"
@@ -636,7 +636,7 @@
   when: oidc_app.status == 404
   no_log: true
 
-- name: "[Authentik] Point existing OIDC applications at their OAuth2 provider"
+- name: "Authentik | Point existing OIDC applications at their OAuth2 provider"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ oidc_app.oidc_slug }}/"
@@ -667,7 +667,7 @@
         != (oidc_app.json.provider | default('') | string)
   no_log: true
 
-- name: "[Authentik] List OAuth2 providers to prune"
+- name: "Authentik | List OAuth2 providers to prune"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/?page_size=200"
@@ -679,7 +679,7 @@
   when: authentik_oidc_stale | default([]) | length > 0
 
   no_log: true
-- name: "[Authentik] Delete stale app-level OIDC applications"
+- name: "Authentik | Delete stale app-level OIDC applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ item }}/"
@@ -694,7 +694,7 @@
   when: authentik_oidc_stale | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Delete stale app-level OIDC providers"
+- name: "Authentik | Delete stale app-level OIDC providers"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ item.pk }}/"
@@ -714,14 +714,14 @@
   when: authentik_oidc_stale | default([]) | length > 0
   no_log: true
 
-- name: "[Authentik] Resolve the SSO normal user settings"
+- name: "Authentik | Resolve the SSO normal user settings"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_sso_username: "{{ (sso_identity | default({})).username | default('') }}"
     authentik_sso_email: "{{ (sso_identity | default({})).email | default('') }}"
     authentik_sso_groups: "{{ (sso_identity | default({})).groups | default([]) }}"
 
-- name: "[Authentik] Provide the SSO normal user password"
+- name: "Authentik | Provide the SSO normal user password"
   tags: [authentik]
   ansible.builtin.include_role:
     name: helpers
@@ -731,7 +731,7 @@
     admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.sso_user_password"
   when: authentik_sso_username | length > 0
 
-- name: "[Authentik] Look up the SSO normal user groups"
+- name: "Authentik | Look up the SSO normal user groups"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/groups/?name={{ group_name | urlencode }}"
@@ -747,7 +747,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Create missing SSO normal user groups"
+- name: "Authentik | Create missing SSO normal user groups"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/groups/"
@@ -769,7 +769,7 @@
     - (group_lookup.json.results | default([]) | length) == 0
   no_log: true
 
-- name: "[Authentik] List SSO normal user groups with final ids"
+- name: "Authentik | List SSO normal user groups with final ids"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/groups/?page_size=200"
@@ -781,7 +781,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Look up the SSO normal user"
+- name: "Authentik | Look up the SSO normal user"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/?username={{ authentik_sso_username | urlencode }}"
@@ -793,7 +793,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Create the SSO normal user"
+- name: "Authentik | Create the SSO normal user"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/"
@@ -822,7 +822,7 @@
     - (authentik_sso_user_lookup.json.results | default([]) | length) == 0
   no_log: true
 
-- name: "[Authentik] Set the SSO normal user password"
+- name: "Authentik | Set the SSO normal user password"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/{{ authentik_sso_user_created.json.pk }}/set_password/"
@@ -840,7 +840,7 @@
     - authentik_sso_user_created.json.pk is defined
   no_log: true
 
-- name: "[Authentik] Update the SSO normal user email and groups"
+- name: "Authentik | Update the SSO normal user email and groups"
   tags: [authentik]
   vars:
     authentik_sso_desired_groups: >-
@@ -868,7 +868,7 @@
     - (authentik_sso_user_lookup.json.results | default([]) | length) > 0
   no_log: true
 
-- name: "[Authentik] Collect the SSO group ids"
+- name: "Authentik | Collect the SSO group ids"
   tags: [authentik]
   ansible.builtin.set_fact:
     authentik_sso_group_pks: >-
@@ -877,7 +877,7 @@
           | map(attribute='pk') | list) }}
   when: authentik_sso_username | length > 0
 
-- name: "[Authentik] List all applications"
+- name: "Authentik | List all applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/applications/?page_size=200"
@@ -889,7 +889,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Read policy bindings for the applications"
+- name: "Authentik | Read policy bindings for the applications"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/?target={{ app_pk }}"
@@ -905,7 +905,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Restrict every application to the SSO group"
+- name: "Authentik | Restrict every application to the SSO group"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/policies/bindings/"
@@ -931,7 +931,7 @@
     - (app_binding.json.results | default([]) | length) == 0
   no_log: true
 
-- name: "[Authentik] List users to find orphaned SSO accounts"
+- name: "Authentik | List users to find orphaned SSO accounts"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/?page_size=200"
@@ -943,7 +943,7 @@
   when: authentik_sso_username | length > 0
   no_log: true
 
-- name: "[Authentik] Delete orphaned SSO accounts"
+- name: "Authentik | Delete orphaned SSO accounts"
   tags: [authentik]
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/{{ item.pk }}/"

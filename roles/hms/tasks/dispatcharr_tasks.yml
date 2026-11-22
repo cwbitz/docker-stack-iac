@@ -1,5 +1,5 @@
 ---
-- name: "[Dispatcharr] Deploy Dispatcharr stack"
+- name: "Dispatcharr | Deploy Dispatcharr stack"
   tags: [dispatcharr]
   ansible.builtin.include_role:
     name: helpers
@@ -7,46 +7,46 @@
   vars:
     infra_stack_name: "dispatcharr"
 
-- name: "[Dispatcharr] Provision the API service account"
+- name: "Dispatcharr | Provision the API service account"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_api_tasks.yml
 
-- name: "[Dispatcharr] Provision the plugins"
+- name: "Dispatcharr | Provision the plugins"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml
   when: >-
     (dispatcharr_install_plugins | default([], true) | length) > 0
     or (dispatcharr_remove_plugins | default([], true) | length) > 0
 
-- name: "[Dispatcharr] Load the source manifest"
+- name: "Dispatcharr | Load the source manifest"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_manifest_tasks.yml
 
-- name: "[Dispatcharr] Provision the playlist sources"
+- name: "Dispatcharr | Provision the playlist sources"
   tags: [dispatcharr]
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_sources_tasks.yml
 
-- name: "[Dispatcharr] Install the periodic refresh"
+- name: "Dispatcharr | Install the periodic refresh"
   tags: [dispatcharr]
   when:
     - dispatcharr_playlist_accounts is defined
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.include_tasks: dispatcharr_refresh_tasks.yml
 
-- name: "[Dispatcharr] Attach the offline slate"
+- name: "Dispatcharr | Attach the offline slate"
   tags: [dispatcharr]
   when: "'could_not_dispatch' in (dispatcharr_install_plugins | default([], true))"
   ansible.builtin.include_tasks: dispatcharr_slate_tasks.yml
 
-- name: "[Dispatcharr] Attach the declared fallback streams"
+- name: "Dispatcharr | Attach the declared fallback streams"
   tags: [dispatcharr]
   when:
     - dispatcharr_playlist_accounts is defined
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_failover_tasks.yml
 
-- name: "[Dispatcharr] Refresh from the managed host now"
+- name: "Dispatcharr | Refresh from the managed host now"
   tags: [dispatcharr]
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.command:
@@ -54,22 +54,22 @@
   changed_when: false
   register: dispatcharr_refresh_run
 
-- name: "[Dispatcharr] Ensure the guide source"
+- name: "Dispatcharr | Ensure the guide source"
   tags: [dispatcharr]
   when: epg_enabled | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_source_tasks.yml
 
-- name: "[Dispatcharr] Ensure the empty guide source"
+- name: "Dispatcharr | Ensure the empty guide source"
   tags: [dispatcharr]
   when: epg_enabled | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_noguide_tasks.yml
 
-- name: "[Dispatcharr] Match the guide to the channels"
+- name: "Dispatcharr | Match the guide to the channels"
   tags: [dispatcharr]
   when: epg_enabled | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_match_tasks.yml
 
-- name: "[Dispatcharr] Provision the XC users"
+- name: "Dispatcharr | Provision the XC users"
   tags: [dispatcharr]
   when: (dispatcharr_xc_users | default([], true) | length) > 0
   ansible.builtin.include_tasks: dispatcharr_xc_tasks.yml

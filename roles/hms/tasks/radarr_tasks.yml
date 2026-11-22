@@ -1,5 +1,5 @@
 ---
-- name: "[Radarr] Ensure movies media/downloads subfolders exist"
+- name: "Radarr | Ensure movies media/downloads subfolders exist"
   tags: [radarr]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -11,7 +11,7 @@
     - "{{ media_storage_root }}/movies"
     - "{{ downloads_storage_root }}/movies"
 
-- name: "[Radarr] Provision per-host API key in the encrypted vault"
+- name: "Radarr | Provision per-host API key in the encrypted vault"
   tags: [radarr]
   ansible.builtin.include_role:
     name: helpers
@@ -24,7 +24,7 @@
         type: "base64"
         length: 32
 
-- name: "[Radarr] Deploy Radarr stack"
+- name: "Radarr | Deploy Radarr stack"
   tags: [radarr]
   ansible.builtin.include_role:
     name: helpers
@@ -37,7 +37,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Radarr] Require the Forms WebUI login"
+- name: "Radarr | Require the Forms WebUI login"
   tags: [radarr]
   ansible.builtin.include_role:
     name: helpers

@@ -1,5 +1,5 @@
 ---
-- name: "[Traefik] Ensure the local-plugin directories exist"
+- name: "Traefik | Ensure the local-plugin directories exist"
   tags: [traefik]
   ansible.builtin.file:
     path: "{{ item }}"
@@ -12,7 +12,7 @@
     - "{{ traefik_plugin_cache_dir }}"
     - "{{ default_app_config_root }}/traefik/logs"
 
-- name: "[Traefik] Ensure the access log file exists"
+- name: "Traefik | Ensure the access log file exists"
   tags: [traefik]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/traefik/logs/access.log"
@@ -23,27 +23,27 @@
     modification_time: preserve
     access_time: preserve
 
-- name: "[Traefik] Stat the installed bouncer plugin version marker"
+- name: "Traefik | Stat the installed bouncer plugin version marker"
   tags: [traefik]
   ansible.builtin.stat:
     path: "{{ traefik_plugin_src_dir }}/.installed-version"
   register: traefik_plugin_marker
 
-- name: "[Traefik] Read the installed bouncer plugin version marker"
+- name: "Traefik | Read the installed bouncer plugin version marker"
   tags: [traefik]
   ansible.builtin.slurp:
     src: "{{ traefik_plugin_src_dir }}/.installed-version"
   register: traefik_plugin_marker_content
   when: traefik_plugin_marker.stat.exists
 
-- name: "[Traefik] Determine whether the bouncer plugin must be (re)installed"
+- name: "Traefik | Determine whether the bouncer plugin must be (re)installed"
   tags: [traefik]
   ansible.builtin.set_fact:
     traefik_plugin_needs_install: >-
       {{ (traefik_plugin_marker_content.content | default('') | b64decode | trim)
          != (traefik_crowdsec_plugin_module ~ '@' ~ traefik_crowdsec_plugin_version) }}
 
-- name: "[Traefik] Download the CrowdSec bouncer plugin archive"
+- name: "Traefik | Download the CrowdSec bouncer plugin archive"
   tags: [traefik]
   ansible.builtin.get_url:
     url: "{{ traefik_crowdsec_plugin_url }}"
@@ -58,7 +58,7 @@
   until: traefik_plugin_archive is succeeded
   when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
 
-- name: "[Traefik] Unpack the CrowdSec bouncer plugin source"
+- name: "Traefik | Unpack the CrowdSec bouncer plugin source"
   tags: [traefik]
   ansible.builtin.shell: |
     set -euo pipefail
@@ -78,7 +78,7 @@
   changed_when: true
   when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
 
-- name: "[Traefik] Validate Cloudflare access to the wildcard zone"
+- name: "Traefik | Validate Cloudflare access to the wildcard zone"
   tags: [traefik]
   vars:
     dns_zone_api_token: "{{ vault_cloudflare_api_token | default('', true) }}"
@@ -90,7 +90,7 @@
     name: helpers
     tasks_from: validate_dns_zone_access
 
-- name: "[Traefik] Provision the internal API credential in the encrypted vault"
+- name: "Traefik | Provision the internal API credential in the encrypted vault"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -103,7 +103,7 @@
         type: "base64"
         length: 18
 
-- name: "[Traefik] Derive and cache the internal API basic-auth digest"
+- name: "Traefik | Derive and cache the internal API basic-auth digest"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -118,7 +118,7 @@
   when: vault_traefik_api_password | default('', true) | length > 0
   no_log: true
 
-- name: "[Traefik] Ensure the stack and dynamic configuration directories exist"
+- name: "Traefik | Ensure the stack and dynamic configuration directories exist"
   tags: [traefik]
   ansible.builtin.file:
     path: "{{ default_app_config_root }}/traefik/{{ item }}"
@@ -130,7 +130,7 @@
     - ""
     - dynamic
 
-- name: "[Traefik] Seed the static configuration (startup minimum + user fragments)"
+- name: "Traefik | Seed the static configuration (startup minimum + user fragments)"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -144,7 +144,7 @@
     seed_config_dest: "{{ default_app_config_root }}/traefik/traefik.yml"
     seed_config_restart_container: "traefik"
 
-- name: "[Traefik] Assert the static fragments keep the edge wiring"
+- name: "Traefik | Assert the static fragments keep the edge wiring"
   tags: [traefik]
   ansible.builtin.assert:
     that:
@@ -161,7 +161,7 @@
       declared.
     quiet: true
 
-- name: "[Traefik] Seed the per-host dynamic configuration"
+- name: "Traefik | Seed the per-host dynamic configuration"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -176,7 +176,7 @@
     seed_config_exclude: ["middlewares.yml", "tls.yml"]
     seed_config_prune_pattern: "*.yml"
 
-- name: "[Traefik] Seed the dynamic middlewares (startup minimum + user fragments)"
+- name: "Traefik | Seed the dynamic middlewares (startup minimum + user fragments)"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -191,12 +191,12 @@
     seed_config_stamp: "{{ default_app_config_root }}/traefik/.middlewares.sha256"
     seed_config_list_merge: "replace"
 
-- name: "[Traefik] Resolve the rendered dynamic middlewares"
+- name: "Traefik | Resolve the rendered dynamic middlewares"
   tags: [traefik]
   ansible.builtin.set_fact:
     traefik_rendered_middlewares: "{{ seed_config_yaml.get('http', {}).get('middlewares', {}) }}"
 
-- name: "[Traefik] Assert the dynamic fragments keep the edge wiring"
+- name: "Traefik | Assert the dynamic fragments keep the edge wiring"
   tags: [traefik]
   ansible.builtin.assert:
     that:
@@ -227,7 +227,7 @@
       forward-auth address stays pointable, and api-basicauth keeps a user.
     quiet: true
 
-- name: "[Traefik] Seed the dynamic TLS options (startup minimum + user fragments)"
+- name: "Traefik | Seed the dynamic TLS options (startup minimum + user fragments)"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers
@@ -242,7 +242,7 @@
     seed_config_stamp: "{{ default_app_config_root }}/traefik/.tls.sha256"
     seed_config_list_merge: "replace"
 
-- name: "[Traefik] Assert the TLS fragments keep the edge wiring"
+- name: "Traefik | Assert the TLS fragments keep the edge wiring"
   tags: [traefik]
   ansible.builtin.assert:
     that:
@@ -254,13 +254,13 @@
       transport used by non-Docker core-infra routers.
     quiet: true
 
-- name: "[Traefik] Ensure the ACME volume exists"
+- name: "Traefik | Ensure the ACME volume exists"
   tags: [traefik]
   community.docker.docker_volume:
     name: "{{ traefik_acme_volume }}"
     state: present
 
-- name: "[Traefik] Inspect both ACME volumes"
+- name: "Traefik | Inspect both ACME volumes"
   tags: [traefik]
   ansible.builtin.command:
     argv: ["docker", "volume", "inspect", "{{ item }}"]
@@ -272,7 +272,7 @@
   failed_when: false
   check_mode: false
 
-- name: "[Traefik] Resolve the ACME store mountpoints"
+- name: "Traefik | Resolve the ACME store mountpoints"
   tags: [traefik]
   ansible.builtin.set_fact:
     traefik_acme_mountpoints: >-
@@ -282,7 +282,7 @@
                     | map(attribute='stdout') | map('from_json') | map('first')
                     | map(attribute='Mountpoint'))) }}
 
-- name: "[Traefik] Read the legacy ACME store"
+- name: "Traefik | Read the legacy ACME store"
   tags: [traefik]
   when: traefik_acme_mountpoints.get(traefik_acme_legacy_volume, '') | length > 0
   ansible.builtin.slurp:
@@ -291,7 +291,7 @@
   failed_when: false
   no_log: true
 
-- name: "[Traefik] Read the pinned ACME store"
+- name: "Traefik | Read the pinned ACME store"
   tags: [traefik]
   when: traefik_acme_mountpoints.get(traefik_acme_volume, '') | length > 0
   ansible.builtin.slurp:
@@ -300,7 +300,7 @@
   failed_when: false
   no_log: true
 
-- name: "[Traefik] Decide whether the legacy ACME store must be imported"
+- name: "Traefik | Decide whether the legacy ACME store must be imported"
   tags: [traefik]
   ansible.builtin.set_fact:
     traefik_acme_import: >-
@@ -314,7 +314,7 @@
                    | map(attribute='Certificates') | map('length') | sum) == 0)) }}
   no_log: true
 
-- name: "[Traefik] Import the legacy ACME store when the pinned volume has no certificate"
+- name: "Traefik | Import the legacy ACME store when the pinned volume has no certificate"
   tags: [traefik]
   when: traefik_acme_import | default(false) | bool
   ansible.builtin.copy:
@@ -326,7 +326,7 @@
     mode: "0600"
   no_log: true
 
-- name: "[Traefik] Deploy Traefik stack"
+- name: "Traefik | Deploy Traefik stack"
   tags: [traefik]
   ansible.builtin.include_role:
     name: helpers

@@ -1,11 +1,11 @@
 ---
-- name: "[Docker] Guard the pinned macvlan segment"
+- name: "Docker | Guard the pinned macvlan segment"
   tags: [network]
   when:
     - docker_network_macvlan_subnet | default('', true) | string | trim | length > 0
     - docker_network_macvlan_parent | default('', true) | string | trim | length > 0
   block:
-    - name: "[Docker] Read the macvlan parent link"
+    - name: "Docker | Read the macvlan parent link"
       check_mode: false
       ansible.builtin.command:
         argv: ["ip", "-o", "link", "show", "dev", "{{ docker_network_macvlan_parent }}"]
@@ -13,7 +13,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[Docker] Read the route to the macvlan gateway"
+    - name: "Docker | Read the route to the macvlan gateway"
       check_mode: false
       ansible.builtin.command:
         argv: ["ip", "route", "get", "{{ docker_network_macvlan_gateway }}"]
@@ -21,7 +21,7 @@
       changed_when: false
       failed_when: false
 
-    - name: "[Docker] Assert the pinned macvlan parent exists and is up"
+    - name: "Docker | Assert the pinned macvlan parent exists and is up"
       ansible.builtin.assert:
         that:
           - docker_network_macvlan_gateway | default('', true) | string | trim | length > 0
@@ -38,7 +38,7 @@
           domain, where the parent/child filter blocks host-to-container traffic.
         quiet: true
 
-    - name: "[Docker] Assert the macvlan segment is reached through the router"
+    - name: "Docker | Assert the macvlan segment is reached through the router"
       ansible.builtin.assert:
         that:
           - docker_macvlan_gateway_route.rc | default(1) == 0
@@ -54,14 +54,14 @@
           the host keeps a leg on its own VLAN only.
         quiet: true
 
-- name: "[Docker] Read the existing daemon.json"
+- name: "Docker | Read the existing daemon.json"
   ansible.builtin.slurp:
     src: /etc/docker/daemon.json
   register: docker_daemon_existing
   failed_when: false
   tags: [config]
 
-- name: "[Docker] Merge the managed daemon.json keys over the existing file"
+- name: "Docker | Merge the managed daemon.json keys over the existing file"
   ansible.builtin.set_fact:
     docker_daemon_merged: >-
       {{
@@ -72,7 +72,7 @@
       }}
   tags: [config]
 
-- name: "[Docker] Ensure Docker daemon configuration (daemon.json) is rendered"
+- name: "Docker | Ensure Docker daemon configuration (daemon.json) is rendered"
   ansible.builtin.copy:
     content: "{{ docker_daemon_merged | to_nice_json }}\n"
     dest: /etc/docker/daemon.json
@@ -82,7 +82,7 @@
   notify: Restart docker
   tags: [config]
 
-- name: "[Docker] Ensure the kernel page-reclaim policy suits container workloads"
+- name: "Docker | Ensure the kernel page-reclaim policy suits container workloads"
   ansible.posix.sysctl:
     name: vm.swappiness
     value: "{{ docker_vm_swappiness }}"
@@ -92,21 +92,21 @@
     reload: true
   tags: [config]
 
-- name: "[Docker] Ensure user is added to the docker group"
+- name: "Docker | Ensure user is added to the docker group"
   ansible.builtin.user:
     name: "{{ ansible_user }}"
     groups: docker
     append: true
   tags: [config]
 
-- name: "[Docker] Ensure Docker service is started and enabled"
+- name: "Docker | Ensure Docker service is started and enabled"
   ansible.builtin.systemd_service:
     name: docker
     state: started
     enabled: true
   tags: [service]
 
-- name: "[Docker] Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)"
+- name: "Docker | Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)"
   community.docker.docker_network:
     name: "{{ item.name }}"
     driver: bridge
@@ -125,7 +125,7 @@
       subnet: "{{ docker_network_egress_subnet }}"
   tags: [network]
 
-- name: "[Docker] Ensure physical LAN macvlan network exists"
+- name: "Docker | Ensure physical LAN macvlan network exists"
   community.docker.docker_network:
     name: "macvlan_net"
     driver: macvlan

@@ -1,5 +1,5 @@
 ---
-- name: "[FlareSolverrBridge] Resolve the config paths"
+- name: "FlareSolverrBridge | Resolve the config paths"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   ansible.builtin.set_fact:
     flaresolverr_bridge_settings_path: >-
@@ -13,7 +13,7 @@
       Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
       (KHTML, like Gecko) Chrome/147.0.7727.55 Safari/537.36
 
-- name: "[FlareSolverrBridge] Check the config files"
+- name: "FlareSolverrBridge | Check the config files"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   delegate_to: localhost
   become: false
@@ -24,20 +24,20 @@
     - "{{ flaresolverr_bridge_clients_path }}"
   register: flaresolverr_bridge_config_stat
 
-- name: "[FlareSolverrBridge] Load the config files"
+- name: "FlareSolverrBridge | Load the config files"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when: flaresolverr_bridge_config_stat.results | rejectattr('stat.exists') | list | length == 0
   block:
-    - name: "[FlareSolverrBridge] Load settings"
+    - name: "FlareSolverrBridge | Load settings"
       ansible.builtin.set_fact:
         flaresolverr_bridge_settings: "{{ lookup('ansible.builtin.file', flaresolverr_bridge_settings_path) | from_yaml }}"
-    - name: "[FlareSolverrBridge] Load dispatcharr client"
+    - name: "FlareSolverrBridge | Load dispatcharr client"
       ansible.builtin.set_fact:
         flaresolverr_bridge_clients: "{{ lookup('ansible.builtin.file', flaresolverr_bridge_clients_path) | from_yaml }}"
-    - name: "[FlareSolverrBridge] Resolve the host list"
+    - name: "FlareSolverrBridge | Resolve the host list"
       ansible.builtin.set_fact:
         flaresolverr_bridge_hosts: "{{ (flaresolverr_bridge_clients.hosts | default({})).keys() | list }}"
-    - name: "[FlareSolverrBridge] Build the runtime config"
+    - name: "FlareSolverrBridge | Build the runtime config"
       ansible.builtin.set_fact:
         flaresolverr_bridge_config:
           solver_url: "{{ flaresolverr_bridge_settings.solver_url | default('http://flaresolverr:8191/v1') }}"
@@ -47,7 +47,7 @@
           hosts: "{{ flaresolverr_bridge_clients.hosts | default({}) }}"
         flaresolverr_bridge_port: "{{ flaresolverr_bridge_settings.flaresolverr_bridge_port | default(8090) }}"
 
-- name: "[FlareSolverrBridge] Validate the host list"
+- name: "FlareSolverrBridge | Validate the host list"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when: flaresolverr_bridge_hosts | length > 0
   ansible.builtin.assert:
@@ -56,7 +56,7 @@
     fail_msg: >-
       {{ flaresolverr_bridge_clients_path }} must list bare host names under `hosts`.
 
-- name: "[FlareSolverrBridge] Deploy the bridge"
+- name: "FlareSolverrBridge | Deploy the bridge"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when:
     - dispatcharr_enabled | default(false) | bool
@@ -78,7 +78,7 @@
         dest: runtime/config.json
         mode: "0644"
 
-- name: "[FlareSolverrBridge] Restart the bridge after the render"
+- name: "FlareSolverrBridge | Restart the bridge after the render"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when:
     - dispatcharr_enabled | default(false) | bool
@@ -89,7 +89,7 @@
   changed_when: true
   failed_when: false
 
-- name: "[FlareSolverrBridge] Remove the bridge without hosts"
+- name: "FlareSolverrBridge | Remove the bridge without hosts"
   tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when: (not (dispatcharr_enabled | default(false) | bool))
         or (not (flaresolverr_enabled | default(false) | bool))

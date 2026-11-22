@@ -1,6 +1,6 @@
 ---
 
-- name: "[DispatcharrPlugins] Read the available plugins"
+- name: "DispatcharrPlugins | Read the available plugins"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/repos/available/"
@@ -11,7 +11,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrPlugins] Resolve the declared plugin entries"
+- name: "DispatcharrPlugins | Resolve the declared plugin entries"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_plugin_entries: >-
@@ -25,7 +25,7 @@
       {{ ns.items }}
   no_log: true
 
-- name: "[DispatcharrPlugins] Fail when a declared plugin is not offered by the repositories"
+- name: "DispatcharrPlugins | Fail when a declared plugin is not offered by the repositories"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -35,7 +35,7 @@
       Dispatcharr plugin repositories offers that key.
   loop: "{{ dispatcharr_install_plugins }}"
 
-- name: "[DispatcharrPlugins] Validate the retired plugin list"
+- name: "DispatcharrPlugins | Validate the retired plugin list"
   tags: [dispatcharr]
   when: (dispatcharr_remove_plugins | string | trim) | length > 0
   ansible.builtin.assert:
@@ -55,14 +55,14 @@
       (letters, digits, dot, dash, underscore) and must not overlap
       install_plugins.
 
-- name: "[DispatcharrPlugins] Stat the plugin manifest"
+- name: "DispatcharrPlugins | Stat the plugin manifest"
   tags: [dispatcharr]
   ansible.builtin.stat:
     path: "{{ dispatcharr_plugins_config_dir }}/plugins.yml"
   delegate_to: localhost
   register: dispatcharr_plugins_manifest_stat
 
-- name: "[DispatcharrPlugins] Require the plugin manifest when plugins are installed"
+- name: "DispatcharrPlugins | Require the plugin manifest when plugins are installed"
   tags: [dispatcharr]
   when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.assert:
@@ -73,21 +73,21 @@
       {{ dispatcharr_plugins_config_dir }}/plugins.yml is missing. Declare every
       installed plugin there with an exact `version` pin (and optional settings).
 
-- name: "[DispatcharrPlugins] Default the plugin manifest when none is installed"
+- name: "DispatcharrPlugins | Default the plugin manifest when none is installed"
   tags: [dispatcharr]
   when: (dispatcharr_install_plugins | length) == 0
   ansible.builtin.set_fact:
     dispatcharr_plugins_manifest:
       plugins: {}
 
-- name: "[DispatcharrPlugins] Read the plugin manifest"
+- name: "DispatcharrPlugins | Read the plugin manifest"
   tags: [dispatcharr]
   when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.set_fact:
     dispatcharr_plugins_manifest: >-
       {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
 
-- name: "[DispatcharrPlugins] Validate the plugin manifest"
+- name: "DispatcharrPlugins | Validate the plugin manifest"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -101,7 +101,7 @@
       the deploy installs needs an entry here (with a `version` pin); a settings
       entry for a plugin that is not installed is a configuration error.
 
-- name: "[DispatcharrPlugins] Require an exact version pin for every plugin"
+- name: "DispatcharrPlugins | Require an exact version pin for every plugin"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -114,7 +114,7 @@
   loop_control:
     label: "{{ item }}"
 
-- name: "[DispatcharrPlugins] Validate each plugin settings entry"
+- name: "DispatcharrPlugins | Validate each plugin settings entry"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -130,7 +130,7 @@
   loop_control:
     label: "{{ item }}"
 
-- name: "[DispatcharrPlugins] Fail when a plugin entry lacks a release manifest URL"
+- name: "DispatcharrPlugins | Fail when a plugin entry lacks a release manifest URL"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -143,7 +143,7 @@
   loop_control:
     label: "{{ item.key }}"
 
-- name: "[DispatcharrPlugins] Fetch the per-plugin release manifests"
+- name: "DispatcharrPlugins | Fetch the per-plugin release manifests"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/repos/plugin-detail/"
@@ -162,7 +162,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrPlugins] Require a verified per-plugin manifest"
+- name: "DispatcharrPlugins | Require a verified per-plugin manifest"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -175,7 +175,7 @@
     label: "{{ item.item.key }}"
   no_log: true
 
-- name: "[DispatcharrPlugins] Fail when a pinned version is absent from its manifest"
+- name: "DispatcharrPlugins | Fail when a pinned version is absent from its manifest"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -190,7 +190,7 @@
     label: "{{ item.item.key }}"
   no_log: true
 
-- name: "[DispatcharrPlugins] Build the pinned install payloads"
+- name: "DispatcharrPlugins | Build the pinned install payloads"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_plugins_to_install: >-
@@ -214,7 +214,7 @@
       {%- endfor -%}
       {{ ns.items }}
 
-- name: "[DispatcharrPlugins] Install the pinned plugins"
+- name: "DispatcharrPlugins | Install the pinned plugins"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_install | length) > 0
   ansible.builtin.uri:
@@ -240,7 +240,7 @@
   failed_when: false
   no_log: true
 
-- name: "[DispatcharrPlugins] Fail when the API rejected a plugin install"
+- name: "DispatcharrPlugins | Fail when the API rejected a plugin install"
   tags: [dispatcharr]
   when: >-
     (dispatcharr_plugin_installs.results is defined)
@@ -258,7 +258,7 @@
       Run `docker logs dispatcharr` for the exact reason (checksum, version or
       repository error).
 
-- name: "[DispatcharrPlugins] Reload the plugin registry"
+- name: "DispatcharrPlugins | Reload the plugin registry"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_install | length) > 0
   ansible.builtin.uri:
@@ -269,12 +269,12 @@
     status_code: [200]
   no_log: true
 
-- name: "[DispatcharrPlugins] Resolve the declared plugin set"
+- name: "DispatcharrPlugins | Resolve the declared plugin set"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_plugins_declared: "{{ dispatcharr_install_plugins }}"
 
-- name: "[DispatcharrPlugins] Read the installed plugins"
+- name: "DispatcharrPlugins | Read the installed plugins"
   tags: [dispatcharr]
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/plugins/"
@@ -285,7 +285,7 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrPlugins] Resolve the retired plugins to remove"
+- name: "DispatcharrPlugins | Resolve the retired plugins to remove"
   tags: [dispatcharr]
   when: (dispatcharr_remove_plugins | length) > 0
   ansible.builtin.set_fact:
@@ -293,7 +293,7 @@
       {{ dispatcharr_remove_plugins
          | intersect(dispatcharr_plugins_installed.json.plugins | map(attribute='key') | list) }}
 
-- name: "[DispatcharrPlugins] Remove the retired plugins"
+- name: "DispatcharrPlugins | Remove the retired plugins"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
   ansible.builtin.uri:
@@ -308,7 +308,7 @@
   changed_when: true
   no_log: true
 
-- name: "[DispatcharrPlugins] Reload the plugin registry after removal"
+- name: "DispatcharrPlugins | Reload the plugin registry after removal"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
   ansible.builtin.uri:
@@ -319,7 +319,7 @@
     status_code: [200]
   no_log: true
 
-- name: "[DispatcharrPlugins] Re-read the installed plugins after removal"
+- name: "DispatcharrPlugins | Re-read the installed plugins after removal"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
   ansible.builtin.uri:
@@ -331,14 +331,14 @@
   check_mode: false
   no_log: true
 
-- name: "[DispatcharrPlugins] Keep the latest installed plugin list"
+- name: "DispatcharrPlugins | Keep the latest installed plugin list"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
     dispatcharr_plugins_installed: >-
       {{ dispatcharr_plugins_reread if (dispatcharr_plugins_reread.json is defined)
          else dispatcharr_plugins_installed }}
 
-- name: "[DispatcharrPlugins] Fail when a listed plugin is not installed"
+- name: "DispatcharrPlugins | Fail when a listed plugin is not installed"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
@@ -352,7 +352,7 @@
           | join(', ')) }}.
       Check the Dispatcharr container log for the plugin install error.
 
-- name: "[DispatcharrPlugins] Merge the settings into the plugin configuration"
+- name: "DispatcharrPlugins | Merge the settings into the plugin configuration"
   tags: [dispatcharr]
   when: item.value.settings is defined
   ansible.builtin.uri:
@@ -378,7 +378,7 @@
     label: "{{ item.key }}"
   no_log: true
 
-- name: "[DispatcharrPlugins] Apply the plugin enable switches"
+- name: "DispatcharrPlugins | Apply the plugin enable switches"
   tags: [dispatcharr]
   when: item.value.enabled is defined
   ansible.builtin.uri:
@@ -395,7 +395,7 @@
     label: "{{ item.key }}"
   no_log: true
 
-- name: "[DispatcharrPlugins] Report the applied plugin settings"
+- name: "DispatcharrPlugins | Report the applied plugin settings"
   tags: [dispatcharr]
   ansible.builtin.debug:
     msg: >-

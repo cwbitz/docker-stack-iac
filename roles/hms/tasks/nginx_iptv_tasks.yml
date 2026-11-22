@@ -1,12 +1,12 @@
 ---
-- name: "[NginxIptv] Resolve the referer map"
+- name: "NginxIptv | Resolve the referer map"
   tags: [dispatcharr, nginx_iptv]
   ansible.builtin.set_fact:
     nginx_iptv_map_path: >-
       {{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml
     nginx_iptv_map: {}
 
-- name: "[NginxIptv] Check the referer map"
+- name: "NginxIptv | Check the referer map"
   tags: [dispatcharr, nginx_iptv]
   delegate_to: localhost
   become: false
@@ -14,13 +14,13 @@
     path: "{{ nginx_iptv_map_path }}"
   register: nginx_iptv_map_stat
 
-- name: "[NginxIptv] Load the referer map"
+- name: "NginxIptv | Load the referer map"
   tags: [dispatcharr, nginx_iptv]
   when: nginx_iptv_map_stat.stat.exists
   ansible.builtin.set_fact:
     nginx_iptv_map: "{{ lookup('ansible.builtin.file', nginx_iptv_map_path) | from_yaml }}"
 
-- name: "[NginxIptv] Validate the referer map"
+- name: "NginxIptv | Validate the referer map"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
@@ -42,7 +42,7 @@
       unique [a-z0-9-]+ id, scheme http/https, host and at least one of
       referer, user_agent or cookie.
 
-- name: "[NginxIptv] Require a header on every mapping"
+- name: "NginxIptv | Require a header on every mapping"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
@@ -57,7 +57,7 @@
   loop_control:
     label: "{{ item.id | default('?') }}"
 
-- name: "[NginxIptv] Require a resolver for every cf mapping"
+- name: "NginxIptv | Require a resolver for every cf mapping"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
@@ -71,7 +71,7 @@
       Every mapping with `cf: true` must also be listed under
       .config/flaresolverr/clients/dispatcharr.yml.
 
-- name: "[NginxIptv] Deploy the referer proxy"
+- name: "NginxIptv | Deploy the referer proxy"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
@@ -89,7 +89,7 @@
         dest: conf.d/default.conf
         mode: "0644"
 
-- name: "[NginxIptv] Reload nginx after the config render"
+- name: "NginxIptv | Reload nginx after the config render"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
@@ -101,7 +101,7 @@
   changed_when: true
   failed_when: false
 
-- name: "[NginxIptv] Remove the referer proxy without mappings"
+- name: "NginxIptv | Remove the referer proxy without mappings"
   tags: [dispatcharr, nginx_iptv]
   when: (not nginx_iptv_map_stat.stat.exists)
         or (nginx_iptv_map.mappings | default([]) | length == 0)

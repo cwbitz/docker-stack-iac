@@ -1,5 +1,5 @@
 ---
-- name: "[DB] Provision per-host secrets in the encrypted vault"
+- name: "DB | Provision per-host secrets in the encrypted vault"
   tags: [db]
   ansible.builtin.include_role:
     name: helpers
@@ -39,10 +39,10 @@
         type: "base64"
         length: 36
 
-- name: "[DB] Deploy shared Postgres stack"
+- name: "DB | Deploy shared Postgres stack"
   ansible.builtin.include_tasks: postgres_tasks.yml
   tags: [postgres]
 
-- name: "[DB] Deploy shared Valkey stack"
+- name: "DB | Deploy shared Valkey stack"
   ansible.builtin.include_tasks: valkey_tasks.yml
   tags: [valkey]

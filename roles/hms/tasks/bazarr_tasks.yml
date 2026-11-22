@@ -1,5 +1,5 @@
 ---
-- name: "[Bazarr] Deploy Bazarr stack"
+- name: "Bazarr | Deploy Bazarr stack"
   tags: [bazarr]
   ansible.builtin.include_role:
     name: helpers
@@ -7,7 +7,7 @@
   vars:
     infra_stack_name: "bazarr"
 
-- name: "[Bazarr] Adopt the API key into the vault"
+- name: "Bazarr | Adopt the API key into the vault"
   tags: [bazarr]
   ansible.builtin.include_role:
     name: helpers

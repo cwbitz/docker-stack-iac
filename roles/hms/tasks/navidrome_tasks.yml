@@ -1,5 +1,5 @@
 ---
-- name: "[Navidrome] Ensure music library subfolder exists"
+- name: "Navidrome | Ensure music library subfolder exists"
   tags: [navidrome]
   ansible.builtin.file:
     path: "{{ media_storage_root }}/music"
@@ -8,7 +8,7 @@
     group: "{{ data_pgid }}"
     mode: "0770"
 
-- name: "[Navidrome] Deploy Navidrome stack"
+- name: "Navidrome | Deploy Navidrome stack"
   tags: [navidrome]
   ansible.builtin.include_role:
     name: helpers

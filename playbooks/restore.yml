@@ -18,19 +18,19 @@
     restore_passphrase: "{{ restore_passphrase_env if restore_passphrase_env | length > 0 else restore_passphrase_vault }}"
     restore_workdir: "{{ data_path }}/backups/restore"
   tasks:
-    - name: "[Restore] Load the canonical dump-mode map + volume list"
+    - name: "Restore | Load the canonical dump-mode map + volume list"
       tags: [restore]
       ansible.builtin.include_role:
         name: helpers
         tasks_from: dump_modes
 
-    - name: "[Restore] Inspect the borg-ui container"
+    - name: "Restore | Inspect the borg-ui container"
       tags: [restore]
       community.docker.docker_container_info:
         name: borgui
       register: restore_borgui_info
 
-    - name: "[Restore] Assert borg-ui is deployed"
+    - name: "Restore | Assert borg-ui is deployed"
       tags: [restore]
       ansible.builtin.assert:
         that:
@@ -39,7 +39,7 @@
           borg-ui is not running: enable apps.backup.borgui.enabled and deploy it
           before restoring (the restore path extracts the archive inside that container).
 
-    - name: "[Restore] Prompt for the repository passphrase (not in vault/RESTORE_PASSPHRASE)"
+    - name: "Restore | Prompt for the repository passphrase (not in vault/RESTORE_PASSPHRASE)"
       tags: [restore]
       ansible.builtin.pause:
         prompt: "borg-ui repository passphrase (input hidden)"
@@ -47,14 +47,14 @@
       register: restore_pass_prompt
       when: restore_passphrase | length == 0
 
-    - name: "[Restore] Record the interactively provided passphrase"
+    - name: "Restore | Record the interactively provided passphrase"
       tags: [restore]
       ansible.builtin.set_fact:
         restore_passphrase: "{{ restore_pass_prompt.user_input | default('', true) }}"
       when: restore_passphrase | length == 0
       no_log: true
 
-    - name: "[Restore] Assert a passphrase is available"
+    - name: "Restore | Assert a passphrase is available"
       tags: [restore]
       ansible.builtin.assert:
         that:
@@ -64,14 +64,14 @@
           (`make restore PASSPHRASE=...`) or make sure vault_borgui_repo_passphrase
           exists in the host vault.
 
-    - name: "[Restore] Prepare the restore work directory"
+    - name: "Restore | Prepare the restore work directory"
       tags: [restore]
       ansible.builtin.file:
         path: "{{ restore_workdir }}"
         state: directory
         mode: "0750"
 
-    - name: "[Restore] Resolve the latest archive"
+    - name: "Restore | Resolve the latest archive"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -82,14 +82,14 @@
       changed_when: false
       when: restore_archive == 'latest'
 
-    - name: "[Restore] Record the effective archive"
+    - name: "Restore | Record the effective archive"
       tags: [restore]
       ansible.builtin.set_fact:
         restore_archive_name: >-
           {{ restore_archive if restore_archive != 'latest'
              else (restore_latest_borgui.stdout | default('', true) | trim) }}
 
-    - name: "[Restore] Extract the archive"
+    - name: "Restore | Extract the archive"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -101,7 +101,7 @@
         BORG_PASSPHRASE: "{{ restore_passphrase }}"
       changed_when: false
 
-    - name: "[Restore] Restore named volumes"
+    - name: "Restore | Restore named volumes"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -127,7 +127,7 @@
              | map(attribute='key') | list | first | default('')) in restore_only)
       changed_when: false
 
-    - name: "[Restore] Flatten the per-database restore targets"
+    - name: "Restore | Flatten the per-database restore targets"
       tags: [restore]
       ansible.builtin.set_fact:
         backup_restore_db_targets: >-
@@ -146,7 +146,7 @@
           {%- endfor -%}
           {{ ns.t }}
 
-    - name: "[Restore] Restore Postgres databases"
+    - name: "Restore | Restore Postgres databases"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -185,7 +185,7 @@
         or (item.db in restore_only)
       changed_when: false
 
-    - name: "[Restore] Restore GitLab files (if present in the archive)"
+    - name: "Restore | Restore GitLab files (if present in the archive)"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -202,7 +202,7 @@
         echo "gitlab files staged (run: docker exec gitlab gitlab-backup restore)"
       changed_when: false
 
-    - name: "[Restore] Start the rendered stacks"
+    - name: "Restore | Start the rendered stacks"
       tags: [restore]
       ansible.builtin.shell: |
         set -euo pipefail
@@ -214,7 +214,7 @@
         executable: /bin/bash
       changed_when: false
 
-    - name: "[Restore] Summary"
+    - name: "Restore | Summary"
       tags: [restore]
       ansible.builtin.debug:
         msg: >-

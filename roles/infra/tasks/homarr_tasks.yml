@@ -1,5 +1,5 @@
 ---
-- name: "[Homarr] Provision the encryption key in the encrypted vault"
+- name: "Homarr | Provision the encryption key in the encrypted vault"
   tags: [homarr]
   ansible.builtin.include_role:
     name: helpers
@@ -12,7 +12,7 @@
         type: "hex"
         length: 32
 
-- name: "[Homarr] Deploy Homarr dashboard"
+- name: "Homarr | Deploy Homarr dashboard"
   tags: [homarr]
   ansible.builtin.include_role:
     name: helpers
@@ -25,7 +25,7 @@
         mode: "0600"
         secret: true
 
-- name: "[Homarr] Report the dashboard"
+- name: "Homarr | Report the dashboard"
   tags: [homarr]
   ansible.builtin.debug:
     msg: >-
