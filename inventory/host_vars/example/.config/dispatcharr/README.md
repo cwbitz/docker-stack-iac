@@ -154,6 +154,43 @@ from Dispatcharr by the channel sync; new ids are created with the next free
 channel number. The EPG mapping of a channel is whatever `epg:` says, so a
 refresh is also the way to correct a guide site.
 
+## Stream overrides
+
+The catalog is a point-in-time snapshot of public sources, and some of them stop
+working while the channel itself still exists: a dead endpoint, an ISP-only CDN
+the host cannot reach, or a DRM-protected playlist. `<provider>/stream-overrides.yml`
+pins a known-good stream for those channels without editing the generated
+playlists:
+
+```yaml
+overrides:
+  ExampleChannel.xx@SD:
+    - https://stream.example.com/live.m3u8
+  AnotherChannel.xx@SD:
+    streams:
+      - https://stream.example.com/live.m3u8
+      - https://backup.example.com/live.m3u8
+    replace: true
+```
+
+- The key is the channel's `tvg_id` exactly as it appears in `metadata.yml` /
+  the playlist. An id the catalog does not carry fails the run instead of
+  pinning nothing.
+- A value is one URL, a list of URLs, or a mapping with `streams` and an
+  optional `replace`. Only HTTP(S) URLs are accepted.
+- Pins keep their declared order: the first is the channel's primary `url`, the
+  rest become `alt_urls` fallbacks after it. With `replace: true` the catalog
+  streams are dropped; without it they stay as fallbacks behind the pins.
+- Overrides are applied after the dead/excluded-host filter, so a host in
+  `dead-hosts.txt` or `exclude_stream_hosts` cannot remove a pin. They are also
+  applied by the host refresh timer, so they survive `metadata.yml` updates.
+- The file is optional; without it the playlists use the catalog streams only.
+
+Regenerate the playlists after editing the file (`HOST=<host>
+scripts/apps/iptv.sh playlists`), then deploy again. An override URL is fetched
+by Dispatcharr (the Proxy/FFmpeg path) exactly like a catalog stream; map its
+host in `referers.yml` when it needs a `Referer`.
+
 ## Country and category lineups
 
 `<provider>/playlist-policy.yml` controls the lineup dimensions:

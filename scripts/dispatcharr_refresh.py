@@ -136,6 +136,9 @@ def reload_playlists(config, provider):
     dead = audits.dead_hosts(health, confirmations)
     audits.write_dead_hosts(dead_path, dead, health)
     entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead)
+    overrides_path = os.path.join(out_dir, "stream-overrides.yml")
+    overrides = playlists.load_stream_overrides(overrides_path)
+    entries = playlists.apply_stream_overrides(entries, overrides)
     countries = playlists.CountryIndex(entries)
     base = [entry for entry in entries
             if entry.get("group") not in excluded and playlists.stream_urls(entry)]
@@ -181,6 +184,7 @@ def reload_playlists(config, provider):
         "entries": len(entries), "base": len(base), "lineups": len(lineups),
         "guide": len(guide), "base_path": base_path, "manifest": manifest,
         "dir": playlist_dir, "excluded_stream_hosts": excluded_hosts,
+        "stream_overrides": len(overrides),
         "host_health": {"hosts": len(unique_hosts), "dead": len(dead),
                         "confirmations": confirmations},
         "hls_relaxed_hosts": excluded_hls_hosts,
@@ -411,7 +415,7 @@ def main(argv=None):
     summary = {"provider": args.provider,
                **{name: generated[name]
                   for name in ("entries", "base", "lineups", "guide", "host_health",
-                               "hls_relaxed_hosts")}}
+                               "hls_relaxed_hosts", "stream_overrides")}}
     if args.check:
         print(json.dumps(summary, indent=1))
         return 0

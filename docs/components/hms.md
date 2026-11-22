@@ -151,6 +151,29 @@ working one.
 `metadata.yml` is regenerated from upstream, so the alternates have to be part
 of that pipeline (or re-applied) to survive a refresh.
 
+**Stream overrides.** `<provider>/stream-overrides.yml` pins a channel's stream
+when the catalog's own sources are dead, unreachable from the host's network, or
+DRM-protected. An entry is one URL, a list of URLs, or a mapping with `streams`
+and an optional `replace`:
+
+```yaml
+overrides:
+  CCTV6.cn@SD:
+    - http://198.51.100.10/live/cctv6.m3u8
+  CCTV6.cn@HD:
+    streams:
+      - http://198.51.100.10/live/cctv6.m3u8
+    replace: true
+```
+
+The pins are applied after the dead/excluded-host filter, keep their declared
+order (the first is the primary and the rest become `alt_urls` fallbacks), and
+survive the weekly metadata refresh; `replace: true` drops the catalog streams
+instead of keeping them behind the pins. A `tvg_id` absent from `metadata.yml`
+fails the run and only HTTP(S) URLs are accepted, so a typo cannot silently pin
+nothing. Both `scripts/apps/iptv.sh playlists` and the host refresh timer read
+the same file.
+
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
 `languages`, `countries`, `categories`, `blocklist`), dropping the excluded

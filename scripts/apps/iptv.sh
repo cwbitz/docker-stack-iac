@@ -73,7 +73,8 @@ case "$command" in
         --out-dir "$dir" \
         --epg-out "$cfg/epg/channels.yml" \
         --referer-map "$cfg/nginx-iptv/referers.yml" \
-        --dead-hosts "$dir/dead-hosts.txt"
+        --dead-hosts "$dir/dead-hosts.txt" \
+        --stream-overrides "$dir/stream-overrides.yml"
     done
     ;;
   routing)

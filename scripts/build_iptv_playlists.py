@@ -380,12 +380,19 @@ def stream_urls(channel):
 
 
 def select_stream_urls(channel):
-    """Order a channel's streams: domain host, then quality, then no geo label."""
+    """Order a channel's streams: an operator override first, then the catalog.
+
+    Catalog streams sort by domain host, quality and absence of a geo label; an
+    override keeps the operator's declared order, so the first one is the
+    primary and the rest become fallbacks.
+    """
     rows = channel.get("streams") or []
     if not rows:
         return stream_urls(channel)
-    ordered = sorted(
-        rows,
+    overrides = [row for row in rows if row.get("override")]
+    catalog = [row for row in rows if not row.get("override")]
+    ordered = overrides + sorted(
+        catalog,
         key=lambda row: (
             0 if is_domain_url(row.get("url")) else 1,
             -QUALITY_RANK.get(str(row.get("quality") or "").lower(), 0),
@@ -393,6 +400,86 @@ def select_stream_urls(channel):
         ),
     )
     return [row.get("url") for row in ordered if supported_stream(row.get("url"))]
+
+
+def load_stream_overrides(path):
+    """The operator's per-channel stream pins, normalized for ``apply_stream_overrides``.
+
+    ``overrides`` maps a metadata ``tvg_id`` to one URL, a list of URLs, or a
+    mapping with ``streams`` and an optional ``replace``. A pin is prepended to
+    the catalog streams unless ``replace`` drops them.
+    """
+    if not path or not os.path.isfile(path):
+        return {}
+    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{path}: the top level must be a mapping")
+    raw = payload.get("overrides")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SystemExit(f"{path}: `overrides` must map a tvg_id to its streams")
+    overrides = {}
+    for tvg_id, value in raw.items():
+        channel_id = str(tvg_id or "").strip()
+        if not channel_id:
+            raise SystemExit(f"{path}: every override needs a non-empty tvg_id")
+        replace = False
+        if isinstance(value, str):
+            urls = [value]
+        elif isinstance(value, list):
+            urls = value
+        elif isinstance(value, dict):
+            unknown = set(value) - {"streams", "replace"}
+            if unknown:
+                raise SystemExit(
+                    f"{path}: override {channel_id!r} has unknown keys: "
+                    + ", ".join(sorted(unknown))
+                )
+            streams = value.get("streams")
+            urls = [streams] if isinstance(streams, str) else streams
+            replace = bool(value.get("replace", False))
+        else:
+            raise SystemExit(
+                f"{path}: override {channel_id!r} must be a URL, a list of URLs "
+                "or a mapping with `streams`"
+            )
+        if not isinstance(urls, list) or not urls:
+            raise SystemExit(f"{path}: override {channel_id!r} needs at least one stream")
+        cleaned = []
+        for url in urls:
+            text = str(url or "").strip()
+            if not supported_stream(text):
+                raise SystemExit(
+                    f"{path}: override {channel_id!r} has a non-HTTP(S) stream: {url!r}"
+                )
+            if text not in cleaned:
+                cleaned.append(text)
+        overrides[channel_id] = {"streams": cleaned, "replace": replace}
+    return overrides
+
+
+def apply_stream_overrides(entries, overrides):
+    """Prepend the operator's stream pins, or replace the catalog streams with them."""
+    if not overrides:
+        return entries
+    by_id = {entry.get("tvg_id"): entry for entry in entries}
+    unknown = sorted(set(overrides) - set(by_id))
+    if unknown:
+        raise SystemExit(
+            "stream-overrides.yml names tvg_ids absent from metadata.yml: "
+            + ", ".join(unknown)
+        )
+    for tvg_id, spec in overrides.items():
+        pinned = [
+            {"url": url, "quality": None, "labels": [], "referrer": None,
+             "user_agent": None, "title": "override", "override": True}
+            for url in spec["streams"]
+        ]
+        entry = by_id[tvg_id]
+        catalog = [] if spec["replace"] else list(entry.get("streams") or [])
+        entry["streams"] = pinned + catalog
+    return entries
 
 
 def fallback_urls(channel, referer_map=None):
@@ -602,6 +689,8 @@ def main():
     parser.add_argument("--epg-out", required=True)
     parser.add_argument("--referer-map", help="operator-managed Referer proxy map; defaults to no rewrite")
     parser.add_argument("--dead-hosts", help="hosts confirmed dead by audit_iptv_hosts.py")
+    parser.add_argument("--stream-overrides",
+                        help="operator stream pins; defaults to no overrides")
     args = parser.parse_args()
 
     metadata = yaml.safe_load(open(args.metadata)) or []
@@ -610,6 +699,8 @@ def main():
     policy_hosts = excluded_stream_hosts(policy, args.policy)
     drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
     metadata = drop_excluded_streams(metadata, drop_hosts)
+    overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
+    metadata = apply_stream_overrides(metadata, overrides)
 
     countries = CountryIndex(metadata)
     base = [c for c in metadata
@@ -693,6 +784,7 @@ def main():
         "excluded": sorted(excluded),
         "excluded_stream_hosts": policy_hosts,
         "dead_stream_hosts": drop_hosts[len(policy_hosts):],
+        "stream_overrides": len(overrides),
         "unsupported_streams": unsupported,
         "referer_mappings": len(referer_map.get("mappings") or []),
         "lineup_channels": len(base),
