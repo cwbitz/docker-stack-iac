@@ -1,0 +1,54 @@
+{
+  "backend": "loki",
+  "base": "http://127.0.0.1:3100",
+  "queries": [
+    {
+      "name": "count_total",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=sum(count_over_time(%7Bjob%3D~%22suricata%7Csyslog%22%7D%5B7d%5D))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "count_15m",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=sum(count_over_time({job%3D\"suricata\"}[15m]))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "top_signature",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=topk(10,sum%20by%20(alert_signature)%20(count_over_time({job%3D\"suricata\"}%20|=%20%22%5C%22event_type%5C%22%3A%5C%22alert%5C%22%22%20|%20json%20alert_signature%3D\"alert.signature\"%20[15m])))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "top_src",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=topk(10,sum%20by%20(src_ip)%20(count_over_time({job%3D\"suricata\"}%20|%20json%20[15m])))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "severity",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=sum%20by%20(severity)%20(count_over_time({job%3D\"suricata\"}%20|=%20%22%5C%22event_type%5C%22%3A%5C%22alert%5C%22%22%20|%20json%20severity%3D\"alert.severity\"%20[15m]))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "ioc_text",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=sum(count_over_time({job%3D\"suricata\"}%20|=%20\"zq7marker\"%20[24h]))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "ioc_correlation",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=sum(count_over_time(%7Bjob%3D~%22suricata%7Csyslog%22%7D%20%7C%3D%20%22203.0.113.77%22%20%5B24h%5D))&time={now_s}",
+      "count": "data.result.0.value.1"
+    },
+    {
+      "name": "dest_port_24h",
+      "method": "GET",
+      "path": "/loki/api/v1/query?query=topk(10,sum%20by%20(dest_port)%20(count_over_time({job%3D\"suricata\"}%20|%20json%20[24h])))&time={now_s}",
+      "count": "data.result.0.value.1"
+    }
+  ]
+}

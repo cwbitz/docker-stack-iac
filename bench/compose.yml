@@ -1,0 +1,255 @@
+name: idsbench
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "2"
+
+x-vector: &vector
+  image: ${VECTOR_IMAGE}
+  profiles: ["loki", "elasticsearch", "opensearch", "victorialogs", "quickwit", "graylog", "openobserve"]
+  depends_on:
+    - generator
+  volumes:
+    - eve:/data:ro
+  logging: *logging
+
+services:
+  generator:
+    image: python:3.13-alpine
+    profiles: ["loki", "elasticsearch", "opensearch", "victorialogs", "quickwit", "graylog", "openobserve"]
+    entrypoint: ["python3", "/gen/gen_eve.py"]
+    command: ["--output", "/data/eve.json", "--syslog-output", "/data/syslog.json", "--summary", "/out/generated.json", "--rate", "${BENCH_EPS}", "--seed", "${BENCH_SEED}", "--duration", "0"]
+    volumes:
+      - ./gen:/gen:ro
+      - ./results:/out
+      - eve:/data
+    mem_limit: 256m
+    logging: *logging
+
+  # ---------------------------------------------------------------- Loki
+  loki:
+    image: ${LOKI_IMAGE}
+    profiles: ["loki"]
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - loki_data:/loki
+      - ./loki/local-config.yaml:/etc/loki/local-config.yaml:ro
+    ports:
+      - "${BENCH_BIND}:3100:3100"
+    mem_limit: 1g
+    logging: *logging
+
+  vector-loki:
+    <<: *vector
+    profiles: ["loki"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-loki.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # ------------------------------------------------------- Elasticsearch
+  elasticsearch:
+    image: ${ES_IMAGE}
+    profiles: ["elasticsearch"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    ports:
+      - "${BENCH_BIND}:9200:9200"
+    mem_limit: 2g
+    logging: *logging
+
+  vector-elasticsearch:
+    <<: *vector
+    profiles: ["elasticsearch"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-elasticsearch.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # ------------------------------------------------------------ OpenSearch
+  opensearch:
+    image: ${OS_IMAGE}
+    profiles: ["opensearch", "graylog"]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    volumes:
+      - os_data:/usr/share/opensearch/data
+    ports:
+      - "${BENCH_BIND}:9201:9200"
+    mem_limit: 2g
+    logging: *logging
+
+  opensearch-dashboards:
+    image: ${OSD_IMAGE}
+    profiles: ["opensearch"]
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports:
+      - "${BENCH_BIND}:5601:5601"
+    depends_on: [opensearch]
+    mem_limit: 1g
+    logging: *logging
+
+  vector-opensearch:
+    <<: *vector
+    profiles: ["opensearch"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-opensearch.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # ---------------------------------------------------------- VictoriaLogs
+  victorialogs:
+    image: ${VL_IMAGE}
+    profiles: ["victorialogs"]
+    command: ["-storageDataPath=/victoria-logs-data", "-retentionPeriod=30d"]
+    volumes:
+      - vl_data:/victoria-logs-data
+    ports:
+      - "${BENCH_BIND}:9428:9428"
+    mem_limit: 1g
+    logging: *logging
+
+  vector-victorialogs:
+    <<: *vector
+    profiles: ["victorialogs"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-victorialogs.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # -------------------------------------------------------------- Quickwit
+  quickwit:
+    image: ${QW_IMAGE}
+    profiles: ["quickwit"]
+    command: ["run"]
+    environment:
+      QW_DISABLE_TELEMETRY: "1"
+    volumes:
+      - qw_data:/quickwit/qwdata
+    ports:
+      - "${BENCH_BIND}:7280:7280"
+    mem_limit: 1g
+    logging: *logging
+
+  vector-quickwit:
+    <<: *vector
+    profiles: ["quickwit"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-quickwit.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # --------------------------------------------------------------- Graylog
+  mongo:
+    image: ${MONGO_IMAGE}
+    profiles: ["graylog"]
+    command: ["--quiet"]
+    volumes:
+      - mongo_data:/data/db
+    mem_limit: 1g
+    logging: *logging
+
+  graylog:
+    image: ${GRAYLOG_IMAGE}
+    profiles: ["graylog"]
+    environment:
+      GRAYLOG_HTTP_EXTERNAL_URI: "http://127.0.0.1:${GRAYLOG_HTTP_PORT}/"
+      GRAYLOG_HTTP_BIND_ADDRESS: "0.0.0.0:9000"
+      GRAYLOG_ROOT_USERNAME: ${GRAYLOG_ROOT_USER}
+      GRAYLOG_ROOT_PASSWORD_SHA2: ${GRAYLOG_ROOT_PASSWORD_SHA2}
+      GRAYLOG_PASSWORD_SECRET: ${GRAYLOG_PASSWORD_SECRET}
+      GRAYLOG_MONGODB_URI: "mongodb://mongo/graylog"
+      GRAYLOG_ELASTICSEARCH_HOSTS: "http://opensearch:9200"
+      GRAYLOG_ROOT_TIMEZONE: "UTC"
+      GRAYLOG_ALLOW_LEADING_WILDCARD_SEARCH: "true"
+    ports:
+      - "${BENCH_BIND}:${GRAYLOG_HTTP_PORT}:9000"
+    depends_on: [mongo, opensearch]
+    mem_limit: 2g
+    logging: *logging
+
+  vector-graylog:
+    <<: *vector
+    profiles: ["graylog"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-graylog.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # ----------------------------------------------------------- OpenObserve
+  openobserve:
+    image: ${OO_IMAGE}
+    profiles: ["openobserve"]
+    environment:
+      ZO_ROOT_USER_EMAIL: ${OO_ROOT_USER}
+      ZO_ROOT_USER_PASSWORD: ${OO_ROOT_PASSWORD}
+      ZO_DATA_DIR: "/data"
+    volumes:
+      - oo_data:/data
+    ports:
+      - "${BENCH_BIND}:5080:5080"
+    mem_limit: 1g
+    logging: *logging
+
+  vector-openobserve:
+    <<: *vector
+    profiles: ["openobserve"]
+    command: ["--config", "/etc/vector/vector.toml"]
+    environment:
+      OO_ROOT_PASSWORD: ${OO_ROOT_PASSWORD}
+    volumes:
+      - eve:/data:ro
+      - ./ingest/vector-openobserve.toml:/etc/vector/vector.toml:ro
+    mem_limit: 512m
+
+  # --------------------------------------------------------------- Grafana
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    profiles: ["loki", "elasticsearch", "opensearch", "victorialogs"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_ADMIN_PASSWORD: "idsbench-admin"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_INSTALL_PLUGINS: "${GF_INSTALL_PLUGINS:-}"
+    volumes:
+      - ./grafana/provisioning/${BENCH_BACKEND}:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards/${BENCH_BACKEND}:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${BENCH_BIND}:${GRAFANA_PORT}:3000"
+    mem_limit: 512m
+    logging: *logging
+
+volumes:
+  eve:
+  loki_data:
+  es_data:
+  os_data:
+  vl_data:
+  qw_data:
+  mongo_data:
+  oo_data:

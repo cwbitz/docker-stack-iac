@@ -1,0 +1,166 @@
+{
+  "backend": "openobserve",
+  "base": "http://127.0.0.1:5080",
+  "auth": {
+    "user": "bench@example.invalid",
+    "password": "Idsbench-2026!"
+  },
+  "queries": [
+    {
+      "name": "count_total",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "track_total_hits": true,
+        "query": {
+          "match_all": {}
+        }
+      },
+      "count": "hits.total.value"
+    },
+    {
+      "name": "count_15m",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "track_total_hits": true,
+        "query": {
+          "range": {
+            "_timestamp": {
+              "gte": "now-15m"
+            }
+          }
+        }
+      },
+      "count": "hits.total.value"
+    },
+    {
+      "name": "top_signature",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "query": {
+          "range": {
+            "_timestamp": {
+              "gte": "now-15m"
+            }
+          }
+        },
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "alert.signature",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "top_src",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "query": {
+          "range": {
+            "_timestamp": {
+              "gte": "now-15m"
+            }
+          }
+        },
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "src_ip",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "severity",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "query": {
+          "range": {
+            "_timestamp": {
+              "gte": "now-15m"
+            }
+          }
+        },
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "alert.severity",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "ioc_text",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "track_total_hits": true,
+        "query": {
+          "query_string": {
+            "query": "zq7marker"
+          }
+        }
+      },
+      "count": "hits.total.value"
+    },
+    {
+      "name": "ioc_correlation",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "track_total_hits": true,
+        "query": {
+          "query_string": {
+            "query": "203.0.113.77"
+          }
+        }
+      },
+      "count": "hits.total.value"
+    },
+    {
+      "name": "dest_port_24h",
+      "method": "POST",
+      "path": "/api/default/_search?type=logs",
+      "body": {
+        "size": 0,
+        "query": {
+          "range": {
+            "_timestamp": {
+              "gte": "now-24h"
+            }
+          }
+        },
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "dest_port",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    }
+  ]
+}

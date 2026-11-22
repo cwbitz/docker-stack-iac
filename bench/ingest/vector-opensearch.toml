@@ -1,0 +1,31 @@
+# Vector: EVE JSON -> OpenSearch (Elasticsearch-compatible bulk API)
+
+[sources.eve]
+type = "file"
+include = ["/data/eve.json", "/data/syslog.json"]
+read_from = "beginning"
+ignore_checkpoints = true
+
+
+[transforms.shape]
+type = "remap"
+inputs = ["eve"]
+source = '''
+parsed, err = parse_json(.message)
+if err == null { . = object!(parsed) }
+.eve_time = .timestamp
+.timestamp = now()
+.job = if exists(.event_type) { "suricata" } else { "syslog" }
+.host = "bench-router"
+'''
+
+[sinks.opensearch]
+type = "elasticsearch"
+inputs = ["shape"]
+endpoints = ["http://opensearch:9200"]
+mode = "bulk"
+bulk.index = "suricata-%Y.%m.%d"
+api_version = "v8"
+id_key = "flow_id"
+request.retry_attempts = 2
+request.retry_initial_backoff_secs = 1

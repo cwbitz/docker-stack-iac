@@ -1,0 +1,31 @@
+# Vector: EVE JSON -> Quickwit ingest API (NDJSON, auto commit)
+
+[sources.eve]
+type = "file"
+include = ["/data/eve.json", "/data/syslog.json"]
+read_from = "beginning"
+ignore_checkpoints = true
+
+
+[transforms.shape]
+type = "remap"
+inputs = ["eve"]
+source = '''
+parsed, err = parse_json(.message)
+if err == null { . = object!(parsed) }
+.eve_time = .timestamp
+.timestamp = now()
+.job = if exists(.event_type) { "suricata" } else { "syslog" }
+.host = "bench-router"
+'''
+
+[sinks.quickwit]
+type = "http"
+inputs = ["shape"]
+uri = "http://quickwit:7280/api/v1/suricata/ingest?commit=auto"
+method = "post"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+request.retry_attempts = 2
+request.retry_initial_backoff_secs = 1
+request.timeout_secs = 30

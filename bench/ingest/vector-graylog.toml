@@ -1,0 +1,62 @@
+# Vector: EVE JSON -> Graylog GELF HTTP input.
+# GELF only accepts flat, underscore-prefixed custom fields, so the transform
+# flattens one nested level (alert.signature -> _alert_signature).
+
+[sources.eve]
+type = "file"
+include = ["/data/eve.json", "/data/syslog.json"]
+read_from = "beginning"
+ignore_checkpoints = true
+
+
+[transforms.shape]
+type = "remap"
+inputs = ["eve"]
+source = '''
+parsed, err = parse_json(.message)
+if err == null { . = object!(parsed) }
+.eve_time = .timestamp
+.timestamp = now()
+.job = if exists(.event_type) { "suricata" } else { "syslog" }
+.host = "bench-router"
+'''
+
+[transforms.gelf]
+type = "remap"
+inputs = ["shape"]
+source = '''
+raw = .
+flat = {}
+for_each(object!(raw)) -> |key, value| {
+  if is_object(value) {
+    for_each(object!(value)) -> |inner, inner_value| {
+      flat = set!(flat, ["_" + key + "_" + inner], to_string(inner_value) ?? "")
+    }
+  } else {
+    flat = set!(flat, ["_" + key], to_string(value) ?? "")
+  }
+}
+base = {
+  "version": "1.1",
+  "host": "bench-router",
+  "short_message": (to_string(raw.event_type) ?? "suricata") + " " + (to_string(raw.alert.signature) ?? "") + " " + (to_string(raw.message) ?? ""),
+  "timestamp": to_unix_timestamp!(raw.timestamp),
+  "level": 6
+}
+. = merge!(base, flat)
+'''
+
+[sinks.graylog]
+type = "http"
+inputs = ["gelf"]
+uri = "http://graylog:12201/gelf"
+method = "post"
+encoding.codec = "json"
+# One GELF object per request: the default json codec wraps the batch in an array.
+framing.method = "newline_delimited"
+request.retry_attempts = 2
+request.retry_initial_backoff_secs = 1
+
+[sinks.graylog.batch]
+# GELF HTTP accepts exactly one message per request.
+max_events = 1

@@ -1,0 +1,134 @@
+{
+  "backend": "quickwit",
+  "base": "http://127.0.0.1:7280",
+  "queries": [
+    {
+      "name": "count_total",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_604800}",
+        "end_timestamp": "{now_s}"
+      },
+      "count": "num_hits"
+    },
+    {
+      "name": "count_15m",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_900}",
+        "end_timestamp": "{now_s}"
+      },
+      "count": "num_hits"
+    },
+    {
+      "name": "top_signature",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "event_type:alert",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_900}",
+        "end_timestamp": "{now_s}",
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "alert.signature",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "top_src",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_900}",
+        "end_timestamp": "{now_s}",
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "src_ip",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "severity",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "event_type:alert",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_900}",
+        "end_timestamp": "{now_s}",
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "alert.severity",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    },
+    {
+      "name": "ioc_text",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "alert.signature:*zq7marker*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_604800}",
+        "end_timestamp": "{now_s}"
+      },
+      "count": "num_hits"
+    },
+    {
+      "name": "ioc_correlation",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "alert.signature:*zq7marker* OR message:*zq7marker*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_604800}",
+        "end_timestamp": "{now_s}"
+      },
+      "count": "num_hits"
+    },
+    {
+      "name": "dest_port_24h",
+      "method": "POST",
+      "path": "/api/v1/suricata/search",
+      "body": {
+        "query": "*",
+        "max_hits": 0,
+        "start_timestamp": "{now_s_minus_86400}",
+        "end_timestamp": "{now_s}",
+        "aggs": {
+          "top": {
+            "terms": {
+              "field": "dest_port",
+              "size": 10
+            }
+          }
+        }
+      },
+      "count": "aggregations.top.buckets.0.doc_count"
+    }
+  ]
+}
