@@ -79,6 +79,15 @@ apps_knob_schema:
   hms.dispatcharr.remove_plugins:
     var: dispatcharr_remove_plugins
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  hms.dispatcharr.stream_startup_timeout:
+    var: dispatcharr_stream_startup_timeout
+    check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"
+  hms.dispatcharr.connection_timeout:
+    var: dispatcharr_connection_timeout
+    check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"
+  hms.dispatcharr.buffering_timeout:
+    var: dispatcharr_buffering_timeout
+    check: "(v | string | trim) == '' or ((v | int) >= 0 and (v | int) <= 300)"
   hms.epg.sites:
     var: epg_sites
     check: "(v | string | trim) == '' or (v is string)"

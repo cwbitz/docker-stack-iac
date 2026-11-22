@@ -258,3 +258,38 @@ Channel Sync), `underfed` (overlaps the proxy failover plus `stream_mapparr`),
 `channel_name_cleaner` (names are cleaned; the bracketed status tags are a
 one-time cleanup), `stream_mapparr` (its post-scan trigger was the removed
 checker), `epg_and_sports_editor` (no rules; overlaps the EPG cleanup).
+
+`could_not_dispatch`'s in-use list is drawn on the optional second card
+(`media_source_full` in the plugin settings), so `show_in_use` has no effect
+while the deploy renders a single card.
+
+### Proxy health timings
+
+Dispatcharr's proxy decides on its own when a stream is dead and the channel
+fails over to the next stream in its chain, ending on the `could_not_dispatch`
+slate. Its health clock is what makes a channel disappear right after tuning in:
+the upstream defaults abort a freshly opened stream after 8 s without data
+(`stream_startup_timeout`), while the free HLS sources of this lineup need far
+longer before they emit their first frame — measured on the deployed host:
+15-22 s on the Rakuten/3ABN sources, 22-31 s on amagi's beacon playlists, 5.9 s
+on a fast one. Every one of
+those slow starts was aborted at exactly 8.0 s, the channel flipped to the slate,
+and the plugin's recovery sent it back 30 s later into the same clock.
+
+The deploy therefore provisions three timings into Dispatcharr's
+`proxy_settings` group (other keys in that group stay operator-owned and are
+preserved):
+
+| Knob (`apps.hms.dispatcharr.*`) | Default | What it governs |
+|---|---|---|
+| `stream_startup_timeout` | `40` | seconds without data on a new connection before the next stream is tried |
+| `connection_timeout` | `20` | seconds without data on a running stream before it counts as unhealthy |
+| `buffering_timeout` | `20` | seconds of stalled playback before failover |
+
+The trade-off is the other direction: a genuinely dead channel now walks its
+whole stream chain before the slate appears, so the wait before the card grows
+with `stream_startup_timeout` times the number of streams in the chain. Lower
+the knobs for providers that answer fast; keep them above the slowest source of
+the lineup. The current values are only written when they differ from the panel,
+so a UI edit is corrected on the next deploy — override the knob in
+`apps.yml` instead of editing the panel.

@@ -11,6 +11,10 @@
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_api_tasks.yml
 
+- name: "Dispatcharr | Apply the proxy health timings"
+  tags: [dispatcharr]
+  ansible.builtin.include_tasks: dispatcharr_settings_tasks.yml
+
 - name: "[Dispatcharr] Provision the plugins"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml

@@ -200,6 +200,9 @@ apps:
     dispatcharr:
       enabled: false
       mem_limit: ""
+      stream_startup_timeout: 40
+      connection_timeout: 20
+      buffering_timeout: 20
       install_plugins: []
       remove_plugins: []
     epg:
