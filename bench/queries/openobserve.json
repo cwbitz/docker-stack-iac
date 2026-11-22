@@ -2,7 +2,7 @@
   "backend": "openobserve",
   "base": "http://127.0.0.1:5080",
   "auth": {
-    "user": "bench@example.invalid",
+    "user": "bench@example.com",
     "password": "Idsbench-2026!"
   },
   "queries": [
