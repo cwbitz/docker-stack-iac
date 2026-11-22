@@ -120,6 +120,7 @@ DERIVED = {
     "docker_network_macvlan_gateway",
     "docker_network_macvlan_parent",
     "docker_network_macvlan_subnet",
+    "docker_registry_mirrors",
     "epg_days",
     "epg_enabled",
     "epg_max_connections",
