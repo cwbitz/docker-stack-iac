@@ -72,23 +72,39 @@ case "$command" in
         --policy "$dir/playlist-policy.yml" \
         --out-dir "$dir" \
         --epg-out "$cfg/epg/channels.yml" \
-        --referer-map "$cfg/nginx-iptv/referers.yml"
+        --referer-map "$cfg/nginx-iptv/referers.yml" \
+        --dead-hosts "$dir/dead-hosts.txt"
     done
     ;;
   routing)
     : "${DEFAULTS:?set DEFAULTS=<path to the openwrt 00-default-routing.dae>}"
+    shared_group="${SHARED_GROUP:-IPTV}"
+    providers=()
     for dir in "$root"/*/; do
-      [ -f "$dir/metadata.yml" ] || continue
-      provider="$(basename "$dir")"
+      [ -f "$dir/metadata.yml" ] && providers+=("$(basename "$dir")")
+    done
+    for provider in "${providers[@]}"; do
+      dir="$root/$provider/"
       echo "[iptv] routing: $provider"
       args=()
       exclude="${EXCLUDE_HOSTS:-$root/honk/iptv-routing-exclude.txt}"
       [ -f "$exclude" ] && args+=(--exclude-hosts "$exclude")
+      shared_hosts="$root/honk/iptv-shared-hosts.txt"
+      direct_hosts="$root/honk/iptv-direct-hosts.txt"
+      args+=(--shared-group "$shared_group")
+      [ -f "$shared_hosts" ] && args+=(--shared-hosts "$shared_hosts")
+      [ -f "$direct_hosts" ] && args+=(--direct-hosts "$direct_hosts")
+      [ -n "${RESOLVE_ALL:-}" ] && args+=(--resolve-all-urls)
       [ -n "${RESOLVE:-}" ] && args+=(--resolve)
+      if [ "${#providers[@]}" -eq 1 ]; then
+        out="$root/honk/22-iptv-routing.dae"
+      else
+        out="$root/honk/22-iptv-routing-$provider.dae"
+      fi
       python3 scripts/build_iptv_routing.py \
         --metadata "$dir/metadata.yml" \
         --defaults "$DEFAULTS" \
-        --out "$root/honk/22-iptv-routing-$provider.dae" "${args[@]}"
+        --out "$out" "${args[@]}"
     done
     ;;
   *)

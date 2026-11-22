@@ -175,6 +175,34 @@ of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
 left untouched (`MTV (Germany)` becomes `[DE] MTV (Germany)`). The base
 `playlists/playlist-full.yml` holds the same channels in alphabetical order.
 
+## Honk routing lists
+
+`.config/dispatcharr/honk/` holds the two operator lists the routing generator
+reads; the `22/23-iptv-routing.dae` fragments next to them are generated output:
+
+- `iptv-routing-exclude.txt` — exact hosts (or `*.suffix`) delegated to the broad
+  `geosite`/`geoip` rules instead of getting an exact rule.
+- `iptv-direct-hosts.txt` — hosts and `*.suffix` families pinned to `direct`
+  (a redirect target that only appears at playback time, e.g. a GSLB answer).
+- `iptv-shared-hosts.txt` — hosts and `*.suffix` families pinned to the shared
+  routing group (`SHARED_GROUP`, default `IPTV`). A host that serves channels of
+  several countries cannot be split per channel, so it takes that manually
+  selected group; pin a brand here when its real stream host only appears after a
+  redirect (Pluto's `jmp2.uk` → `ipv4.pluto.tv` → `*.plutotv.net`).
+
+```
+HOST=<host> DEFAULTS=<router>/00-default-routing.dae RESOLVE=1 \
+  scripts/apps/iptv.sh routing
+```
+
+The fragments are copied into the OpenWrt project's `.config/honk/` for
+deployment. `SHARED_GROUP` names the group (default `IPTV`): a host used by
+channels of one country takes that country's group, a host used by several
+countries takes the shared group, and the two list files above narrow the
+exceptions. The escape-hatch group must exist in the router's
+`00-default-routing.dae` as `googledns_<name>` (and its `policy: select` group in
+`subscription.dae`).
+
 `sources.yml` points the provider at the generated `lineups.yml`:
 
 ```yaml

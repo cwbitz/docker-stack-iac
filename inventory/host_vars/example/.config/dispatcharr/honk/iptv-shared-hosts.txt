@@ -1,0 +1,15 @@
+# Hosts and host suffixes that always take the shared routing group, whatever
+# the channels' countries say (`scripts/apps/iptv.sh routing`; the group is
+# `SHARED_GROUP`, default IPTV). One entry per line: an exact host, or `*.suffix`
+# for a whole host family. Comments start with `#`.
+#
+# Pin a brand here when its real stream host only appears after a redirect: the
+# catalog scan probes one URL per host, so a redirect target that answers late or
+# refuses the probe would otherwise keep the country fallback.
+#
+# pluto: `jmp2.uk/<id>.m3u8` answers 302 to `ipv4.pluto.tv` with a session JWT
+# that carries the client IP and country, so the redirector, the playlist host
+# and the `*.plutotv.net` segment hosts have to leave through the same node.
+jmp2.uk
+*.pluto.tv
+*.plutotv.net

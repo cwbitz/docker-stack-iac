@@ -53,13 +53,13 @@ def write(tmp_path, name, text):
     return path
 
 
-def test_country_group_and_fallback(tmp_path):
+def test_country_group_fallback_and_shared_group(tmp_path):
     channels = MODULE.load_channels(str(write(tmp_path, "metadata.yml", METADATA)))
     groups = MODULE.load_groups(str(write(tmp_path, "defaults.dae", DEFAULTS)))
     chosen = MODULE.choose_groups(channels, groups, "HK")
     assert chosen["a.example"] == "US"
     assert chosen["c.example"] == "HK"
-    assert chosen["shared.example"] == "US"
+    assert chosen["shared.example"] == "IPTV"
 
 
 def test_ip_literal_uses_dip_and_never_dns(tmp_path):
@@ -271,3 +271,82 @@ def test_load_channels_reads_every_stream_of_a_channel(tmp_path):
         ("US", "a.example"), ("US", "b.example"),
         ("UK", "c.example"), ("UK", "d.example"),
     ]
+
+
+def test_a_host_of_one_country_takes_that_country():
+    channels = [
+        {"country_code": "DE", "url": "https://de.example/live.m3u8"},
+        {"country_code": "DE", "url": "https://de.example/other.m3u8"},
+        {"country_code": "US", "url": "https://us.example/live.m3u8"},
+    ]
+    chosen = MODULE.choose_groups(channels, {"US", "DE"}, "HK")
+    assert chosen["de.example"] == "DE"
+    assert chosen["us.example"] == "US"
+
+
+def test_a_host_of_several_countries_takes_the_shared_group():
+    channels = [
+        {"country_code": "US", "url": "https://shared.example/live.m3u8"},
+        {"country_code": "DE", "url": "https://shared.example/live.m3u8"},
+    ]
+    assert MODULE.choose_groups(channels, {"US", "DE", "IPTV"}, "HK")["shared.example"] == "IPTV"
+
+
+
+
+def test_a_country_without_a_group_falls_back():
+    channels = [{"country_code": "PL", "url": "https://pl.example/live.m3u8"}]
+    assert MODULE.choose_groups(channels, {"US"}, "HK")["pl.example"] == "HK"
+
+
+def test_shared_hosts_file_pins_hosts_and_suffixes(tmp_path):
+    path = tmp_path / "iptv-shared-hosts.txt"
+    path.write_text("# comment\njmp2.uk\n*.pluto.tv\n\n")
+    exact, suffixes = MODULE.load_pins(str(path))
+    assert exact == ["jmp2.uk"]
+    assert list(suffixes) == ["pluto.tv"]
+    assert MODULE.load_pins(None) == ([], {})
+
+
+def test_a_suffix_rule_is_rendered_with_its_group():
+    text = MODULE.render({"a.example": "US"}, "HK", (("pluto.tv", "IPTV"),))
+    assert 'qname(suffix: "pluto.tv") -> googledns_iptv' in text
+    assert 'suffix: "pluto.tv"' in text
+    assert ") -> IPTV" in text
+
+
+def test_a_host_of_a_skipped_country_is_direct_even_when_shared():
+    channels = [
+        {"country_code": "CN", "url": "https://shared.example/live.m3u8"},
+        {"country_code": "KH", "url": "https://shared.example/live.m3u8"},
+    ]
+    chosen = MODULE.choose_groups(channels, {"KH", "IPTV"}, "HK",
+                                  skip_countries={"CN"})
+    assert chosen["shared.example"] == "direct"
+
+
+def test_a_redirect_target_of_a_cn_source_is_recorded_direct(monkeypatch):
+    def failing_fetch(url, timeout):
+        raise OSError("final hop timed out")
+
+    monkeypatch.setattr(MODULE, "http_fetch", failing_fetch)
+    monkeypatch.setattr(MODULE, "http_redirect_host",
+                        lambda url, timeout: "198.51.100.7")
+    extra, attempted, failures = MODULE.resolve_extra_hosts(
+        [{"country_code": "CN", "url": "https://cn.example/live.m3u8"}],
+        {"cn.example": "direct"}, "HK", MODULE.http_fetch, 5, 2, 1, 1)
+    assert extra == {"198.51.100.7": "direct"}
+    assert failures == 1
+
+
+def test_a_direct_pin_renders_a_direct_rule():
+    text = MODULE.render({"198.51.100.7": "direct"}, "HK")
+    assert "198.51.100.7" in text
+    assert ") -> direct" in text
+
+
+def test_a_direct_suffix_pin_pairs_with_alidns():
+    text = MODULE.render({}, "HK", (("cctv.example", "direct"),))
+    assert 'suffix: "cctv.example"' in text
+    assert 'qname(suffix: "cctv.example") -> alidns' in text
+    assert ") -> direct" in text
