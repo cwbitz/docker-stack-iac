@@ -12,6 +12,10 @@ only: a DNS qname or a domain rule cannot match an IP literal.
 Hosts mapped to the fallback are omitted: ``config.dae`` already carries the
 routing fallback and ``00-default-routing.dae`` the DNS fallback.
 
+A host whose group the shared rule gets wrong is pinned in
+``--group-hosts`` (``<host|*.suffix> <GROUP>`` per line); the pin wins over the
+catalog and applies to resolved targets as well.
+
 ``--resolve`` additionally follows each catalog host's representative stream
 redirect and reads the manifest/variant/segment hosts, adding them to the same
 group. ``--resolve-all-urls`` does the same for every unique URL, catching
@@ -367,18 +371,62 @@ def load_pins(path: str | None, label: str = "shared-hosts") -> tuple[list[str],
     return exact, suffixes
 
 
+def load_group_pins(path: str | None, groups: set[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """Exact hosts and ``*.suffix`` patterns pinned to an explicit group.
+
+    One ``<host|*.suffix> <GROUP>`` entry per line. The group must be a declared
+    ``googledns_<group>`` upstream or ``direct``, so a typo fails the run instead
+    of routing a host into a group the router cannot serve.
+    """
+    if not path:
+        return {}, {}
+    if not os.path.isfile(path):
+        raise SystemExit(f"group-hosts file does not exist: {path}")
+    exact: dict[str, str] = {}
+    suffixes: dict[str, str] = {}
+    with open(path, encoding="utf-8") as handle:
+        for number, raw in enumerate(handle, 1):
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2:
+                raise SystemExit(
+                    f"{path}:{number}: expected '<host|*.suffix> <group>', got {line!r}")
+            host, group = parts[0].lower().rstrip("."), parts[1].upper()
+            if group != DIRECT and group not in groups:
+                raise SystemExit(
+                    f"{path}:{number}: group {group} has no googledns_ upstream in the defaults")
+            if host.startswith("*."):
+                suffixes[host[2:]] = group
+            else:
+                exact[host] = group
+    return exact, suffixes
+
+
+def apply_group_pins(chosen: dict[str, str], exact: dict[str, str],
+                     suffixes: dict[str, str]) -> None:
+    """Override the catalog's group for pinned hosts and host families."""
+    chosen.update(exact)
+    for host in chosen:
+        for suffix, group in suffixes.items():
+            if host == suffix or host.endswith("." + suffix):
+                chosen[host] = group
+
+
 def render(chosen: dict[str, str], fallback: str,
-           suffixes: tuple[tuple[str, str], ...] = ()) -> str:
+           suffixes: tuple[tuple[str, str], ...] = (),
+           keep_fallback: bool = False) -> str:
     domains: dict[str, list[str]] = {}
     addresses: dict[str, list[str]] = {}
     suffix_by_group: dict[str, list[str]] = {}
     for host, group in chosen.items():
-        if group == fallback:
+        if group == fallback and not keep_fallback:
             continue
         target = addresses if is_ip(host) else domains
         target.setdefault(group, []).append(host)
     for suffix, group in suffixes:
-        if group != fallback:
+        if group != fallback or keep_fallback:
             suffix_by_group.setdefault(group, []).append(suffix)
     for group in set(domains) | set(addresses):
         domains.get(group, []).sort()
@@ -420,20 +468,21 @@ def render(chosen: dict[str, str], fallback: str,
 
 
 def chunk_hosts(chosen: dict[str, str], fallback: str,
-                max_bytes: int) -> list[dict[str, str]]:
+                max_bytes: int, keep_fallback: bool = False) -> list[dict[str, str]]:
     """Split the host map so every rendered chunk stays within ``max_bytes``."""
     items = list(chosen.items())
     chunks: list[dict[str, str]] = []
     start = 0
     while start < len(items):
         single = dict(items[start:start + 1])
-        if len(render(single, fallback).encode("utf-8")) > max_bytes:
+        if len(render(single, fallback, keep_fallback=keep_fallback).encode("utf-8")) > max_bytes:
             raise SystemExit(
                 f"{items[start][0]} alone renders larger than --max-bytes {max_bytes}")
         low, high = 1, len(items) - start
         while low < high:
             middle = (low + high + 1) // 2
-            size = len(render(dict(items[start:start + middle]), fallback).encode("utf-8"))
+            size = len(render(dict(items[start:start + middle]), fallback,
+                              keep_fallback=keep_fallback).encode("utf-8"))
             if size <= max_bytes:
                 low = middle
             else:
@@ -508,12 +557,151 @@ def write_fragments(out: str, chosen: dict[str, str], fallback: str, max_bytes: 
     return paths
 
 
+def group_fragment_path(out: str, group: str) -> str:
+    """The file for one group under the ``NN-iptv[-<cc>]-routing.dae`` layout.
+
+    The shared group keeps the ``--out`` basename; a country group inserts its
+    lower-case code. Every name still matches the ``2*-routing.dae`` glob.
+    """
+    path = os.path.abspath(out)
+    match = re.match(r"^(\d{2})-iptv-routing\.dae$", os.path.basename(path))
+    if not match:
+        raise SystemExit(
+            f"--out {out} must be named NN-iptv-routing.dae for --split-groups")
+    if group == "IPTV":
+        stem = "iptv-routing"
+    elif group == "others":
+        stem = "iptv-others-routing"
+    elif group in ("major", "minor"):
+        stem = f"iptv-{group}-routing"
+    else:
+        code = "cn" if group == DIRECT else group.lower()
+        stem = f"iptv-{code}-routing"
+    return os.path.join(os.path.dirname(path), f"{match.group(1)}-{stem}.dae")
+
+
+def prune_generated_fragments(out: str, written: list[str]) -> list[str]:
+    """Remove generated IPTV fragments this run no longer produces."""
+    directory = pathlib.Path(os.path.dirname(os.path.abspath(out)))
+    written_paths = {os.path.abspath(path) for path in written}
+    removed = []
+    for pattern in ("*-iptv-routing.dae", "*-iptv-*-routing.dae"):
+        for path in sorted(directory.glob(pattern)):
+            if os.path.abspath(path) in written_paths or not is_generated(path):
+                continue
+            path.unlink()
+            removed.append(str(path))
+    return removed
+
+
+def write_group_fragments(out: str, chosen: dict[str, str], fallback: str, max_bytes: int,
+                          suffixes: tuple[tuple[str, str], ...] = (),
+                          include_fallback: bool = False,
+                          others_groups: set[str] = frozenset(),
+                          major_minor: bool = False) -> list[str]:
+    """Render one fragment per routing group, dropping the stale ones.
+
+    The shared ``IPTV`` group uses ``--out`` itself; every other group inserts
+    its lower-case code (``20-iptv-ca-routing.dae``; ``direct`` is named
+    ``cn``). With ``include_fallback`` the fallback group is written explicitly
+    instead of being left to ``config.dae``. Groups listed in ``others_groups``
+    share a consolidated file (``20-iptv-others-routing.dae``, or
+    ``20-iptv-minor-routing.dae`` in ``major_minor`` mode). In ``major_minor``
+    mode every group outside ``others_groups`` lands in the single
+    ``20-iptv-major-routing.dae``.
+    """
+    routed = {host: group for host, group in chosen.items()
+              if group != fallback or include_fallback}
+    suffix_by_group: dict[str, list[tuple[str, str]]] = {}
+    for suffix, group in suffixes:
+        if group != fallback or include_fallback:
+            suffix_by_group.setdefault(group, []).append((suffix, group))
+    groups = sorted(set(routed.values()) | set(suffix_by_group))
+    paths: list[str] = []
+    directory = os.path.dirname(os.path.abspath(out))
+    os.makedirs(directory, exist_ok=True)
+
+    def write_path(path: str, label: str, group_chosen: dict[str, str],
+                   group_suffixes: tuple[tuple[str, str], ...]) -> None:
+        text = render(group_chosen, fallback, group_suffixes,
+                      keep_fallback=include_fallback)
+        if len(text.encode("utf-8")) > max_bytes:
+            raise SystemExit(
+                f"{label} renders larger than --max-bytes {max_bytes}; "
+                "raise --max-bytes or trim the catalog")
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=directory,
+                                         delete=False) as handle:
+            handle.write(text)
+            temporary = handle.name
+        os.replace(temporary, path)
+        paths.append(path)
+
+    def write(group: str, group_chosen: dict[str, str],
+              group_suffixes: tuple[tuple[str, str], ...]) -> None:
+        write_path(group_fragment_path(out, group), group, group_chosen,
+                   group_suffixes)
+
+    def write_chunks(prefix: int, stem: str, label: str,
+                     group_chosen: dict[str, str],
+                     group_suffixes: tuple[tuple[str, str], ...]) -> None:
+        reserve = 4096 if group_suffixes else 0
+        chunks = chunk_hosts(group_chosen, fallback, max(1, max_bytes - reserve),
+                             keep_fallback=include_fallback) or [{}]
+        if prefix + len(chunks) - 1 > 99:
+            raise SystemExit(f"{label} needs too many chunks for its prefix")
+        for index, chunk in enumerate(chunks):
+            path = os.path.join(directory, f"{prefix + index:02d}-{stem}.dae")
+            write_path(path, f"{label} chunk {index + 1}", chunk,
+                       group_suffixes if index == 0 else ())
+
+    others = set(others_groups)
+
+    def merged(groups_to_merge: set[str]) -> tuple[dict[str, str],
+                                                   tuple[tuple[str, str], ...]]:
+        merged_chosen = {host: value for host, value in routed.items()
+                         if value in groups_to_merge}
+        merged_suffixes = tuple(
+            sorted(item for group in groups_to_merge
+                   for item in suffix_by_group.get(group, [])))
+        return merged_chosen, merged_suffixes
+
+    if major_minor:
+        major_groups = set(groups) - others
+        if major_groups:
+            chosen_major, suffixes_major = merged(major_groups)
+            write_chunks(20, "iptv-major-routing", "major", chosen_major,
+                         suffixes_major)
+        if others & set(groups):
+            chosen_minor, suffixes_minor = merged(others)
+            write_chunks(40, "iptv-minor-routing", "minor", chosen_minor,
+                         suffixes_minor)
+    else:
+        for group in groups:
+            if group in others:
+                continue
+            group_chosen = {host: value for host, value in routed.items()
+                            if value == group}
+            group_suffixes = tuple(sorted(suffix_by_group.get(group, [])))
+            write(group, group_chosen, group_suffixes)
+        if others & set(groups):
+            chosen_others, suffixes_others = merged(others)
+            write("others", chosen_others, suffixes_others)
+    prune_generated_fragments(out, paths)
+    return paths
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--metadata", required=True)
     parser.add_argument("--defaults", required=True,
                         help="the honk 00-default-routing.dae that declares the resolver groups")
     parser.add_argument("--out", required=True)
+    parser.add_argument("--split-groups", action="store_true",
+                        help="write one fragment per routing group instead of size chunks")
+    parser.add_argument("--major-minor", action="store_true",
+                        help="write 20-iptv-major-routing.dae plus the --others-groups minor file")
+    parser.add_argument("--others-groups",
+                        help="comma-separated group codes merged into the minor/others file")
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES,
                         help="largest chunk to write; must stay below the rpcd read limit")
     parser.add_argument("--fallback", default=FALLBACK)
@@ -535,6 +723,8 @@ def main() -> int:
                         help="file of hosts/*.suffix that always take the shared group")
     parser.add_argument("--direct-hosts",
                         help="file of hosts/*.suffix that always stay direct")
+    parser.add_argument("--group-hosts",
+                        help="file of '<host|*.suffix> <group>' pins that override the catalog")
     args = parser.parse_args()
 
     fallback = args.fallback.strip().upper()
@@ -551,12 +741,14 @@ def main() -> int:
     channels = load_channels(args.metadata)
     pinned, pinned_suffixes = load_pins(args.shared_hosts, "shared-hosts")
     direct_pinned, direct_suffixes = load_pins(args.direct_hosts, "direct-hosts")
+    group_pins, group_suffixes = load_group_pins(args.group_hosts, groups)
     chosen = choose_groups(channels, groups, fallback, excluded=excluded,
                            skip_countries=SKIP_COUNTRIES, shared_group=shared_group)
     for host in pinned:
         chosen[host] = shared_group
     for host in direct_pinned:
         chosen[host] = DIRECT
+    apply_group_pins(chosen, group_pins, group_suffixes)
     if args.resolve or args.resolve_all_urls:
         report = {} if args.resolve_report else None
         extra, attempted, failures = resolve_extra_hosts(
@@ -566,6 +758,7 @@ def main() -> int:
             excluded=excluded, report=report, shared_group=shared_group)
         for host, group in extra.items():
             chosen.setdefault(host, group)
+        apply_group_pins(chosen, group_pins, group_suffixes)
         if args.resolve_report:
             with open(args.resolve_report, "w", encoding="utf-8") as handle:
                 json.dump({"sources": report, "extra": extra}, handle,
@@ -573,13 +766,36 @@ def main() -> int:
         label = "URLs" if args.resolve_all_urls else "hosts"
         print(f"resolve: {attempted} {label}, {len(extra)} extra, {failures} failures",
               file=sys.stderr)
-    if not 0 < args.max_bytes < RPC_FILE_MAX_SIZE:
-        raise SystemExit(
-            f"--max-bytes must stay between 1 and {RPC_FILE_MAX_SIZE - 1}: "
-            "rpcd refuses to read a larger file, so the LuCI editor cannot open it")
+    if args.major_minor:
+        max_bytes = RPC_FILE_MAX_SIZE - 1
+    else:
+        max_bytes = args.max_bytes
+        if not 0 < max_bytes < RPC_FILE_MAX_SIZE:
+            raise SystemExit(
+                f"--max-bytes must stay between 1 and {RPC_FILE_MAX_SIZE - 1}: "
+                "rpcd refuses to read a larger file, so the LuCI editor cannot open it")
     suffixes = tuple((suffix, shared_group) for suffix in sorted(pinned_suffixes))
     suffixes += tuple((suffix, DIRECT) for suffix in sorted(direct_suffixes))
-    paths = write_fragments(args.out, chosen, fallback, args.max_bytes, suffixes)
+    suffixes += tuple(sorted(group_suffixes.items()))
+    if args.split_groups or args.major_minor:
+        if not re.match(r"^\d{2}-iptv-routing\.dae$", os.path.basename(args.out)):
+            raise SystemExit(
+                f"--out {args.out} must be named NN-iptv-routing.dae with --split-groups")
+        others_groups = {
+            group.strip().upper()
+            for group in (args.others_groups or "").split(",")
+            if group.strip()
+        }
+        unknown = others_groups - set(groups)
+        if unknown:
+            raise SystemExit(
+                "unknown --others-groups: " + ", ".join(sorted(unknown)))
+        paths = write_group_fragments(args.out, chosen, fallback, max_bytes,
+                                      suffixes, include_fallback=True,
+                                      others_groups=others_groups,
+                                      major_minor=args.major_minor)
+    else:
+        paths = write_fragments(args.out, chosen, fallback, args.max_bytes, suffixes)
 
     counts: dict[str, int] = {}
     for group in chosen.values():

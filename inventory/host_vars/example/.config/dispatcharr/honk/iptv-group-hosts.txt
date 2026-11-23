@@ -1,0 +1,9 @@
+# Hosts and host suffixes pinned to an explicit routing group, overriding the
+# group the catalog derives (`scripts/apps/iptv.sh routing`). One entry per
+# line: `<host|*.suffix> <GROUP>`, where GROUP is a `googledns_<group>` upstream
+# declared by the router or `direct`. Comments start with `#`.
+#
+# A host serves one group as a whole: when it carries channels of several
+# countries it takes the shared group, so a country-restricted channel on that
+# host leaves through the wrong egress. Pin such a host here when the rest of
+# its channels tolerate the group that the restricted one needs.

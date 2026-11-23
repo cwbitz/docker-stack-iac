@@ -350,3 +350,149 @@ def test_a_direct_suffix_pin_pairs_with_alidns():
     assert 'suffix: "cctv.example"' in text
     assert 'qname(suffix: "cctv.example") -> alidns' in text
     assert ") -> direct" in text
+
+
+def test_group_hosts_pin_exact_and_suffix_overrides_the_catalog(tmp_path):
+    path = tmp_path / "iptv-group-hosts.txt"
+    path.write_text("# comment\nshared.example AE\n*.cdn.example AE\n\n")
+    exact, suffixes = MODULE.load_group_pins(str(path), {"US", "AE"})
+    assert exact == {"shared.example": "AE"}
+    assert suffixes == {"cdn.example": "AE"}
+    chosen = {"shared.example": "IPTV", "a.cdn.example": "IPTV", "other.example": "US"}
+    MODULE.apply_group_pins(chosen, exact, suffixes)
+    assert chosen == {
+        "shared.example": "AE",
+        "a.cdn.example": "AE",
+        "other.example": "US",
+    }
+
+
+def test_group_hosts_pin_rejects_an_unknown_group(tmp_path):
+    path = tmp_path / "iptv-group-hosts.txt"
+    path.write_text("shared.example ZZ\n")
+    try:
+        MODULE.load_group_pins(str(path), {"US", "AE"})
+    except SystemExit as error:
+        assert "ZZ" in str(error)
+    else:
+        raise AssertionError("an undeclared group must fail the run")
+
+
+def test_group_fragment_names_use_the_country_and_shared_layout(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    assert pathlib.Path(MODULE.group_fragment_path(out, "CA")).name == \
+        "20-iptv-ca-routing.dae"
+    assert pathlib.Path(MODULE.group_fragment_path(out, "IPTV")).name == \
+        "20-iptv-routing.dae"
+    assert pathlib.Path(MODULE.group_fragment_path(out, MODULE.DIRECT)).name == \
+        "20-iptv-cn-routing.dae"
+
+
+def test_group_fragments_split_by_group_and_drop_the_fallback(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    chosen = {
+        "a.example": "US",
+        "c.example": "CA",
+        "d.example": "IPTV",
+        "f.example": "direct",
+        "e.example": "HK",
+    }
+    suffixes = (("uscdn.example", "US"), ("sharedcdn.example", "IPTV"),
+                ("hksuffix.example", "HK"))
+    paths = MODULE.write_group_fragments(out, chosen, "HK", 4000, suffixes,
+                                         include_fallback=True)
+    assert sorted(pathlib.Path(path).name for path in paths) == [
+        "20-iptv-ca-routing.dae",
+        "20-iptv-cn-routing.dae",
+        "20-iptv-hk-routing.dae",
+        "20-iptv-routing.dae",
+        "20-iptv-us-routing.dae",
+    ]
+    us = (tmp_path / "20-iptv-us-routing.dae").read_text(encoding="utf-8")
+    assert 'qname(full: "a.example") -> googledns_us' in us
+    assert 'qname(suffix: "uscdn.example") -> googledns_us' in us
+    shared = (tmp_path / "20-iptv-routing.dae").read_text(encoding="utf-8")
+    assert 'qname(full: "d.example") -> googledns_iptv' in shared
+    assert 'qname(suffix: "sharedcdn.example") -> googledns_iptv' in shared
+    direct = (tmp_path / "20-iptv-cn-routing.dae").read_text(encoding="utf-8")
+    assert 'qname(full: "f.example") -> alidns' in direct
+    assert ") -> direct" in direct
+    hk = (tmp_path / "20-iptv-hk-routing.dae").read_text(encoding="utf-8")
+    assert 'qname(full: "e.example") -> googledns_hk' in hk
+    assert 'qname(suffix: "hksuffix.example") -> googledns_hk' in hk
+    assert ") -> HK" in hk
+
+
+def test_group_fragments_prune_stale_generated_files_only(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    old = tmp_path / "22-iptv-routing.dae"
+    old.write_text(f"{MODULE.GENERATED_HEADER}\n", encoding="utf-8")
+    stale = tmp_path / "20-iptv-us-routing.dae"
+    stale.write_text(f"{MODULE.GENERATED_HEADER}\n", encoding="utf-8")
+    hand_written = tmp_path / "20-iptv-zz-routing.dae"
+    hand_written.write_text('routing {\n    domain(full: "x.example") -> US\n}\n',
+                            encoding="utf-8")
+    MODULE.write_group_fragments(out, {"a.example": "CA"}, "HK", 4000,
+                                 include_fallback=True)
+    assert not old.exists()
+    assert not stale.exists()
+    assert hand_written.is_file()
+    assert (tmp_path / "20-iptv-ca-routing.dae").is_file()
+
+
+def test_group_fragments_merge_others_groups_into_one_file(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    chosen = {"a.example": "US", "b.example": "EG", "c.example": "PH"}
+    paths = MODULE.write_group_fragments(
+        out, chosen, "HK", 4000, include_fallback=True,
+        others_groups={"EG", "PH"})
+    assert sorted(pathlib.Path(path).name for path in paths) == [
+        "20-iptv-others-routing.dae", "20-iptv-us-routing.dae"]
+    others = (tmp_path / "20-iptv-others-routing.dae").read_text(encoding="utf-8")
+    assert 'qname(full: "b.example") -> googledns_eg' in others
+    assert 'qname(full: "c.example") -> googledns_ph' in others
+    assert ") -> EG" in others and ") -> PH" in others
+
+
+def test_major_minor_writes_only_two_files(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    chosen = {
+        "a.example": "US",
+        "b.example": "HK",
+        "c.example": "direct",
+        "d.example": "IPTV",
+        "e.example": "EG",
+        "f.example": "PH",
+    }
+    paths = MODULE.write_group_fragments(
+        out, chosen, "HK", 8 * 1024 * 1024, include_fallback=True,
+        others_groups={"EG", "PH"}, major_minor=True)
+    assert sorted(pathlib.Path(path).name for path in paths) == [
+        "20-iptv-major-routing.dae", "40-iptv-minor-routing.dae"]
+    major = (tmp_path / "20-iptv-major-routing.dae").read_text(encoding="utf-8")
+    assert ") -> US" in major and ") -> HK" in major
+    assert ") -> direct" in major and ") -> IPTV" in major
+    assert ") -> EG" not in major and ") -> PH" not in major
+    minor = (tmp_path / "40-iptv-minor-routing.dae").read_text(encoding="utf-8")
+    assert ") -> EG" in minor and ") -> PH" in minor
+    assert ") -> US" not in minor
+
+
+def test_major_minor_chunks_stay_under_the_budget(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    chosen = {f"us{index:03d}.example": "US" for index in range(160)}
+    chosen.update({f"eg{index:03d}.example": "EG" for index in range(60)})
+    paths = MODULE.write_group_fragments(
+        out, chosen, "HK", 4000, include_fallback=True,
+        others_groups={"EG"}, major_minor=True)
+    names = sorted(pathlib.Path(path).name for path in paths)
+    assert names[0] == "20-iptv-major-routing.dae"
+    assert "21-iptv-major-routing.dae" in names
+    assert "40-iptv-minor-routing.dae" in names
+    rendered = ""
+    for path in paths:
+        text = pathlib.Path(path).read_text(encoding="utf-8")
+        assert len(text.encode("utf-8")) <= 4000
+        rendered += text
+    for host in chosen:
+        assert f'qname(full: "{host}")' in rendered

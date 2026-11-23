@@ -92,20 +92,22 @@ case "$command" in
       [ -f "$exclude" ] && args+=(--exclude-hosts "$exclude")
       shared_hosts="$root/honk/iptv-shared-hosts.txt"
       direct_hosts="$root/honk/iptv-direct-hosts.txt"
+      group_hosts="$root/honk/iptv-group-hosts.txt"
       args+=(--shared-group "$shared_group")
       [ -f "$shared_hosts" ] && args+=(--shared-hosts "$shared_hosts")
       [ -f "$direct_hosts" ] && args+=(--direct-hosts "$direct_hosts")
+      [ -f "$group_hosts" ] && args+=(--group-hosts "$group_hosts")
       [ -n "${RESOLVE_ALL:-}" ] && args+=(--resolve-all-urls)
       [ -n "${RESOLVE:-}" ] && args+=(--resolve)
-      if [ "${#providers[@]}" -eq 1 ]; then
-        out="$root/honk/22-iptv-routing.dae"
-      else
-        out="$root/honk/22-iptv-routing-$provider.dae"
+      args+=(--others-groups "${OTHERS_GROUPS:-EG,IL,MD,MY,NG,PH,SG,TW,ZA}")
+      if [ "${#providers[@]}" -ne 1 ]; then
+        echo "ERROR: --split-groups writes fixed 20-iptv-*-routing.dae names; use one provider." >&2
+        exit 1
       fi
       python3 scripts/build_iptv_routing.py \
         --metadata "$dir/metadata.yml" \
         --defaults "$DEFAULTS" \
-        --out "$out" "${args[@]}"
+        --out "$root/honk/20-iptv-routing.dae" --major-minor "${args[@]}"
     done
     ;;
   *)
