@@ -114,6 +114,9 @@ def reload_playlists(config, provider):
 
     policy = yaml.safe_load(open(policy_path, encoding="utf-8")) or {}
     excluded = set(policy.get("exclude_categories") or playlists.EXCLUDED_CATEGORIES)
+    overrides = playlists.load_stream_overrides(
+        os.path.join(out_dir, "stream-overrides.yml"))
+    entries = playlists.apply_stream_overrides(entries, overrides)
     countries = playlists.CountryIndex(entries)
     base = [entry for entry in entries
             if entry.get("group") not in excluded and playlists.stream_urls(entry)]

@@ -20,6 +20,14 @@
       - "/data/refresh/config/nginx-iptv"
   changed_when: false
 
+- name: "DispatcharrRefresh | Stat the stream overrides"
+  tags: [dispatcharr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
+  register: dispatcharr_refresh_overrides
+
 - name: "DispatcharrRefresh | Ensure the staging directories"
   tags: [dispatcharr]
   ansible.builtin.file:
@@ -50,10 +58,34 @@
       dest: config/sources.yml
     - src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
       dest: "config/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
+    - src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
+      dest: "config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
+      optional: true
     - src: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
       dest: config/nginx-iptv/referers.yml
+  when: not (item.optional | default(false)) or dispatcharr_refresh_overrides.stat.exists
   loop_control:
     label: "{{ item.dest }}"
+
+- name: "DispatcharrRefresh | Drop an undeclared stream overrides file"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
+    state: absent
+  when: not dispatcharr_refresh_overrides.stat.exists
+
+- name: "DispatcharrRefresh | Drop an undeclared stream overrides file from the panel"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -f
+      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
+  changed_when: false
+  when: not dispatcharr_refresh_overrides.stat.exists
 
 - name: "DispatcharrRefresh | Copy the staged files into the panel volume"
   tags: [dispatcharr]
