@@ -478,3 +478,73 @@ def test_is_domain_url_distinguishes_hosts_from_addresses():
     assert not MODULE.is_domain_url("http://192.0.2.10:8000/live")
     assert not MODULE.is_domain_url("http://[2001:db8::1]/live")
     assert not MODULE.is_domain_url("")
+
+
+def test_stream_override_is_prepended_even_when_the_catalog_stream_ranks_higher():
+    item = channel(streams=[
+        {"url": "https://cdn.example/1080p.m3u8", "quality": "1080p", "labels": []},
+    ])
+    MODULE.apply_stream_overrides(
+        [item], {"Example.us@SD": {"streams": ["http://192.0.2.20/live.m3u8"],
+                                   "replace": False}})
+    assert MODULE.select_stream_urls(item) == [
+        "http://192.0.2.20/live.m3u8",
+        "https://cdn.example/1080p.m3u8",
+    ]
+
+
+def test_stream_override_keeps_its_declared_order():
+    item = channel(streams=[])
+    MODULE.apply_stream_overrides(
+        [item], {"Example.us@SD": {"streams": [
+            "http://192.0.2.21/first.m3u8",
+            "https://cdn.example/second.m3u8",
+        ], "replace": True}})
+    assert MODULE.select_stream_urls(item) == [
+        "http://192.0.2.21/first.m3u8",
+        "https://cdn.example/second.m3u8",
+    ]
+
+
+def test_stream_override_replace_drops_the_catalog_streams():
+    item = channel(streams=[
+        {"url": "https://cdn.example/dead.m3u8", "quality": "1080p", "labels": []},
+    ])
+    MODULE.apply_stream_overrides(
+        [item], {"Example.us@SD": {"streams": ["http://192.0.2.22/live.m3u8"],
+                                   "replace": True}})
+    assert MODULE.stream_urls(item) == ["http://192.0.2.22/live.m3u8"]
+
+
+def test_stream_override_rejects_an_unknown_channel_id():
+    with pytest.raises(SystemExit, match="absent from metadata.yml"):
+        MODULE.apply_stream_overrides(
+            [channel()], {"Missing.us@SD": {"streams": ["https://example.com/x.m3u8"],
+                                            "replace": False}})
+
+
+def test_load_stream_overrides_accepts_the_three_entry_shapes(tmp_path, monkeypatch):
+    path = tmp_path / "stream-overrides.yml"
+    path.write_text("overrides: {}\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "overrides": {
+            "A.us@SD": "https://example.com/a.m3u8",
+            "B.us@SD": ["https://example.com/b.m3u8", "https://example.com/b2.m3u8"],
+            "C.us@SD": {"streams": ["https://example.com/c.m3u8"], "replace": True},
+        }
+    })
+    assert MODULE.load_stream_overrides(str(path)) == {
+        "A.us@SD": {"streams": ["https://example.com/a.m3u8"], "replace": False},
+        "B.us@SD": {"streams": ["https://example.com/b.m3u8",
+                                "https://example.com/b2.m3u8"], "replace": False},
+        "C.us@SD": {"streams": ["https://example.com/c.m3u8"], "replace": True},
+    }
+
+
+def test_load_stream_overrides_rejects_a_non_http_stream(tmp_path, monkeypatch):
+    path = tmp_path / "stream-overrides.yml"
+    path.write_text("overrides: {}\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "overrides": {"A.us@SD": "rtmp://example.com/live"}})
+    with pytest.raises(SystemExit, match="non-HTTP"):
+        MODULE.load_stream_overrides(str(path))

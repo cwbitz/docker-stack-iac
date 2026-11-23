@@ -54,7 +54,8 @@ case "$command" in
         --policy "$dir/playlist-policy.yml" \
         --out-dir "$dir" \
         --epg-out "$cfg/epg/channels.yml" \
-        --referer-map "$cfg/nginx-iptv/referers.yml"
+        --referer-map "$cfg/nginx-iptv/referers.yml" \
+        --stream-overrides "$dir/stream-overrides.yml"
     done
     ;;
   routing)
