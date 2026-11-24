@@ -454,22 +454,18 @@
     state: started
     daemon_reload: true
 
-- name: "[Remnawave] Disable the certificate renewal timer when HY2 is disabled"
+- name: "[Remnawave] Remove the certificate renewal units and script when HY2 is disabled"
   tags: [remnawave]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - remnawave-cert-renew.service
+      - remnawave-cert-renew.timer
+    host_files:
+      - /usr/local/bin/remnawave-cert.sh
   when: not (remnawave_hy2_enabled | bool)
-  block:
-    - name: "[Remnawave] Check for the certificate renewal timer unit"
-      ansible.builtin.stat:
-        path: /etc/systemd/system/remnawave-cert-renew.timer
-      register: remnawave_cert_timer_unit
-
-    - name: "[Remnawave] Stop and disable the certificate renewal timer"
-      ansible.builtin.systemd:
-        name: remnawave-cert-renew.timer
-        enabled: false
-        state: stopped
-        daemon_reload: true
-      when: remnawave_cert_timer_unit.stat.exists
 
 - name: "[Remnawave] Render the managed Config Profile config"
   tags: [remnawave]

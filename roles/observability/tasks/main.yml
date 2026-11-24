@@ -12,3 +12,20 @@
     infra_stack_name: "observability"
   tags: [observability]
   when: not observability_enabled
+
+- name: "[Observability] Remove the host units and scripts (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - observability-overlay-publish.service
+      - grafana-contact-point-heartbeat.service
+      - grafana-contact-point-heartbeat.timer
+      - grafana-contact-point-test.service
+      - grafana-contact-point-test.timer
+    host_files:
+      - /usr/local/bin/grafana-contact-point-heartbeat.sh
+      - "{{ default_app_config_root }}/observability/contact-point-test.sh"
+  tags: [observability]
+  when: not observability_enabled

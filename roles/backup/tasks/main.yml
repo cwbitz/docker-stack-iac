@@ -2,9 +2,8 @@
 - name: "[Backup] Resolve the registered backup schemes"
   tags: [backup]
   ansible.builtin.set_fact:
-    backup_schemes_registered: "{{ ['borgui'] }}"
-    backup_schemes_enabled: >-
-      {{ ['borgui'] if (borgui_enabled | bool) else [] }}
+    backup_schemes_registered: "{{ ['borgui'] if (borgui_enabled | bool) else [] }}"
+    backup_schemes_enabled: "{{ ['borgui'] if (borgui_enabled | bool) else [] }}"
 
 - name: "[Backup] No backup scheme enabled"
   tags: [backup]
@@ -13,6 +12,32 @@
       No backup scheme is enabled. Enable borg-ui in apps.yml
       (backup.borgui.enabled); its repositories and plans are configured in the UI.
   when: backup_schemes_enabled | length == 0
+
+- name: "[Backup] Remove borg-ui (disabled)"
+  tags: [backup, borgui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "borgui"
+  when: not (borgui_enabled | bool)
+
+- name: "[Backup] Remove the borg-ui host units and scripts (disabled)"
+  tags: [backup, borgui, staging]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - borgui-heartbeat.service
+      - borgui-heartbeat.timer
+      - backup-staging.service
+      - backup-staging.timer
+    host_files:
+      - /usr/local/bin/borgui-heartbeat.sh
+      - /usr/local/bin/stage-backup-volumes.sh
+      - /usr/local/bin/backup-sqlite-volume.sh
+  when: not (borgui_enabled | bool)
 
 - name: "[Backup] Remove the legacy borgmatic stack"
   tags: [backup]
@@ -27,12 +52,17 @@
   tags: [backup, staging]
   when: backup_needs_staging | bool
 
-- name: "[Backup] Stop backup staging (no backend needs it)"
-  ansible.builtin.systemd:
-    name: backup-staging.timer
-    state: stopped
-    enabled: false
-  failed_when: false
+- name: "[Backup] Remove backup staging (no backend needs it)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - backup-staging.service
+      - backup-staging.timer
+    host_files:
+      - /usr/local/bin/stage-backup-volumes.sh
+      - /usr/local/bin/backup-sqlite-volume.sh
   tags: [backup, staging]
   when: not (backup_needs_staging | bool)
 
