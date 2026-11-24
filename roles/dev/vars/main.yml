@@ -12,4 +12,4 @@ infisical_version: "v0.167.0"
 it_tools_version: "2024.10.22-7ca5933"
 
 # renovate: datasource=docker depName=redis
-infisical_redis_version: "8-alpine"
+infisical_redis_version: "8.10.3-alpine"
