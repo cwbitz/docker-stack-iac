@@ -8,7 +8,11 @@
 # `path` must be empty or start and end with `/`. `id` must be unique and match
 # [a-z0-9-]+. `channels` is informational; it lists the catalog ids this entry
 # serves. Optional `user_agent` and `cookie` fields add those request headers.
-# An empty `mappings` list disables the container.
+# `sni: false` connects without a TLS SNI name (an edge that drops the handshake
+# on its own name but serves the property from the default certificate);
+# `redirects` rewrites a `Location` header to another mapping (`from` is the
+# upstream prefix, `to` the mapping id). An empty `mappings` list disables the
+# container.
 proxy_base: "http://nginx-iptv"
 mappings: []
 #  - id: "example-channel"

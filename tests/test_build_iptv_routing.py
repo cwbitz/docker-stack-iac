@@ -4,6 +4,8 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 
+import pytest
+
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "build_iptv_routing.py"
 
 
@@ -42,6 +44,7 @@ dns {
         googledns_us: 'https://198.51.100.53/dns-query' -> US
         googledns_uk: 'https://198.51.100.53/dns-query' -> UK
         googledns_ca: 'https://198.51.100.53/dns-query' -> CA
+        googledns_iptv: 'https://198.51.100.53/dns-query' -> IPTV
     }
 }
 """
@@ -496,3 +499,57 @@ def test_major_minor_chunks_stay_under_the_budget(tmp_path):
         rendered += text
     for host in chosen:
         assert f'qname(full: "{host}")' in rendered
+
+
+GUIDE_METADATA = """\
+- name: A
+  country_code: US
+  url: "https://a.example/stream.m3u8"
+  epg:
+    site: guide-major.example
+    site_id: "a"
+    lang: en
+- name: B
+  country_code: EG
+  url: "https://b.example/stream.m3u8"
+  epg:
+    site: guide-minor.example
+    site_id: "b"
+- name: C
+  country_code: US
+  url: "https://c.example/stream.m3u8"
+  epg:
+    site: guide-shared.example
+- name: D
+  country_code: EG
+  url: "https://d.example/stream.m3u8"
+  epg:
+    site: guide-shared.example
+"""
+
+
+def test_load_channels_reads_the_guide_site(tmp_path):
+    channels = MODULE.load_channels(str(write(tmp_path, "metadata.yml", GUIDE_METADATA)))
+    assert channels[0]["guide_site"] == "guide-major.example"
+
+
+def test_guide_pins_name_a_declared_group(tmp_path):
+    pins = write(tmp_path, "guide-hosts.txt", "guide-major.example de\n")
+    assert MODULE.load_guide_pins(str(pins), {"DE", "US"}) == {
+        "guide-major.example": "DE"}
+    with pytest.raises(SystemExit, match="no googledns_"):
+        MODULE.load_guide_pins(str(pins), {"US"})
+
+
+def test_guide_pins_follow_their_country_group_in_the_fragments(tmp_path):
+    out = str(tmp_path / "20-iptv-routing.dae")
+    paths = MODULE.write_group_fragments(
+        out, {"guide-major.example": "US", "guide-minor.example": "EG"},
+        "HK", 200_000, include_fallback=True,
+        others_groups={"EG"}, major_minor=True)
+    major = pathlib.Path(tmp_path / "20-iptv-major-routing.dae").read_text()
+    minor = pathlib.Path(tmp_path / "40-iptv-minor-routing.dae").read_text()
+    assert 'qname(full: "guide-major.example") -> googledns_us' in major
+    assert 'qname(full: "guide-minor.example") -> googledns_us' not in major
+    assert 'qname(full: "guide-minor.example") -> googledns_eg' in minor
+    assert any(path.endswith("40-iptv-minor-routing.dae") for path in paths)

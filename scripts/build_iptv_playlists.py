@@ -504,6 +504,20 @@ def load_stream_overrides(path):
     return overrides
 
 
+def load_epg_exclude_sites(policy, source="playlist-policy.yml"):
+    """EPG site slugs the operator excludes because the running image lacks them."""
+    raw = (policy or {}).get("epg_exclude_sites") or []
+    if not isinstance(raw, list):
+        raise SystemExit(f"{source}: epg_exclude_sites must be a list of site names")
+    sites = []
+    for entry in raw:
+        site = str(entry or "").strip().lower().rstrip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", site) or ".." in site:
+            raise SystemExit(f"{source}: invalid epg_exclude_sites entry {entry!r}")
+        sites.append(site)
+    return sites
+
+
 def apply_stream_overrides(entries, overrides):
     """Prepend the operator's stream pins, or replace the catalog streams with them."""
     if not overrides:
@@ -747,6 +761,7 @@ def main():
     overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
     metadata = apply_stream_overrides(metadata, overrides)
 
+    epg_exclude_sites = load_epg_exclude_sites(policy, args.policy)
     country_overrides = load_country_overrides(policy, metadata)
     countries = CountryIndex(metadata, country_overrides)
     base = [c for c in metadata
@@ -806,6 +821,8 @@ def main():
     for c in base:
         if not c.get("epg"):
             continue
+        if str(c["epg"].get("site") or "").strip().lower() in epg_exclude_sites:
+            continue
         epg.append({
             "xmltv_id": c["tvg_id"],
             "site": c["epg"]["site"],
@@ -836,6 +853,7 @@ def main():
         "lineup_channels": len(base),
         "lineups": len(lineups),
         "epg_channels": len(epg),
+        "epg_excluded_sites": epg_exclude_sites,
         "no_guide_channels": sum(1 for c in base if not c.get("epg")),
     }
 

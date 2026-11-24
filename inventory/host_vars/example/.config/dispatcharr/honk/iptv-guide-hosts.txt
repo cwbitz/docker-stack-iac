@@ -1,0 +1,9 @@
+# Guide-site routing pins. One `<host> <GROUP>` entry per line.
+#
+# The guide grab is automatic, so it must not depend on a manually selected
+# node. Pin each site to a country group that answers it; the group must be a
+# `googledns_<group>` upstream of the router (a `policy: score` country group,
+# not the shared IPTV group). Start from the country of most of its channels and
+# adjust after testing the site from that group.
+#
+# example.epg US

@@ -108,6 +108,11 @@
   tags: [subgen]
   when: not subgen_enabled
 
+- name: "[HMS] Generate the IPTV data on the control node"
+  ansible.builtin.include_tasks: iptv_data_tasks.yml
+  tags: [dispatcharr, epg]
+  when: dispatcharr_enabled or epg_enabled
+
 - name: "[HMS] Deploy iptv-org EPG"
   ansible.builtin.include_tasks: epg_tasks.yml
   tags: [epg]
@@ -119,6 +124,16 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "epg"
+  tags: [epg]
+  when: not epg_enabled
+
+- name: "[HMS] Remove the guide deduplicator (EPG disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_files:
+      - /usr/local/bin/epg-guide-dedupe.py
   tags: [epg]
   when: not epg_enabled
 
@@ -148,6 +163,17 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "dispatcharr"
+  tags: [dispatcharr]
+  when: not dispatcharr_enabled
+
+- name: "[HMS] Remove the Dispatcharr refresh units (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - dispatcharr-refresh.service
+      - dispatcharr-refresh.timer
   tags: [dispatcharr]
   when: not dispatcharr_enabled
 

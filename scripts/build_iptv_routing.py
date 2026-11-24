@@ -14,7 +14,9 @@ routing fallback and ``00-default-routing.dae`` the DNS fallback.
 
 A host whose group the shared rule gets wrong is pinned in
 ``--group-hosts`` (``<host|*.suffix> <GROUP>`` per line); the pin wins over the
-catalog and applies to resolved targets as well.
+catalog and applies to resolved targets as well. Guide sites are pinned in
+``--guide-hosts`` (``<host> <GROUP>``): they run unattended, so they use a
+country group rather than the shared group that needs a manual node selection.
 
 ``--resolve`` additionally follows each catalog host's representative stream
 redirect and reads the manifest/variant/segment hosts, adding them to the same
@@ -62,7 +64,7 @@ def unquote(value: str) -> str:
 
 
 def load_channels(path: str) -> list[dict[str, str]]:
-    """Read country_code and every stream url from the metadata.
+    """Read country_code, every stream url and the guide site from the metadata.
 
     Handles both the older one-`url`-per-entry layout and the current
     `streams:` list, so every upstream of a channel is routed to its group.
@@ -71,11 +73,14 @@ def load_channels(path: str) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     current: dict[str, object] | None = None
     alt_urls = False
+    epg_block = False
 
     def flush() -> None:
         nonlocal current
         if current and current.get("country_code") and current["urls"]:
-            rows.extend({"country_code": current["country_code"], "url": url}
+            rows.extend({"country_code": current["country_code"],
+                         "url": url,
+                         "guide_site": current.get("guide_site") or ""}
                         for url in current["urls"])
         current = None
 
@@ -86,12 +91,23 @@ def load_channels(path: str) -> list[dict[str, str]]:
                 flush()
                 current = {"urls": []}
                 alt_urls = False
+                epg_block = False
                 continue
             if current is None:
                 continue
             stripped = line.strip()
             if not stripped:
                 continue
+            if stripped == "epg:":
+                epg_block = True
+                alt_urls = False
+                continue
+            if epg_block:
+                if stripped.startswith("site:"):
+                    current["guide_site"] = unquote(stripped.split(":", 1)[1])
+                    continue
+                if not line.startswith("    "):
+                    epg_block = False
             if stripped.endswith("alt_urls:"):
                 alt_urls = True
                 continue
@@ -201,6 +217,48 @@ def choose_groups(channels: list[dict[str, str]], groups: set[str],
         else:
             chosen[host] = fallback
     return chosen
+
+
+def site_host(site: str) -> str:
+    """The DNS name of a guide site (``""`` when the value is not a host)."""
+    value = unquote(str(site or "")).strip().lower().rstrip(".")
+    if "://" in value:
+        value = host_of(value)
+    if not re.match(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$", value):
+        return ""
+    return value
+
+
+def load_guide_pins(path: str | None, groups: set[str]) -> dict[str, str]:
+    """Read ``<host> <GROUP>`` pins for guide sites.
+
+    Guide sites are pinned to a country node group instead of the shared IPTV
+    group: the guide grab is automatic, so it must not depend on a manually
+    selected node. The group must be one of the router's declared groups.
+    """
+    if not path:
+        return {}
+    if not os.path.isfile(path):
+        raise SystemExit(f"guide-host file does not exist: {path}")
+    pins: dict[str, str] = {}
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2:
+                raise SystemExit(
+                    f"{path}: expected '<host> <GROUP>', got {line!r}")
+            host = site_host(parts[0])
+            group = parts[1].strip().upper()
+            if not host:
+                raise SystemExit(f"{path}: not a guide host: {parts[0]!r}")
+            if group not in groups:
+                raise SystemExit(
+                    f"{path}: group {group} has no googledns_ upstream")
+            pins[host] = group
+    return pins
 
 
 def parse_manifest(body: str, base_url: str) -> tuple[list[str], list[str]]:
@@ -725,6 +783,8 @@ def main() -> int:
                         help="file of hosts/*.suffix that always stay direct")
     parser.add_argument("--group-hosts",
                         help="file of '<host|*.suffix> <group>' pins that override the catalog")
+    parser.add_argument("--guide-hosts",
+                        help="file of '<host> <GROUP>' pins for guide-site routing")
     args = parser.parse_args()
 
     fallback = args.fallback.strip().upper()
@@ -749,6 +809,18 @@ def main() -> int:
     for host in direct_pinned:
         chosen[host] = DIRECT
     apply_group_pins(chosen, group_pins, group_suffixes)
+    others_groups = {
+        group.strip().upper()
+        for group in (args.others_groups or "").split(",")
+        if group.strip()
+    }
+    unknown = others_groups - set(groups)
+    if unknown:
+        raise SystemExit("unknown --others-groups: " + ", ".join(sorted(unknown)))
+    guide_pins = load_guide_pins(args.guide_hosts, groups)
+    for host, group in guide_pins.items():
+        if host not in chosen or chosen[host] == shared_group:
+            chosen[host] = group
     if args.resolve or args.resolve_all_urls:
         report = {} if args.resolve_report else None
         extra, attempted, failures = resolve_extra_hosts(
@@ -781,15 +853,6 @@ def main() -> int:
         if not re.match(r"^\d{2}-iptv-routing\.dae$", os.path.basename(args.out)):
             raise SystemExit(
                 f"--out {args.out} must be named NN-iptv-routing.dae with --split-groups")
-        others_groups = {
-            group.strip().upper()
-            for group in (args.others_groups or "").split(",")
-            if group.strip()
-        }
-        unknown = others_groups - set(groups)
-        if unknown:
-            raise SystemExit(
-                "unknown --others-groups: " + ", ".join(sorted(unknown)))
         paths = write_group_fragments(args.out, chosen, fallback, max_bytes,
                                       suffixes, include_fallback=True,
                                       others_groups=others_groups,
@@ -801,7 +864,7 @@ def main() -> int:
     for group in chosen.values():
         counts[group] = counts.get(group, 0) + 1
     print(f"channels: {len(channels)}, hosts: {len(chosen)}, fallback: {fallback} "
-          f"({counts.get(fallback, 0)} hosts), groups: "
+          f"({counts.get(fallback, 0)} hosts), guide pins: {len(guide_pins)}, groups: "
           f"{', '.join(f'{group}={counts[group]}' for group in sorted(counts))}")
     print("fragments: " + ", ".join(
         f"{os.path.basename(path)} ({os.path.getsize(path) // 1024} KiB)" for path in paths))

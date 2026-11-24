@@ -37,6 +37,7 @@ fi
 
 cfg="inventory/host_vars/$host/.config"
 root="$cfg/dispatcharr"
+generated="$repo_root/.cache/iptv/$host"
 
 case "$command" in
   metadata)
@@ -44,13 +45,15 @@ case "$command" in
       [ -d "$dir" ] || continue
       provider="$(basename "$dir")"
       echo "[iptv] metadata: $provider"
+      mkdir -p "$generated/$provider"
       args=()
       [ -n "${EPG_SITES:-}" ] && args+=(--epg-sites "$EPG_SITES")
-      python3 scripts/fetch_iptv_metadata.py "${args[@]}" --out "$dir/metadata.yml"
+      python3 scripts/fetch_iptv_metadata.py "${args[@]}" \
+        --out "$generated/$provider/metadata.yml"
     done
     ;;
   health)
-    for dir in "$root"/*/; do
+    for dir in "$generated"/*/; do
       [ -f "$dir/metadata.yml" ] || continue
       provider="$(basename "$dir")"
       echo "[iptv] health: $provider"
@@ -63,29 +66,35 @@ case "$command" in
     done
     ;;
   playlists)
-    for dir in "$root"/*/; do
-      [ -f "$dir/playlist-policy.yml" ] || continue
+    for dir in "$generated"/*/; do
+      [ -f "$dir/metadata.yml" ] || continue
       provider="$(basename "$dir")"
+      [ -f "$root/$provider/playlist-policy.yml" ] || continue
       echo "[iptv] playlists: $provider"
+      mkdir -p "$generated/epg"
       python3 scripts/build_iptv_playlists.py \
         --metadata "$dir/metadata.yml" \
-        --policy "$dir/playlist-policy.yml" \
+        --policy "$root/$provider/playlist-policy.yml" \
         --out-dir "$dir" \
-        --epg-out "$cfg/epg/channels.yml" \
+        --epg-out "$generated/epg/channels.yml" \
         --referer-map "$cfg/nginx-iptv/referers.yml" \
         --dead-hosts "$dir/dead-hosts.txt" \
-        --stream-overrides "$dir/stream-overrides.yml"
+        --stream-overrides "$root/$provider/stream-overrides.yml"
     done
     ;;
   routing)
     : "${DEFAULTS:?set DEFAULTS=<path to the openwrt 00-default-routing.dae>}"
     shared_group="${SHARED_GROUP:-IPTV}"
     providers=()
-    for dir in "$root"/*/; do
+    for dir in "$generated"/*/; do
       [ -f "$dir/metadata.yml" ] && providers+=("$(basename "$dir")")
     done
+    if [ "${#providers[@]}" -eq 0 ]; then
+      echo "ERROR: no metadata in $generated; run scripts/apps/iptv.sh metadata first." >&2
+      exit 1
+    fi
     for provider in "${providers[@]}"; do
-      dir="$root/$provider/"
+      dir="$generated/$provider/"
       echo "[iptv] routing: $provider"
       args=()
       exclude="${EXCLUDE_HOSTS:-$root/honk/iptv-routing-exclude.txt}"
@@ -93,10 +102,12 @@ case "$command" in
       shared_hosts="$root/honk/iptv-shared-hosts.txt"
       direct_hosts="$root/honk/iptv-direct-hosts.txt"
       group_hosts="$root/honk/iptv-group-hosts.txt"
+      guide_hosts="$root/honk/iptv-guide-hosts.txt"
       args+=(--shared-group "$shared_group")
       [ -f "$shared_hosts" ] && args+=(--shared-hosts "$shared_hosts")
       [ -f "$direct_hosts" ] && args+=(--direct-hosts "$direct_hosts")
       [ -f "$group_hosts" ] && args+=(--group-hosts "$group_hosts")
+      [ -f "$guide_hosts" ] && args+=(--guide-hosts "$guide_hosts")
       [ -n "${RESOLVE_ALL:-}" ] && args+=(--resolve-all-urls)
       [ -n "${RESOLVE:-}" ] && args+=(--resolve)
       args+=(--others-groups "${OTHERS_GROUPS:-EG,IL,MD,MY,NG,PH,SG,TW,ZA}")

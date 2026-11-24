@@ -609,3 +609,15 @@ def test_country_overrides_reject_an_unknown_country_code():
     with pytest.raises(SystemExit, match="unknown country codes"):
         MODULE.load_country_overrides(
             {"country_overrides": {"Example.us@SD": "ZZ"}}, [channel()])
+
+
+
+def test_load_epg_exclude_sites_normalizes_the_list():
+    assert MODULE.load_epg_exclude_sites({
+        "epg_exclude_sites": ["AlexaStream.Kanal8.mk", " example.com. "],
+    }) == ["alexastream.kanal8.mk", "example.com"]
+
+
+def test_load_epg_exclude_sites_rejects_an_invalid_slug():
+    with pytest.raises(SystemExit):
+        MODULE.load_epg_exclude_sites({"epg_exclude_sites": ["not a site"]})
