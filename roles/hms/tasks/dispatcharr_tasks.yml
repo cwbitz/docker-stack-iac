@@ -31,12 +31,30 @@
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_sources_tasks.yml
 
+- name: "[Dispatcharr] Ensure the managed M3U accounts exist"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_playlist_accounts is defined
+    - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
+  ansible.builtin.include_tasks: dispatcharr_account_bootstrap_tasks.yml
+
 - name: "[Dispatcharr] Install the periodic refresh"
   tags: [dispatcharr]
   when:
     - dispatcharr_playlist_accounts is defined
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.include_tasks: dispatcharr_refresh_tasks.yml
+
+- name: "[Dispatcharr] Remove the periodic refresh (no calendar configured)"
+  tags: [dispatcharr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - dispatcharr-refresh.service
+      - dispatcharr-refresh.timer
+  when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
 
 - name: "[Dispatcharr] Attach the offline slate"
   tags: [dispatcharr]
@@ -62,16 +80,6 @@
   tags: [dispatcharr]
   when: epg_enabled | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_source_tasks.yml
-
-- name: "[Dispatcharr] Ensure the empty guide source"
-  tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
-  ansible.builtin.include_tasks: dispatcharr_noguide_tasks.yml
-
-- name: "[Dispatcharr] Match the guide to the channels"
-  tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
-  ansible.builtin.include_tasks: dispatcharr_epg_match_tasks.yml
 
 - name: "[Dispatcharr] Provision the XC users"
   tags: [dispatcharr]
