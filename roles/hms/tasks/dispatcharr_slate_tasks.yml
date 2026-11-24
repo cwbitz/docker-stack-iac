@@ -43,15 +43,21 @@
 - name: "[DispatcharrSlate] Hand the service-account key to the plugin"
   tags: [dispatcharr]
   vars:
+    dispatcharr_slate_key: >-
+      {{ (((dispatcharr_slate_plugin.json.plugins
+            | selectattr('key', 'equalto', 'could-not-dispatch') | list)
+           or (dispatcharr_slate_plugin.json.plugins
+               | selectattr('key', 'equalto', 'could_not_dispatch') | list))
+          | first).key }}
     dispatcharr_slate_settings: >-
-      {{ (dispatcharr_slate_plugin.json.plugins
-          | selectattr('key', 'equalto', 'could_not_dispatch') | first
-          ).settings | default({}, true) }}
+      {{ ((dispatcharr_slate_plugin.json.plugins
+           | selectattr('key', 'equalto', dispatcharr_slate_key) | list)
+          | first).settings | default({}, true) }}
   when: >-
     (dispatcharr_slate_settings.api_key | default('', true) | string)
     != (vault_dispatcharr_api_key | string)
   ansible.builtin.uri:
-    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/could_not_dispatch/settings/"
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ dispatcharr_slate_key }}/settings/"
     method: POST
     headers: "{{ dispatcharr_api_headers }}"
     body_format: json
@@ -64,8 +70,15 @@
 
 - name: "[DispatcharrSlate] Apply the plugin settings"
   tags: [dispatcharr]
+  vars:
+    dispatcharr_slate_key: >-
+      {{ (((dispatcharr_slate_plugin.json.plugins
+            | selectattr('key', 'equalto', 'could-not-dispatch') | list)
+           or (dispatcharr_slate_plugin.json.plugins
+               | selectattr('key', 'equalto', 'could_not_dispatch') | list))
+          | first).key }}
   ansible.builtin.uri:
-    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/could_not_dispatch/run/"
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ dispatcharr_slate_key }}/run/"
     method: POST
     headers: "{{ dispatcharr_api_headers }}"
     body_format: json

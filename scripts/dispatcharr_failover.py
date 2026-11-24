@@ -106,8 +106,12 @@ def _rows(payload):
     return payload or []
 
 
-def load_channels(paths):
-    """Channels that declare fallback streams, keyed by guide id."""
+def load_channels(paths, only=None):
+    """Channels that declare fallback streams, keyed by guide id.
+
+    ``only`` adds the named guide ids even when they carry no fallback, so the
+    caller can reconcile an operator-pinned primary stream as well.
+    """
     channels = {}
     for path in paths:
         with open(path, encoding="utf-8") as handle:
@@ -115,7 +119,7 @@ def load_channels(paths):
         for channel in playlist.get("channels") or []:
             urls = channel.get("alt_urls") or []
             tvg_id = (channel.get("tvg_id") or "").strip()
-            if not urls or not tvg_id:
+            if not tvg_id or (not urls and (only is None or tvg_id not in only)):
                 continue
             channels.setdefault(
                 tvg_id,
@@ -139,6 +143,11 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
     for row in api.list_channels():
         by_tvg.setdefault(row.get("tvg_id") or "", row)
 
+    all_urls = {}
+    if hasattr(api, "list"):
+        for row in api.list("/api/channels/streams/?page_size=10000"):
+            if row.get("url"):
+                all_urls.setdefault(row["url"], row["id"])
     summary = {
         "channels": 0,
         "changed_channels": 0,
@@ -157,19 +166,52 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
         summary["channels"] += 1
         channel_id = channel["id"]
         current = api.channel_streams(channel_id)
+        current_ids = {row["id"] for row in current}
         kept = [row for row in current if not _is_backup(row)]
         slates = [row for row in kept if (row.get("name") or "").strip() == SLATE_NAME]
-        desired = [row["id"] for row in kept if row not in slates]
+        primary_url = entry.get("url") or ""
         known_urls = {row.get("url"): row["id"] for row in current}
         known_urls.update(
             {row.get("url"): row["id"] for row in api.list_streams(tvg_id)}
         )
+        known_urls.update({url: stream_id for url, stream_id in all_urls.items()
+                           if url not in known_urls})
+
+        desired = []
+        created_any = False
+        if primary_url and creatable_url(primary_url):
+            primary_id = known_urls.get(primary_url)
+            if primary_id is None:
+                if dry_run:
+                    summary["created_streams"] += 1
+                    created_any = True
+                else:
+                    try:
+                        created = api.create_stream(
+                            entry["name"], primary_url, tvg_id, entry["logo"]
+                        )
+                    except ApiError as error:
+                        if not any(code in str(error) for code in
+                                   ("HTTP 400", "HTTP 409", "HTTP 500")):
+                            raise
+                        _skip_url(summary, primary_url)
+                    else:
+                        summary["created_streams"] += 1
+                        created_any = True
+                        primary_id = created["id"]
+                        known_urls[primary_url] = primary_id
+            if primary_id is not None:
+                desired.append(primary_id)
+                if primary_id not in current_ids:
+                    summary["attached_streams"] += 1
+        if not desired:
+            desired = [row["id"] for row in kept if row not in slates]
 
         allowed = max(0, max_streams - 1) if max_streams > 0 else None
-        created_any = False
         for url in (entry["alt_urls"][:allowed] if allowed is not None else entry["alt_urls"]):
-            if not creatable_url(url):
-                _skip_url(summary, url)
+            if url == primary_url or not creatable_url(url):
+                if url != primary_url:
+                    _skip_url(summary, url)
                 continue
             stream_id = known_urls.get(url)
             if stream_id is None:
@@ -182,7 +224,8 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
                         f"{entry['name']}{BACKUP_SUFFIX}", url, tvg_id, entry["logo"]
                     )
                 except ApiError as error:
-                    if "HTTP 400" not in str(error):
+                    if not any(code in str(error) for code in
+                               ("HTTP 400", "HTTP 409", "HTTP 500")):
                         raise
                     _skip_url(summary, url)
                     continue
@@ -192,7 +235,7 @@ def reconcile(api, channels, dry_run=False, max_streams=0):
                 known_urls[url] = stream_id
             if stream_id not in desired:
                 desired.append(stream_id)
-                if stream_id not in {row["id"] for row in current}:
+                if stream_id not in current_ids:
                     summary["attached_streams"] += 1
 
         desired += [row["id"] for row in slates]

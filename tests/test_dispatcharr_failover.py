@@ -236,3 +236,33 @@ def test_the_slate_stream_stays_last_after_the_fallbacks():
     created_id = api.created[0]["id"]
     assert api.patched == {1: [10, created_id, 11]}
     assert summary["changed_channels"] == 1
+
+
+def test_a_stale_primary_is_replaced_by_the_playlist_url():
+    api = api_with([10], [stream(10, "Tvg.us@SD", "https://old.example/dead.m3u8")])
+    summary = MODULE.reconcile(api, entry(FALLBACK))
+    primary = api.created[0]
+    assert primary["url"] == PRIMARY
+    assert primary["name"] == "Channel"
+    assert api.patched == {1: [primary["id"], api.created[1]["id"]]}
+    assert summary["created_streams"] == 2
+    assert summary["attached_streams"] == 2
+    assert summary["changed_channels"] == 1
+
+
+def test_a_missing_primary_is_created_before_the_fallbacks():
+    api = api_with([11], [stream(11, "Tvg.us@SD", "http://127.0.0.1:9721/slate.ts",
+                                "Could Not Dispatch")])
+    MODULE.reconcile(api, entry(FALLBACK))
+    assert [row["url"] for row in api.created] == [PRIMARY, FALLBACK]
+    assert api.patched == {1: [api.created[0]["id"], api.created[1]["id"], 11]}
+
+
+def test_load_channels_only_adds_a_no_fallback_channel(tmp_path, monkeypatch):
+    monkeypatch.setattr(MODULE, "yaml", types.SimpleNamespace(safe_load=_playlist_loader))
+    path = tmp_path / "a.yml"
+    path.write_text("first", encoding="utf-8")
+    channels = MODULE.load_channels([str(path)], only={"NoGuide.us@SD"})
+    assert set(channels) == {"Tvg.us@SD", "NoGuide.us@SD"}
+    assert channels["NoGuide.us@SD"]["url"] == "https://plain.example/live.m3u8"
+    assert channels["NoGuide.us@SD"]["alt_urls"] == []

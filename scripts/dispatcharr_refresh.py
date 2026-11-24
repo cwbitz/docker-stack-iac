@@ -16,7 +16,7 @@ the same file. `--check` only regenerates the local files.
      fall behind rows the previous import just touched
   7. reconcile the lineup channel membership
   8. attach the declared fallback streams
-  9. create channels for streams the sync left behind
+  9. create channels for streams the sync left behind and delete the rest
 """
 from __future__ import annotations
 
@@ -43,6 +43,16 @@ PAGE = 10000
 TIMEOUT = 120
 HLS_PROFILE_NAME = "FFmpeg (HLS)"
 HLS_INPUT_OPTIONS = "-extension_picky 0 -allowed_extensions ALL"
+RADIO_PROFILE_NAME = "FFmpeg (Radio)"
+RADIO_PARAMETERS = (
+    "-fflags +genpts+discardcorrupt "
+    "-f lavfi -i color=c=black:s=640x360:r=1 "
+    "-user_agent {userAgent} -i {streamUrl} "
+    "-map 0:v -map 1:a -c:v libx264 -preset ultrafast -tune zerolatency "
+    "-pix_fmt yuv420p -g 25 -c:a aac -b:a 128k -max_interleave_delta 100K "
+    "-mpegts_flags +pat_pmt_at_frames+resend_headers+initial_discontinuity "
+    "-f mpegts pipe:1"
+)
 INPUT_MARKER = "-i {streamUrl}"
 LOCAL_STREAM_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 REFRESH_WAIT_SECONDS = 1800
@@ -186,6 +196,10 @@ def reload_playlists(config, provider):
         "guide": len(guide), "base_path": base_path, "manifest": manifest,
         "dir": playlist_dir, "excluded_stream_hosts": excluded_hosts,
         "stream_overrides": len(overrides),
+        "stream_override_ids": sorted(overrides),
+        "radio_channels": [str(tvg_id).strip()
+                           for tvg_id in (policy.get("radio_channels") or [])
+                           if str(tvg_id).strip()],
         "host_health": {"hosts": len(unique_hosts), "dead": len(dead),
                         "confirmations": confirmations},
         "hls_relaxed_hosts": excluded_hls_hosts,
@@ -262,6 +276,44 @@ def assign_hls_profile(api, profile_id, hosts):
     return counts
 
 
+def ensure_radio_profile(api):
+    """Create or refresh the synthetic-video profile used for audio-only streams."""
+    profiles = {row["name"]: row
+                for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
+    if "FFmpeg" not in profiles:
+        raise SystemExit("the panel has no FFmpeg stream profile to derive from")
+    existing = profiles.get(RADIO_PROFILE_NAME)
+    if existing:
+        if (existing.get("parameters") or "") != RADIO_PARAMETERS:
+            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/",
+                         {"parameters": RADIO_PARAMETERS})
+        return existing["id"]
+    created = api._request("POST", "/api/core/streamprofiles/", {
+        "name": RADIO_PROFILE_NAME, "command": "ffmpeg",
+        "parameters": RADIO_PARAMETERS, "is_active": True})
+    return created["id"]
+
+
+def assign_radio_profile(api, profile_id, tvg_ids):
+    """Give the radio profile to the declared audio-only channels, clear the rest."""
+    wanted = {str(tvg_id) for tvg_id in tvg_ids if str(tvg_id).strip()}
+    if not wanted:
+        return {"assigned": 0, "cleared": 0}
+    counts = {"assigned": 0, "cleared": 0}
+    for channel in api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
+        tvg_id = channel.get("tvg_id") or ""
+        current = channel.get("stream_profile_id")
+        if tvg_id in wanted and current != profile_id:
+            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
+                         {"stream_profile_id": profile_id})
+            counts["assigned"] += 1
+        elif tvg_id not in wanted and current == profile_id:
+            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
+                         {"stream_profile_id": None})
+            counts["cleared"] += 1
+    return counts
+
+
 def ensure_profiles(api, base_name, lineup_names):
     """Create the base and lineup profiles; drop lineups no longer declared."""
     rows = failover._rows(api._request("GET", "/api/channels/profiles/"))
@@ -279,7 +331,12 @@ def ensure_profiles(api, base_name, lineup_names):
 
 
 def ensure_account(api, account, playlist_path, marker, uploads_dir="/data/uploads/m3us"):
-    """Write the M3U where the panel reads it and point the account at the file."""
+    """Point the existing M3U account at the rendered playlist.
+
+    Account creation belongs to the deploy/account task, not to the refresh:
+    a missing account means the host was never provisioned and is reported as
+    an error instead of being created behind the operator's back.
+    """
     with open(playlist_path, encoding="utf-8") as handle:
         playlist = yaml.safe_load(handle)
     rendered = render_m3u(playlist["channels"], marker)
@@ -288,7 +345,14 @@ def ensure_account(api, account, playlist_path, marker, uploads_dir="/data/uploa
     target = os.path.join(uploads_dir, f"{account['name']}.m3u")
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(rendered)
-    account_id = api.account_id(account["name"])
+    existing = next((row for row in failover._rows(
+        api._request("GET", "/api/m3u/accounts/"))
+        if row.get("name") == account["name"]), None)
+    if existing is None:
+        raise SystemExit(
+            f"M3U account {account['name']!r} does not exist; run the deploy "
+            "to provision it instead of creating it during a refresh")
+    account_id = existing["id"]
     api._request("PATCH", f"/api/m3u/accounts/{account_id}/", {
         "file_path": target,
         "custom_properties": {"managed_by": "docker-stack-iac",
@@ -321,10 +385,34 @@ def reconcile_groups(api, account_id, profile_id):
     return len(settings)
 
 
+def reconcile_base_profile(api, base_profile_id, base_path):
+    """Enable every channel the base playlist declares in the base profile.
+
+    The M3U sync creates a channel even when an existing row kept a disabled
+    base-profile membership, so a channel can sit in the playlist and stay
+    absent from every output until its membership is enabled.
+    """
+    declared = yaml.safe_load(open(base_path, encoding="utf-8"))
+    by_tvg = {}
+    for row in api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
+        by_tvg.setdefault(row.get("tvg_id") or "", row["id"])
+    desired = {by_tvg[entry["tvg_id"]] for entry in declared["channels"]
+               if entry["tvg_id"] in by_tvg}
+    enabled = {row["id"] for row in api.list(
+        f"/api/channels/channels/?channel_profile_id={base_profile_id}"
+        f"&page_size={PAGE}&visibility_filter=all")}
+    changes = [{"channel_id": channel_id, "enabled": True}
+               for channel_id in desired - enabled]
+    if changes:
+        api._request("PATCH",
+                     f"/api/channels/profiles/{base_profile_id}/channels/bulk-update/",
+                     {"channels": changes})
+    return len(changes)
+
+
 def reconcile_lineups(api, ids, base_name, manifest, provider):
     by_tvg = {}
-    for row in api.list(f"/api/channels/channels/?channel_profile_id={ids[base_name]}"
-                        f"&page_size={PAGE}&visibility_filter=all"):
+    for row in api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
         by_tvg.setdefault(row.get("tvg_id") or "", row["id"])
     counts = {}
     for key, relative in manifest.items():
@@ -368,6 +456,11 @@ def prune_excluded_streams(api, hosts):
 def repair_channels(api, base_profile_id):
     enabled = set()
     orphans = []
+    existing_tvg = {
+        row.get("tvg_id") for row in api.list(
+            f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all")
+        if row.get("tvg_id")
+    }
     for account in failover._rows(api._request("GET", "/api/m3u/accounts/")):
         detail = api._request("GET", f"/api/m3u/accounts/{account['id']}/")
         groups = {relation["channel_group"] for relation in detail.get("channel_groups") or []
@@ -377,7 +470,9 @@ def repair_channels(api, base_profile_id):
         enabled |= groups
         for stream in api.list(f"/api/channels/streams/?m3u_account={account['id']}"
                                f"&unassigned=1&page_size={PAGE}"):
-            if not stream.get("is_stale") and stream.get("channel_group") in groups:
+            if (not stream.get("is_stale")
+                    and stream.get("channel_group") in groups
+                    and stream.get("tvg_id") not in existing_tvg):
                 orphans.append(stream["id"])
     created = 0
     for stream_id in orphans:
@@ -390,6 +485,121 @@ def repair_channels(api, base_profile_id):
             if "HTTP 400" not in str(error):
                 raise
     return {"orphans": len(orphans), "created": created}
+
+
+def prune_orphan_streams(api, account_id):
+    """Delete the streams the managed account left without a channel.
+
+    A stream no channel references is dead weight: the sync will re-create it
+    from the playlist when the channel is needed, and failover re-attaches the
+    declared fallbacks on the next run. Removing them here keeps the account's
+    stream list equal to what is actually in use.
+    """
+    deleted = 0
+    for stream in api.list(f"/api/channels/streams/?m3u_account={account_id}"
+                           f"&unassigned=1&page_size={PAGE}"):
+        try:
+            api._request("DELETE", f"/api/channels/streams/{stream['id']}/")
+        except failover.ApiError as error:
+            if "HTTP 404" not in str(error):
+                raise
+            continue
+        deleted += 1
+    return deleted
+
+
+def reconcile_channel_numbers(api, base_path):
+    """Set every declared channel's raw number to the playlist's ``chno``.
+
+    The panel's provider-numbering pass reserves the numbers the channels
+    already hold, so moved channels fall back to a free slot and the order
+    drifts. Update the channel rows directly (not an override): a number-only
+    override makes the panel treat the override as authoritative for every
+    field, hiding the channel's EPG assignment.
+    """
+    declared = yaml.safe_load(open(base_path, encoding="utf-8")) or {}
+    ordered = sorted(
+        (entry for entry in declared.get("channels") or []
+         if entry.get("tvg_id") and entry.get("chno") is not None),
+        key=lambda entry: float(entry["chno"]))
+    channels = api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all")
+    by_tvg = {}
+    for row in channels:
+        tvg_id = row.get("tvg_id")
+        if tvg_id and tvg_id not in by_tvg:
+            by_tvg[tvg_id] = row
+    changed = []
+    for entry in ordered:
+        row = by_tvg.get(entry["tvg_id"])
+        if row is None:
+            continue
+        target = float(entry["chno"])
+        current = row.get("channel_number")
+        if current is None or float(current) != target:
+            changed.append((row["id"], target))
+    if not changed:
+        return 0
+    numbers = [float(row["channel_number"]) for row in channels
+               if row.get("channel_number") is not None]
+    temporary = (max(numbers) if numbers else 0.0) + 1.0
+    temporary_body = [
+        {"id": channel_id, "channel_number": temporary + index}
+        for index, (channel_id, _) in enumerate(changed)]
+    final_body = [{"id": channel_id, "channel_number": target}
+                  for channel_id, target in changed]
+    for body in (temporary_body, final_body):
+        for start in range(0, len(body), 500):
+            api._request("PATCH", "/api/channels/channels/edit/bulk/",
+                         body[start:start + 500])
+    return len(changed)
+
+
+def dedupe_channels(api, base_path, dry_run=False):
+    """Remove auto-created channel rows that duplicate a declared tvg_id.
+
+    A stream that arrived without a channel used to get one of its own even when
+    a row with the same tvg_id already existed, which left a second, redundant
+    channel in the base profile. Keep the row that carries the streams, absorb
+    any stream the duplicate alone had, then drop the duplicate.
+    """
+    declared = {entry["tvg_id"] for entry in
+                (yaml.safe_load(open(base_path, encoding="utf-8")) or {}).get("channels", [])
+                if entry.get("tvg_id")}
+    grouped = {}
+    for row in api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
+        if row.get("tvg_id") in declared:
+            grouped.setdefault(row["tvg_id"], []).append(row)
+    removed = 0
+    merged = 0
+    for rows in grouped.values():
+        if len(rows) < 2:
+            continue
+        rows.sort(key=lambda row: (bool(row.get("auto_created")), row["id"]))
+        keep, extras = rows[0], [row for row in rows[1:] if row.get("auto_created")]
+        if not extras:
+            continue
+        keep_streams = [row["id"] for row in api.channel_streams(keep["id"])]
+        absorb = []
+        for extra in extras:
+            for row in api.channel_streams(extra["id"]):
+                if row["id"] not in keep_streams and row["id"] not in absorb:
+                    absorb.append(row["id"])
+        if dry_run:
+            removed += len(extras)
+            merged += len(absorb)
+            continue
+        if absorb:
+            api.set_channel_streams(keep["id"], keep_streams + absorb)
+            merged += len(absorb)
+        for extra in extras:
+            try:
+                api._request("DELETE", f"/api/channels/channels/{extra['id']}/")
+            except failover.ApiError as error:
+                if "HTTP 404" not in str(error):
+                    raise
+                continue
+            removed += 1
+    return {"removed": removed, "merged_streams": merged}
 
 
 def main(argv=None):
@@ -416,7 +626,8 @@ def main(argv=None):
     summary = {"provider": args.provider,
                **{name: generated[name]
                   for name in ("entries", "base", "lineups", "guide", "host_health",
-                               "hls_relaxed_hosts", "stream_overrides")}}
+                               "hls_relaxed_hosts", "stream_overrides",
+                               "radio_channels")}}
     if args.check:
         print(json.dumps(summary, indent=1))
         return 0
@@ -434,13 +645,27 @@ def main(argv=None):
         ensure_account(api, account, generated["base_path"], "resync")
         refresh(api, account_id)
 
+    summary["base_profile"] = reconcile_base_profile(
+        api, ids[account["profile"]], generated["base_path"])
+    summary["dedupe"] = dedupe_channels(api, generated["base_path"])
+    summary["numbers"] = reconcile_channel_numbers(api, generated["base_path"])
     summary["lineups"] = reconcile_lineups(
         api, ids, account["profile"], generated["manifest"], provider_dir)
+    fallback_channels = failover.load_channels([generated["base_path"]])
     summary["fallbacks"] = failover.reconcile(
-        api, failover.load_channels([generated["base_path"]]), False, args.max_streams)
+        api, fallback_channels, False, args.max_streams)
+    override_only = set(generated.get("stream_override_ids") or []) - set(fallback_channels)
+    if override_only:
+        summary["primary_overrides"] = failover.reconcile(
+            api, failover.load_channels([generated["base_path"]], only=override_only),
+            False, args.max_streams)
     summary["hls_profile"] = assign_hls_profile(
         api, ensure_hls_profile(api), generated["hls_relaxed_hosts"])
+    if generated.get("radio_channels"):
+        summary["radio_profile"] = assign_radio_profile(
+            api, ensure_radio_profile(api), generated["radio_channels"])
     summary["repair"] = repair_channels(api, ids[account["profile"]])
+    summary["orphan_prune"] = prune_orphan_streams(api, account_id)
     summary["checksum"] = checksum
     print(json.dumps(summary, indent=1, default=str))
     return 0
