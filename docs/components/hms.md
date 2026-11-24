@@ -40,7 +40,7 @@ Prowlarr manages indexers for the arr family and the two Bindery instances; it r
 - `audiobookshelf` runs as `user: data_puid:data_pgid`; an init container chowns the `/config` and `/metadata` volumes on every deploy, and `media/audiobooks` + `media/podcasts` are created by its task.
 - `bindery-cwa` reconciles against the real CWA library (`media/books`) and hands finished ebooks to CWA's watcher through a dedicated ingest folder: host `downloads/cwa-ingest` is mounted at `/cwa-book-ingest` (`CWA_INGEST_DIR`) in `calibre_web_automated`, and Bindery writes to the same directory as `/data/downloads/cwa-ingest`. Keep the two paths distinct per container — `bindery-cwa` addresses it through `/data`, CWA through `/cwa-book-ingest`.
 - `bindery-abs` reconciles against `media/audiobooks`, which is AudiobookShelf's `/audiobooks`; the integration talks to `http://audiobookshelf` (port 80) with an ABS API key.
-- `epg` runs the iptv-org EPG generator (`ghcr.io/iptv-org/epg:master`) to build an XMLTV guide at `https://epg.<domain>/guide.xml` (internal `http://epg:3000/guide.xml`); it keeps the guide in the `epg_public` volume and is the EPG source for Dispatcharr. It is optional and not backed up (regenerable). Two grab modes, chosen by the per-host `.config/epg/channels.yml`: without the file the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally narrowed by `epg_lang`); a non-empty list renders `channels.xml` into the stack directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES` so only the listed `{xmltv_id, site, url, lang}` entries are grabbed. `epg_cron` sets the refresh schedule and `epg_days` the guide window (`epg_max_connections` bounds concurrent requests). Channel ids match iptv-org playlists' `tvg-id`, so Dispatcharr auto-matches the sites it covers.
+- `epg` runs the iptv-org EPG generator (`ghcr.io/iptv-org/epg`, pinned by digest) to build an XMLTV guide at `https://epg.<domain>/guide.xml` (internal `http://epg:3000/guide.xml`); it keeps the guide in the `epg_public` volume and is the EPG source for Dispatcharr. It is optional and not backed up (regenerable). Two grab modes, chosen by the generated guide list at `.cache/iptv/<host>/epg/channels.yml`: when it is empty the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally narrowed by `epg_lang`); a non-empty list renders `channels.xml` into the stack directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES` so only the listed `{xmltv_id, site, url, lang}` entries are grabbed. `epg_cron` sets the refresh schedule and `epg_days` the guide window (`epg_max_connections` bounds concurrent requests). Channel ids match iptv-org playlists' `tvg-id`, so Dispatcharr auto-matches the sites it covers. Before each daily refresh, `epg-guide-dedupe.py` removes programme lines that repeat the same channel, start, stop and title; it skips a guide that is recent or lacks its closing `</tv>`, so it never races a running grab.
 - `kapowarr` manages a comic library at `media/comics` (mounted as `/comics`) with its state in the `kapowarr_db` volume (`/app/db`) and downloads staged in `downloads/kapowarr` (`/app/temp_downloads`); it is routed at `https://kapowarr.<domain>` and reads comics through its own volume/key search, not Prowlarr.
 - `komga` (comic/manga server) serves the same `media/comics` library at `/data` (`https://komga.<domain>`, LAN/VPN only) with its state in the `komga_config` bind-backed named volume at `{{ data_path }}/komga/config`, owned by `data_puid`/`data_pgid` so the container runs unprivileged.
 - `autobrr` watches indexer IRC announce channels (and Torznab/RSS feeds) and pushes matching releases into qBittorrent/SABnzbd or the arr apps by container name over `hms_net`; state lives in the `autobrr_config` volume, and it is routed at `https://autobrr.<domain>`.
@@ -55,6 +55,17 @@ URL**, not an Xtream Codes server (`Account Type: STD`); choosing `XC` makes
 Dispatcharr call `<url>/player_api.php`, which a static playlist answers with
 404.
 
+A stream the sync leaves without a channel is either given a channel (when its
+`tvg_id` has none) or deleted in the same refresh, so an account's stream list
+tracks what is in use instead of accumulating orphan rows.
+
+A fresh host creates **one M3U account per provider** declared in `sources.yml`
+(with `playlist`), named after that provider — `iptv-org` here. The account is
+created by the deploy's account task (or by `dispatcharr_refresh.py` on a host
+whose refresh runs from a calendar) from the same manifest; no other account is
+produced by the project. An account created by hand is outside the managed set
+and is left untouched.
+
 **Sources, providers and profiles.** `.config/dispatcharr/sources.yml` declares
 each upstream M3U provider and its profile. Each provider names a `playlist` file
 (or a remote `url`), the `profile` that receives its auto-synced channels, and an
@@ -62,7 +73,9 @@ optional `auto_sync` flag. The deploy renders each playlist to a static M3U,
 creates or updates the Dispatcharr M3U account, ensures the profile exists,
 enables auto channel sync on the account's groups, assigns those groups to the
 profile, and refreshes the account. Unchanged content is not re-uploaded, and
-profile membership is reconciled on refresh.
+profile membership is reconciled on refresh. A row that duplicates a declared
+`tvg_id` is merged into the non-auto-created row (its streams absorbed) and
+deleted, so the base profile never carries two channels for one guide id.
 
 Each provider carries **one base playlist**
 (`iptv-org/playlists/playlist-full.yml`) and a set of **lineup profiles**
@@ -73,9 +86,10 @@ it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News` and
 the matching `/output/epg/...` URL (same `hms_net`), or the equivalent Traefik
 URLs; `iptv-org` serves the full base set (the dot separator needs no
 percent-encoding).
-`.config/dispatcharr/<provider>/metadata.yml` and
-`<provider>/playlist-policy.yml` are the offline generator inputs;
-regenerate them with `HOST=<host> scripts/apps/iptv.sh playlists`. The generator follows the
+`<provider>/playlist-policy.yml` and `<provider>/stream-overrides.yml` are the
+operator inputs; the deploy generates the provider metadata, playlists and
+lineup manifest under `.cache/iptv/<host>/<provider>/`. Regenerate them by hand
+with `HOST=<host> scripts/apps/iptv.sh metadata` and `playlists`. The generator follows the
 iptv-org categories: `country_lineups` (`all` or a list, the rest in
 `Others`) selects the country lineups, `country_category_lineups` (the
 `countries` to expand and the `categories` to keep in them) narrows the
@@ -178,6 +192,12 @@ fails the run and only HTTP(S) URLs are accepted, so a typo cannot silently pin
 nothing. Both `scripts/apps/iptv.sh playlists` and the host refresh timer read
 the same file.
 
+**Radio and guide pins.** `playlist-policy.yml` carries two operator lists next
+to the stream pins. `radio_channels` names audio-only `tvg_id`s: the refresh
+keeps an `FFmpeg (Radio)` stream profile that adds a synthetic black video track
+to the stream audio and assigns it to those channels, because the live proxy
+buffers MPEG-TS chunks and an audio-only chain never fills that buffer.
+
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
 `languages`, `countries`, `categories`, `blocklist`), dropping the excluded
@@ -196,8 +216,10 @@ label, takes the first as the primary and the rest as `alt_urls`.
 turns each provider's metadata into a honk (dae) routing fragment, written next
 to the rest of the operator data under `.config/dispatcharr/honk/`
 (`22-iptv-routing.dae` plus further `2*` chunks when there is a single provider,
-`22-iptv-routing-<provider>.dae` otherwise, with `iptv-routing-exclude.txt` and
-`iptv-shared-hosts.txt`); the fragments are then copied into the OpenWrt
+`22-iptv-routing-<provider>.dae` otherwise, with `iptv-routing-exclude.txt`,
+`iptv-shared-hosts.txt`, `iptv-direct-hosts.txt`, `iptv-group-hosts.txt` and
+`iptv-guide-hosts.txt`); the
+fragments are then copied into the OpenWrt
 project's `.config/honk/` for deployment. The generator lives here because this
 project owns the metadata the rules are derived from.
 
@@ -221,6 +243,14 @@ and both the stream and its DoH query leave through it, because
 selection moves the DNS egress with the traffic, so GeoDNS/CDN answers stay
 consistent with the exit (allow for the resolver cache). It carries the
 cross-region brands (Pluto, MTV, ...).
+cross-region brands (Pluto, MTV, ...).
+
+Guide sites are routed by `iptv-guide-hosts.txt` (`<host> <GROUP>`), not by the
+shared `IPTV` group: the guide grab runs unattended, so it must not depend on a
+manual node selection. Each site is seeded with the country group serving most
+of its channels, and a group the router does not declare falls back to `US`.
+Test a site from the pinned group and adjust its line when the site answers
+there (or is blocked); the fragment follows the pin.
 
 `.config/dispatcharr/honk/iptv-direct-hosts.txt` pins hosts (or `*.suffix`
 families) to `direct` for targets that only exist at playback time, such as the
@@ -234,6 +264,14 @@ reveal their real CDN host after a redirect: `jmp2.uk` answers 302 to
 `ipv4.pluto.tv` with a session JWT bound to the client IP, so the redirector, the
 playlist host and the `*.plutotv.net` segment hosts all have to leave through the
 same node.
+
+`.config/dispatcharr/honk/iptv-group-hosts.txt` pins a host (or `*.suffix`
+family) to one explicitly named group, overriding both rules above: one
+`<host|*.suffix> <GROUP>` line per entry. The group must be a declared
+`googledns_<group>` upstream (or `direct`), so a typo fails the generator run.
+Use it when the shared group reaches the rest of a host's channels but not a
+country-restricted one, e.g. an AE-only channel on a CDN that also carries open
+Arabic feeds: the whole host moves to `AE`.
 
 **XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
 player authenticates with that username and its `xc_password` (not the UI
@@ -265,9 +303,12 @@ generator rewrites every matching URL to `http://nginx-iptv/<id>/<rest>` and
 writes `referer-proxy.json`, so Dispatcharr uses the proxy without separate
 header configuration. Relative HLS segments stay behind the
 proxy; absolute URLs in the manifest are rewritten. The container is not
-published on the LAN: Dispatcharr's Proxy/FFmpeg path fetches through it. It
-adds only a Referer; token/signature refresh, DRM, login/session, anti-bot and
-non-HTTP protocols are out of scope.
+published on the LAN: Dispatcharr's Proxy/FFmpeg path fetches through it. A
+mapping can set `sni: false` for an edge that drops the handshake on its own
+name but serves the property from the default certificate, and `redirects` to
+rewrite a `Location` header from another mapping (an upstream short link that
+answers with a proxied host). It adds only a Referer; token/signature refresh,
+DRM, login/session, anti-bot and non-HTTP protocols are out of scope.
 
 **Cloudflare.** One `flaresolverr` container is shared by Prowlarr and
 `flaresolverr-dispatcharr-bridge`. The bridge caches the resulting
@@ -285,28 +326,28 @@ browser-fetch proxy.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
-accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates
-an empty `noguide` XMLTV source (a channel declaration plus one filler programme
-titled `No programme data`, so a client without guide data shows that instead of
-repeating the channel name) for
-channels the guide does not declare at all, so those channels show no data
-instead of Dispatcharr's built-in dummy programmes. It validates every declared
+accounts, so new channels pick up the guide by exact `tvg_id`. Channels the
+guide does not declare are left without an EPG assignment, so Dispatcharr's
+built-in dummy programmes apply. It validates every declared
 grab site against the running image and fails with the unsupported names, so a
-site the image cannot load cannot silently stop the guide. After the deploy, a
+site the image cannot load cannot silently stop the guide. `playlist-policy.yml`
+keeps an `epg_exclude_sites` list for site slugs the pinned image does not ship;
+the generator drops those channels from `epg/channels.yml`, so a newer catalog
+entry cannot fail the deploy until the image catches up. After the deploy, a
 missing or stale guide with no grab running, or a guide carrying fewer than three
 quarters of the declared channels, fails the deploy with the guide path and the
 channel count.
 
 Dispatcharr only parses programme data for guide entries already mapped to a
 channel, so a fresh source starts empty: the deploy matches the guide to channels
-that have no assignment or that point at the empty `noguide` source, and points
-only the channels the guide does not declare at `noguide`. A channel declared in
-`.config/epg/channels.yml` but absent from the current guide keeps its previous
+that have no assignment, and clears the assignment of channels the guide does not
+declare. A channel declared in
+the generated guide list but absent from the current guide keeps its previous
 assignment and is retried on the next run, so a guide that is still filling or
-temporarily incomplete does not park it permanently. `noguide`-parked channels
-the guide later covers are matched on the next run. A fresh host needs a second
-run because the grab fills the source asynchronously. The guide's channel list is
-`.config/epg/channels.yml`; without it the grab follows
+temporarily incomplete is not cleared permanently. A cleared channel the guide
+later covers is matched on the next run. A fresh host needs a second
+run because the grab fills the source asynchronously. The guide's channel list is generated at
+`.cache/iptv/<host>/epg/channels.yml`; when it is empty the grab follows
 `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally
 narrowed by `epg_lang`). A non-empty list renders `channels.xml` into the stack
 directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES`.
@@ -344,9 +385,26 @@ target paid providers):
 
 | Plugin | Why |
 |---|---|
-| `epg_janitor` | matches EPG to channels that have none / lost it, and prunes stale mappings |
+| `epg_janitor` | the single EPG matcher: name/callsign scoring scoped to the `epg` source at confidence 95, plus guide scanning, heal and the source-freshness watchdog |
 | `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead; the deploy hands it the service-account API key, so a channel returns to its stream once one answers |
 | `event_channel_managarr` | hides event channels with no active event and shows active ones; scope `channel_groups` to the event/sports groups |
+
+`epg_janitor` is the only EPG matcher. It runs these actions on the cron
+schedules from `plugins.yml` (`schedules` is deploy glue, not a plugin field):
+
+| Knob | Default | Action |
+|---|---|---|
+| `watchdog` | `0 */6 * * *` | refresh an EPG source whose guide is near its horizon |
+| `auto_match` | `30 6 * * *` | `apply_auto_match`, one daily pass after the guide import |
+| `scan_missing` | `0 7 * * *` | read-only `scan_missing_epg` over a 12-hour window |
+| `heal_dry_run` | `30 7 * * 0` | read-only heal preview, weekly |
+| `heal_apply` | `0 8 * * 0` | heal assignment, weekly |
+
+An empty value removes that Beat task. Auto-match validates programme data
+(`allow_epg_without_programs: false`) and only searches the `epg` source, so a
+guide entry without programmes is never assigned; those channels fall back to
+Dispatcharr's dummy EPG. Because auto-match rewrites assignments by name, it is
+the sole matcher: do not run a second exact `tvg_id` pass beside it.
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),
 `channel_maparr`/`automap_channelarr` (overlap with Dispatcharr's built-in Auto

@@ -1,16 +1,13 @@
-# EPG per-host content
+# EPG grab list
 
-`channels.yml` is the explicit grab list for the iptv-org/epg generator. When
-the file exists and is non-empty, the role renders it into `channels.xml` and
-drops `SITES`, so only the listed entries are grabbed. Without the file (or
-with an empty list) the grab follows `apps.hms.epg.sites`.
+The guide list (`channels.yml`) is generated, not operator-maintained. The
+deploy derives it from the provider metadata and `playlist-policy.yml` and
+writes it to `.cache/iptv/<host>/epg/channels.yml` on the control node; the
+managed-host refresh regenerates the same file inside
+`/data/refresh/config/epg/channels.yml`.
 
-```yaml
-- xmltv_id: "Example.us"      # must match the playlist tvg-id
-  site: "example.us"          # iptv-org/epg site name
-  lang: "en"                  # optional, defaults to zh
-  url: "https://example.com/example.us"
-```
-
-`xmltv_id` + `site` are required; `lang` and `url` are optional. Channel ids
-that match the iptv-org playlists let Dispatcharr auto-assign the EPG.
+Set `apps.hms.epg.sites` to grab every channel of one or more iptv-org/epg sites
+without a channel list; the deploy then renders `SITES` instead of mounting
+`channels.xml`. The per-channel `epg` block in the provider metadata decides
+which site and `site_id` each channel uses, and `epg_exclude_sites` in
+`playlist-policy.yml` drops a site the pinned image does not ship.
