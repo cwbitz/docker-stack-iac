@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Generate the honk IPTV routing fragment from Dispatcharr channel metadata.
 
-Every channel's stream URL host is mapped to that channel's country group; a
-country without a declared group falls back to the fragment fallback (HK). A
-host shared by several countries takes the most common country group among the
-channels that have one; a host used only by countries without a group falls
-back. The first channel in catalog order breaks a tie. IP-literal hosts are
-routed with ``dip()`` only: a DNS qname or a domain rule cannot match an IP
-literal.
+One rule decides every stream host: a host used by channels of **one** country
+takes that country's group (``direct`` for a skipped country, the fragment
+fallback when the router declares no group for it); a host used by channels of
+**more than one** country takes the shared group (``--shared-group``, default
+IPTV), because a single host cannot be split per channel and the shared group is
+a manually selected escape hatch. IP-literal hosts are routed with ``dip()``
+only: a DNS qname or a domain rule cannot match an IP literal.
 
 Hosts mapped to the fallback are omitted: ``config.dae`` already carries the
 routing fallback and ``00-default-routing.dae`` the DNS fallback.
@@ -167,35 +167,35 @@ def is_excluded(host: str, excluded: set[str]) -> bool:
 
 def choose_groups(channels: list[dict[str, str]], groups: set[str],
                   fallback: str, excluded: set[str] | None = None,
-                  skip_countries: set[str] | None = None) -> dict[str, str]:
+                  skip_countries: set[str] | None = None,
+                  shared_group: str = "IPTV") -> dict[str, str]:
+    """One country keeps its group; several countries share one group."""
     excluded = excluded or set()
     skip_countries = skip_countries or set()
-    counts: dict[str, dict[str, int]] = {}
-    order: dict[str, list[str]] = {}
+    countries: dict[str, set[str]] = {}
     for channel in channels:
         host = host_of(channel["url"])
         if not host or is_excluded(host, excluded):
             continue
+        codes = countries.setdefault(host, set())
         code = (channel.get("country_code") or "").strip().upper()
-        if code in skip_countries:
-            group = DIRECT
-        else:
-            group = code if code in groups else fallback
-        counts.setdefault(host, {})
-        counts[host][group] = counts[host].get(group, 0) + 1
-        groups_for_host = order.setdefault(host, [])
-        if group not in groups_for_host:
-            groups_for_host.append(group)
+        if code:
+            codes.add(code)
     chosen: dict[str, str] = {}
-    for host, per_group in counts.items():
-        candidates = {group: count for group, count in per_group.items()
-                      if group not in (fallback, DIRECT)}
-        if not candidates:
-            chosen[host] = DIRECT if DIRECT in per_group else fallback
+    for host, codes in countries.items():
+        if codes & skip_countries:
+            chosen[host] = DIRECT
             continue
-        best = max(candidates.values())
-        chosen[host] = next(group for group in order[host]
-                            if candidates.get(group) == best)
+        if len(codes) > 1:
+            chosen[host] = shared_group
+            continue
+        code = next(iter(codes), "")
+        if code in skip_countries:
+            chosen[host] = DIRECT
+        elif code in groups:
+            chosen[host] = code
+        else:
+            chosen[host] = fallback
     return chosen
 
 
@@ -232,6 +232,28 @@ def http_fetch(url: str, timeout: float) -> tuple[str, str]:
         return response.geturl(), body
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Surface a 3xx as an HTTPError so its Location can be read."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def http_redirect_host(url: str, timeout: float) -> str:
+    """Host of the first redirect target, without following it ('' when none)."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    opener = urllib.request.build_opener(_NoRedirect())
+    try:
+        opener.open(request, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        location = error.headers.get("Location") if error.headers else None
+        if location:
+            return host_of(urllib.parse.urljoin(url, location))
+    except Exception:
+        return ""
+    return ""
+
+
 def resolve_url(url: str, fetch, timeout: float, variant_limit: int,
                 segment_limit: int) -> set[str]:
     """Follow one stream URL and return every manifest/variant/segment host."""
@@ -255,7 +277,8 @@ def resolve_extra_hosts(channels: list[dict[str, str]], chosen: dict[str, str],
                         fallback: str, fetch, timeout: float, workers: int,
                         variant_limit: int, segment_limit: int,
                         all_urls: bool = False, excluded: set[str] | None = None,
-                        report: dict[str, dict[str, object]] | None = None
+                        report: dict[str, dict[str, object]] | None = None,
+                        shared_group: str = "IPTV"
                         ) -> tuple[dict[str, str], int, int]:
     """Resolve stream URLs and add the redirect/manifest/segment hosts.
 
@@ -280,7 +303,12 @@ def resolve_extra_hosts(channels: list[dict[str, str]], chosen: dict[str, str],
         try:
             return key, group, resolve_url(url, fetch, timeout, variant_limit, segment_limit), None
         except Exception as error:  # network errors keep the catalog mapping
-            return key, group, set(), error
+            discovered = set()
+            if fetch is http_fetch:
+                target = http_redirect_host(url, timeout)
+                if target:
+                    discovered.add(target)
+            return key, group, discovered, error
 
     counts: dict[str, dict[str, int]] = {}
     order: dict[str, list[str]] = {}
@@ -295,9 +323,6 @@ def resolve_extra_hosts(channels: list[dict[str, str]], chosen: dict[str, str],
                     "group": group,
                     "hosts": sorted(discovered),
                 }
-            if error:
-                failures += 1
-                continue
             for target in discovered:
                 if not target or target in chosen or is_excluded(target, excluded):
                     continue
@@ -306,46 +331,82 @@ def resolve_extra_hosts(channels: list[dict[str, str]], chosen: dict[str, str],
                 groups = order.setdefault(target, [])
                 if group not in groups:
                     groups.append(group)
+            if error:
+                failures += 1
             if index % 200 == 0:
                 print(f"resolve: {index}/{len(futures)} {'URLs' if all_urls else 'hosts'}",
                       file=sys.stderr)
 
     extra: dict[str, str] = {}
     for host, per_group in counts.items():
-        best = max(per_group.values())
-        extra[host] = next(group for group in order[host] if per_group[group] == best)
+        if DIRECT in per_group:
+            extra[host] = DIRECT
+        elif len(per_group) > 1:
+            extra[host] = shared_group
+        else:
+            extra[host] = next(iter(per_group))
     return extra, len(targets), failures
 
 
-def render(chosen: dict[str, str], fallback: str) -> str:
+def load_pins(path: str | None, label: str = "shared-hosts") -> tuple[list[str], dict[str, str]]:
+    """Exact hosts and ``*.suffix`` patterns pinned by an operator list."""
+    if not path:
+        return [], {}
+    if not os.path.isfile(path):
+        raise SystemExit(f"{label} file does not exist: {path}")
+    exact, suffixes = [], {}
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            line = raw.split("#", 1)[0].strip().lower().rstrip(".")
+            if not line:
+                continue
+            if line.startswith("*."):
+                suffixes[line[2:]] = ""
+            else:
+                exact.append(line)
+    return exact, suffixes
+
+
+def render(chosen: dict[str, str], fallback: str,
+           suffixes: tuple[tuple[str, str], ...] = ()) -> str:
     domains: dict[str, list[str]] = {}
     addresses: dict[str, list[str]] = {}
+    suffix_by_group: dict[str, list[str]] = {}
     for host, group in chosen.items():
         if group == fallback:
             continue
         target = addresses if is_ip(host) else domains
         target.setdefault(group, []).append(host)
+    for suffix, group in suffixes:
+        if group != fallback:
+            suffix_by_group.setdefault(group, []).append(suffix)
     for group in set(domains) | set(addresses):
         domains.get(group, []).sort()
         addresses.get(group, []).sort()
+    ordered = sorted(set(domains) | set(addresses) | set(suffix_by_group))
 
     lines = [GENERATED_HEADER]
-    by_group = sorted(set(domains) | set(addresses))
+    by_group = ordered
     if by_group:
         lines.extend(["dns {", "    routing {", "        request {"])
         for group in by_group:
             resolver = "alidns" if group == DIRECT else f"googledns_{group.lower()}"
             for host in domains.get(group, []):
                 lines.append(f'            qname(full: "{host}") -> {resolver}')
+            for suffix in sorted(suffix_by_group.get(group, [])):
+                lines.append(f'            qname(suffix: "{suffix}") -> {resolver}')
         lines.extend(["        }", "    }", "}", ""])
         lines.append("routing {")
         for group in by_group:
             hosts = domains.get(group, [])
-            if hosts:
+            group_suffixes = sorted(suffix_by_group.get(group, []))
+            if hosts or group_suffixes:
                 lines.append("    domain(")
-                for index, host in enumerate(hosts):
-                    comma = "" if index == len(hosts) - 1 else ","
-                    lines.append(f'        full: "{host}"{comma}')
+                entries = [f'        full: "{host}"' for host in hosts]
+                entries += [f'        suffix: "{suffix}"' for suffix in group_suffixes]
+                for index, entry in enumerate(entries):
+                    comma = "" if index == len(entries) - 1 else ","
+                    lines.append(f"{entry}{comma}")
                 lines.append(f"    ) -> {group}")
             hosts = addresses.get(group, [])
             if hosts:
@@ -429,18 +490,18 @@ def prune_stale_chunks(out: str, written: list[str]) -> list[str]:
     return removed
 
 
-def write_fragments(out: str, chosen: dict[str, str], fallback: str,
-                    max_bytes: int) -> list[str]:
+def write_fragments(out: str, chosen: dict[str, str], fallback: str, max_bytes: int,
+                    suffixes: tuple[tuple[str, str], ...] = ()) -> list[str]:
     """Render ``chosen`` into one or more chunks and drop the stale ones."""
     routed = {host: group for host, group in chosen.items() if group != fallback}
     chunks = chunk_hosts(routed, fallback, max_bytes) or [{}]
     paths = fragment_paths(out, len(chunks))
     directory = os.path.dirname(os.path.abspath(out))
     os.makedirs(directory, exist_ok=True)
-    for path, chunk in zip(paths, chunks):
+    for index, (path, chunk) in enumerate(zip(paths, chunks)):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=directory,
                                          delete=False) as handle:
-            handle.write(render(chunk, fallback))
+            handle.write(render(chunk, fallback, suffixes if index == 0 else ()))
             temporary = handle.name
         os.replace(temporary, path)
     prune_stale_chunks(out, paths)
@@ -468,23 +529,41 @@ def main() -> int:
     parser.add_argument("--resolve-segments", type=int, default=4)
     parser.add_argument("--resolve-report",
                         help="write the source URL -> discovered hosts mapping as JSON")
+    parser.add_argument("--shared-group", default="IPTV",
+                        help="group for a host whose channels span several countries")
+    parser.add_argument("--shared-hosts",
+                        help="file of hosts/*.suffix that always take the shared group")
+    parser.add_argument("--direct-hosts",
+                        help="file of hosts/*.suffix that always stay direct")
     args = parser.parse_args()
 
     fallback = args.fallback.strip().upper()
     groups = load_groups(args.defaults)
     if fallback not in groups:
         raise SystemExit(f"fallback group {fallback} has no googledns_ upstream in {args.defaults}")
+    shared_group = args.shared_group.strip().upper()
+    if not shared_group:
+        raise SystemExit("--shared-group must name the group that carries cross-region hosts")
+    if shared_group not in groups:
+        raise SystemExit(f"shared group {shared_group} has no googledns_ upstream in "
+                         f"{args.defaults}")
     excluded = load_excluded(args.exclude_hosts)
     channels = load_channels(args.metadata)
+    pinned, pinned_suffixes = load_pins(args.shared_hosts, "shared-hosts")
+    direct_pinned, direct_suffixes = load_pins(args.direct_hosts, "direct-hosts")
     chosen = choose_groups(channels, groups, fallback, excluded=excluded,
-                           skip_countries=SKIP_COUNTRIES)
+                           skip_countries=SKIP_COUNTRIES, shared_group=shared_group)
+    for host in pinned:
+        chosen[host] = shared_group
+    for host in direct_pinned:
+        chosen[host] = DIRECT
     if args.resolve or args.resolve_all_urls:
         report = {} if args.resolve_report else None
         extra, attempted, failures = resolve_extra_hosts(
             channels, chosen, fallback, http_fetch, max(0.1, args.resolve_timeout),
             max(1, args.resolve_workers), max(1, args.resolve_variants),
             max(1, args.resolve_segments), all_urls=args.resolve_all_urls,
-            excluded=excluded, report=report)
+            excluded=excluded, report=report, shared_group=shared_group)
         for host, group in extra.items():
             chosen.setdefault(host, group)
         if args.resolve_report:
@@ -498,7 +577,9 @@ def main() -> int:
         raise SystemExit(
             f"--max-bytes must stay between 1 and {RPC_FILE_MAX_SIZE - 1}: "
             "rpcd refuses to read a larger file, so the LuCI editor cannot open it")
-    paths = write_fragments(args.out, chosen, fallback, args.max_bytes)
+    suffixes = tuple((suffix, shared_group) for suffix in sorted(pinned_suffixes))
+    suffixes += tuple((suffix, DIRECT) for suffix in sorted(direct_suffixes))
+    paths = write_fragments(args.out, chosen, fallback, args.max_bytes, suffixes)
 
     counts: dict[str, int] = {}
     for group in chosen.values():

@@ -6,10 +6,15 @@ API payloads.
 """
 from __future__ import annotations
 
+import http.client
 import importlib.util
+import io
 import pathlib
 import sys
 import types
+import urllib.error
+
+import pytest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "fetch_iptv_metadata.py"
 
@@ -161,3 +166,51 @@ def test_excluded_categories_drop_the_channel():
     entries = by_tvg(build(excluded=frozenset({"Kids"})))
     assert "CartoonNetwork.us@SD" in entries
     assert "BabyFirst.us@Spanish" not in entries
+
+
+def test_read_json_resumes_a_truncated_response(monkeypatch):
+    calls = []
+
+    class Truncated:
+        status = 200
+
+        def __init__(self, body):
+            self._body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, size=-1):
+            body, self._body = self._body, b""
+            if not body:
+                return b""
+            raise http.client.IncompleteRead(body[:6], 10)
+
+    def fake_urlopen(request, timeout=None):
+        calls.append(request)
+        if len(calls) == 1:
+            return Truncated(b'{"ok": true}')
+        return io.BytesIO(b" true}")
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda *_: None)
+    assert MODULE.read_json("https://example.test/channels.json") == {"ok": True}
+    assert len(calls) == 2
+    assert calls[1].get_header("Range") == "bytes=6-"
+
+
+def test_read_json_gives_up_after_the_last_attempt(monkeypatch):
+    calls = []
+
+    def fake_urlopen(request, timeout=None):
+        calls.append(request)
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda *_: None)
+    with pytest.raises(SystemExit):
+        MODULE.read_json("https://example.test/streams.json", attempts=3)
+    assert len(calls) == 3

@@ -131,6 +131,51 @@ def lineups_for(catalog, policy):
     return base, MODULE.build_lineups(base, MODULE.CountryIndex(catalog), policy)
 
 
+def test_dead_hosts_file_is_read_as_a_plain_list(tmp_path):
+    path = tmp_path / "dead-hosts.txt"
+    path.write_text("# Generated\n# comment\ndead.example  # misses=3 last_check=x\n"
+                    "Other.Example\n")
+    assert MODULE.load_dead_hosts(str(path)) == ["dead.example", "other.example"]
+    assert MODULE.load_dead_hosts(str(tmp_path / "absent.txt")) == []
+
+
+def test_stream_hosts_match_themselves_and_their_subdomains():
+    hosts = MODULE.excluded_stream_hosts({"exclude_stream_hosts": ["amagi.tv"]})
+    assert hosts == ["amagi.tv"]
+    assert MODULE.host_excluded("amagi.tv", hosts)
+    assert MODULE.host_excluded("amg00047.playouts.amagi.tv", hosts)
+    assert not MODULE.host_excluded("notamagi.tv", hosts)
+
+
+def test_invalid_stream_host_entry_is_rejected():
+    with pytest.raises(SystemExit):
+        MODULE.excluded_stream_hosts({"exclude_stream_hosts": ["https://amagi.tv/x"]})
+
+
+def test_excluded_streams_drop_urls_and_orphan_channels():
+    catalog = [
+        channel(name="Keep", streams=[
+            {"url": "https://amg.x.playouts.now.amagi.tv/playlist.m3u8", "quality": "1080p"},
+            {"url": "https://cdn.example.com/live.m3u8", "quality": "720p"},
+        ]),
+        channel(name="Gone", streams=[
+            {"url": "https://amg.y.playouts.now.amagi.tv/playlist.m3u8", "quality": "720p"},
+        ]),
+    ]
+    kept = MODULE.drop_excluded_streams(catalog, ["playouts.now.amagi.tv"])
+    assert [c["name"] for c in kept] == ["Keep"]
+    assert [row["url"] for row in kept[0]["streams"]] == ["https://cdn.example.com/live.m3u8"]
+
+
+def test_excluded_streams_apply_to_the_url_shape():
+    entry = channel(url="https://amg.x.playouts.now.amagi.tv/playlist.m3u8",
+                    alt_urls=["https://cdn.example.com/live.m3u8"])
+    kept = MODULE.drop_excluded_streams([entry], ["playouts.now.amagi.tv"])
+    assert kept[0]["url"] == ""
+    assert kept[0]["alt_urls"] == ["https://cdn.example.com/live.m3u8"]
+    assert MODULE.stream_urls(kept[0]) == ["https://cdn.example.com/live.m3u8"]
+
+
 def test_lineups_skip_excluded_categories():
     catalog = [
         channel(name="A", group="Movies"),
@@ -228,7 +273,6 @@ def test_category_lineups_keep_only_the_selected_categories():
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["US"], "categories": ["kids"]},
-        "lineup_min_channels": 1,
     })
     assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
     assert [entry[1] for entry in lineups] == ["playlist-us.yml", "playlist-us-kids.yml"]
@@ -239,7 +283,6 @@ def test_category_names_are_case_insensitive():
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["US"], "categories": ["KiDs"]},
-        "lineup_min_channels": 1,
     })
     assert [entry[0] for entry in lineups] == ["US", "US.Kids"]
 
@@ -340,33 +383,31 @@ def test_rewrite_url_uses_the_longest_referer_prefix():
         "https://example.com/live/ch.m3u8"
 
 
-def test_small_countries_join_others_instead_of_disappearing():
+def test_every_country_list_holds_exactly_its_own_channels():
     catalog = [
         channel(name="A", country_code="US", country="United States"),
         channel(name="B", country_code="FR", country="France"),
         channel(name="C", country_code="FR", country="France"),
     ]
-    _, lineups = lineups_for(
-        catalog, {"country_lineups": "all", "lineup_min_channels": 2})
-    assert [entry[0] for entry in lineups] == ["FR", "Others"]
+    _, lineups = lineups_for(catalog, {"country_lineups": "all"})
+    assert [entry[0] for entry in lineups] == ["FR", "US"]
     assert [entry[1] for entry in lineups] == [
-        "playlist-fr.yml", "playlist-others.yml"]
-    assert [entry[2][0]["name"] for entry in lineups] == ["B", "A"]
+        "playlist-fr.yml", "playlist-us.yml"]
+    assert [len(entry[2]) for entry in lineups] == [2, 1]
 
 
-def test_category_lineups_ignore_the_min_channel_threshold():
+def test_every_country_and_category_list_holds_its_own_channels():
     catalog = [
         channel(name="K", group="Kids", country_code="TW", country="Taiwan"),
     ]
     _, lineups = lineups_for(catalog, {
         "country_lineups": "all",
         "country_category_lineups": {"countries": ["TW"], "categories": ["Kids"]},
-        "lineup_min_channels": 5,
     })
-    assert [entry[0] for entry in lineups] == ["Others", "TW.Kids"]
+    assert [entry[0] for entry in lineups] == ["TW", "TW.Kids"]
     assert [entry[1] for entry in lineups] == [
-        "playlist-others.yml", "playlist-tw-kids.yml"]
-    assert len(lineups[1][2]) == 1
+        "playlist-tw.yml", "playlist-tw-kids.yml"]
+    assert [len(entry[2]) for entry in lineups] == [1, 1]
 
 
 def test_natural_key_sorts_digit_runs_numerically():
@@ -548,3 +589,23 @@ def test_load_stream_overrides_rejects_a_non_http_stream(tmp_path, monkeypatch):
         "overrides": {"A.us@SD": "rtmp://example.com/live"}})
     with pytest.raises(SystemExit, match="non-HTTP"):
         MODULE.load_stream_overrides(str(path))
+
+
+def test_country_override_wins_over_a_brand_country_word():
+    item = channel(name="NTD TV China", tvg_id="NTDTVChina.us@SD",
+                   country="United States", country_code="US")
+    index = MODULE.CountryIndex([item, channel()], {"NTDTVChina.us@SD": "US"})
+    assert index.code(item) == "US"
+    assert index.name(item) == "United States"
+
+
+def test_country_overrides_reject_an_unknown_channel_id():
+    with pytest.raises(SystemExit, match="absent from metadata.yml"):
+        MODULE.load_country_overrides(
+            {"country_overrides": {"Missing.us@SD": "US"}}, [channel()])
+
+
+def test_country_overrides_reject_an_unknown_country_code():
+    with pytest.raises(SystemExit, match="unknown country codes"):
+        MODULE.load_country_overrides(
+            {"country_overrides": {"Example.us@SD": "ZZ"}}, [channel()])

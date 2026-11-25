@@ -68,3 +68,119 @@ def test_ensure_profiles_keeps_the_base_and_existing_lineups():
     ids = MODULE.ensure_profiles(api, "iptv-org", ["US"])
     assert ids == {"iptv-org": 1, "iptv-org.US": 2}
     assert api.calls == [("GET", "/api/channels/profiles/", None)]
+
+
+class StreamsApi(FakeApi):
+    def __init__(self, streams):
+        super().__init__([])
+        self.streams = streams
+
+    def list(self, path):
+        assert path.startswith("/api/channels/streams/")
+        return self.streams
+
+
+def test_prune_excluded_streams_deletes_only_the_excluded_hosts():
+    api = StreamsApi([
+        {"id": 1, "url": "https://a.playouts.now.amagi.tv/playlist.m3u8"},
+        {"id": 2, "url": "https://cdn.example/live.m3u8"},
+    ])
+    assert MODULE.prune_excluded_streams(api, ["playouts.now.amagi.tv"]) == 1
+    assert ("DELETE", "/api/channels/streams/1/", None) in api.calls
+    assert ("DELETE", "/api/channels/streams/2/", None) not in api.calls
+
+
+def test_prune_excluded_streams_is_a_noop_without_hosts():
+    api = StreamsApi([{"id": 1, "url": "https://a.example/live.m3u8"}])
+    assert MODULE.prune_excluded_streams(api, []) == 0
+    assert api.calls == []
+
+
+def test_hls_parameters_insert_the_input_options_before_the_input():
+    base = "ffmpeg -fflags +genpts -i {streamUrl} -map 0 -c copy"
+    relaxed = MODULE.hls_parameters(base)
+    assert "-extension_picky 0 -allowed_extensions ALL -i {streamUrl}" in relaxed
+    assert MODULE.hls_parameters(relaxed) == relaxed
+
+
+def test_is_hls_only_accepts_playlist_paths():
+    assert MODULE.is_hls("https://cdn.example/a/index.m3u8?token=1")
+    assert MODULE.is_hls("https://cdn.example/list.m3u")
+    assert not MODULE.is_hls("http://192.0.2.1:8000/play/a08p")
+    assert not MODULE.is_hls("")
+
+
+class ProfileApi(FakeApi):
+    def __init__(self, profiles):
+        super().__init__(profiles)
+
+    def _request(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if method == "GET" and path == "/api/core/streamprofiles/":
+            return {"results": list(self.profiles)}
+        if method == "POST" and path == "/api/core/streamprofiles/":
+            return {"id": 200, "name": body["name"], "parameters": body["parameters"]}
+        return {}
+
+
+BASE_FFMPEG = "ffmpeg -fflags +genpts -i {streamUrl} -map 0 -c copy"
+
+
+def test_ensure_hls_profile_copies_the_ffmpeg_profile_once():
+    api = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG}])
+    assert MODULE.ensure_hls_profile(api) == 200
+    created = [call for call in api.calls if call[0] == "POST"][0][2]
+    assert created["name"] == "FFmpeg (HLS)"
+    assert created["command"] == "ffmpeg"
+    assert "-extension_picky 0" in created["parameters"]
+
+    relaxed = MODULE.hls_parameters(BASE_FFMPEG)
+    again = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG},
+                        {"id": 200, "name": "FFmpeg (HLS)", "parameters": relaxed}])
+    assert MODULE.ensure_hls_profile(again) == 200
+    assert again.calls == [("GET", "/api/core/streamprofiles/", None)]
+
+
+def test_ensure_hls_profile_refreshes_a_stale_copy():
+    api = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG},
+                      {"id": 200, "name": "FFmpeg (HLS)", "parameters": "old"}])
+    assert MODULE.ensure_hls_profile(api) == 200
+    assert ("PATCH", "/api/core/streamprofiles/200/",
+            {"parameters": MODULE.hls_parameters(BASE_FFMPEG)}) in api.calls
+
+
+class AssignApi(FakeApi):
+    def __init__(self, streams, channels):
+        super().__init__([])
+        self.streams = streams
+        self.channels = channels
+
+    def list(self, path):
+        return self.streams if "streams" in path else self.channels
+
+
+def test_assign_hls_profile_touches_only_all_hls_channels_on_a_relaxed_host():
+    api = AssignApi(
+        [{"id": 1, "url": "https://a.playouts.now.amagi.tv/x.m3u8"},
+         {"id": 2, "url": "https://cdn.example/y.m3u8"},
+         {"id": 3, "url": "http://192.0.2.1:8000/play/ts"}],
+        [{"id": 10, "streams": [1, 2], "stream_profile_id": None},
+         {"id": 11, "streams": [2], "stream_profile_id": None},
+         {"id": 12, "streams": [1, 3], "stream_profile_id": None},
+         {"id": 13, "streams": [2], "stream_profile_id": 200}])
+    counts = MODULE.assign_hls_profile(api, 200, ["playouts.now.amagi.tv"])
+    assert counts == {"assigned": 1, "cleared": 1}
+    patches = {(call[1], tuple((call[2] or {}).items()))
+               for call in api.calls if call[0] == "PATCH"}
+    assert ("/api/channels/channels/10/", (("stream_profile_id", 200),)) in patches
+    assert ("/api/channels/channels/13/", (("stream_profile_id", None),)) in patches
+    assert len([call for call in api.calls if call[0] == "PATCH"]) == 2
+
+
+def test_a_local_slate_does_not_disqualify_an_all_hls_chain():
+    api = AssignApi(
+        [{"id": 1, "url": "https://a.playouts.now.amagi.tv/x.m3u8"},
+         {"id": 2, "url": "http://127.0.0.1:9721/slate.ts?channel=abc"}],
+        [{"id": 20, "streams": [1, 2], "stream_profile_id": None}])
+    assert MODULE.assign_hls_profile(api, 300, ["playouts.now.amagi.tv"]) == {
+        "assigned": 1, "cleared": 0}

@@ -6,9 +6,8 @@ The country scheme follows the iptv-org categories: every category except the
 excluded ones becomes one playlist per country bucket (``country_lineups`` as a
 list, everything else in ``Others``, or one bucket per country code with
 ``all``). ``country_category_lineups`` selects the country buckets that get
-category lineups and the categories to keep in them; ``lineup_min_channels``
-folds a country below the threshold into ``Others`` (country/category lineups
-have no minimum). Channels keep their metadata ``tvg_id`` so the guide can
+category lineups and the categories to keep in them; every bucket keeps its own
+lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` so the guide can
 match them; the deploy points the ones without a guide entry at an empty guide
 source instead of letting Dispatcharr invent programmes.
 
@@ -69,12 +68,14 @@ def country_bucket(country_code, named):
 class CountryIndex:
     """Resolve the country a channel belongs to.
 
-    Three signals, strongest first: a country named at the start or the end of
-    the channel name (the brand states where it belongs), the regional feed in
-    the channel id (`RTRPlaneta.ru@US`), and finally the country iptv-org
-    registers the channel under. A registered country is the licence country,
-    so a UK-licensed channel aimed at another market is labelled for that market
-    when its name says so.
+    Three signals, strongest first: an explicit `country_overrides` pin, a
+    country named at the start or the end of the channel name (the brand states
+    where it belongs), the regional feed in the channel id
+    (`RTRPlaneta.ru@US`), and finally the country iptv-org registers the channel
+    under. A registered country is the licence country, so a UK-licensed
+    channel aimed at another market is labelled for that market when its name
+    says so; the pin covers a brand that carries a country word without
+    belonging to it.
     """
 
     QUALITY_FEEDS = {"SD", "HD", "FHD", "UHD", "4K", "8K"}
@@ -101,10 +102,14 @@ class CountryIndex:
         "burma": "MM",
     }
 
-    def __init__(self, metadata):
+    def __init__(self, metadata, country_overrides=None):
         self.name_to_code = {}
         self.code_to_name = {}
         self.codes = set()
+        self.overrides = {
+            str(tvg_id): str(code).strip().upper()
+            for tvg_id, code in (country_overrides or {}).items()
+        }
         for channel in metadata:
             name = (channel.get("country") or "").strip()
             code = (channel.get("country_code") or "").strip().upper()
@@ -132,6 +137,9 @@ class CountryIndex:
         return best[0] if best else None
 
     def code(self, channel):
+        override = self.overrides.get(str(channel.get("tvg_id") or ""))
+        if override:
+            return override
         named = self.name_code(channel.get("name"))
         if named:
             return named
@@ -271,19 +279,15 @@ def resolve_scopes(policy, known_groups=()):
             "`categories`."
         )
 
-    try:
-        min_channels = max(1, int(policy.get("lineup_min_channels", 1)))
-    except (TypeError, ValueError):
-        raise SystemExit("lineup_min_channels must be an integer.")
-    return country_mode, category_countries, category_names, min_channels
+    return country_mode, category_countries, category_names
 
 
 def country_lineups(base, countries, country_mode, category_countries,
-                    category_names, min_channels):
+                    category_names):
     """Country lineups plus the selected country/category lineups.
 
-    A country below ``min_channels`` joins the ``Others`` lineup instead of
-    getting its own; country/category lineups have no minimum.
+    Every bucket gets a lineup, however few channels it holds; a channel whose
+    country cannot be resolved still lands in ``Others``.
     """
     if country_mode != ALL and not country_mode:
         return []
@@ -300,9 +304,6 @@ def country_lineups(base, countries, country_mode, category_countries,
             by_bucket[country_bucket(countries.code(channel), named)].append(channel)
 
     country_buckets = {bucket: list(items) for bucket, items in by_bucket.items()}
-    for bucket in [name for name, items in country_buckets.items()
-                   if name != OTHERS and len(items) < min_channels]:
-        country_buckets.setdefault(OTHERS, []).extend(country_buckets.pop(bucket))
 
     lineups = []
     for bucket in sorted(country_buckets, key=lambda value: bucket_key(value, named)):
@@ -341,10 +342,10 @@ def country_lineups(base, countries, country_mode, category_countries,
 def build_lineups(base, countries, policy, known_groups=None):
     groups = (known_groups if known_groups is not None
               else {channel.get("group") for channel in base if channel.get("group")})
-    country_mode, category_countries, category_names, min_channels = \
+    country_mode, category_countries, category_names = \
         resolve_scopes(policy, groups)
     return country_lineups(base, countries, country_mode, category_countries,
-                           category_names, min_channels)
+                           category_names)
 
 
 def natural_key(value):
@@ -387,6 +388,42 @@ def stream_urls(channel):
     return urls
 
 
+def load_country_overrides(policy, metadata):
+    """The operator's per-channel country labels, validated against the catalog.
+
+    A brand can carry a country word that is not its licence country (NTD TV
+    China is a US channel), so the policy may pin the ISO code per tvg_id.
+    """
+    raw = policy.get("country_overrides")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SystemExit("country_overrides must map a tvg_id to a two-letter code")
+    known = {entry.get("tvg_id") for entry in metadata}
+    codes = {str(entry.get("country_code") or "").strip().upper() for entry in metadata}
+    overrides = {}
+    unknown = []
+    invalid = []
+    for tvg_id, code in raw.items():
+        channel_id = str(tvg_id or "").strip()
+        value = str(code or "").strip().upper()
+        if channel_id not in known:
+            unknown.append(channel_id)
+        if not re.fullmatch(r"[A-Z]{2}", value) or value not in codes:
+            invalid.append(value)
+        overrides[channel_id] = value
+    if unknown:
+        raise SystemExit(
+            "country_overrides names tvg_ids absent from metadata.yml: "
+            + ", ".join(sorted(unknown))
+        )
+    if invalid:
+        raise SystemExit(
+            "country_overrides has unknown country codes: " + ", ".join(sorted(invalid))
+        )
+    return overrides
+
+
 def select_stream_urls(channel):
     """Order a channel's streams: an operator override first, then the catalog.
 
@@ -408,6 +445,86 @@ def select_stream_urls(channel):
         ),
     )
     return [row.get("url") for row in ordered if supported_stream(row.get("url"))]
+
+
+def load_stream_overrides(path):
+    """The operator's per-channel stream pins, normalized for ``apply_stream_overrides``.
+
+    ``overrides`` maps a metadata ``tvg_id`` to one URL, a list of URLs, or a
+    mapping with ``streams`` and an optional ``replace``. A pin is prepended to
+    the catalog streams unless ``replace`` drops them.
+    """
+    if not path or not os.path.isfile(path):
+        return {}
+    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{path}: the top level must be a mapping")
+    raw = payload.get("overrides")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SystemExit(f"{path}: `overrides` must map a tvg_id to its streams")
+    overrides = {}
+    for tvg_id, value in raw.items():
+        channel_id = str(tvg_id or "").strip()
+        if not channel_id:
+            raise SystemExit(f"{path}: every override needs a non-empty tvg_id")
+        replace = False
+        if isinstance(value, str):
+            urls = [value]
+        elif isinstance(value, list):
+            urls = value
+        elif isinstance(value, dict):
+            unknown = set(value) - {"streams", "replace"}
+            if unknown:
+                raise SystemExit(
+                    f"{path}: override {channel_id!r} has unknown keys: "
+                    + ", ".join(sorted(unknown))
+                )
+            streams = value.get("streams")
+            urls = [streams] if isinstance(streams, str) else streams
+            replace = bool(value.get("replace", False))
+        else:
+            raise SystemExit(
+                f"{path}: override {channel_id!r} must be a URL, a list of URLs "
+                "or a mapping with `streams`"
+            )
+        if not isinstance(urls, list) or not urls:
+            raise SystemExit(f"{path}: override {channel_id!r} needs at least one stream")
+        cleaned = []
+        for url in urls:
+            text = str(url or "").strip()
+            if not supported_stream(text):
+                raise SystemExit(
+                    f"{path}: override {channel_id!r} has a non-HTTP(S) stream: {url!r}"
+                )
+            if text not in cleaned:
+                cleaned.append(text)
+        overrides[channel_id] = {"streams": cleaned, "replace": replace}
+    return overrides
+
+
+def apply_stream_overrides(entries, overrides):
+    """Prepend the operator's stream pins, or replace the catalog streams with them."""
+    if not overrides:
+        return entries
+    by_id = {entry.get("tvg_id"): entry for entry in entries}
+    unknown = sorted(set(overrides) - set(by_id))
+    if unknown:
+        raise SystemExit(
+            "stream-overrides.yml names tvg_ids absent from metadata.yml: "
+            + ", ".join(unknown)
+        )
+    for tvg_id, spec in overrides.items():
+        pinned = [
+            {"url": url, "quality": None, "labels": [], "referrer": None,
+             "user_agent": None, "title": "override", "override": True}
+            for url in spec["streams"]
+        ]
+        entry = by_id[tvg_id]
+        catalog = [] if spec["replace"] else list(entry.get("streams") or [])
+        entry["streams"] = pinned + catalog
+    return entries
 
 
 def fallback_urls(channel, referer_map=None):
@@ -560,6 +677,72 @@ def supported_stream(url):
     return str(url or "").strip().lower().startswith(("http://", "https://"))
 
 
+def excluded_stream_hosts(policy, source="playlist-policy.yml",
+                          key="exclude_stream_hosts"):
+    """Host suffixes from a policy list (``exclude_stream_hosts`` and friends)."""
+    raw = (policy or {}).get(key) or []
+    if not isinstance(raw, list):
+        raise SystemExit(f"{source}: {key} must be a list of host names")
+    hosts = []
+    for entry in raw:
+        host = str(entry or "").strip().lower().strip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", host) or ".." in host:
+            raise SystemExit(f"{source}: invalid {key} entry {entry!r}")
+        hosts.append(host)
+    return hosts
+
+
+def stream_host(url):
+    """Lower-cased host of a stream URL ('' when it has none)."""
+    return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+
+
+def host_excluded(host, suffixes):
+    """True when the host is one of the suffixes or a subdomain of one."""
+    return any(host == suffix or host.endswith("." + suffix) for suffix in suffixes)
+
+
+def drop_excluded_streams(entries, hosts):
+    """Drop the streams on an excluded host; a channel left with none is dropped."""
+    if not hosts:
+        return list(entries)
+    kept = []
+    for entry in entries:
+        rows = entry.get("streams") or []
+        if rows:
+            remaining = [
+                row for row in rows
+                if not host_excluded(stream_host(row.get("url")), hosts)
+            ]
+            if not remaining:
+                continue
+            kept.append(dict(entry, streams=remaining))
+            continue
+        entry = dict(entry)
+        if host_excluded(stream_host(entry.get("url")), hosts):
+            entry["url"] = ""
+        entry["alt_urls"] = [
+            url for url in entry.get("alt_urls") or []
+            if not host_excluded(stream_host(url), hosts)
+        ]
+        if stream_urls(entry):
+            kept.append(entry)
+    return kept
+
+
+def load_dead_hosts(path):
+    """Hosts confirmed dead by ``scripts/audit_iptv_hosts.py`` (comments allowed)."""
+    if not path or not os.path.isfile(path):
+        return []
+    hosts = []
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            host = raw.split("#", 1)[0].strip().lower().strip(".")
+            if host:
+                hosts.append(host)
+    return hosts
+
+
 def load_referer_map(path):
     """The operator-managed Referer proxy map; empty when the file is absent."""
     if not path or not os.path.isfile(path):
@@ -629,17 +812,22 @@ def main():
     parser.add_argument("--policy", required=True)
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--epg-out", required=True)
-    parser.add_argument("--referer-map", help="operator-managed Referer proxy map; defaults to no rewrite")
-    parser.add_argument("--stream-overrides", help="operator per-channel stream pins")
+    parser.add_argument("--dead-hosts", help="hosts confirmed dead by audit_iptv_hosts.py")
+    parser.add_argument("--stream-overrides",
+                        help="operator stream pins; defaults to no overrides")
     args = parser.parse_args()
 
     metadata = yaml.safe_load(open(args.metadata)) or []
     policy = yaml.safe_load(open(args.policy)) or {}
     excluded = set(policy.get("exclude_categories") or EXCLUDED_CATEGORIES)
-    overrides = load_stream_overrides(args.stream_overrides)
+    policy_hosts = excluded_stream_hosts(policy, args.policy)
+    drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
+    metadata = drop_excluded_streams(metadata, drop_hosts)
+    overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
     metadata = apply_stream_overrides(metadata, overrides)
 
-    countries = CountryIndex(metadata)
+    country_overrides = load_country_overrides(policy, metadata)
+    countries = CountryIndex(metadata, country_overrides)
     base = [c for c in metadata
             if c.get("group") not in excluded and stream_urls(c)]
     unsupported = sum(1 for c in metadata
@@ -719,6 +907,9 @@ def main():
         "metadata": len(metadata),
         "base": len(base),
         "excluded": sorted(excluded),
+        "excluded_stream_hosts": policy_hosts,
+        "dead_stream_hosts": drop_hosts[len(policy_hosts):],
+        "stream_overrides": len(overrides),
         "unsupported_streams": unsupported,
         "referer_mappings": len(referer_map.get("mappings") or []),
         "lineup_channels": len(base),

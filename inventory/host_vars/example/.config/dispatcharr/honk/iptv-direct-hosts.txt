@@ -1,0 +1,6 @@
+# Hosts and host suffixes that must stay `direct`, whatever the catalog says.
+# One entry per line: an exact host or address, or `*.suffix` for a host family.
+#
+# Use it for a redirect target that only exists at playback time — a GSLB that
+# answers 302 to a per-channel hosting IP, for example, where `--resolve` probes
+# one URL per host and cannot see the rest.

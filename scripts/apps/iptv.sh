@@ -6,11 +6,16 @@ cd "$repo_root"
 
 usage() {
   cat >&2 <<'EOF'
-usage: scripts/apps/iptv.sh <metadata|playlists|routing> [options]
+usage: scripts/apps/iptv.sh <metadata|health|playlists|routing> [options]
 
   metadata    rebuild every provider's metadata.yml (EPG_SITES=<id,id> optional)
+  health      record one DNS confirmation per stream host; CONFIRMATIONS=3
   playlists   regenerate every provider's playlists + EPG list
-  routing     generate honk routing fragments (DEFAULTS=<path>, RESOLVE=1 optional)
+  routing     generate honk routing fragments (DEFAULTS=<path>; RESOLVE=1 or
+              RESOLVE_ALL=1 to probe redirects; SHARED_GROUP=<name> is the group for
+              hosts shared by several countries, default IPTV; honk/iptv-shared-hosts.txt
+              pins extra hosts and *.suffix families to it; honk/iptv-direct-hosts.txt
+              pins hosts that must stay direct)
 
 HOST=<name> selects the host; a single-host inventory implies it.
 EOF
@@ -44,6 +49,19 @@ case "$command" in
       python3 scripts/fetch_iptv_metadata.py "${args[@]}" --out "$dir/metadata.yml"
     done
     ;;
+  health)
+    for dir in "$root"/*/; do
+      [ -f "$dir/metadata.yml" ] || continue
+      provider="$(basename "$dir")"
+      echo "[iptv] health: $provider"
+      args=()
+      [ -n "${CONFIRMATIONS:-}" ] && args+=(--confirmations "$CONFIRMATIONS")
+      python3 scripts/audit_iptv_hosts.py \
+        --metadata "$dir/metadata.yml" \
+        --state "$dir/host-health.yml" \
+        --dead-out "$dir/dead-hosts.txt" "${args[@]}"
+    done
+    ;;
   playlists)
     for dir in "$root"/*/; do
       [ -f "$dir/playlist-policy.yml" ] || continue
@@ -55,23 +73,39 @@ case "$command" in
         --out-dir "$dir" \
         --epg-out "$cfg/epg/channels.yml" \
         --referer-map "$cfg/nginx-iptv/referers.yml" \
+        --dead-hosts "$dir/dead-hosts.txt" \
         --stream-overrides "$dir/stream-overrides.yml"
     done
     ;;
   routing)
     : "${DEFAULTS:?set DEFAULTS=<path to the openwrt 00-default-routing.dae>}"
+    shared_group="${SHARED_GROUP:-IPTV}"
+    providers=()
     for dir in "$root"/*/; do
-      [ -f "$dir/metadata.yml" ] || continue
-      provider="$(basename "$dir")"
+      [ -f "$dir/metadata.yml" ] && providers+=("$(basename "$dir")")
+    done
+    for provider in "${providers[@]}"; do
+      dir="$root/$provider/"
       echo "[iptv] routing: $provider"
       args=()
       exclude="${EXCLUDE_HOSTS:-$root/honk/iptv-routing-exclude.txt}"
       [ -f "$exclude" ] && args+=(--exclude-hosts "$exclude")
+      shared_hosts="$root/honk/iptv-shared-hosts.txt"
+      direct_hosts="$root/honk/iptv-direct-hosts.txt"
+      args+=(--shared-group "$shared_group")
+      [ -f "$shared_hosts" ] && args+=(--shared-hosts "$shared_hosts")
+      [ -f "$direct_hosts" ] && args+=(--direct-hosts "$direct_hosts")
+      [ -n "${RESOLVE_ALL:-}" ] && args+=(--resolve-all-urls)
       [ -n "${RESOLVE:-}" ] && args+=(--resolve)
+      if [ "${#providers[@]}" -eq 1 ]; then
+        out="$root/honk/22-iptv-routing.dae"
+      else
+        out="$root/honk/22-iptv-routing-$provider.dae"
+      fi
       python3 scripts/build_iptv_routing.py \
         --metadata "$dir/metadata.yml" \
         --defaults "$DEFAULTS" \
-        --out "$root/honk/22-iptv-routing-$provider.dae" "${args[@]}"
+        --out "$out" "${args[@]}"
     done
     ;;
   *)

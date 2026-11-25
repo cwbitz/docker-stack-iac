@@ -20,6 +20,10 @@ dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispat
 dispatcharr_remove_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('remove_plugins', []) }}"
 dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
 dispatcharr_refresh_on_calendar: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('refresh_on_calendar', '') }}"
+# Proxy health timings in seconds, provisioned into Dispatcharr's proxy settings.
+dispatcharr_stream_startup_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('stream_startup_timeout', 40) | int }}"
+dispatcharr_connection_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('connection_timeout', 20) | int }}"
+dispatcharr_buffering_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('buffering_timeout', 20) | int }}"
 dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"

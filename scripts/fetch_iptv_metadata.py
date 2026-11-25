@@ -17,8 +17,11 @@ countries (`SD`, `East`, `Spanish`, `LatinAmerica`), so they are never used.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
+import time
+import urllib.error
 import urllib.request
 
 import yaml
@@ -28,14 +31,50 @@ DEFAULT_EXCLUDED = "Interactive,Religious,Shop,XXX"
 PREFERRED_EPG_SITES = ("i.mjh.nz",)
 API_FILES = ("channels", "streams", "feeds", "guides", "logos", "languages",
              "countries", "categories", "blocklist")
+ATTEMPTS = 6
+RETRY_DELAY_SECONDS = 2
+IO_TIMEOUT_SECONDS = 60
+READ_CHUNK = 1 << 20
+RETRY_ERRORS = (urllib.error.URLError, http.client.IncompleteRead, TimeoutError,
+                ConnectionError, json.JSONDecodeError)
+
+
+def read_json(url, attempts=ATTEMPTS, delay=RETRY_DELAY_SECONDS):
+    """Fetch one API file, resuming a dropped or truncated response."""
+    payload = b""
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            request = urllib.request.Request(url)
+            if payload:
+                request.add_header("Range", f"bytes={len(payload)}-")
+            with urllib.request.urlopen(request, timeout=IO_TIMEOUT_SECONDS) as response:
+                if payload and getattr(response, "status", 206) != 206:
+                    payload = b""
+                while True:
+                    chunk = response.read(READ_CHUNK)
+                    if not chunk:
+                        break
+                    payload += chunk
+            return json.loads(payload)
+        except http.client.IncompleteRead as error:
+            if getattr(error, "partial", None):
+                payload += error.partial
+            last = error
+        except RETRY_ERRORS as error:
+            if isinstance(error, json.JSONDecodeError):
+                payload = b""
+            last = error
+        if attempt < attempts:
+            time.sleep(delay * attempt)
+    raise SystemExit(f"{url}: no usable response after {attempts} attempts ({last})")
 
 
 def load_api(api_base):
     data = {}
     for name in API_FILES:
         url = f"{api_base.rstrip('/')}/{name}.json"
-        with urllib.request.urlopen(url, timeout=120) as response:
-            data[name] = json.load(response)
+        data[name] = read_json(url)
     return data
 
 

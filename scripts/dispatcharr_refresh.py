@@ -27,18 +27,24 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import audit_iptv_hosts as audits  # noqa: E402
 import build_iptv_playlists as playlists  # noqa: E402
 import dispatcharr_failover as failover  # noqa: E402
 import fetch_iptv_metadata as fetcher  # noqa: E402
 
 PAGE = 10000
 TIMEOUT = 120
+HLS_PROFILE_NAME = "FFmpeg (HLS)"
+HLS_INPUT_OPTIONS = "-extension_picky 0 -allowed_extensions ALL"
+INPUT_MARKER = "-i {streamUrl}"
+LOCAL_STREAM_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 REFRESH_WAIT_SECONDS = 1800
 
 
@@ -114,10 +120,27 @@ def reload_playlists(config, provider):
 
     policy = yaml.safe_load(open(policy_path, encoding="utf-8")) or {}
     excluded = set(policy.get("exclude_categories") or playlists.EXCLUDED_CATEGORIES)
-    overrides = playlists.load_stream_overrides(
-        os.path.join(out_dir, "stream-overrides.yml"))
+    excluded_hosts = playlists.excluded_stream_hosts(policy, policy_path)
+    health_path = os.path.join(out_dir, "host-health.yml")
+    dead_path = os.path.join(out_dir, "dead-hosts.txt")
+    health = {}
+    if os.path.isfile(health_path):
+        health = yaml.safe_load(open(health_path, encoding="utf-8")) or {}
+    unique_hosts = audits.hosts_of(entries)
+    audits.audit(unique_hosts, health)
+    with open(health_path, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(health, handle, allow_unicode=True, sort_keys=True)
+    excluded_hls_hosts = playlists.excluded_stream_hosts(
+        policy, policy_path, "hls_relaxed_hosts")
+    confirmations = int(policy.get("dead_host_confirmations") or audits.DEFAULT_CONFIRMATIONS)
+    dead = audits.dead_hosts(health, confirmations)
+    audits.write_dead_hosts(dead_path, dead, health)
+    entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead)
+    overrides_path = os.path.join(out_dir, "stream-overrides.yml")
+    overrides = playlists.load_stream_overrides(overrides_path)
     entries = playlists.apply_stream_overrides(entries, overrides)
-    countries = playlists.CountryIndex(entries)
+    countries = playlists.CountryIndex(
+        entries, playlists.load_country_overrides(policy, entries))
     base = [entry for entry in entries
             if entry.get("group") not in excluded and playlists.stream_urls(entry)]
     lineups = playlists.build_lineups(
@@ -161,8 +184,82 @@ def reload_playlists(config, provider):
     return {
         "entries": len(entries), "base": len(base), "lineups": len(lineups),
         "guide": len(guide), "base_path": base_path, "manifest": manifest,
-        "dir": playlist_dir,
+        "dir": playlist_dir, "excluded_stream_hosts": excluded_hosts,
+        "stream_overrides": len(overrides),
+        "host_health": {"hosts": len(unique_hosts), "dead": len(dead),
+                        "confirmations": confirmations},
+        "hls_relaxed_hosts": excluded_hls_hosts,
+        "dead_stream_hosts": dead,
     }
+
+
+def hls_parameters(base):
+    """The FFmpeg parameters with the relaxed HLS input options in front of -i."""
+    if HLS_INPUT_OPTIONS in base:
+        return base
+    if INPUT_MARKER not in base:
+        raise SystemExit(f"the FFmpeg profile has no {INPUT_MARKER!r} placeholder")
+    return base.replace(INPUT_MARKER, f"{HLS_INPUT_OPTIONS} {INPUT_MARKER}", 1)
+
+
+def ensure_hls_profile(api):
+    """Create or refresh the HLS-relaxed profile; return (id, base parameters)."""
+    profiles = {row["name"]: row
+                for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
+    if "FFmpeg" not in profiles:
+        raise SystemExit("the panel has no FFmpeg stream profile to derive from")
+    parameters = hls_parameters(profiles["FFmpeg"].get("parameters") or "")
+    existing = profiles.get(HLS_PROFILE_NAME)
+    if existing:
+        if (existing.get("parameters") or "") != parameters:
+            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/",
+                         {"parameters": parameters})
+        return existing["id"]
+    created = api._request("POST", "/api/core/streamprofiles/", {
+        "name": HLS_PROFILE_NAME, "command": "ffmpeg", "parameters": parameters,
+        "is_active": True})
+    return created["id"]
+
+
+def is_hls(url):
+    path = urllib.parse.urlsplit(str(url or "")).path.lower()
+    return path.endswith((".m3u8", ".m3u"))
+
+
+def is_local_stream(url):
+    """A stream served by the panel itself (the could_not_dispatch slate)."""
+    return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower() in LOCAL_STREAM_HOSTS
+
+
+def assign_hls_profile(api, profile_id, hosts):
+    """Give the HLS profile to the channels whose whole stream chain is HLS.
+
+    An input option of the HLS demuxer aborts a plain MPEG-TS source, so a
+    channel that carries one keeps the default profile.
+    """
+    if not hosts:
+        return {"assigned": 0, "cleared": 0}
+    urls = {row["id"]: row.get("url") or ""
+            for row in api.list(f"/api/channels/streams/?page_size={PAGE}")}
+    counts = {"assigned": 0, "cleared": 0}
+    channels = api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all")
+    for channel in channels:
+        chain = [urls.get(stream_id, "") for stream_id in channel.get("streams") or []]
+        chain = [url for url in chain if url and not is_local_stream(url)]
+        wanted = (bool(chain)
+                  and all(is_hls(url) for url in chain)
+                  and any(playlists.host_excluded(playlists.stream_host(url), hosts)
+                          for url in chain))
+        current = channel.get("stream_profile_id")
+        if wanted and current != profile_id:
+            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
+                         {"stream_profile_id": profile_id})
+            counts["assigned"] += 1
+        elif not wanted and current == profile_id:
+            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
+                         {"stream_profile_id": None})
+            counts["cleared"] += 1
+    return counts
 
 
 def ensure_profiles(api, base_name, lineup_names):
@@ -250,6 +347,24 @@ def reconcile_lineups(api, ids, base_name, manifest, provider):
     return counts
 
 
+def prune_excluded_streams(api, hosts):
+    """Delete the streams of an excluded host, in every account."""
+    if not hosts:
+        return 0
+    deleted = 0
+    for stream in api.list(f"/api/channels/streams/?page_size={PAGE}"):
+        if not playlists.host_excluded(playlists.stream_host(stream.get("url")), hosts):
+            continue
+        try:
+            api._request("DELETE", f"/api/channels/streams/{stream['id']}/")
+        except failover.ApiError as error:
+            if "HTTP 404" not in str(error):
+                raise
+            continue
+        deleted += 1
+    return deleted
+
+
 def repair_channels(api, base_profile_id):
     enabled = set()
     orphans = []
@@ -299,7 +414,9 @@ def main(argv=None):
     provider_dir = os.path.join(args.config, args.provider)
     generated = reload_playlists(args.config, args.provider)
     summary = {"provider": args.provider,
-               **{name: generated[name] for name in ("entries", "base", "lineups", "guide")}}
+               **{name: generated[name]
+                  for name in ("entries", "base", "lineups", "guide", "host_health",
+                               "hls_relaxed_hosts", "stream_overrides")}}
     if args.check:
         print(json.dumps(summary, indent=1))
         return 0
@@ -310,6 +427,8 @@ def main(argv=None):
 
     account_id, checksum = ensure_account(api, account, generated["base_path"], None)
     refresh(api, account_id)
+    summary["excluded_streams"] = prune_excluded_streams(
+        api, generated["excluded_stream_hosts"] + generated["dead_stream_hosts"])
     summary["group_changes"] = reconcile_groups(api, account_id, ids[account["profile"]])
     if summary["group_changes"]:
         ensure_account(api, account, generated["base_path"], "resync")
@@ -319,6 +438,8 @@ def main(argv=None):
         api, ids, account["profile"], generated["manifest"], provider_dir)
     summary["fallbacks"] = failover.reconcile(
         api, failover.load_channels([generated["base_path"]]), False, args.max_streams)
+    summary["hls_profile"] = assign_hls_profile(
+        api, ensure_hls_profile(api), generated["hls_relaxed_hosts"])
     summary["repair"] = repair_channels(api, ids[account["profile"]])
     summary["checksum"] = checksum
     print(json.dumps(summary, indent=1, default=str))

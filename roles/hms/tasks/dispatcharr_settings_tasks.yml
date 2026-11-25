@@ -1,0 +1,69 @@
+---
+- name: "DispatcharrSettings | Read the stored settings"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/core/settings/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_settings_stored
+  check_mode: false
+  no_log: true
+
+- name: "DispatcharrSettings | Resolve the proxy settings group"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_proxy_settings_group: >-
+      {{ (dispatcharr_settings_stored.json
+          | selectattr('key', 'equalto', 'proxy_settings') | list
+          | first) | default({}, true) }}
+
+- name: "DispatcharrSettings | Fail when the panel has no proxy settings group"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_proxy_settings_group.id is defined
+    fail_msg: >-
+      Dispatcharr returned no `proxy_settings` group; the health timings cannot
+      be provisioned. Check the panel version and /api/core/settings/.
+
+- name: "DispatcharrSettings | Apply the proxy health timings"
+  tags: [dispatcharr]
+  when: >-
+    not ansible_check_mode
+    and ((dispatcharr_proxy_settings_group.value.stream_startup_timeout | default(0) | int)
+         != (dispatcharr_stream_startup_timeout | int)
+         or (dispatcharr_proxy_settings_group.value.connection_timeout | default(0) | int)
+         != (dispatcharr_connection_timeout | int)
+         or (dispatcharr_proxy_settings_group.value.buffering_timeout | default(0) | int)
+         != (dispatcharr_buffering_timeout | int))
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/core/settings/{{ dispatcharr_proxy_settings_group.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      value: >-
+        {{ dispatcharr_proxy_settings_group.value
+           | combine({
+               'stream_startup_timeout': dispatcharr_stream_startup_timeout | int,
+               'connection_timeout': dispatcharr_connection_timeout | int,
+               'buffering_timeout': dispatcharr_buffering_timeout | int,
+             }) }}
+    validate_certs: true
+    status_code: [200, 201, 400]
+  register: dispatcharr_settings_write
+  changed_when: true
+  failed_when: false
+  no_log: true
+
+- name: "DispatcharrSettings | Fail when the panel rejected the proxy settings"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_settings_write.status is defined
+    - (dispatcharr_settings_write.status | int) not in [200, 201]
+  ansible.builtin.fail:
+    msg: >-
+      Dispatcharr rejected the proxy settings with HTTP
+      {{ dispatcharr_settings_write.status | default('none') }}; run
+      `docker logs dispatcharr` for the validation error.

@@ -154,30 +154,102 @@ from Dispatcharr by the channel sync; new ids are created with the next free
 channel number. The EPG mapping of a channel is whatever `epg:` says, so a
 refresh is also the way to correct a guide site.
 
+## Stream overrides
+
+The catalog is a point-in-time snapshot of public sources, and some of them stop
+working while the channel itself still exists: a dead endpoint, an ISP-only CDN
+the host cannot reach, or a DRM-protected playlist. `<provider>/stream-overrides.yml`
+pins a known-good stream for those channels without editing the generated
+playlists:
+
+```yaml
+overrides:
+  ExampleChannel.xx@SD:
+    - https://stream.example.com/live.m3u8
+  AnotherChannel.xx@SD:
+    streams:
+      - https://stream.example.com/live.m3u8
+      - https://backup.example.com/live.m3u8
+    replace: true
+```
+
+- The key is the channel's `tvg_id` exactly as it appears in `metadata.yml` /
+  the playlist. An id the catalog does not carry fails the run instead of
+  pinning nothing.
+- A value is one URL, a list of URLs, or a mapping with `streams` and an
+  optional `replace`. Only HTTP(S) URLs are accepted.
+- Pins keep their declared order: the first is the channel's primary `url`, the
+  rest become `alt_urls` fallbacks after it. With `replace: true` the catalog
+  streams are dropped; without it they stay as fallbacks behind the pins.
+- Overrides are applied after the dead/excluded-host filter, so a host in
+  `dead-hosts.txt` or `exclude_stream_hosts` cannot remove a pin. They are also
+  applied by the host refresh timer, so they survive `metadata.yml` updates.
+- The file is optional; without it the playlists use the catalog streams only.
+
+Regenerate the playlists after editing the file (`HOST=<host>
+scripts/apps/iptv.sh playlists`), then deploy again. An override URL is fetched
+by Dispatcharr (the Proxy/FFmpeg path) exactly like a catalog stream; map its
+host in `referers.yml` when it needs a `Referer`.
+
 ## Country and category lineups
 
 `<provider>/playlist-policy.yml` controls the lineup dimensions:
 
 - `country_lineups: all` derives one country lineup per country code in the
-  catalog; a country below `lineup_min_channels` joins the `Others` lineup. A
-  list keeps the named buckets and sends every other country to `Others`. Each
-  country playlist is `playlists/playlist-<country>.yml`.
+  catalog, however few channels it holds. A list keeps the named buckets and
+  sends every other country to `Others`. Each country playlist is
+  `playlists/playlist-<country>.yml`.
 - `country_category_lineups` adds the country+category lineups: `countries`
   lists the buckets, `categories` lists the categories to keep in them, matched
   case-insensitively against the channel group (`all` keeps every category).
   Omit the mapping to generate no country/category lineups. They are
   `playlists/playlist-<country>-<category>.yml`.
-- `lineup_min_channels` applies to country lineups only: a country with fewer
-  channels joins the `Others` lineup instead of getting its own file. Country/
-  category lineups are always generated, however small.
 
-Every channel name carries its two-letter country code
-(`Aneflix Live (US)`). The code comes from a country named at the start or end
-of the channel name (`NTD TV Canada` → `(CA)`), then the channel id's feed
-(`RTRPlaneta.ru@US` → `(US)`), otherwise the catalog country; upstream names are
-left untouched (`MTV (Germany)`
-becomes `MTV (Germany) (DE)`). The base `playlists/playlist-full.yml` holds the
-same channels in alphabetical order.
+Every channel name carries its two-letter country code as a prefix
+(`[US] CNN`). The code comes from a country named at the start or end
+of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
+(`RTRPlaneta.ru@US` → `[US]`), otherwise the catalog country; upstream names are
+left untouched (`MTV (Germany)` becomes `[DE] MTV (Germany)`). The base
+`playlists/playlist-full.yml` holds the same channels in alphabetical order.
+
+`country_overrides` in the policy pins the code for a channel whose brand
+carries a country word without belonging to that country:
+
+```yaml
+country_overrides:
+  NTDTVChina.us@SD: US   # a US channel whose name ends with "China"
+```
+
+An id the catalog does not carry, or a code the catalog does not use, fails the
+run.
+
+## Honk routing lists
+
+`.config/dispatcharr/honk/` holds the two operator lists the routing generator
+reads; the `22/23-iptv-routing.dae` fragments next to them are generated output:
+
+- `iptv-routing-exclude.txt` — exact hosts (or `*.suffix`) delegated to the broad
+  `geosite`/`geoip` rules instead of getting an exact rule.
+- `iptv-direct-hosts.txt` — hosts and `*.suffix` families pinned to `direct`
+  (a redirect target that only appears at playback time, e.g. a GSLB answer).
+- `iptv-shared-hosts.txt` — hosts and `*.suffix` families pinned to the shared
+  routing group (`SHARED_GROUP`, default `IPTV`). A host that serves channels of
+  several countries cannot be split per channel, so it takes that manually
+  selected group; pin a brand here when its real stream host only appears after a
+  redirect (Pluto's `jmp2.uk` → `ipv4.pluto.tv` → `*.plutotv.net`).
+
+```
+HOST=<host> DEFAULTS=<router>/00-default-routing.dae RESOLVE=1 \
+  scripts/apps/iptv.sh routing
+```
+
+The fragments are copied into the OpenWrt project's `.config/honk/` for
+deployment. `SHARED_GROUP` names the group (default `IPTV`): a host used by
+channels of one country takes that country's group, a host used by several
+countries takes the shared group, and the two list files above narrow the
+exceptions. The escape-hatch group must exist in the router's
+`00-default-routing.dae` as `googledns_<name>` (and its `policy: select` group in
+`subscription.dae`).
 
 `sources.yml` points the provider at the generated `lineups.yml`:
 

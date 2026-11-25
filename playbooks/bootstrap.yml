@@ -144,7 +144,7 @@
     - name: "Bootstrap | Fail when a host has no usable bootstrap credential"
       ansible.builtin.assert:
         that:
-          - (probe_result.stdout | default('none') | trim) != 'none'
+          - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'admin', 'root']
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
           Tried iac, then admin, then root

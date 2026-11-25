@@ -79,8 +79,7 @@ regenerate them with `HOST=<host> scripts/apps/iptv.sh playlists`. The generator
 iptv-org categories: `country_lineups` (`all` or a list, the rest in
 `Others`) selects the country lineups, `country_category_lineups` (the
 `countries` to expand and the `categories` to keep in them) narrows the
-country/category ones, and `lineup_min_channels` folds small countries into
-`Others` (country/category lineups always generate) — next to the base
+country/category ones — next to the base
 `playlists/playlist-full.yml` and the `lineups.yml` manifest. `lineups_file` on
 the provider in `sources.yml` maps a lineup key to each playlist; the deploy
 prefixes the key with the provider name and dots (`iptv-org.US.News`), enables
@@ -96,10 +95,48 @@ end of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
 (`RTRPlaneta.ru@US` → `[US]`), and otherwise the catalog country, with upstream
 names left untouched; the generated playlists are sorted alphabetically by
 country code and then channel name, with a matching `chno` so Dispatcharr
-numbers the channels 1..N in that order. Jellyfin has no channel-group or
-country filter, so the profile its tuner points at is the filter. A stack rebuilt
+numbers the channels 1..N in that order. The policy's `country_overrides`
+pins the code per `tvg_id` for a brand that carries a country word without
+belonging to that country (a US channel named `... China`); an id the catalog
+does not carry, or a code it does not use, fails the run. Jellyfin has no
+channel-group or country filter, so the profile its tuner points at is the
+filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
+
+**Unplayable stream hosts.** Two policy knobs in
+`<provider>/playlist-policy.yml` decide what happens to a stream the proxy cannot
+play; both match the host itself and every subdomain, and a channel keeps its
+remaining `alt_urls` (it leaves the lineups only when none is left).
+
+`exclude_stream_hosts` drops a host outright, before the playlists are written.
+`hls_relaxed_hosts` keeps the stream and hands its channel a dedicated stream
+profile instead: amagi's beacon variant playlists list segment URLs without a
+file extension (`.../beacon/<id>?bcn=1&...`), which the bundled ffmpeg refuses
+(`is not in allowed_segment_extensions`), leaving the input without streams — the
+proxy then logs `Failed to set value '0' for option 'map'` and serves nothing.
+`-extension_picky 0 -allowed_extensions ALL` plays those sources, but the options
+are HLS-only: on a plain MPEG-TS input ffmpeg aborts with `Option extension_picky
+not found`, so they cannot go into the default profile. The refresh therefore
+keeps an unlocked `FFmpeg (HLS)` profile whose parameters mirror the built-in
+`FFmpeg` profile with those two input options, and assigns it only to a channel
+whose whole stream chain is HLS and touches a relaxed host; a channel that
+carries a plain MPEG-TS source keeps the default. The panel's own
+`could_not_dispatch` slate is ignored when deciding. Measured first bytes on
+`playouts.now.amagi.tv` are 22-31 s, which is why `stream_startup_timeout`
+defaults to 40 s.
+
+A host that stops resolving is not excluded by hand. `<provider>/host-health.yml`
+records one DNS confirmation per host per run (`scripts/apps/iptv.sh health`, and
+the host refresh on every run); the queries go to a public DoH endpoint, so a
+local resolver or filter list cannot mark a live host dead. An answer of "no
+address" adds a miss, a reply resets it, and a temporary failure neither counts
+nor clears. `<provider>/dead-hosts.txt`
+lists the hosts with `dead_host_confirmations` misses (default 3) and the
+playlist generator drops those URLs like an exclusion; a host that comes back
+leaves the file on the next run. A run in which most hosts answer "no address" is
+refused as a resolver outage, so it can never accumulate confirmations towards a
+deletion.
 
 **Fallback streams.** A channel entry may declare `alt_urls`: further stream
 URLs for the same channel, tried after the primary one. Dispatcharr keys a
@@ -118,6 +155,29 @@ working one.
 `metadata.yml` is regenerated from upstream, so the alternates have to be part
 of that pipeline (or re-applied) to survive a refresh.
 
+**Stream overrides.** `<provider>/stream-overrides.yml` pins a channel's stream
+when the catalog's own sources are dead, unreachable from the host's network, or
+DRM-protected. An entry is one URL, a list of URLs, or a mapping with `streams`
+and an optional `replace`:
+
+```yaml
+overrides:
+  CCTV6.cn@SD:
+    - http://198.51.100.10/live/cctv6.m3u8
+  CCTV6.cn@HD:
+    streams:
+      - http://198.51.100.10/live/cctv6.m3u8
+    replace: true
+```
+
+The pins are applied after the dead/excluded-host filter, keep their declared
+order (the first is the primary and the rest become `alt_urls` fallbacks), and
+survive the weekly metadata refresh; `replace: true` drops the catalog streams
+instead of keeping them behind the pins. A `tvg_id` absent from `metadata.yml`
+fails the run and only HTTP(S) URLs are accepted, so a typo cannot silently pin
+nothing. Both `scripts/apps/iptv.sh playlists` and the host refresh timer read
+the same file.
+
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
 `languages`, `countries`, `categories`, `blocklist`), dropping the excluded
@@ -135,11 +195,45 @@ label, takes the first as the primary and the rest as `alt_urls`.
 **Honk routing.** `HOST=<host> DEFAULTS=<path>/00-default-routing.dae scripts/apps/iptv.sh routing`
 turns each provider's metadata into a honk (dae) routing fragment, written next
 to the rest of the operator data under `.config/dispatcharr/honk/`
-(`22-iptv-routing-<provider>.dae`, further `2*` chunks,
-`iptv-routing-exclude.txt`). Each stream host of a channel is routed to that
-channel's country group, and the fragments are copied into the OpenWrt project's
-`.config/honk/` for deployment; the generator lives here because this project
-owns the metadata the rules are derived from.
+(`22-iptv-routing.dae` plus further `2*` chunks when there is a single provider,
+`22-iptv-routing-<provider>.dae` otherwise, with `iptv-routing-exclude.txt` and
+`iptv-shared-hosts.txt`); the fragments are then copied into the OpenWrt
+project's `.config/honk/` for deployment. The generator lives here because this
+project owns the metadata the rules are derived from.
+
+One rule decides every stream host. A host used by channels of **one** country
+takes that country's group; `CN` has no proxy group, so its channels resolve
+through `alidns` and route `direct` — and a host that **any** CN channel uses
+stays `direct` even when other countries share it, because a CN source reached
+through a foreign exit fails; a country the router declares no group for
+keeps the fragment's HK fallback and is never named. The groups the router
+declares (`googledns_<cc>` upstreams in `00-default-routing.dae`) are the only
+ones emitted, and `--resolve` (or `--resolve-all-urls`) follows the catalog URLs
+and adds the redirect/variant/segment hosts to the same group, keeping the
+catalog mapping when a probe fails.
+
+A host used by channels of **more than one** country takes one shared group
+(`--shared-group`, default `IPTV`) instead: the router only sees the destination
+host, not the URL path, so such a host cannot be split per channel. That group is
+a `policy: select` group in the router's `subscription.dae` — pick a node there
+and both the stream and its DoH query leave through it, because
+`00-default-routing.dae` declares `googledns_iptv -> IPTV`; switching the
+selection moves the DNS egress with the traffic, so GeoDNS/CDN answers stay
+consistent with the exit (allow for the resolver cache). It carries the
+cross-region brands (Pluto, MTV, ...).
+
+`.config/dispatcharr/honk/iptv-direct-hosts.txt` pins hosts (or `*.suffix`
+families) to `direct` for targets that only exist at playback time, such as the
+per-channel hosting IPs a CCTV-style GSLB answers behind
+`192.0.2.10:98/gslb/…`.
+
+`.config/dispatcharr/honk/iptv-shared-hosts.txt` pins hosts and `*.suffix`
+families to that group independently of the catalog scan (rendered as
+`full:`/`suffix:` rules with the matching `qname`), because some brands only
+reveal their real CDN host after a redirect: `jmp2.uk` answers 302 to
+`ipv4.pluto.tv` with a session JWT bound to the client IP, so the redirector, the
+playlist host and the `*.plutotv.net` segment hosts all have to leave through the
+same node.
 
 **XC clients.** A declared `xc_users` entry becomes a Standard panel user; a
 player authenticates with that username and its `xc_password` (not the UI
@@ -192,7 +286,9 @@ browser-fetch proxy.
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
 accounts, so new channels pick up the guide by exact `tvg_id`. The deploy creates
-an empty `noguide` XMLTV source (a channel declaration, no programmes) for
+an empty `noguide` XMLTV source (a channel declaration plus one filler programme
+titled `No programme data`, so a client without guide data shows that instead of
+repeating the channel name) for
 channels the guide does not declare at all, so those channels show no data
 instead of Dispatcharr's built-in dummy programmes. It validates every declared
 grab site against the running image and fails with the unsupported names, so a
@@ -259,3 +355,38 @@ Channel Sync), `underfed` (overlaps the proxy failover plus `stream_mapparr`),
 `channel_name_cleaner` (names are cleaned; the bracketed status tags are a
 one-time cleanup), `stream_mapparr` (its post-scan trigger was the removed
 checker), `epg_and_sports_editor` (no rules; overlaps the EPG cleanup).
+
+`could_not_dispatch`'s in-use list is drawn on the optional second card
+(`media_source_full` in the plugin settings), so `show_in_use` has no effect
+while the deploy renders a single card.
+
+### Proxy health timings
+
+Dispatcharr's proxy decides on its own when a stream is dead and the channel
+fails over to the next stream in its chain, ending on the `could_not_dispatch`
+slate. Its health clock is what makes a channel disappear right after tuning in:
+the upstream defaults abort a freshly opened stream after 8 s without data
+(`stream_startup_timeout`), while the free HLS sources of this lineup need far
+longer before they emit their first frame — measured on the deployed host:
+15-22 s on the Rakuten/3ABN sources, 22-31 s on amagi's beacon playlists, 5.9 s
+on a fast one. Every one of
+those slow starts was aborted at exactly 8.0 s, the channel flipped to the slate,
+and the plugin's recovery sent it back 30 s later into the same clock.
+
+The deploy therefore provisions three timings into Dispatcharr's
+`proxy_settings` group (other keys in that group stay operator-owned and are
+preserved):
+
+| Knob (`apps.hms.dispatcharr.*`) | Default | What it governs |
+|---|---|---|
+| `stream_startup_timeout` | `40` | seconds without data on a new connection before the next stream is tried |
+| `connection_timeout` | `20` | seconds without data on a running stream before it counts as unhealthy |
+| `buffering_timeout` | `20` | seconds of stalled playback before failover |
+
+The trade-off is the other direction: a genuinely dead channel now walks its
+whole stream chain before the slate appears, so the wait before the card grows
+with `stream_startup_timeout` times the number of streams in the chain. Lower
+the knobs for providers that answer fast; keep them above the slowest source of
+the lineup. The current values are only written when they differ from the panel,
+so a UI edit is corrected on the next deploy — override the knob in
+`apps.yml` instead of editing the panel.
