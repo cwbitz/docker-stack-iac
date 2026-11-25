@@ -1,0 +1,12 @@
+---
+# Per-channel stream pins, applied before the catalog selection. A pin is a
+# single URL, a list of URLs (the first is the primary, the rest are fallbacks),
+# or a mapping with `streams` and an optional `replace` that drops the catalog
+# streams. Keys are the metadata `tvg_id`.
+overrides: {}
+#  ExampleNews.us@SD:
+#    - "https://example.com/live/example-news.m3u8"
+#  ExampleChannel.xx@SD:
+#    streams:
+#      - "https://example.com/live/example-channel.m3u8"
+#    replace: true
