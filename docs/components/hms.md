@@ -230,18 +230,19 @@ preserves hand-tuned lineup metadata.
 creates/updates the dedicated `api` service account, generates its API key once
 into `vault_dispatcharr_api_key` and sends it as `X-API-Key`. Each install slug
 is resolved from the enabled plugin repositories, installed (or downgraded) to
-the exact `version` pinned in `plugins.yml`, SHA256-verified, reloaded and given
-the optional `enabled` switch. Each retired slug that is still installed is
+the exact release pinned in `roles/hms/vars/main.yml`
+(`dispatcharr_plugin_versions`), SHA256-verified, reloaded and given the optional
+`enabled` switch. Each retired slug that is still installed is
 uninstalled and the registry reloaded. Both paths are idempotent: an absent
 retired plugin is a no-op, and the lists must be disjoint.
 
 The optional `host_vars/<hostname>/.config/dispatcharr/plugins.yml` supplies the
 settings to merge into the plugin rows (`settings` JSONB, keyed by the plugin
-slug). Its absence means the app defaults stay untouched; a malformed manifest,
-or a settings entry for a plugin that is not in `install_plugins`, fails the
-deploy with the offending key. Only plugins whose `plugin.json` declares `fields`
-can be provisioned this way; the others keep their own storage and are listed
-with `settings: {}`.
+slug); release pins stay in `roles/hms/vars/main.yml`. Its absence means the app
+defaults stay untouched; a malformed manifest, or a settings entry for a plugin
+that is not in `install_plugins`, fails the deploy with the offending key. Only
+plugins whose `plugin.json` declares `fields` can be provisioned this way; the
+others keep their own storage and are listed with `settings: {}`.
 
 Recommended set for an iptv-org/IPTV deployment (the rest duplicate each other or
 target paid providers):

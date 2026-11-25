@@ -62,16 +62,23 @@
   delegate_to: localhost
   register: dispatcharr_plugins_manifest_stat
 
-- name: "DispatcharrPlugins | Require the plugin manifest when plugins are installed"
+- name: "DispatcharrPlugins | Read the plugin manifest when present"
   tags: [dispatcharr]
-  when: (dispatcharr_install_plugins | length) > 0
-  ansible.builtin.assert:
-    that:
-      - dispatcharr_plugins_manifest_stat.stat.exists
-    fail_msg: >-
-      install_plugins is non-empty but
-      {{ dispatcharr_plugins_config_dir }}/plugins.yml is missing. Declare every
-      installed plugin there with an exact `version` pin (and optional settings).
+  when:
+    - (dispatcharr_install_plugins | length) > 0
+    - dispatcharr_plugins_manifest_stat.stat.exists
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_manifest: >-
+      {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
+
+- name: "DispatcharrPlugins | Default an absent plugin manifest"
+  tags: [dispatcharr]
+  when:
+    - (dispatcharr_install_plugins | length) > 0
+    - not dispatcharr_plugins_manifest_stat.stat.exists
+  ansible.builtin.set_fact:
+    dispatcharr_plugins_manifest:
+      plugins: {}
 
 - name: "DispatcharrPlugins | Default the plugin manifest when none is installed"
   tags: [dispatcharr]
@@ -80,36 +87,31 @@
     dispatcharr_plugins_manifest:
       plugins: {}
 
-- name: "DispatcharrPlugins | Read the plugin manifest"
-  tags: [dispatcharr]
-  when: (dispatcharr_install_plugins | length) > 0
-  ansible.builtin.set_fact:
-    dispatcharr_plugins_manifest: >-
-      {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
-
 - name: "DispatcharrPlugins | Validate the plugin manifest"
   tags: [dispatcharr]
+  when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.assert:
     that:
       - dispatcharr_plugins_manifest is mapping
       - dispatcharr_plugins_manifest.plugins is defined
       - dispatcharr_plugins_manifest.plugins is mapping
-      - (dispatcharr_plugins_manifest.plugins.keys() | sort) == (dispatcharr_install_plugins | sort)
+      - (dispatcharr_plugins_manifest.plugins.keys() | difference(dispatcharr_install_plugins) | length) == 0
     fail_msg: >-
       {{ dispatcharr_plugins_config_dir }}/plugins.yml must be a mapping with a
-      `plugins` mapping whose keys exactly match install_plugins. Every plugin
-      the deploy installs needs an entry here (with a `version` pin); a settings
-      entry for a plugin that is not installed is a configuration error.
+      `plugins` mapping. A settings entry for a plugin that is not in
+      install_plugins is a configuration error.
 
-- name: "DispatcharrPlugins | Require an exact version pin for every plugin"
+- name: "DispatcharrPlugins | Require a project-owned version pin for every plugin"
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
-      - dispatcharr_plugins_manifest.plugins[item].version is defined
-      - (dispatcharr_plugins_manifest.plugins[item].version | string | trim | length) > 0
+      - dispatcharr_plugin_versions is mapping
+      - dispatcharr_plugin_versions[item] is defined
+      - (dispatcharr_plugin_versions[item] | string | trim | length) > 0
     fail_msg: >-
-      Plugin '{{ item }}' has no `version` pin in plugins.yml. Add
-      `version: <release>` (the exact version from the plugin repository).
+      Plugin '{{ item }}' has no release pin in
+      roles/hms/vars/main.yml (`dispatcharr_plugin_versions.{{ item }}`).
+      Add the exact published version there.
   loop: "{{ dispatcharr_install_plugins }}"
   loop_control:
     label: "{{ item }}"
@@ -118,17 +120,16 @@
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
-      - (dispatcharr_plugins_manifest.plugins[item] is mapping)
-      - (dispatcharr_plugins_manifest.plugins[item].settings is not defined)
-        or (dispatcharr_plugins_manifest.plugins[item].settings is mapping)
-      - (dispatcharr_plugins_manifest.plugins[item].enabled is not defined)
-        or (dispatcharr_plugins_manifest.plugins[item].enabled is boolean)
+      - item.value is mapping
+      - (item.value.settings is not defined) or (item.value.settings is mapping)
+      - (item.value.enabled is not defined) or (item.value.enabled is boolean)
     fail_msg: >-
-      Plugin '{{ item }}' in plugins.yml must be a mapping; its `settings` key
-      (when present) must be a mapping and `enabled` (when present) a boolean.
-  loop: "{{ dispatcharr_install_plugins }}"
+      Plugin '{{ item.key }}' in plugins.yml must be a mapping; its `settings`
+      key (when present) must be a mapping and `enabled` (when present) a
+      boolean.
+  loop: "{{ dispatcharr_plugins_manifest.plugins | dict2items }}"
   loop_control:
-    label: "{{ item }}"
+    label: "{{ item.key }}"
 
 - name: "DispatcharrPlugins | Fail when a plugin entry lacks a release manifest URL"
   tags: [dispatcharr]
@@ -179,12 +180,12 @@
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
-      - (dispatcharr_plugins_manifest.plugins[item.item.key].version | default('', true))
+      - (dispatcharr_plugin_versions[item.item.key] | default('', true))
         in (item.json.manifest.versions | map(attribute='version') | list)
     fail_msg: >-
-      Version '{{ dispatcharr_plugins_manifest.plugins[item.item.key].version | default('') }}'
-      pinned for plugin '{{ item.item.key }}' is not in its release manifest.
-      Pick an exact published version.
+      Version '{{ dispatcharr_plugin_versions[item.item.key] | default('') }}'
+      pinned for plugin '{{ item.item.key }}' in roles/hms/vars/main.yml is not
+      in its release manifest. Pick an exact published version.
   loop: "{{ dispatcharr_plugin_manifests.results }}"
   loop_control:
     label: "{{ item.item.key }}"
@@ -197,7 +198,7 @@
       {%- set ns = namespace(items=[]) -%}
       {%- for result in dispatcharr_plugin_manifests.results -%}
       {%-   set key = result.item.key -%}
-      {%-   set pin = dispatcharr_plugins_manifest.plugins[key].version -%}
+      {%-   set pin = dispatcharr_plugin_versions[key] -%}
       {%-   set release = result.json.manifest.versions | selectattr('version', 'equalto', pin) | first -%}
       {%-   if (not result.item.installed) or (result.item.installed_version != pin) -%}
       {%-     set ns.items = ns.items + [{
@@ -340,6 +341,7 @@
 
 - name: "DispatcharrPlugins | Fail when a listed plugin is not installed"
   tags: [dispatcharr]
+  when: not ansible_check_mode
   ansible.builtin.assert:
     that:
       - (dispatcharr_plugins_declared

@@ -1,11 +1,11 @@
-# Settings for the Dispatcharr plugins listed in
+# Settings and schedules for the Dispatcharr plugins listed in
 # apps.hms.dispatcharr.install_plugins.
 #
-# Every listed plugin needs an exact `version` pin here (e.g. `version: "1.2.3"`);
-# the deploy installs that release and verifies its SHA256. The optional
-# `enabled` boolean toggles the plugin after installation; when omitted the
-# plugin keeps its current state. The sample entries below omit both because the
-# example does not install plugins.
+# Release pins are project-owned in roles/hms/vars/main.yml
+# (`dispatcharr_plugin_versions`); this file never carries a `version`. The
+# optional `enabled` boolean toggles the plugin after installation; when omitted
+# the plugin keeps its current state. The sample entries below omit it because
+# the example does not install plugins.
 #
 # Read by roles/hms/tasks/dispatcharr_plugins_tasks.yml whenever install_plugins
 # is non-empty. The plugin code is installed by the deploy through the

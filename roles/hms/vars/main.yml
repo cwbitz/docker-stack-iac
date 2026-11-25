@@ -44,6 +44,13 @@ sonarr_version: "4.0.20.3014-ls329"
 # renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
 dispatcharr_version: "0.34.0"
 
+# Exact releases of the Dispatcharr plugins the project installs. The operator
+# plugins.yml selects settings and schedules; the release pin lives here.
+dispatcharr_plugin_versions:
+  could_not_dispatch: "0.8.0"
+  epg_janitor: "1.26.3262133"
+  event_channel_managarr: "1.26.3262214"
+
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 lidarr_version: "3.1.0.4875-ls45"
 

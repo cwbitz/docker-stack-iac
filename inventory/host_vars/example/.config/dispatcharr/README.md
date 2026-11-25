@@ -290,9 +290,10 @@ nothing.
 non-empty. The plugin code itself is installed by the deploy through the
 Dispatcharr API; this file does not install it.
 
-- The plugins to install are declared in `install_plugins`; every entry in
-  `plugins.yml` needs an exact `version` pin. The deploy resolves that release
-  and its SHA256 from the plugin repository and installs or downgrades to it.
+- The plugins to install are declared in `install_plugins`; their exact release
+  pins live in `roles/hms/vars/main.yml` (`dispatcharr_plugin_versions`), not in
+  this file. The deploy resolves each pinned release and its SHA256 from the
+  plugin repository and installs or downgrades to it.
 - Installation uses a dedicated `api` service account; its password
   is generated once into `vault_dispatcharr_api_key` (sent as `X-API-Key`), so no UI setup or
   operator credential is required.
