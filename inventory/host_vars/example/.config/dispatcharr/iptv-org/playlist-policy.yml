@@ -24,6 +24,11 @@ exclude_stream_hosts: []
 # stays on the default profile, because an HLS-only input option aborts it.
 hls_relaxed_hosts: []
 
+# EPG site slugs excluded from the generated grab list because the running
+# Dispatcharr image has no grabber for them. An entry must match the site slug
+# in metadata.yml exactly (case-insensitive).
+epg_exclude_sites: []
+
 # Separate audit runs (`scripts/apps/iptv.sh health`) that must answer
 # "no address" before a host lands in dead-hosts.txt and the channels with no
 # other stream leave the lineups.

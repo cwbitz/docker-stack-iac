@@ -28,6 +28,14 @@
     path: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
   register: dispatcharr_refresh_overrides
 
+- name: "DispatcharrRefresh | Stat the override audit"
+  tags: [dispatcharr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+  register: dispatcharr_refresh_audit
+
 - name: "DispatcharrRefresh | Ensure the staging directories"
   tags: [dispatcharr]
   ansible.builtin.file:
@@ -87,6 +95,34 @@
       - -f
       - "/data/refresh/config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
   when: not dispatcharr_refresh_overrides.stat.exists
+  changed_when: false
+
+- name: "DispatcharrRefresh | Stage the override audit on the host"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_audit.stat.exists
+  ansible.builtin.copy:
+    src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+    mode: "0644"
+
+- name: "DispatcharrRefresh | Drop an undeclared override audit file"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+    state: absent
+  when: not dispatcharr_refresh_audit.stat.exists
+
+- name: "DispatcharrRefresh | Drop an undeclared override audit file from the panel"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -f
+      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+  when: not dispatcharr_refresh_audit.stat.exists
   changed_when: false
 
 - name: "DispatcharrRefresh | Copy the staged files into the panel volume"

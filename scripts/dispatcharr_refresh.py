@@ -138,7 +138,15 @@ def reload_playlists(config, provider):
     entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead)
     overrides_path = os.path.join(out_dir, "stream-overrides.yml")
     overrides = playlists.load_stream_overrides(overrides_path)
-    entries = playlists.apply_stream_overrides(entries, overrides)
+    audit = playlists.load_override_audit(
+        os.path.join(out_dir, playlists.OVERRIDES_AUDIT))
+    override_report = {}
+    entries = playlists.apply_stream_overrides(
+        entries, overrides, strict=False, report=override_report,
+        dead_urls=audit["dead_urls"])
+    override_report["audit_generated_at"] = audit["generated_at"]
+    override_report_path = playlists.write_override_report(out_dir, override_report)
+    epg_exclude_sites = playlists.load_epg_exclude_sites(policy, policy_path)
     countries = playlists.CountryIndex(
         entries, playlists.load_country_overrides(policy, entries))
     base = [entry for entry in entries
@@ -175,7 +183,10 @@ def reload_playlists(config, provider):
               "name": playlists.channel_label(entry, countries),
               "country": countries.name(entry), "language": entry.get("language", ""),
               "group": entry.get("group")}
-             for entry in base if entry.get("epg")]
+             for entry in base
+             if entry.get("epg")
+             and str(entry["epg"].get("site") or "").strip().lower()
+             not in epg_exclude_sites]
     with open(epg_path, "w", encoding="utf-8") as handle:
         handle.write("# EPG grab list for the base playlist.\n")
         yaml.safe_dump(guide, handle, allow_unicode=True, sort_keys=False,
@@ -185,11 +196,13 @@ def reload_playlists(config, provider):
         "entries": len(entries), "base": len(base), "lineups": len(lineups),
         "guide": len(guide), "base_path": base_path, "manifest": manifest,
         "dir": playlist_dir, "excluded_stream_hosts": excluded_hosts,
-        "stream_overrides": len(overrides),
+        "stream_overrides": override_report,
+        "stream_overrides_report": override_report_path,
         "host_health": {"hosts": len(unique_hosts), "dead": len(dead),
                         "confirmations": confirmations},
         "hls_relaxed_hosts": excluded_hls_hosts,
         "dead_stream_hosts": dead,
+        "epg_excluded_sites": epg_exclude_sites,
     }
 
 

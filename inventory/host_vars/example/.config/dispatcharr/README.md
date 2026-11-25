@@ -174,17 +174,36 @@ overrides:
 ```
 
 - The key is the channel's `tvg_id` exactly as it appears in `metadata.yml` /
-  the playlist. An id the catalog does not carry fails the run instead of
-  pinning nothing.
-- A value is one URL, a list of URLs, or a mapping with `streams` and an
-  optional `replace`. Only HTTP(S) URLs are accepted.
+  the playlist, or the channel id without its feed (`ExampleChannel.xx`), which
+  resolves to the catalog's main feed. `aliases` lists earlier `tvg_id` values
+  so a feed rename keeps the pin attached.
+- A value is one URL, a list of URLs, or a mapping with `streams`, an optional
+  `replace`, optional `fallback_to_original`, `aliases` and the lifecycle fields
+  `reason`, `verified_at`, `review_after`, `expected_name`, `expected_group`.
+  Only HTTP(S) URLs are accepted.
 - Pins keep their declared order: the first is the channel's primary `url`, the
   rest become `alt_urls` fallbacks after it. With `replace: true` the catalog
   streams are dropped; without it they stay as fallbacks behind the pins.
+  `fallback_to_original` (default true) keeps them when an audit found every pin
+  dead.
 - Overrides are applied after the dead/excluded-host filter, so a host in
   `dead-hosts.txt` or `exclude_stream_hosts` cannot remove a pin. They are also
   applied by the host refresh timer, so they survive `metadata.yml` updates.
 - The file is optional; without it the playlists use the catalog streams only.
+
+`HOST=<host> scripts/apps/iptv.sh playlists` is the validation path and fails on
+a pin the catalog cannot resolve; `OVERRIDES_STRICT=0` skips it instead. The
+host refresh always skips an unresolvable pin with a warning, so a stale pin
+cannot stop the daily update. Both write `stream-overrides-report.yml` with the
+run's `applied`, `resolved`, `missing`, `ambiguous`, `expired`,
+`identity_changed`, `dead_pins` and `fallback_to_original` entries.
+
+`HOST=<host> scripts/apps/iptv.sh audit-overrides` checks the pins against the
+current `metadata.yml` and writes `stream-overrides-audit.yml`; it exits
+non-zero on a missing or ambiguous pin, an identity drift, or (`PROBE=1`) a
+pinned URL `ffprobe` cannot read. `FAIL_EXPIRED=1` also fails a passed
+`review_after`. The deploy stages the audit next to the pins, so the refresh
+skips the dead URLs.
 
 Regenerate the playlists after editing the file (`HOST=<host>
 scripts/apps/iptv.sh playlists`), then deploy again. An override URL is fetched

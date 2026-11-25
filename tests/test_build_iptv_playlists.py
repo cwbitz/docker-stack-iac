@@ -575,10 +575,13 @@ def test_load_stream_overrides_accepts_the_three_entry_shapes(tmp_path, monkeypa
         }
     })
     assert MODULE.load_stream_overrides(str(path)) == {
-        "A.us@SD": {"streams": ["https://example.com/a.m3u8"], "replace": False},
+        "A.us@SD": {"streams": ["https://example.com/a.m3u8"], "replace": False,
+                    "fallback_to_original": True, "aliases": []},
         "B.us@SD": {"streams": ["https://example.com/b.m3u8",
-                                "https://example.com/b2.m3u8"], "replace": False},
-        "C.us@SD": {"streams": ["https://example.com/c.m3u8"], "replace": True},
+                                "https://example.com/b2.m3u8"], "replace": False,
+                    "fallback_to_original": True, "aliases": []},
+        "C.us@SD": {"streams": ["https://example.com/c.m3u8"], "replace": True,
+                    "fallback_to_original": True, "aliases": []},
     }
 
 
@@ -589,6 +592,195 @@ def test_load_stream_overrides_rejects_a_non_http_stream(tmp_path, monkeypatch):
         "overrides": {"A.us@SD": "rtmp://example.com/live"}})
     with pytest.raises(SystemExit, match="non-HTTP"):
         MODULE.load_stream_overrides(str(path))
+
+
+def test_load_stream_overrides_carries_lifecycle_metadata(tmp_path, monkeypatch):
+    path = tmp_path / "stream-overrides.yml"
+    path.write_text("overrides: {}\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "overrides": {
+            "A.us@SD": {
+                "streams": ["https://example.com/a.m3u8"],
+                "reason": "catalog 404",
+                "verified_at": "2026-11-01",
+                "review_after": "2027-01-31",
+                "expected_name": "A",
+                "expected_group": "News",
+                "aliases": ["A.us@HD"],
+            },
+        }
+    })
+    entry = MODULE.load_stream_overrides(str(path))["A.us@SD"]
+    assert entry["reason"] == "catalog 404"
+    assert entry["verified_at"] == "2026-11-01"
+    assert entry["review_after"] == "2027-01-31"
+    assert entry["expected_name"] == "A"
+    assert entry["expected_group"] == "News"
+    assert entry["aliases"] == ["A.us@HD"]
+
+
+def test_load_stream_overrides_rejects_an_invalid_review_date(tmp_path, monkeypatch):
+    path = tmp_path / "stream-overrides.yml"
+    path.write_text("overrides: {}\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "overrides": {"A.us@SD": {"streams": ["https://example.com/a.m3u8"],
+                                  "review_after": "soon"}}})
+    with pytest.raises(SystemExit, match="invalid review_after date"):
+        MODULE.load_stream_overrides(str(path))
+
+
+def test_a_channel_key_resolves_to_the_catalog_main_feed():
+    main = channel(tvg_id="Example.us@SD", is_main_feed=True, streams=[])
+    other = channel(tvg_id="Example.us@West", is_main_feed=False, streams=[])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [main, other],
+        {"Example.us": {"streams": ["http://192.0.2.30/live.m3u8"]}},
+        report=report)
+    assert MODULE.stream_urls(main) == ["http://192.0.2.30/live.m3u8"]
+    assert other["streams"] == []
+    assert report["resolved"] == [
+        {"declared": "Example.us", "tvg_id": "Example.us@SD", "via": "main_feed"}]
+
+
+def test_an_alias_resolves_a_renamed_feed():
+    item = channel(tvg_id="Example.us@HD", is_main_feed=True, streams=[])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [item],
+        {"Example.us@SD": {"streams": ["http://192.0.2.31/live.m3u8"],
+                           "aliases": ["Example.us@HD"]}},
+        report=report)
+    assert MODULE.stream_urls(item) == ["http://192.0.2.31/live.m3u8"]
+    assert report["resolved"] == [
+        {"declared": "Example.us@SD", "tvg_id": "Example.us@HD", "via": "alias"}]
+
+
+def test_an_ambiguous_channel_key_is_reported_and_skipped(capsys):
+    first = channel(tvg_id="Example.us@East", is_main_feed=False, streams=[])
+    second = channel(tvg_id="Example.us@West", is_main_feed=False, streams=[])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [first, second],
+        {"Example.us": {"streams": ["http://192.0.2.32/live.m3u8"]}},
+        strict=False, report=report)
+    assert report["ambiguous"] == ["Example.us"]
+    assert first["streams"] == [] and second["streams"] == []
+    assert "several feeds" in capsys.readouterr().err
+
+
+def test_a_strict_run_rejects_an_ambiguous_channel_key():
+    first = channel(tvg_id="Example.us@East", is_main_feed=False, streams=[])
+    second = channel(tvg_id="Example.us@West", is_main_feed=False, streams=[])
+    with pytest.raises(SystemExit, match="several feeds"):
+        MODULE.apply_stream_overrides(
+            [first, second],
+            {"Example.us": {"streams": ["http://192.0.2.32/live.m3u8"]}})
+
+
+def test_the_report_records_identity_drift_and_expiry(capsys):
+    item = channel(name="Renamed", group="News", streams=[])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [item],
+        {"Example.us@SD": {"streams": ["http://192.0.2.33/live.m3u8"],
+                           "expected_name": "Example",
+                           "expected_group": "Movies",
+                           "review_after": "2000-01-01"}},
+        report=report)
+    assert report["identity_changed"] == [
+        {"tvg_id": "Example.us@SD", "expected_name": "Example",
+         "actual_name": "Renamed"},
+        {"tvg_id": "Example.us@SD", "expected_group": "Movies",
+         "actual_group": "News"},
+    ]
+    assert report["expired"] == ["Example.us@SD"]
+    assert "review date" in capsys.readouterr().err
+
+
+def test_a_dead_pin_is_skipped_and_the_catalog_stays():
+    item = channel(streams=[
+        {"url": "https://cdn.example/live.m3u8", "quality": "1080p", "labels": []},
+    ])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [item],
+        {"Example.us@SD": {"streams": ["http://192.0.2.34/live.m3u8"]}},
+        report=report,
+        dead_urls={"http://192.0.2.34/live.m3u8"})
+    assert MODULE.stream_urls(item) == ["https://cdn.example/live.m3u8"]
+    assert report["dead_pins"] == [
+        {"tvg_id": "Example.us@SD", "url": "http://192.0.2.34/live.m3u8"}]
+
+
+def test_a_replace_pin_falls_back_to_the_catalog_when_all_pins_are_dead():
+    item = channel(streams=[
+        {"url": "https://cdn.example/live.m3u8", "quality": "1080p", "labels": []},
+    ])
+    report = {}
+    MODULE.apply_stream_overrides(
+        [item],
+        {"Example.us@SD": {"streams": ["http://192.0.2.35/live.m3u8"],
+                           "replace": True}},
+        report=report,
+        dead_urls={"http://192.0.2.35/live.m3u8"})
+    assert MODULE.stream_urls(item) == ["https://cdn.example/live.m3u8"]
+    assert report["fallback_to_original"] == ["Example.us@SD"]
+
+
+def test_a_replace_pin_can_refuse_the_catalog_fallback():
+    item = channel(streams=[
+        {"url": "https://cdn.example/live.m3u8", "quality": "1080p", "labels": []},
+    ])
+    MODULE.apply_stream_overrides(
+        [item],
+        {"Example.us@SD": {"streams": ["http://192.0.2.36/live.m3u8"],
+                           "replace": True, "fallback_to_original": False}},
+        dead_urls={"http://192.0.2.36/live.m3u8"})
+    assert item["streams"] == []
+
+
+def test_load_override_audit_reads_the_dead_urls(tmp_path, monkeypatch):
+    path = tmp_path / "stream-overrides-audit.yml"
+    path.write_text("audit: placeholder\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "generated_at": "2026-11-25T00:00:00+00:00",
+        "dead_pins": [{"tvg_id": "Example.us@SD",
+                       "url": "http://192.0.2.37/live.m3u8"}],
+    })
+    audit = MODULE.load_override_audit(str(path))
+    assert audit["dead_urls"] == {"http://192.0.2.37/live.m3u8"}
+    assert audit["generated_at"] == "2026-11-25T00:00:00+00:00"
+
+
+def test_write_override_report_records_the_run(tmp_path, monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        MODULE.yaml, "safe_dump",
+        lambda payload, handle, **kwargs: captured.update(payload))
+    report = {"pins": 2, "applied": 1, "missing": ["Gone.us@SD"],
+              "expired": [], "identity_changed": [], "dead_pins": [],
+              "fallback_to_original": [], "ambiguous": [], "resolved": []}
+    path = MODULE.write_override_report(str(tmp_path), report)
+    assert captured["pins"] == 2
+    assert captured["missing"] == ["Gone.us@SD"]
+    assert captured["generated_at"]
+    assert open(path, encoding="utf-8").readline() == MODULE.GENERATED_MARKER + "\n"
+
+
+def test_write_override_report_removes_a_stale_file(tmp_path):
+    path = tmp_path / MODULE.OVERRIDES_REPORT
+    path.write_text("pins: 1\n", encoding="utf-8")
+    assert MODULE.write_override_report(str(tmp_path), {"pins": 0}) == ""
+    assert not path.exists()
+
+
+def test_load_epg_exclude_sites_normalizes_and_rejects_bad_entries():
+    assert MODULE.load_epg_exclude_sites(
+        {"epg_exclude_sites": ["Example.COM.", "other.tv"]}) == [
+        "example.com", "other.tv"]
+    with pytest.raises(SystemExit, match="invalid epg_exclude_sites"):
+        MODULE.load_epg_exclude_sites({"epg_exclude_sites": ["bad/site"]})
 
 
 def test_country_override_wins_over_a_brand_country_word():

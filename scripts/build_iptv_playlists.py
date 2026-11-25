@@ -20,8 +20,10 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import urllib.parse
 from collections import defaultdict
+from datetime import date, datetime, timezone
 
 try:
     import yaml
@@ -447,12 +449,50 @@ def select_stream_urls(channel):
     return [row.get("url") for row in ordered if supported_stream(row.get("url"))]
 
 
+OVERRIDE_METADATA = ("reason", "verified_at", "review_after", "expected_name",
+                     "expected_group")
+OVERRIDES_REPORT = "stream-overrides-report.yml"
+OVERRIDES_AUDIT = "stream-overrides-audit.yml"
+
+
+def _override_date(value, source, channel_id, key):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        raise SystemExit(
+            f"{source}: override {channel_id!r} has an invalid {key} date: {value!r}"
+        )
+    return text
+
+
+def _override_channels(source, channel_id, aliases):
+    cleaned = []
+    for alias in aliases or []:
+        text = str(alias or "").strip()
+        if not text:
+            raise SystemExit(
+                f"{source}: override {channel_id!r} has an empty alias"
+            )
+        if text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
 def load_stream_overrides(path):
     """The operator's per-channel stream pins, normalized for ``apply_stream_overrides``.
 
-    ``overrides`` maps a metadata ``tvg_id`` to one URL, a list of URLs, or a
-    mapping with ``streams`` and an optional ``replace``. A pin is prepended to
-    the catalog streams unless ``replace`` drops them.
+    ``overrides`` maps a channel identity to one URL, a list of URLs, or a
+    mapping with ``streams``, an optional ``replace``, optional ``aliases`` and
+    optional lifecycle metadata (``reason``, ``verified_at``, ``review_after``,
+    ``expected_name``, ``expected_group``).
+
+    The key is either an exact metadata ``tvg_id`` (``BBCAlba.uk@SD``) or a
+    channel id without the feed (``BBCAlba.uk``), resolved to the catalog's main
+    feed at apply time. ``aliases`` lists earlier ``tvg_id`` values so a feed
+    rename keeps the pin attached.
     """
     if not path or not os.path.isfile(path):
         return {}
@@ -470,12 +510,17 @@ def load_stream_overrides(path):
         if not channel_id:
             raise SystemExit(f"{path}: every override needs a non-empty tvg_id")
         replace = False
+        fallback_to_original = True
+        aliases = []
+        metadata = {}
         if isinstance(value, str):
             urls = [value]
         elif isinstance(value, list):
             urls = value
         elif isinstance(value, dict):
-            unknown = set(value) - {"streams", "replace"}
+            allowed = {"streams", "replace", "fallback_to_original", "aliases",
+                       *OVERRIDE_METADATA}
+            unknown = set(value) - allowed
             if unknown:
                 raise SystemExit(
                     f"{path}: override {channel_id!r} has unknown keys: "
@@ -484,6 +529,15 @@ def load_stream_overrides(path):
             streams = value.get("streams")
             urls = [streams] if isinstance(streams, str) else streams
             replace = bool(value.get("replace", False))
+            fallback_to_original = bool(value.get("fallback_to_original", True))
+            aliases = _override_channels(path, channel_id, value.get("aliases"))
+            for key in OVERRIDE_METADATA:
+                if key in value:
+                    metadata[key] = str(value.get(key) or "").strip()
+            for key in ("verified_at", "review_after"):
+                if metadata.get(key):
+                    metadata[key] = _override_date(
+                        metadata.get(key), path, channel_id, key)
         else:
             raise SystemExit(
                 f"{path}: override {channel_id!r} must be a URL, a list of URLs "
@@ -500,30 +554,158 @@ def load_stream_overrides(path):
                 )
             if text not in cleaned:
                 cleaned.append(text)
-        overrides[channel_id] = {"streams": cleaned, "replace": replace}
+        overrides[channel_id] = {
+            "streams": cleaned,
+            "replace": replace,
+            "fallback_to_original": fallback_to_original,
+            "aliases": aliases,
+            **metadata,
+        }
     return overrides
 
 
-def apply_stream_overrides(entries, overrides):
-    """Prepend the operator's stream pins, or replace the catalog streams with them."""
+def load_override_audit(path):
+    """Dead pinned URLs from an audit report, plus the report's timestamp.
+
+    The audit is optional. Without it no pinned URL is treated as dead and a
+    ``replace`` pin keeps its current meaning.
+    """
+    if not path or not os.path.isfile(path):
+        return {"dead_urls": set(), "generated_at": ""}
+    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{path}: the audit report must be a mapping")
+    dead = set()
+    for row in payload.get("dead_pins") or []:
+        if not isinstance(row, dict):
+            raise SystemExit(f"{path}: every dead_pins entry must be a mapping")
+        url = str(row.get("url") or "").strip()
+        if url:
+            dead.add(url)
+    return {
+        "dead_urls": dead,
+        "generated_at": str(payload.get("generated_at") or ""),
+    }
+
+
+def _resolve_override(key, spec, by_id):
+    """Resolve an override key to a catalog tvg_id and the resolution kind."""
+    if key in by_id:
+        return key, "exact"
+    for alias in spec.get("aliases") or []:
+        if alias in by_id:
+            return alias, "alias"
+    if "@" not in key:
+        candidates = [tvg_id for tvg_id in by_id
+                      if str(tvg_id or "").startswith(key + "@")]
+        main_feeds = [tvg_id for tvg_id in candidates
+                      if by_id[tvg_id].get("is_main_feed")]
+        if len(main_feeds) == 1:
+            return main_feeds[0], "main_feed"
+        if len(candidates) == 1:
+            return candidates[0], "only_feed"
+        if candidates:
+            return None, "ambiguous"
+    return None, "missing"
+
+
+def apply_stream_overrides(entries, overrides, strict=True, report=None,
+                           dead_urls=None):
+    """Prepend the operator's stream pins, or replace the catalog streams with them.
+
+    The runtime refresh calls this with ``strict=False``: a pin the catalog can
+    no longer resolve is reported and skipped so one upstream removal cannot
+    abort the whole refresh. The offline generator and the audit command use
+    ``strict=True`` to catch typos and feed drift before they reach the host.
+
+    ``dead_urls`` comes from an audit report: a dead pin is skipped, and a
+    ``replace`` pin with no live URL falls back to the catalog unless the pin
+    sets ``fallback_to_original: false``.
+    """
+    summary = report if report is not None else {}
+    dead = dead_urls or set()
+    summary.setdefault("pins", len(overrides or {}))
+    summary.setdefault("applied", 0)
+    summary.setdefault("resolved", [])
+    summary.setdefault("missing", [])
+    summary.setdefault("ambiguous", [])
+    summary.setdefault("expired", [])
+    summary.setdefault("identity_changed", [])
+    summary.setdefault("dead_pins", [])
+    summary.setdefault("fallback_to_original", [])
     if not overrides:
         return entries
     by_id = {entry.get("tvg_id"): entry for entry in entries}
-    unknown = sorted(set(overrides) - set(by_id))
-    if unknown:
-        raise SystemExit(
-            "stream-overrides.yml names tvg_ids absent from metadata.yml: "
-            + ", ".join(unknown)
-        )
-    for tvg_id, spec in overrides.items():
+    today = date.today().isoformat()
+    for key, spec in overrides.items():
+        tvg_id, how = _resolve_override(key, spec, by_id)
+        if tvg_id is None:
+            summary[how].append(key)
+            continue
+        summary["applied"] += 1
+        if how != "exact":
+            summary["resolved"].append(
+                {"declared": key, "tvg_id": tvg_id, "via": how})
+        entry = by_id[tvg_id]
+        expected_name = spec.get("expected_name") or ""
+        if expected_name and entry.get("name") != expected_name:
+            summary["identity_changed"].append({
+                "tvg_id": tvg_id,
+                "expected_name": expected_name,
+                "actual_name": entry.get("name") or "",
+            })
+            print(f"warning: {tvg_id} is named {entry.get('name')!r}, "
+                  f"expected {expected_name!r}", file=sys.stderr)
+        expected_group = spec.get("expected_group") or ""
+        if expected_group and entry.get("group") != expected_group:
+            summary["identity_changed"].append({
+                "tvg_id": tvg_id,
+                "expected_group": expected_group,
+                "actual_group": entry.get("group") or "",
+            })
+            print(f"warning: {tvg_id} is in group {entry.get('group')!r}, "
+                  f"expected {expected_group!r}", file=sys.stderr)
+        review_after = spec.get("review_after") or ""
+        if review_after and review_after <= today:
+            summary["expired"].append(tvg_id)
+            print(f"warning: {tvg_id} override review date {review_after} has passed",
+                  file=sys.stderr)
+        live = []
+        for url in spec.get("streams") or []:
+            if url in dead:
+                summary["dead_pins"].append({"tvg_id": tvg_id, "url": url})
+                continue
+            live.append(url)
         pinned = [
             {"url": url, "quality": None, "labels": [], "referrer": None,
              "user_agent": None, "title": "override", "override": True}
-            for url in spec["streams"]
+            for url in live
         ]
-        entry = by_id[tvg_id]
-        catalog = [] if spec["replace"] else list(entry.get("streams") or [])
-        entry["streams"] = pinned + catalog
+        catalog = list(entry.get("streams") or [])
+        if spec.get("replace", False):
+            if pinned:
+                entry["streams"] = pinned
+            elif spec.get("fallback_to_original", True):
+                entry["streams"] = catalog
+                summary["fallback_to_original"].append(tvg_id)
+            else:
+                entry["streams"] = []
+        else:
+            entry["streams"] = pinned + catalog
+    missing = sorted(summary["missing"])
+    ambiguous = sorted(summary["ambiguous"])
+    summary["missing"] = missing
+    summary["ambiguous"] = ambiguous
+    if missing or ambiguous:
+        parts = []
+        if missing:
+            parts.append("absent from metadata.yml: " + ", ".join(missing))
+        if ambiguous:
+            parts.append("resolving to several feeds: " + ", ".join(ambiguous))
+        message = "stream-overrides.yml names tvg_ids " + "; ".join(parts)
+        if strict:
+            raise SystemExit(message)
+        print(f"warning: {message}; skipping them", file=sys.stderr)
     return entries
 
 
@@ -542,84 +724,26 @@ def fallback_urls(channel, referer_map=None):
     return fallbacks
 
 
-def load_stream_overrides(path):
-    """The operator's per-channel stream pins, normalized for ``apply_stream_overrides``.
+def write_override_report(out_dir, report):
+    """Write the override report in the provider directory.
 
-    ``overrides`` maps a metadata ``tvg_id`` to one URL, a list of URLs, or a
-    mapping with ``streams`` and an optional ``replace``. A pin is prepended to
-    the catalog streams unless ``replace`` drops them.
+    Removes a stale report when the provider has no pins. A ``replace`` pin that
+    applies without live URLs is listed under ``fallback_to_original``.
     """
-    if not path or not os.path.isfile(path):
-        return {}
-    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
-    if not isinstance(payload, dict):
-        raise SystemExit(f"{path}: the top level must be a mapping")
-    raw = payload.get("overrides")
-    if raw is None:
-        return {}
-    if not isinstance(raw, dict):
-        raise SystemExit(f"{path}: `overrides` must map a tvg_id to its streams")
-    overrides = {}
-    for tvg_id, value in raw.items():
-        channel_id = str(tvg_id or "").strip()
-        if not channel_id:
-            raise SystemExit(f"{path}: every override needs a non-empty tvg_id")
-        replace = False
-        if isinstance(value, str):
-            urls = [value]
-        elif isinstance(value, list):
-            urls = value
-        elif isinstance(value, dict):
-            unknown = set(value) - {"streams", "replace"}
-            if unknown:
-                raise SystemExit(
-                    f"{path}: override {channel_id!r} has unknown keys: "
-                    + ", ".join(sorted(unknown))
-                )
-            streams = value.get("streams")
-            urls = [streams] if isinstance(streams, str) else streams
-            replace = bool(value.get("replace", False))
-        else:
-            raise SystemExit(
-                f"{path}: override {channel_id!r} must be a URL, a list of URLs "
-                "or a mapping with `streams`"
-            )
-        if not isinstance(urls, list) or not urls:
-            raise SystemExit(f"{path}: override {channel_id!r} needs at least one stream")
-        cleaned = []
-        for url in urls:
-            text = str(url or "").strip()
-            if not supported_stream(text):
-                raise SystemExit(
-                    f"{path}: override {channel_id!r} has a non-HTTP(S) stream: {url!r}"
-                )
-            if text not in cleaned:
-                cleaned.append(text)
-        overrides[channel_id] = {"streams": cleaned, "replace": replace}
-    return overrides
-
-
-def apply_stream_overrides(entries, overrides):
-    """Prepend the operator's stream pins, or replace the catalog streams with them."""
-    if not overrides:
-        return entries
-    by_id = {entry.get("tvg_id"): entry for entry in entries}
-    unknown = sorted(set(overrides) - set(by_id))
-    if unknown:
-        raise SystemExit(
-            "stream-overrides.yml names tvg_ids absent from metadata.yml: "
-            + ", ".join(unknown)
-        )
-    for tvg_id, spec in overrides.items():
-        pinned = [
-            {"url": url, "quality": None, "labels": [], "referrer": None,
-             "user_agent": None, "title": "override", "override": True}
-            for url in spec["streams"]
-        ]
-        entry = by_id[tvg_id]
-        catalog = [] if spec["replace"] else list(entry.get("streams") or [])
-        entry["streams"] = pinned + catalog
-    return entries
+    path = os.path.join(out_dir, OVERRIDES_REPORT)
+    if not report or not report.get("pins"):
+        if os.path.isfile(path):
+            os.remove(path)
+        return ""
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **report,
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(GENERATED_MARKER + "\n")
+        yaml.safe_dump(payload, handle, allow_unicode=True, sort_keys=True,
+                       default_flow_style=False)
+    return path
 
 
 def write_playlist(path, items, header, countries, numbered=False, referer_map=None):
@@ -675,6 +799,20 @@ def prune_generated(out_dir, playlist_dir, keep):
 def supported_stream(url):
     """Dispatcharr imports HTTP(S) streams; other schemes cannot become channels."""
     return str(url or "").strip().lower().startswith(("http://", "https://"))
+
+
+def load_epg_exclude_sites(policy, source="playlist-policy.yml"):
+    """EPG site slugs the operator excludes because the running image lacks them."""
+    raw = (policy or {}).get("epg_exclude_sites") or []
+    if not isinstance(raw, list):
+        raise SystemExit(f"{source}: epg_exclude_sites must be a list of site names")
+    sites = []
+    for entry in raw:
+        site = str(entry or "").strip().lower().rstrip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", site) or ".." in site:
+            raise SystemExit(f"{source}: invalid epg_exclude_sites entry {entry!r}")
+        sites.append(site)
+    return sites
 
 
 def excluded_stream_hosts(policy, source="playlist-policy.yml",
@@ -812,9 +950,19 @@ def main():
     parser.add_argument("--policy", required=True)
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--epg-out", required=True)
+    parser.add_argument("--referer-map", help="operator-managed Referer proxy map; defaults to no rewrite")
     parser.add_argument("--dead-hosts", help="hosts confirmed dead by audit_iptv_hosts.py")
     parser.add_argument("--stream-overrides",
                         help="operator stream pins; defaults to no overrides")
+    parser.add_argument("--overrides-audit",
+                        help="audit report whose dead pins are skipped and reported")
+    parser.add_argument(
+        "--stream-overrides-strict",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="fail when a pin cannot be resolved against metadata (default); "
+             "the host refresh always runs tolerant",
+    )
     args = parser.parse_args()
 
     metadata = yaml.safe_load(open(args.metadata)) or []
@@ -824,7 +972,18 @@ def main():
     drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
     metadata = drop_excluded_streams(metadata, drop_hosts)
     overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
-    metadata = apply_stream_overrides(metadata, overrides)
+    audit = load_override_audit(getattr(args, "overrides_audit", None))
+    override_report = {}
+    metadata = apply_stream_overrides(
+        metadata, overrides,
+        strict=args.stream_overrides_strict,
+        report=override_report,
+        dead_urls=audit["dead_urls"])
+    override_report["audit_generated_at"] = audit["generated_at"]
+    override_report_path = (
+        write_override_report(args.out_dir, override_report)
+        if args.stream_overrides else "")
+    epg_exclude_sites = load_epg_exclude_sites(policy, args.policy)
 
     country_overrides = load_country_overrides(policy, metadata)
     countries = CountryIndex(metadata, country_overrides)
@@ -885,6 +1044,8 @@ def main():
     for c in base:
         if not c.get("epg"):
             continue
+        if str(c["epg"].get("site") or "").strip().lower() in epg_exclude_sites:
+            continue
         epg.append({
             "xmltv_id": c["tvg_id"],
             "site": c["epg"]["site"],
@@ -909,12 +1070,14 @@ def main():
         "excluded": sorted(excluded),
         "excluded_stream_hosts": policy_hosts,
         "dead_stream_hosts": drop_hosts[len(policy_hosts):],
-        "stream_overrides": len(overrides),
+        "stream_overrides": override_report,
+        "stream_overrides_report": override_report_path,
         "unsupported_streams": unsupported,
         "referer_mappings": len(referer_map.get("mappings") or []),
         "lineup_channels": len(base),
         "lineups": len(lineups),
         "epg_channels": len(epg),
+        "epg_excluded_sites": epg_exclude_sites,
         "no_guide_channels": sum(1 for c in base if not c.get("epg")),
     }
 

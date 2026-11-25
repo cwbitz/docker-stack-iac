@@ -157,8 +157,7 @@ of that pipeline (or re-applied) to survive a refresh.
 
 **Stream overrides.** `<provider>/stream-overrides.yml` pins a channel's stream
 when the catalog's own sources are dead, unreachable from the host's network, or
-DRM-protected. An entry is one URL, a list of URLs, or a mapping with `streams`
-and an optional `replace`:
+DRM-protected. An entry is one URL, a list of URLs, or a mapping:
 
 ```yaml
 overrides:
@@ -168,15 +167,48 @@ overrides:
     streams:
       - http://198.51.100.10/live/cctv6.m3u8
     replace: true
+  CCTV6.cn:
+    streams:
+      - http://198.51.100.10/live/cctv6.m3u8
+    reason: "catalog source returns 404"
+    verified_at: "2026-01-01"
+    review_after: "2026-04-01"
+    expected_name: "CCTV-6"
+    expected_group: "Movies"
+    aliases: ["CCTV6.cn@SD"]
 ```
 
 The pins are applied after the dead/excluded-host filter, keep their declared
 order (the first is the primary and the rest become `alt_urls` fallbacks), and
-survive the weekly metadata refresh; `replace: true` drops the catalog streams
-instead of keeping them behind the pins. A `tvg_id` absent from `metadata.yml`
-fails the run and only HTTP(S) URLs are accepted, so a typo cannot silently pin
-nothing. Both `scripts/apps/iptv.sh playlists` and the host refresh timer read
-the same file.
+survive the metadata refresh. A key is an exact `tvg_id` or a channel id without
+its feed, which resolves to the catalog's main feed; `aliases` lists earlier
+`tvg_id` values so a feed rename keeps the pin attached. `replace: true` drops
+the catalog streams instead of keeping them behind the pins, and
+`fallback_to_original` (default true) keeps the catalog streams when an audit
+found every pin dead; set it false to fall through to the slate.
+
+The lifecycle fields are operator documentation and audit input: `reason`,
+`verified_at`, `review_after` (an ISO date; a passed date still applies the pin
+but is reported), `expected_name` and `expected_group` (catch a `tvg_id` reused
+for another channel). Only HTTP(S) URLs are accepted, so a typo cannot silently
+pin nothing.
+
+**Two behaviours, one file.** `scripts/apps/iptv.sh playlists` is the validation
+path: it fails on a pin that does not resolve (an operator typo or a feed that
+left the catalog), so `OVERRIDES_STRICT=0` skips it instead. The host refresh is
+the runtime path: it always skips an unresolvable pin with a warning, because a
+stale pin must not stop the daily update of every other channel. Both write
+`<provider>/stream-overrides-report.yml` with the run's `applied`, `resolved`,
+`missing`, `ambiguous`, `expired`, `identity_changed`, `dead_pins` and
+`fallback_to_original` entries.
+
+**Override audit.** `HOST=<host> scripts/apps/iptv.sh audit-overrides` checks
+every pin against the current `metadata.yml` and writes
+`<provider>/stream-overrides-audit.yml`; it exits non-zero on a missing or
+ambiguous pin, an identity drift or (with `PROBE=1`) a pinned URL that `ffprobe`
+cannot read. `FAIL_EXPIRED=1` also fails a passed `review_after`. The deploy
+stages the audit next to the pins, so the refresh skips the dead URLs and lists
+a `replace` pin with no live URL under `fallback_to_original`.
 
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
