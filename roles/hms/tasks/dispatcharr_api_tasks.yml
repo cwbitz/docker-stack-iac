@@ -49,8 +49,64 @@
             user.save()
         print("RESULT", "changed" if changed else "unchanged")
   register: dispatcharr_api_account
+  until: "'RESULT' in (dispatcharr_api_account.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
   changed_when: "'RESULT changed' in (dispatcharr_api_account.stdout | default(''))"
   no_log: true
+
+- name: "DispatcharrApi | Ensure the panel administrator secret"
+  tags: [dispatcharr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: vault_dispatcharr_admin_password
+
+- name: "DispatcharrApi | Ensure the panel administrator"
+  tags: [dispatcharr]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    chdir: /app
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - |
+        from apps.accounts.models import User
+
+        user, created = User.objects.get_or_create(
+            username="admin",
+            defaults={"user_level": 10, "is_superuser": True, "is_staff": True},
+        )
+        changed = created
+        for field, value in (("user_level", 10), ("is_superuser", True),
+                             ("is_staff", True), ("is_active", True)):
+            if getattr(user, field) != value:
+                setattr(user, field, value)
+                changed = True
+        if created or not user.has_usable_password():
+            user.set_password({{ admin_secret | to_json }})
+            changed = True
+        if changed:
+            user.save()
+        print("RESULT", "changed" if changed else "unchanged")
+  register: dispatcharr_admin_account
+  changed_when: "'RESULT changed' in (dispatcharr_admin_account.stdout | default(''))"
+  no_log: true
+
+- name: "DispatcharrApi | Fail when the account was not provisioned"
+  tags: [dispatcharr]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (dispatcharr_api_account.stdout | default(''))"
+    fail_msg: >-
+      The API service account could not be created; the panel was not ready
+      within the retry window.
 
 - name: "DispatcharrApi | Fail when the key was not provisioned"
   tags: [dispatcharr]

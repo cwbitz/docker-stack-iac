@@ -7,7 +7,7 @@
       {%- for provider in dispatcharr_playlist_accounts | default([], true) -%}
       {%-   if provider.playlist is defined -%}
       {%-     set _ = ns.items.append(provider.playlist if provider.playlist is match('^/')
-                                        else dispatcharr_sources_config_dir ~ '/' ~ provider.playlist) -%}
+                                        else dispatcharr_generated_config_dir ~ '/' ~ provider.playlist) -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ ns.items }}

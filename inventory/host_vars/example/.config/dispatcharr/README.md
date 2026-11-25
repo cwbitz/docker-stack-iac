@@ -4,11 +4,11 @@
 
 `sources.yml` declares each upstream M3U provider, the profile that receives its
 auto-synced channels, and the optional XC users. Each provider names a
-`playlist` file (resolved relative to this directory) or a remote `url`, plus an
-optional `auto_sync` flag (default true). Every provider owns a subdirectory
-named after it (`iptv-org/`) holding its catalog, policy and manifest, with the
-generated playlists in its `playlists/` subdirectory; adding a provider adds a
-directory plus an entry under `providers`. The deploy renders each playlist to a
+`playlist` file (resolved against the generated data root) or a remote `url`,
+plus an optional `auto_sync` flag (default true). Every provider owns a
+subdirectory named after it (`iptv-org/`) holding its operator policy and
+stream pins; the deploy generates the metadata, playlists and lineup manifest
+under `.cache/iptv/<host>/<provider>/`, then renders the base playlist to a
 static M3U, creates or updates the Dispatcharr M3U account, ensures the profile
 exists, enables auto channel sync on the account's groups and refreshes it.
 Unchanged playlists are not re-uploaded.
@@ -35,7 +35,7 @@ channel number) across every profile that lists it.
   the primary. A channel keeps at most `dispatcharr_failover_max_streams`
   streams in total (default 3, in declaration order). `metadata.yml` is regenerated
   from upstream: keep the field in that pipeline or re-add it after a refresh.
-- `tvg_id` must match a channel id in the guide (`.config/epg/channels.yml`) for
+- `tvg_id` must match a channel id in the generated guide list for
   automatic EPG mapping; channels the guide does not cover are pointed at the
   empty guide source by the deploy after the channel sync.
 - The generator sorts every playlist alphabetically by channel name (leading
@@ -43,18 +43,15 @@ channel number) across every profile that lists it.
   `tvg-chno` from it and sets the account's groups to `provider` numbering, so
   Dispatcharr numbers the channels 1..N in that same alphabetical order.
 - When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV source
-  (`http://epg:3000/guide.xml`) and the empty `noguide` source
-  (`http://epg:3000/noguide.xml`).
+  (`http://epg:3000/guide.xml`).
 - Channels added in the UI are not persisted here; mirror them back into the
   matching playlist, otherwise a stack rebuilt without its `dispatcharr_data`
   volume loses them.
-- `<provider>/playlist-policy.yml` and `<provider>/metadata.yml` are operator
-  inputs for the offline generator (`HOST=<host> scripts/apps/iptv.sh playlists
-); every provider directory is
-  regenerated; the deploy reads only the generated
-  `<provider>/playlists/playlist-full.yml`, the
-  `<provider>/playlists/playlist-<country>[-<category>].yml` lineups, the manifest
-  and `.config/epg/channels.yml`.
+- `<provider>/playlist-policy.yml` and `<provider>/stream-overrides.yml` are
+  operator inputs. The deploy regenerates the provider's metadata, base
+  playlist, lineups, manifest and the guide list under
+  `.cache/iptv/<host>/`, and reads only those generated files; nothing
+  generated is written into `host_vars/`.
 
 ## Xtream Codes clients
 
@@ -129,9 +126,11 @@ matching a configured EPG source; the rest fall back to the empty guide source.
 
 ## Following upstream iptv-org
 
-`<provider>/metadata.yml` is a point-in-time snapshot: the repo derives the playlists, the
-guide list and everything Dispatcharr receives from it, but it does not fetch
-upstream. To follow an iptv-org update:
+`<provider>/metadata.yml` is a generated, point-in-time snapshot under
+`.cache/iptv/<host>/<provider>/`: the deploy derives the playlists, the guide
+list and everything Dispatcharr receives from it. It is fetched when absent;
+delete it (or run `scripts/apps/iptv.sh metadata`) to pick up an upstream
+change. To follow an iptv-org update:
 
 1. Regenerate the provider's `metadata.yml` with the pipeline that produced it (same fields:
    `name`, `tvg_id`, `group`, `country_code`, `country`, `language`, `languages`,
@@ -141,11 +140,11 @@ upstream. To follow an iptv-org update:
    classification, the selected stream and its guide mapping. The generator
    drops a channel only when upstream offers no stream at all. `languages` is
    the selected feed's ISO 639-3 code list.
-2. `HOST=<host> scripts/apps/iptv.sh playlists` — rewrites
-   the provider's base playlist, country and country/category lineups,
-   `lineups.yml` and `.config/epg/channels.yml`, and prunes generated files that
-   are not part of the current run. The base omits streams whose scheme is not
-   HTTP(S), because Dispatcharr cannot import them.
+2. `HOST=<host> scripts/apps/iptv.sh playlists` — rewrites the provider's base
+   playlist, country and country/category lineups, `lineups.yml` and the guide
+   list under `.cache/iptv/<host>/`, and prunes generated files that are not
+   part of the current run. The base omits streams whose scheme is not HTTP(S),
+   because Dispatcharr cannot import them.
 3. `make deploy TAGS=epg,dispatcharr` — imports new streams, drops removed ones,
    updates names/logos, remaps the guide and reconciles the profiles.
 
@@ -217,7 +216,7 @@ host in `referers.yml` when it needs a `Referer`.
 - `country_lineups: all` derives one country lineup per country code in the
   catalog, however few channels it holds. A list keeps the named buckets and
   sends every other country to `Others`. Each country playlist is
-  `playlists/playlist-<country>.yml`.
+  `playlists/playlist-<country>.yml` under the generated data root.
 - `country_category_lineups` adds the country+category lineups: `countries`
   lists the buckets, `categories` lists the categories to keep in them, matched
   case-insensitively against the channel group (`all` keeps every category).
@@ -242,6 +241,20 @@ country_overrides:
 An id the catalog does not carry, or a code the catalog does not use, fails the
 run.
 
+`radio_channels` lists audio-only `tvg_id`s; the refresh assigns them an
+`FFmpeg (Radio)` profile that adds a synthetic black video track, because the
+panel's live proxy buffers MPEG-TS chunks and stalls on an audio-only chain:
+
+```yaml
+radio_channels:
+  - ExampleRadio.us@SD
+```
+
+`epg_exclude_sites` lists iptv-org/epg site slugs the pinned image does not
+ship. The generator drops their channels from `epg/channels.yml`, so a catalog
+entry for a site the image cannot load does not fail the `epg` deploy; remove
+the entry once the image supports it.
+
 ## Honk routing lists
 
 `.config/dispatcharr/honk/` holds the two operator lists the routing generator
@@ -256,6 +269,10 @@ reads; the `22/23-iptv-routing.dae` fragments next to them are generated output:
   several countries cannot be split per channel, so it takes that manually
   selected group; pin a brand here when its real stream host only appears after a
   redirect (Pluto's `jmp2.uk` → `ipv4.pluto.tv` → `*.plutotv.net`).
+- `iptv-group-hosts.txt` — `<host|*.suffix> <GROUP>` lines that pin a host to one
+  named group, overriding the derived one. The group must be a
+  `googledns_<group>` upstream declared by the router (or `direct`). Use it when
+  the shared group cannot reach a country-restricted channel on the same host.
 
 ```
 HOST=<host> DEFAULTS=<router>/00-default-routing.dae RESOLVE=1 \
@@ -266,7 +283,11 @@ The fragments are copied into the OpenWrt project's `.config/honk/` for
 deployment. `SHARED_GROUP` names the group (default `IPTV`): a host used by
 channels of one country takes that country's group, a host used by several
 countries takes the shared group, and the two list files above narrow the
-exceptions. The escape-hatch group must exist in the router's
+exceptions. Guide-site hosts are added from the channels' `epg.site`: a site
+whose channels all belong to the minor groups lands in the minor fragment,
+otherwise in the major one, and every guide host leaves through the shared
+group; `iptv-guide-hosts.txt` pins a site to `major` or `minor` when that
+classification is wrong. The escape-hatch group must exist in the router's
 `00-default-routing.dae` as `googledns_<name>` (and its `policy: select` group in
 `subscription.dae`).
 
@@ -359,17 +380,15 @@ together in the guide.
 
 ## Guide mapping
 
-The deploy creates the guide sources before the M3U accounts, so newly created
+The deploy creates the guide source before the M3U accounts, so newly created
 channels pick up their guide by exact `tvg_id`. Every channel the guide does not
-cover is pointed at the empty `noguide` source, whose file declares a channel
-and no programmes: the guide shows no data instead of Dispatcharr's built-in
-dummy programmes. A channel with an EPG site but no programme data in the
-current window shows no data the same way.
+cover is left without an EPG assignment, so Dispatcharr's built-in dummy
+programmes apply. A channel with an EPG site but no programme data in the
+current window shows no data until the guide fills.
 
 The deploy then matches the guide to channels that already existed without an
-assignment (restricted to the guide's known channel ids), and points every
-remaining channel at the empty `noguide` source, so no channel ever renders
-Dispatcharr's built-in dummy programmes. A fresh host converges on the second
+assignment (restricted to the guide's known channel ids), and clears the
+assignment of every remaining channel. A fresh host converges on the second
 run: the guide grab fills the source asynchronously, so the first run may match
 nothing.
 

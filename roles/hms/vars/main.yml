@@ -42,7 +42,7 @@ radarr_version: "6.4.4.10685-ls323"
 sonarr_version: "4.0.20.3014-ls329"
 
 # renovate: datasource=docker depName=ghcr.io/dispatcharr/dispatcharr
-dispatcharr_version: "0.34.0"
+dispatcharr_version: "0.34.1"
 
 # Exact releases of the Dispatcharr plugins the project installs. The operator
 # plugins.yml selects settings and schedules; the release pin lives here.
@@ -97,15 +97,22 @@ immich_ml_version: "v3.3.5"
 immich_postgres_version: "18-vectorchord1.1.1-pgvector0.8.5"
 
 # renovate: datasource=docker depName=valkey/valkey
-immich_valkey_version: "9"
+immich_valkey_version: "9.2.0"
 
 qbittorrent_migration_version: 8
 
 # renovate: datasource=docker depName=ghcr.io/iptv-org/epg
-epg_version: "master"
+epg_version: "sha256:f03b79e0e6e27d94e5234bd38a33fe4fc53234b12c73ad8bfd304a6f1eef8492"
 epg_guide_max_age_hours: 48
 epg_guide_min_coverage: 0.75
 
 downloader_isolation_script: "/usr/local/sbin/downloader-isolation.sh"
 downloader_isolation_unit: "downloader-isolation.service"
 dispatcharr_failover_max_streams: 3
+
+# Pinned Dispatcharr plugin releases. The operator's plugins.yml only carries
+# settings/schedules; versions are project-owned so a host copy cannot drift.
+dispatcharr_plugin_versions:
+  epg_janitor: "1.26.3262133"
+  could_not_dispatch: "0.8.0"
+  event_channel_managarr: "1.26.3262214"

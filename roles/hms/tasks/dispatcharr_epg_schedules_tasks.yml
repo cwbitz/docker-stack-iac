@@ -1,0 +1,54 @@
+---
+- name: "DispatcharrEPGSchedules | Apply the epg_janitor schedules"
+  tags: [dispatcharr]
+  when:
+    - "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
+    - dispatcharr_plugins_manifest.plugins.epg_janitor.schedules is defined
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    chdir: /app
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - |
+        from core.scheduling import create_or_update_periodic_task
+        from django_celery_beat.models import PeriodicTask
+        from apps.plugins.models import PluginConfig
+
+        schedules = {{ dispatcharr_plugins_manifest.plugins.epg_janitor.schedules | to_json }}
+        plugin_key = (PluginConfig.objects
+                      .filter(key__in=("epg_janitor", "epg-janitor"))
+                      .values_list("key", flat=True).first() or "epg_janitor")
+        actions = {
+            "watchdog": ("epg_janitor_watchdog_check",
+                         "_dispatcharr_plugin_epg_janitor.plugin.epg_janitor_watchdog_check",
+                         None),
+            "auto_match": ("epg_janitor_auto_match",
+                           "apps.plugins.tasks.run_plugin_action_task",
+                           {"key": plugin_key, "action_id": "apply_auto_match", "params": {}}),
+            "scan_missing": ("epg_janitor_scan_missing",
+                             "apps.plugins.tasks.run_plugin_action_task",
+                             {"key": plugin_key, "action_id": "scan_missing_epg", "params": {}}),
+            "remove_bad_epg": ("epg_janitor_remove_bad_epg",
+                               "apps.plugins.tasks.run_plugin_action_task",
+                               {"key": plugin_key, "action_id": "remove_epg_assignments", "params": {}}),
+            "heal_dry_run": ("epg_janitor_heal_dry_run",
+                             "apps.plugins.tasks.run_plugin_action_task",
+                             {"key": plugin_key, "action_id": "scan_and_heal_dry_run", "params": {}}),
+            "heal_apply": ("epg_janitor_heal_apply",
+                           "apps.plugins.tasks.run_plugin_action_task",
+                           {"key": plugin_key, "action_id": "scan_and_heal_apply", "params": {}}),
+        }
+        for key, (name, path, kwargs) in actions.items():
+            cron = str(schedules.get(key) or "").strip()
+            if cron:
+                create_or_update_periodic_task(name, path, kwargs=kwargs,
+                                               cron_expression=cron, enabled=True)
+            else:
+                PeriodicTask.objects.filter(name=name).delete()
+        print("RESULT schedules applied")
+  register: dispatcharr_epg_schedules
+  changed_when: false
+  no_log: true

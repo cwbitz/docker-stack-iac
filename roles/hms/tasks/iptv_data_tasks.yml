@@ -1,0 +1,97 @@
+---
+- name: "IptvData | Check the source manifest"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_sources_config }}"
+  register: iptv_data_manifest
+
+- name: "IptvData | Read the source manifest"
+  tags: [dispatcharr, epg]
+  when: iptv_data_manifest.stat.exists
+  ansible.builtin.set_fact:
+    iptv_data_providers: >-
+      {{ ((lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+           | default({}, true)).providers | default([], true))
+         | selectattr('playlist', 'defined')
+         | map(attribute='name') | unique | list }}
+
+- name: "IptvData | Default to no providers"
+  tags: [dispatcharr, epg]
+  when: not iptv_data_manifest.stat.exists
+  ansible.builtin.set_fact:
+    iptv_data_providers: []
+
+- name: "IptvData | Ensure the generated directories"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.file:
+    path: "{{ iptv_generated_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ iptv_data_providers }}"
+
+- name: "IptvData | Ensure the guide directory"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.file:
+    path: "{{ epg_generated_config_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: "IptvData | Fetch the provider metadata"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../scripts/fetch_iptv_metadata.py"
+      - "--out"
+      - "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
+    creates: "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
+  loop: "{{ iptv_data_providers }}"
+
+- name: "IptvData | Generate the playlists and guide list"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../scripts/build_iptv_playlists.py"
+      - "--metadata"
+      - "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
+      - "--policy"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/playlist-policy.yml"
+      - "--out-dir"
+      - "{{ iptv_generated_root }}/{{ item }}"
+      - "--epg-out"
+      - "{{ epg_generated_config_dir }}/channels.yml"
+      - "--referer-map"
+      - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
+      - "--dead-hosts"
+      - "{{ iptv_generated_root }}/{{ item }}/dead-hosts.txt"
+      - "--stream-overrides"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/stream-overrides.yml"
+      - "--overrides-audit"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/stream-overrides-audit.yml"
+      - "--no-stream-overrides-strict"
+    chdir: "{{ playbook_dir }}/.."
+  changed_when: true
+  loop: "{{ iptv_data_providers }}"
+
+- name: "IptvData | Install the guide deduplicator"
+  tags: [dispatcharr, epg]
+  when: epg_enabled | default(false) | bool
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/dedupe_xmltv.py"
+    dest: /usr/local/bin/epg-guide-dedupe.py
+    mode: "0755"

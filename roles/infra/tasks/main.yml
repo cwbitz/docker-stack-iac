@@ -124,3 +124,16 @@
     infra_stack_name: "remnawave"
   tags: [remnawave]
   when: not remnawave_enabled
+
+- name: "[Infra] Remove the Remnawave host units and script (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: remove_host_integration
+  vars:
+    host_units:
+      - remnawave-cert-renew.service
+      - remnawave-cert-renew.timer
+    host_files:
+      - /usr/local/bin/remnawave-cert.sh
+  tags: [remnawave]
+  when: not remnawave_enabled

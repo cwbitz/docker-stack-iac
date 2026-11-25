@@ -1,0 +1,39 @@
+---
+- name: "[DispatcharrAccounts] Read the M3U accounts"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_accounts_existing
+  check_mode: false
+  no_log: true
+
+- name: "[DispatcharrAccounts] Create a missing managed account"
+  tags: [dispatcharr]
+  when: >-
+    dispatcharr_account.name not in
+    (dispatcharr_accounts_existing.json.results | default(dispatcharr_accounts_existing.json)
+     | map(attribute='name') | list)
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      name: "{{ dispatcharr_account.name }}"
+      account_type: "STD"
+      is_active: true
+      max_streams: 0
+      auto_enable_new_groups_live: true
+      auto_enable_new_groups_vod: false
+      auto_enable_new_groups_series: false
+    validate_certs: true
+    status_code: [200, 201]
+  changed_when: true
+  no_log: true
+  loop: "{{ dispatcharr_playlist_accounts }}"
+  loop_control:
+    loop_var: dispatcharr_account
+    label: "{{ dispatcharr_account.name }}"

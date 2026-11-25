@@ -15,7 +15,7 @@
   ansible.builtin.set_fact:
     dispatcharr_account_playlist_path: >-
       {{ dispatcharr_account.playlist if dispatcharr_account.playlist is match('^/')
-         else dispatcharr_sources_config_dir ~ '/' ~ dispatcharr_account.playlist }}
+         else dispatcharr_generated_config_dir ~ '/' ~ dispatcharr_account.playlist }}
     dispatcharr_account_m3u_path: "{{ default_app_config_root }}/dispatcharr/{{ dispatcharr_account.name }}.m3u"
 
 - name: "DispatcharrAccount | Load the playlist"

@@ -24,9 +24,14 @@ exclude_stream_hosts: []
 # stays on the default profile, because an HLS-only input option aborts it.
 hls_relaxed_hosts: []
 
-# EPG site slugs excluded from the generated grab list because the running
-# Dispatcharr image has no grabber for them. An entry must match the site slug
-# in metadata.yml exactly (case-insensitive).
+# Audio-only channels. The refresh keeps an `FFmpeg (Radio)` profile that adds
+# a synthetic black video track and assigns it to these tvg_ids, so
+# Dispatcharr's live proxy can buffer and serve a normal MPEG-TS channel.
+radio_channels: []
+
+# iptv-org/epg site slugs the pinned image does not ship. The generator drops
+# their channels from epg/channels.yml, so a newer catalog entry cannot fail the
+# epg deploy; remove an entry once the image supports the site.
 epg_exclude_sites: []
 
 # Separate audit runs (`scripts/apps/iptv.sh health`) that must answer

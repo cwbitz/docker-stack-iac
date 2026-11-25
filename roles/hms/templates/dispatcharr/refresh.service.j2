@@ -5,4 +5,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
+{% if epg_enabled | default(false) | bool %}
+ExecStartPre=/usr/local/bin/epg-guide-dedupe.py
+{% endif %}
 ExecStart=/usr/bin/docker exec dispatcharr python /data/refresh/scripts/dispatcharr_refresh.py --config /data/refresh/config --api-url http://127.0.0.1:9191 --api-key-file /data/refresh/api.key --max-streams {{ dispatcharr_failover_max_streams }}

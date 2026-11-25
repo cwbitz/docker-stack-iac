@@ -40,11 +40,18 @@ server {
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
 {% if mapping.scheme == 'https' %}
+{% if mapping.sni | default(true) %}
         proxy_ssl_server_name on;
         proxy_ssl_name $upstream;
+{% else %}
+        proxy_ssl_server_name off;
+{% endif %}
         proxy_ssl_verify off;
 {% endif %}
         proxy_redirect {{ mapping.scheme }}://{{ mapping.host }}{{ mapping.path }} /{{ mapping.id }}/;
+{% for redirect in mapping.redirects | default([]) %}
+        proxy_redirect {{ redirect.from }} /{{ redirect.to }}/;
+{% endfor %}
         sub_filter_types application/vnd.apple.mpegurl application/x-mpegurl text/plain;
         sub_filter_once off;
         sub_filter '{{ mapping.scheme }}://{{ mapping.host }}{{ mapping.path }}' '/{{ mapping.id }}/';

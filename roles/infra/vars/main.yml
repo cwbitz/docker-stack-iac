@@ -35,7 +35,7 @@ remnawave_subscription_page_version: "8.0.1"
 remnawave_db_version: "18.6"
 
 # renovate: datasource=docker depName=valkey/valkey
-remnawave_valkey_version: "9.1.2-alpine"
+remnawave_valkey_version: "9.2.0-alpine"
 
 # renovate: datasource=docker depName=certbot/dns-cloudflare
 remnawave_certbot_version: "v5.8.0"

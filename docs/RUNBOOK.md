@@ -49,7 +49,7 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       write into them without a permission error.
 - [ ] The EPG guide is fresh: `docker exec epg stat -c %y /epg/public/guide.xml`
       is within 48h, `docker exec epg sh -c "grep -c '<channel ' /epg/public/guide.xml"`
-      is at least 75% of `.config/epg/channels.yml`, no grab is stuck in
+      is at least 75% of `.cache/iptv/<host>/epg/channels.yml`, no grab is stuck in
       `docker logs epg`, and the Dispatcharr `epg` source reports the same
       channel count.
 

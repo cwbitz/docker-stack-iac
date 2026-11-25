@@ -88,12 +88,12 @@ dispatcharr_plugins_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_host
 # independently.
 dispatcharr_sources_config: "{{ dispatcharr_plugins_config_dir }}/sources.yml"
 dispatcharr_sources_config_dir: "{{ dispatcharr_plugins_config_dir }}"
+iptv_generated_root: "{{ playbook_dir }}/../.cache/iptv/{{ inventory_hostname }}"
+dispatcharr_generated_config_dir: "{{ iptv_generated_root }}"
+epg_generated_config_dir: "{{ iptv_generated_root }}/epg"
 dispatcharr_epg_source_name: "epg"
 dispatcharr_epg_source_url: "http://epg:3000/guide.xml"
 dispatcharr_epg_source_interval: 6
-dispatcharr_noguide_source_name: "noguide"
-dispatcharr_noguide_source_url: "http://epg:3000/noguide.xml"
-dispatcharr_noguide_source_interval: 1440
 lidarr_enabled: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('enabled', true) | bool }}"
 navidrome_enabled: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('enabled', true) | bool }}"
 feishin_enabled: "{{ (apps | default({})).get('hms', {}).get('feishin', {}).get('enabled', true) | bool }}"
@@ -178,12 +178,10 @@ epg_enabled: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('enabled
 epg_subdomain: "epg"
 epg_cron: "0 0 * * *"
 # Grab every channel the listed iptv-org/epg sites publish (see SITES.md).
-# Ignored when .config/epg/channels.yml declares an explicit list.
+# Used only when the generated guide list is empty.
 # Empty + empty channel list aborts the deploy (the grab has no source).
 epg_sites: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('sites', '') }}"
 epg_lang: ""
 epg_days: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('days', 7) | int }}"
 epg_max_connections: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('max_connections', 2) | int }}"
 epg_node_options: "--max-old-space-size=6144"
-# Per-host channel list: [{xmltv_id, site, url, lang?}] in channels.yml.
-epg_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/epg"

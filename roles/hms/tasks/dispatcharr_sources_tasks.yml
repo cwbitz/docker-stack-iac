@@ -30,7 +30,7 @@
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.lineups_file if item.lineups_file is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.lineups_file }}"
+    path: "{{ item.lineups_file if item.lineups_file is match('^/') else dispatcharr_generated_config_dir ~ '/' ~ item.lineups_file }}"
   loop: "{{ dispatcharr_playlist_accounts | selectattr('lineups_file', 'defined') | list }}"
   loop_control:
     label: "{{ item.name }}"
@@ -60,7 +60,7 @@
       {%-   set inline = account.lineups | default({}, true) -%}
       {%-   if account.lineups_file is defined -%}
       {%-     set manifest = account.lineups_file if account.lineups_file is match('^/')
-                           else dispatcharr_sources_config_dir ~ '/' ~ account.lineups_file -%}
+                           else dispatcharr_generated_config_dir ~ '/' ~ account.lineups_file -%}
       {%-     set manifest_dir = manifest | dirname -%}
       {%-     set manifest_lineups = (lookup('ansible.builtin.file', manifest) | from_yaml
                                      | default({}, true)).lineups | default({}, true) -%}
@@ -123,7 +123,7 @@
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.playlist }}"
+    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_generated_config_dir ~ '/' ~ item.playlist }}"
   loop: "{{ dispatcharr_lineup_files }}"
   loop_control:
     label: "{{ item.account }}/{{ item.profile }}"
@@ -149,7 +149,7 @@
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_sources_config_dir ~ '/' ~ item.playlist }}"
+    path: "{{ item.playlist if item.playlist is match('^/') else dispatcharr_generated_config_dir ~ '/' ~ item.playlist }}"
   loop: "{{ dispatcharr_playlist_accounts | selectattr('playlist', 'defined') | list }}"
   loop_control:
     label: "{{ item.name }}"

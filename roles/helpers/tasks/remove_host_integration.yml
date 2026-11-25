@@ -1,0 +1,25 @@
+---
+- name: "[Helpers] Stop and disable the container's host units"
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ host_units | default([]) }}"
+  failed_when: false
+
+- name: "[Helpers] Remove the container's host unit files"
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop: "{{ host_units | default([]) }}"
+
+- name: "[Helpers] Remove the container's host scripts and generated files"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ host_files | default([]) }}"
+
+- name: "[Helpers] Reload systemd after removing the host units"
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: (host_units | default([]) | length) > 0

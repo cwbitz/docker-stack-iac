@@ -746,6 +746,20 @@ def write_override_report(out_dir, report):
     return path
 
 
+def load_epg_exclude_sites(policy, source="playlist-policy.yml"):
+    """EPG site slugs the operator excludes because the running image lacks them."""
+    raw = (policy or {}).get("epg_exclude_sites") or []
+    if not isinstance(raw, list):
+        raise SystemExit(f"{source}: epg_exclude_sites must be a list of site names")
+    sites = []
+    for entry in raw:
+        site = str(entry or "").strip().lower().rstrip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", site) or ".." in site:
+            raise SystemExit(f"{source}: invalid epg_exclude_sites entry {entry!r}")
+        sites.append(site)
+    return sites
+
+
 def write_playlist(path, items, header, countries, numbered=False, referer_map=None):
     lines = list(header)
     lines.append("channels:")
@@ -799,20 +813,6 @@ def prune_generated(out_dir, playlist_dir, keep):
 def supported_stream(url):
     """Dispatcharr imports HTTP(S) streams; other schemes cannot become channels."""
     return str(url or "").strip().lower().startswith(("http://", "https://"))
-
-
-def load_epg_exclude_sites(policy, source="playlist-policy.yml"):
-    """EPG site slugs the operator excludes because the running image lacks them."""
-    raw = (policy or {}).get("epg_exclude_sites") or []
-    if not isinstance(raw, list):
-        raise SystemExit(f"{source}: epg_exclude_sites must be a list of site names")
-    sites = []
-    for entry in raw:
-        site = str(entry or "").strip().lower().rstrip(".")
-        if not re.fullmatch(r"[a-z0-9.-]+", site) or ".." in site:
-            raise SystemExit(f"{source}: invalid epg_exclude_sites entry {entry!r}")
-        sites.append(site)
-    return sites
 
 
 def excluded_stream_hosts(policy, source="playlist-policy.yml",
@@ -983,8 +983,8 @@ def main():
     override_report_path = (
         write_override_report(args.out_dir, override_report)
         if args.stream_overrides else "")
-    epg_exclude_sites = load_epg_exclude_sites(policy, args.policy)
 
+    epg_exclude_sites = load_epg_exclude_sites(policy, args.policy)
     country_overrides = load_country_overrides(policy, metadata)
     countries = CountryIndex(metadata, country_overrides)
     base = [c for c in metadata

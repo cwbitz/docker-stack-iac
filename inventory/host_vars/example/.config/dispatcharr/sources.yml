@@ -1,6 +1,7 @@
 # M3U source providers, their profiles and the XC users. `playlist` is resolved
-# relative to this directory unless absolute; `profile` is the Dispatcharr
-# channel profile that receives the provider's auto-synced channels.
+# against the generated data root (`.cache/iptv/<host>/`) unless absolute;
+# `profile` is the Dispatcharr channel profile that receives the provider's
+# auto-synced channels.
 #
 # `lineups_file` names the generated manifest that maps a lineup key to a
 # playlist. The deploy prefixes each key with the provider name and creates the

@@ -84,6 +84,9 @@ vault_sso_password: ""
 # key for every API call, including the plugins declared in
 # apps.hms.dispatcharr.install_plugins. Clear install_plugins to skip plugin
 # management entirely.
+# One-time panel administrator password. Empty on first deploy: the deploy
+# generates it and writes it back here. Read it with `make view HOST=<host>`.
+vault_dispatcharr_admin_password: ""
 vault_dispatcharr_api_key: ""
 
 # XC client passwords keyed by xc user name (sources.yml `xc_users`). Missing
