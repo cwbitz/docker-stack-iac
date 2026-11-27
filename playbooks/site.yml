@@ -84,7 +84,7 @@
       loop_control:
         label: "{{ item }}"
 
-- name: "Preflight: verify Docker Engine is pre-installed"
+- name: "Preflight: install or verify the pinned Docker Engine"
   hosts: all
   become: false
   gather_facts: false
@@ -101,15 +101,211 @@
       failed_when: false
       check_mode: false
 
-    - name: "Preflight | Verify Docker Engine and Compose v2 plugin are installed"
+    - name: "Preflight | Note the Docker install when Docker is missing"
+      ansible.builtin.debug:
+        msg: >-
+          Docker is not installed on {{ inventory_hostname }}; the preflight will
+          install the pinned Docker CE {{ docker_engine_version }} / Compose
+          {{ docker_compose_version }}.
+      when: preflight_docker_cmd.rc | default(1) != 0
+
+    - name: "Preflight | Fail a dry run when Docker is missing"
       ansible.builtin.assert:
         that: preflight_docker_cmd.rc | default(1) == 0
-        fail_msg: |-
-          Docker Engine with the Compose v2 plugin is required on {{ inventory_hostname }}
-          but was not found: {{ (preflight_docker_cmd.stderr | default('docker: command not found')) | trim }}
-          Install Docker Engine + the Compose v2 plugin manually before running this
-          playbook; this project does not install Docker.
-        success_msg: "Docker available: {{ preflight_docker_cmd.stdout | trim }}"
+        fail_msg: >-
+          Docker is missing on {{ inventory_hostname }}; a real run installs the
+          pinned Docker CE {{ docker_engine_version }} / Compose
+          {{ docker_compose_version }}, but --check cannot install it.
+        quiet: true
+      when:
+        - preflight_docker_cmd.rc | default(1) != 0
+        - ansible_check_mode
+
+    - name: "Preflight | Read the Docker Engine version"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - info
+          - --format
+          - "{% raw %}{{ .ServerVersion }}{% endraw %}"
+      register: preflight_docker_engine
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "Preflight | Read the Docker Compose version"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - version
+          - --short
+      register: preflight_docker_compose
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "Preflight | Detect a Docker version outside the pin"
+      ansible.builtin.set_fact:
+        preflight_docker_pin_mismatch: >-
+          {{ (preflight_docker_engine.stdout | default('') | trim) != (docker_engine_version | string)
+             or (preflight_docker_compose.stdout | default('') | trim) != (docker_compose_version | string) }}
+
+    - name: "Preflight | Warn that a dry run would upgrade Docker"
+      ansible.builtin.debug:
+        msg: >-
+          Docker {{ preflight_docker_engine.stdout | trim }} / Compose
+          {{ preflight_docker_compose.stdout | trim }} is missing or differs from
+          the pin {{ docker_engine_version }} / {{ docker_compose_version }};
+          a real run would install or upgrade it.
+      when:
+        - preflight_docker_pin_mismatch | bool
+        - ansible_check_mode
+
+    - name: "Preflight | Install or upgrade Docker to the pinned version"
+      become: true
+      when:
+        - preflight_docker_pin_mismatch | bool
+        - not ansible_check_mode
+      block:
+        - name: "Preflight | Read the guest OS release"
+          ansible.builtin.command:
+            argv:
+              - sh
+              - -c
+              - '. /etc/os-release; printf "%s %s" "$ID" "$VERSION_CODENAME"'
+          register: preflight_docker_os
+          changed_when: false
+          check_mode: false
+
+        - name: "Preflight | Refuse an automatic upgrade outside Debian trixie"
+          ansible.builtin.assert:
+            that:
+              - (preflight_docker_os.stdout | trim).split() | length == 2
+              - (preflight_docker_os.stdout | trim).split()[0] == 'debian'
+              - (preflight_docker_os.stdout | trim).split()[1] == 'trixie'
+            fail_msg: >-
+              Docker {{ preflight_docker_engine.stdout | trim }} / Compose
+              {{ preflight_docker_compose.stdout | trim }} is missing or differs
+              from the pin ({{ docker_engine_version }} / {{ docker_compose_version }});
+              the automatic install/upgrade supports Debian trixie only. Install it
+              manually.
+            quiet: true
+
+        - name: "Preflight | Refuse a mismatched Docker version when auto-upgrade is disabled"
+          ansible.builtin.assert:
+            that: docker_auto_upgrade | bool
+            fail_msg: >-
+              Docker {{ preflight_docker_engine.stdout | trim }} / Compose
+              {{ preflight_docker_compose.stdout | trim }} is missing or differs
+              from the pin ({{ docker_engine_version }} / {{ docker_compose_version }});
+              set docker_auto_upgrade=true (default) or install it manually.
+            quiet: true
+
+        - name: "Preflight | Ensure the Docker CE keyring directory"
+          ansible.builtin.file:
+            path: /etc/apt/keyrings
+            state: directory
+            mode: "0755"
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Install the Docker CE repository key"
+          ansible.builtin.get_url:
+            url: https://download.docker.com/linux/debian/gpg
+            dest: /etc/apt/keyrings/docker.asc
+            mode: "0644"
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Configure the Docker CE repository"
+          ansible.builtin.copy:
+            dest: /etc/apt/sources.list.d/docker.list
+            content: "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable\n"
+            mode: "0644"
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Remove Debian CLI plugin packages that conflict with Docker CE"
+          ansible.builtin.apt:
+            name:
+              - docker-buildx
+              - docker-compose
+            state: absent
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Install the pinned Docker CE packages"
+          ansible.builtin.apt:
+            name:
+              - "docker-ce={{ docker_ce_package_version }}"
+              - "docker-ce-cli={{ docker_ce_package_version }}"
+              - "docker-ce-rootless-extras={{ docker_ce_package_version }}"
+              - "containerd.io={{ docker_containerd_package_version }}"
+              - "docker-buildx-plugin={{ docker_buildx_package_version }}"
+              - "docker-compose-plugin={{ docker_compose_package_version }}"
+            state: present
+            update_cache: true
+            allow_downgrade: true
+            allow_change_held_packages: true
+          register: preflight_docker_upgrade
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Hold the pinned Docker packages"
+          ansible.builtin.dpkg_selections:
+            name: "{{ item }}"
+            selection: hold
+          loop:
+            - docker-ce
+            - docker-ce-cli
+            - docker-ce-rootless-extras
+            - containerd.io
+            - docker-buildx-plugin
+            - docker-compose-plugin
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Restart Docker after the pinned upgrade"
+          ansible.builtin.systemd_service:
+            name: docker
+            state: restarted
+          when:
+            - docker_auto_upgrade | bool
+            - preflight_docker_upgrade.changed | default(false)
+
+        - name: "Preflight | Wait for Docker after the pinned upgrade"
+          ansible.builtin.command:
+            argv: [docker, info]
+          register: preflight_docker_ready
+          until: preflight_docker_ready.rc == 0
+          retries: 30
+          delay: 1
+          changed_when: false
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Restart the socket consumers after the pinned upgrade"
+          ansible.builtin.command:
+            argv: [docker, restart, socket_proxy]
+          changed_when: true
+          failed_when: false
+          when:
+            - docker_auto_upgrade | bool
+            - preflight_docker_upgrade.changed | default(false)
+
+        - name: "Preflight | Re-read the upgraded Docker versions"
+          ansible.builtin.command:
+            argv:
+              - docker
+              - info
+              - --format
+              - "{% raw %}{{ .ServerVersion }}{% endraw %}"
+          register: preflight_docker_engine_after
+          changed_when: false
+          when: docker_auto_upgrade | bool
+
+        - name: "Preflight | Assert the upgrade reached the pinned Docker version"
+          ansible.builtin.assert:
+            that: (preflight_docker_engine_after.stdout | trim) == (docker_engine_version | string)
+            fail_msg: >-
+              Docker did not reach the pin {{ docker_engine_version }}; observed
+              {{ preflight_docker_engine_after.stdout | default('', true) | trim }}.
+            quiet: true
+          when: docker_auto_upgrade | bool
 
     - name: "Preflight | Reject a switch on a mandatory container"
       ansible.builtin.assert:

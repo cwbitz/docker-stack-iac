@@ -1,0 +1,13 @@
+[Unit]
+Description=Restart Docker-socket consumers after dockerd starts
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/docker-restart-socket-consumers
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

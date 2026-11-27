@@ -56,6 +56,62 @@
         "pipx:(?<depName>\\S+) (?<currentValue>\\S+)"
       ],
       "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "Docker Engine pin in the baseline (the site preflight upgrades a mismatched host)",
+      "managerFilePatterns": [
+        "/^inventory/group_vars/all/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "docker_engine_version:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "moby/moby",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Docker Compose pin in the baseline",
+      "managerFilePatterns": [
+        "/^inventory/group_vars/all/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "docker_compose_version:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "docker/compose",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "containerd.io pin in the baseline",
+      "managerFilePatterns": [
+        "/^inventory/group_vars/all/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "docker_containerd_version:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "containerd/containerd",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Docker buildx pin in the baseline",
+      "managerFilePatterns": [
+        "/^inventory/group_vars/all/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "docker_buildx_version:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "docker/buildx",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
     }
   ],
   "packageRules": [
@@ -202,6 +258,22 @@
         "patch"
       ],
       "automerge": true
+    },
+    {
+      "description": "Docker engine/tooling pins: manual review, never automerge",
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "matchPackageNames": [
+        "moby/moby",
+        "docker/compose",
+        "containerd/containerd",
+        "docker/buildx"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "review-required"
+      ]
     }
   ]
 }

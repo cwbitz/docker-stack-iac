@@ -57,6 +57,19 @@ github_proxy: "{{ ((mirrors | default({}, true)).github | default('')) }}"
 gitlab_registry_mirror: "{{ ((mirrors | default({}, true)).gitlab | default('')) }}"
 docker_registry_mirrors: "{{ ((mirrors | default({}, true)).docker_registry | default([])) }}"
 
+docker_restart_socket_consumers:
+  - socket_proxy
+
+docker_engine_version: "29.10.1"
+docker_compose_version: "5.8.0"
+docker_containerd_version: "2.4.2"
+docker_buildx_version: "0.39.1"
+docker_ce_package_version: "5:{{ docker_engine_version }}-1~debian.13~trixie"
+docker_containerd_package_version: "{{ docker_containerd_version }}-4~debian.13~trixie"
+docker_buildx_package_version: "{{ docker_buildx_version }}-1~debian.13~trixie"
+docker_compose_package_version: "{{ docker_compose_version }}-1~debian.13~trixie"
+docker_auto_upgrade: true
+
 hwaccel_enabled: "{{ (hwaccel | default({})).get('enabled', false) | bool }}"
 hwaccel_backend: "{{ (hwaccel | default({})).get('backend', 'auto') }}"
 

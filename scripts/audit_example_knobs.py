@@ -82,9 +82,14 @@ WIRING = {
     "ssh_become",
     "ssh_common_args",
     "ansible_become",
+    "docker_restart_socket_consumers",
 }
 
 DERIVED = {
+    "docker_buildx_package_version",
+    "docker_ce_package_version",
+    "docker_compose_package_version",
+    "docker_containerd_package_version",
     "alloy_enabled",
     "apprise_enabled",
     "arcane_enabled",
@@ -244,6 +249,11 @@ VAULT_BOUND = {
 }
 
 TOOLING = {
+    "docker_auto_upgrade",
+    "docker_buildx_version",
+    "docker_compose_version",
+    "docker_containerd_version",
+    "docker_engine_version",
     "helper_ansible_vault_bin",
     "helper_vault_password_file",
 }

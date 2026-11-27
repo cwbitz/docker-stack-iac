@@ -1,0 +1,12 @@
+#!/bin/sh
+set -u
+
+for _ in $(seq 1 30); do
+    docker info >/dev/null 2>&1 && break
+    sleep 1
+done
+
+{% for container in docker_restart_socket_consumers %}
+docker inspect "{{ container }}" >/dev/null 2>&1 && \
+    docker restart "{{ container }}" >/dev/null 2>&1 || true
+{% endfor %}

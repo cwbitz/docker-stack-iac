@@ -106,6 +106,32 @@
     enabled: true
   tags: [service]
 
+- name: "Docker | Install the socket-consumer restart helper"
+  ansible.builtin.template:
+    src: docker-restart-socket-consumers.sh.j2
+    dest: /usr/local/sbin/docker-restart-socket-consumers
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [service]
+
+- name: "Docker | Install the socket-consumer restart unit"
+  ansible.builtin.template:
+    src: docker-restart-socket-consumers.service.j2
+    dest: /etc/systemd/system/docker-restart-socket-consumers.service
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [service]
+
+- name: "Docker | Enable the socket-consumer restart unit"
+  ansible.builtin.systemd_service:
+    name: docker-restart-socket-consumers.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags: [service]
+
 - name: "Docker | Ensure standard global Docker bridge networks exist (ingress, backend, egress & hms)"
   community.docker.docker_network:
     name: "{{ item.name }}"
