@@ -239,9 +239,9 @@ vault_jellyfin_api_key: ""
 # the integration secrets Homarr already encrypted unreadable.
 vault_homarr_secret_encryption_key: ""
 
-# Sub-Store backend path (same origin as the frontend; routed by Traefik to the
-# backend API port and handed to the frontend at start). Empty = generated once
-# into this key.
+# Sub-Store backend path (same origin as the frontend; reverse-proxied by the
+# frontend to the backend API port and handed to the frontend at start). Empty =
+# generated once into this key.
 vault_substore_backend_path: ""
 
 # ==============================================================================

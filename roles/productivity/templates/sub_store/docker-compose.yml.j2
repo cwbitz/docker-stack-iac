@@ -20,12 +20,16 @@ services:
     volumes:
       - substore_data:/opt/app/data
     networks:
-      - ingress_net
+      egress_net:
+        gw_priority: 1
+      ingress_net:
 
 volumes:
   substore_data:
     name: substore_data
 
 networks:
+  egress_net:
+    external: true
   ingress_net:
     external: true
