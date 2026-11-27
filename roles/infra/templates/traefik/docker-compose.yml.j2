@@ -43,6 +43,7 @@ services:
           - "auth.{{ domain_name }}"
           - "nextcloud.{{ domain_name }}"
       egress_net:
+        gw_priority: 1
         aliases:
           - "auth.{{ domain_name }}"
     labels:
