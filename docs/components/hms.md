@@ -371,6 +371,10 @@ browser-fetch proxy.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
+accounts. `epg_janitor` is the sole matcher: its `auto_match` action assigns
+entries by name/callsign within the `epg` source, and a channel the guide does
+not cover keeps no EPG assignment, so Dispatcharr's built-in dummy programmes
+apply. It validates every declared
 grab site against the running image and fails with the unsupported names, so a
 site the image cannot load cannot silently stop the guide. `playlist-policy.yml`
 keeps an `epg_exclude_sites` list for site slugs the pinned image does not ship;
@@ -380,6 +384,12 @@ missing or stale guide with no grab running, or a guide carrying fewer than thre
 quarters of the declared channels, fails the deploy with the guide path and the
 channel count.
 
+Dispatcharr only parses programme data for guide entries mapped to a channel.
+`epg_janitor`'s `auto_match` action assigns entries by name/callsign within the
+`epg` source; a channel the guide does not cover keeps no assignment, and a guide
+entry without programme data is not assigned (`allow_epg_without_programs:
+false`). Both are retried on the next scheduled pass, so a guide that is still
+filling is not cleared permanently. The guide's channel list is generated at
 `.cache/iptv/<host>/epg/channels.yml`; when it is empty the grab follows
 `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally
 narrowed by `epg_lang`). A non-empty list renders `channels.xml` into the stack
@@ -427,7 +437,11 @@ schedules from `plugins.yml` (`schedules` is deploy glue, not a plugin field):
 | Knob | Default | Action |
 |---|---|---|
 | `watchdog` | `0 */6 * * *` | refresh an EPG source whose guide is near its horizon |
+| `auto_match` | `30 */6 * * *` | `apply_auto_match`, one pass every six hours |
 | `scan_missing` | `0 7 * * *` | read-only `scan_missing_epg` over a 12-hour window |
+| `remove_bad_epg` | `""` | destructive: clears the EPG binding of every channel the last scan found empty |
+| `heal_dry_run` | `""` | read-only heal preview |
+| `heal_apply` | `0 8 * * *` | heal assignment, daily |
 
 An empty value removes that Beat task. Auto-match validates programme data
 (`allow_epg_without_programs: false`) and only searches the `epg` source, so a

@@ -23,6 +23,10 @@ plugins:
       watchdog: "0 */6 * * *"
       auto_match: "30 */6 * * *"
       scan_missing: "0 7 * * *"
+      # Destructive: it removes the EPG binding of every channel the last
+      # scan_missing run found empty. A live run removed 135 of 2741 bindings,
+      # so keep it off and let auto_match plus heal_apply converge instead.
+      remove_bad_epg: ""
       heal_dry_run: ""
       heal_apply: "0 8 * * *"
     settings:

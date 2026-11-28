@@ -7,13 +7,11 @@ excluded ones becomes one playlist per country bucket (``country_lineups`` as a
 list, everything else in ``Others``, or one bucket per country code with
 ``all``). ``country_category_lineups`` selects the country buckets that get
 category lineups and the categories to keep in them; every bucket keeps its own
-lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` so the guide can
-match them; the deploy points the ones without a guide entry at an empty guide
-source instead of letting Dispatcharr invent programmes.
+lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` so
+``epg_janitor`` can match the guide by name; a channel without a guide entry keeps
+no EPG assignment.
 
 Every playlist is written under the provider's ``playlists/`` directory; the base
-is ``playlist-full.yml``. Run through `make iptv-playlists HOST=<hostname>`; the
-target uses the pinned Ansible venv Python, which provides PyYAML.
 """
 import argparse
 import ipaddress
@@ -29,8 +27,6 @@ try:
     import yaml
 except ImportError:  # pragma: no cover - operator hint
     raise SystemExit(
-        "PyYAML is required; run via `make iptv-playlists HOST=<hostname>` "
-        "or the Ansible venv Python."
     )
 
 CAT_ORDER = [

@@ -36,6 +36,8 @@ channel number) across every profile that lists it.
   streams in total (default 3, in declaration order). `metadata.yml` is regenerated
   from upstream: keep the field in that pipeline or re-add it after a refresh.
 - `tvg_id` must match a channel id in the generated guide list for
+  `epg_janitor` to match it; channels the guide does not cover keep no EPG
+  assignment and the panel shows its built-in dummy programmes.
 - The generator sorts every playlist alphabetically by channel name (leading
   punctuation is ignored) and writes `chno` from that order. The deploy renders
   `tvg-chno` from it and sets the account's groups to `provider` numbering, so
@@ -119,6 +121,9 @@ providers:
 
 The deploy creates the Dispatcharr M3U account with that URL, re-points it when
 the URL changes, refreshes it, assigns its groups to the profile and reconciles
+its lineups like any other provider. Its guide coverage depends on `epg_janitor`
+matching the channel name to a configured EPG source; a channel it cannot match
+keeps no EPG assignment and the panel shows its built-in dummy programmes.
 
 ## Following upstream iptv-org
 
@@ -381,6 +386,13 @@ client must reload **both** after a lineup change: an old playlist paired with a
 new guide maps channels by shifted channel numbers and shows another channel's
 programmes. `?tvg_id_source=channel_number` restores the numeric ids.
 
+The deploy creates the guide source before the M3U accounts. `epg_janitor`
+`auto_match` assigns entries by name/callsign within the `epg` source; a channel
+the guide does not cover keeps no EPG assignment, so Dispatcharr's built-in
+dummy programmes apply. A guide entry without programme data in the current
+window is not assigned (`allow_epg_without_programs: false`) and is retried on
+the next scheduled pass, so a guide that is still filling is not cleared
+permanently.
 
 ## Plugin configuration
 
