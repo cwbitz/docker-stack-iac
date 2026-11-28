@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IDS map (PMTiles + MapLibre)</title>
+<link rel="stylesheet" href="/maplibre-gl.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1220; }
+  #map { position: absolute; inset: 0; }
+  #legend {
+    position: absolute; left: 12px; bottom: 12px; z-index: 2;
+    font: 12px/1.4 system-ui, sans-serif; color: #cbd5e1;
+    background: rgba(11,18,32,.85); padding: 6px 10px; border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="legend">Dark basemap · English labels · © OpenStreetMap contributors</div>
+<script src="/maplibre-gl.js"></script>
+<script src="/pmtiles.js"></script>
+<script>
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol("pmtiles", protocol.tile);
+
+  const style = {
+    version: 8,
+    // English labels come from the `name:en` field in the Protomaps tiles.
+    glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+    sources: {
+      protomaps: {
+        type: "vector",
+        url: "pmtiles://http://127.0.0.1:8082/world.pmtiles",
+        attribution: "© OpenStreetMap contributors"
+      }
+    },
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": "#0b1220" } },
+      { id: "earth", type: "fill", source: "protomaps", "source-layer": "earth",
+        paint: { "fill-color": "#1f2937" } },
+      { id: "water", type: "fill", source: "protomaps", "source-layer": "water",
+        paint: { "fill-color": "#0f172a" } },
+      { id: "boundaries", type: "line", source: "protomaps", "source-layer": "boundaries",
+        paint: { "line-color": "#334155", "line-width": 0.6 } },
+      { id: "places", type: "symbol", source: "protomaps", "source-layer": "places",
+        layout: {
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 2, 9, 5, 12]
+        },
+        paint: { "text-color": "#cbd5e1", "text-halo-color": "#0b1220",
+                 "text-halo-width": 1 }
+      }
+    ]
+  };
+
+  const map = new maplibregl.Map({ container: "map", style: style,
+    center: [10, 25], zoom: 1.4 });
+
+  map.on("error", (event) => {
+    const box = document.getElementById("legend");
+    box.textContent = "ERROR: " + (event && event.error ? event.error.message : event);
+    box.style.color = "#fca5a5";
+  });
+
+  // Optional: GeoJSON points served next to this page (exported from OpenSearch).
+  fetch("/points.geojson").then(r => r.ok ? r.json() : null).then(data => {
+    if (!data) return;
+    map.on("load", () => {
+      map.addSource("ids-points", { type: "geojson", data: data });
+      map.addLayer({
+        id: "ids-points", type: "circle", source: "ids-points",
+        paint: { "circle-radius": 5, "circle-color": "#7ee787",
+                 "circle-opacity": 0.75, "circle-stroke-color": "#0b1220",
+                 "circle-stroke-width": 1 }
+      });
+    });
+  }).catch(() => {});
+</script>
+</body>
+</html>

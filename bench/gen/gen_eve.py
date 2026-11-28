@@ -43,14 +43,18 @@ SIGNATURES = [
     (2000010, "ET INFO TLS Handshake to Rare SNI", "Misc activity", 3),
 ]
 
-COUNTRIES = [
-    ("CN", 39.9042, 116.4074),
-    ("US", 38.8951, -77.0364),
-    ("RU", 55.7558, 37.6173),
-    ("NL", 52.3676, 4.9041),
-    ("SG", 1.3521, 103.8198),
-    ("BR", -23.5505, -46.6333),
-]
+# Land-based city anchors: jittering around a country centroid produced visible
+# rectangles and put points in the sea, so each country offers real cities and a
+# small (~10 km) jitter instead.
+CITIES = {
+    "CN": [(39.9042, 116.4074), (31.2304, 121.4737), (22.5431, 114.0579)],
+    "US": [(40.7128, -74.0060), (34.0522, -118.2437), (41.8781, -87.6298)],
+    "RU": [(55.7558, 37.6173), (59.9343, 30.3351), (56.8389, 60.6057)],
+    "NL": [(52.3676, 4.9041), (51.9244, 4.4777), (52.0907, 5.1214)],
+    "SG": [(1.3521, 103.8198)],
+    "BR": [(-23.5505, -46.6333), (-22.9068, -43.1729), (-15.7939, -47.8828)],
+}
+COUNTRIES = [(code, lat, lon) for code, cities in CITIES.items() for lat, lon in cities]
 
 PUBLIC_NETS = ["192.0.2", "198.51.100", "203.0.113"]
 LAN_HOSTS = ["192.0.2.10", "192.0.2.11", "192.0.2.12"]
@@ -89,6 +93,10 @@ def event(rng, now):
     base["src_geo_country"] = country
     base["src_geo_latitude"] = round(lat + rng.uniform(-2, 2), 4)
     base["src_geo_longitude"] = round(lon + rng.uniform(-2, 2), 4)
+    dest_country, dest_lat, dest_lon = rng.choice(COUNTRIES)
+    base["dest_geo_country"] = dest_country
+    base["dest_geo_latitude"] = round(dest_lat + rng.uniform(-2, 2), 4)
+    base["dest_geo_longitude"] = round(dest_lon + rng.uniform(-2, 2), 4)
 
     if kind == "alert":
         sid, signature, category, severity = rng.choice(SIGNATURES)

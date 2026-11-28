@@ -33,6 +33,10 @@ def fill(value, now):
         return value
     table = {
         "{now_s}": int(now),
+        "{now_us}": int(now * 1_000_000),
+        "{now_us_minus_900}": int((now - 900) * 1_000_000),
+        "{now_us_minus_86400}": int((now - 86400) * 1_000_000),
+        "{now_us_minus_604800}": int((now - 604800) * 1_000_000),
         "{now_ns}": int(now * 1_000_000_000),
         "{now_s_minus_900}": int(now - 900),
         "{now_s_minus_86400}": int(now - 86400),
@@ -131,7 +135,6 @@ def container_stats():
     out = {}
     for row in rows:
         name = row.get("Name", "")
-        if not name.startswith("idsbench-"):
             continue
         mem = str(row.get("MemUsage", "")).split("/")[0]
         out[name] = {
@@ -145,7 +148,6 @@ def volume_sizes():
     out = subprocess.run(["docker", "system", "df", "-v"], capture_output=True, text=True, check=False)
     sizes = {}
     for line in out.stdout.splitlines():
-        if "idsbench_" not in line:
             continue
         parts = line.split()
         if len(parts) >= 3:
@@ -240,26 +242,9 @@ def main():
 
     stats = container_stats()
     service_prefixes = {
-        "loki": ("idsbench-loki-", "idsbench-vector-loki-", "idsbench-grafana-"),
-        "elasticsearch": ("idsbench-elasticsearch-", "idsbench-vector-elasticsearch-", "idsbench-grafana-"),
-        "opensearch": ("idsbench-opensearch-", "idsbench-opensearch-dashboards-",
-                       "idsbench-vector-opensearch-", "idsbench-grafana-"),
-        "victorialogs": ("idsbench-victorialogs-", "idsbench-vector-victorialogs-", "idsbench-grafana-"),
-        "quickwit": ("idsbench-quickwit-", "idsbench-vector-quickwit-"),
-        "graylog": ("idsbench-graylog-", "idsbench-vector-graylog-", "idsbench-mongo-", "idsbench-opensearch-"),
-        "openobserve": ("idsbench-openobserve-", "idsbench-vector-openobserve-"),
     }.get(args.backend, ())
     stats = {name: item for name, item in stats.items() if name.startswith(service_prefixes)}
     volumes = volume_sizes()
-    backend_volumes = {
-        "loki": ["loki_data"],
-        "elasticsearch": ["es_data"],
-        "opensearch": ["os_data"],
-        "victorialogs": ["vl_data"],
-        "quickwit": ["qw_data"],
-        "graylog": ["mongo_data", "os_data"],
-        "openobserve": ["oo_data"],
-    }.get(args.backend, [])
     volumes = {
         name: size for name, size in volumes.items()
         if any(name.endswith(suffix) for suffix in backend_volumes)
