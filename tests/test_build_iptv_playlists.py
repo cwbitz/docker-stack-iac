@@ -564,6 +564,16 @@ def test_stream_override_rejects_an_unknown_channel_id():
                                             "replace": False}})
 
 
+def test_stream_override_non_strict_skips_an_unknown_channel_id(capsys):
+    item = channel()
+    MODULE.apply_stream_overrides(
+        [item], {"Missing.us@SD": {"streams": ["https://example.com/x.m3u8"],
+                                   "replace": False}}, strict=False)
+    assert "streams" not in item
+    assert MODULE.stream_urls(item) == ["https://example.com/live.m3u8"]
+    assert "Missing.us@SD" in capsys.readouterr().err
+
+
 def test_load_stream_overrides_accepts_the_three_entry_shapes(tmp_path, monkeypatch):
     path = tmp_path / "stream-overrides.yml"
     path.write_text("overrides: {}\n", encoding="utf-8")
