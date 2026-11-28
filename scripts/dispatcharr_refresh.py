@@ -230,6 +230,7 @@ def reload_playlists(config, provider):
     dead = audits.dead_hosts(health, confirmations)
     audits.write_dead_hosts(dead_path, dead, health)
     entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead)
+    entries = playlists.dedupe_stream_urls(entries)
     overrides_path = os.path.join(out_dir, "stream-overrides.yml")
     overrides = playlists.load_stream_overrides(overrides_path)
     audit = playlists.load_override_audit(

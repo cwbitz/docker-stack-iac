@@ -235,6 +235,13 @@ keeps an `FFmpeg (Radio)` stream profile that adds a synthetic black video track
 to the stream audio and assigns it to those channels, because the live proxy
 buffers MPEG-TS chunks and an audio-only chain never fills that buffer.
 
+**Shared stream URLs.** A URL that appears under several playlist entries is
+assigned to one channel: the entry that would otherwise have no stream first,
+then the higher feed quality; the others keep their alternates. Dispatcharr keys
+a stream by URL, so an unresolved duplicate makes one channel lose its source or
+take over another channel's backup. Operator pins are applied after this step
+and are not deduplicated.
+
 **Output ids.** The pinned Dispatcharr image defaults the M3U/EPG output id to
 the mutable channel number, so the stack starts the image through
 `output-ids/entrypoint.py`, which applies `apply_output_ids.py` and sets

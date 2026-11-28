@@ -386,6 +386,59 @@ def stream_urls(channel):
     return urls
 
 
+FEED_QUALITY = {"UHD": 4, "4K": 4, "FHD": 3, "HD": 2, "SD": 1}
+
+
+def _feed_quality(tvg_id):
+    value = str(tvg_id or "")
+    feed = value.split("@", 1)[1].upper() if "@" in value else ""
+    return FEED_QUALITY.get(feed, 0)
+
+
+def _remove_stream_url(entry, url):
+    rows = entry.get("streams") or []
+    if rows:
+        entry["streams"] = [row for row in rows if row.get("url") != url]
+        return
+    alternatives = [value for value in entry.get("alt_urls") or []
+                    if value != url]
+    if entry.get("url") == url:
+        entry["url"] = alternatives[0] if alternatives else ""
+        entry["alt_urls"] = alternatives[1:]
+    else:
+        entry["alt_urls"] = alternatives
+
+
+def dedupe_stream_urls(entries):
+    """Give each stream URL to exactly one playlist entry.
+
+    Dispatcharr keys a stream by URL, so a URL listed under two entries is
+    imported once and the other channel loses its source (or hijacks the first
+    channel's backup). Prefer the owner that would otherwise have no stream,
+    then the higher feed quality, and remove the URL from the others, promoting
+    their next stream. Operator pins are applied later and are not deduplicated.
+    """
+    owners = defaultdict(list)
+    for entry in entries:
+        for url in dict.fromkeys(stream_urls(entry)):
+            owners[url].append(entry)
+    for url, group in owners.items():
+        if len(group) < 2:
+            continue
+
+        def rank(entry):
+            return (
+                0 if len(stream_urls(entry)) == 1 else 1,
+                -_feed_quality(entry.get("tvg_id")),
+            )
+
+        winner = sorted(group, key=rank)[0]
+        for entry in group:
+            if entry is not winner:
+                _remove_stream_url(entry, url)
+    return entries
+
+
 def load_country_overrides(policy, metadata):
     """The operator's per-channel country labels, validated against the catalog.
 
@@ -967,6 +1020,7 @@ def main():
     policy_hosts = excluded_stream_hosts(policy, args.policy)
     drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
     metadata = drop_excluded_streams(metadata, drop_hosts)
+    metadata = dedupe_stream_urls(metadata)
     overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
     audit = load_override_audit(getattr(args, "overrides_audit", None))
     override_report = {}

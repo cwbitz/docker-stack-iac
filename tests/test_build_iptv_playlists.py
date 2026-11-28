@@ -823,3 +823,46 @@ def test_load_epg_exclude_sites_normalizes_the_list():
 def test_load_epg_exclude_sites_rejects_an_invalid_slug():
     with pytest.raises(SystemExit):
         MODULE.load_epg_exclude_sites({"epg_exclude_sites": ["not a site"]})
+
+
+def _stream_entry(tvg_id, urls):
+    return {"tvg_id": tvg_id, "name": tvg_id,
+            "streams": [{"url": url, "quality": None, "labels": []}
+                        for url in urls]}
+
+
+def test_dedupe_keeps_the_url_on_the_entry_without_an_alternative():
+    pinned = _stream_entry("DiscoveryChannel.uk@UK",
+                           ["http://192.0.2.40/live.m3u8",
+                            "http://192.0.2.41/backup.m3u8"])
+    only = _stream_entry("DiscoveryChannelMiddleEastAfrica.us@SD",
+                         ["http://192.0.2.40/live.m3u8"])
+    MODULE.dedupe_stream_urls([pinned, only])
+    assert MODULE.stream_urls(only) == ["http://192.0.2.40/live.m3u8"]
+    assert MODULE.stream_urls(pinned) == ["http://192.0.2.41/backup.m3u8"]
+
+
+def test_dedupe_prefers_the_higher_feed_quality_when_both_have_one_stream():
+    sd = _stream_entry("CCTV1.cn@SD", ["http://192.0.2.42/live.m3u8"])
+    hd = _stream_entry("CCTV1.cn@HD", ["http://192.0.2.42/live.m3u8"])
+    MODULE.dedupe_stream_urls([sd, hd])
+    assert MODULE.stream_urls(hd) == ["http://192.0.2.42/live.m3u8"]
+    assert MODULE.stream_urls(sd) == []
+
+
+def test_dedupe_leaves_a_unique_url_alone():
+    first = _stream_entry("A.us@SD", ["http://192.0.2.43/a.m3u8"])
+    second = _stream_entry("B.us@SD", ["http://192.0.2.43/b.m3u8"])
+    MODULE.dedupe_stream_urls([first, second])
+    assert MODULE.stream_urls(first) == ["http://192.0.2.43/a.m3u8"]
+    assert MODULE.stream_urls(second) == ["http://192.0.2.43/b.m3u8"]
+
+
+def test_dedupe_promotes_the_alternative_for_the_url_shape():
+    pinned = {"tvg_id": "A.us@SD", "url": "http://192.0.2.44/live.m3u8",
+              "alt_urls": ["http://192.0.2.45/backup.m3u8"]}
+    only = {"tvg_id": "B.us@SD", "url": "http://192.0.2.44/live.m3u8"}
+    MODULE.dedupe_stream_urls([pinned, only])
+    assert pinned["url"] == "http://192.0.2.45/backup.m3u8"
+    assert pinned["alt_urls"] == []
+    assert only["url"] == "http://192.0.2.44/live.m3u8"
