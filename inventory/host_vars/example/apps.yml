@@ -212,6 +212,7 @@ apps:
       connection_timeout: 20
       buffering_timeout: 20
       install_plugins: []
+      plugins_required: false
     epg:
       enabled: false
       sites: ""

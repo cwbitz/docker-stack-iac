@@ -84,6 +84,25 @@
 
 - name: "Dispatcharr | Provision the plugins"
   tags: [dispatcharr]
+  block:
+    - name: "Dispatcharr | Pin the plugin releases"
+      tags: [dispatcharr]
+      ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml
+  rescue:
+    - name: "Dispatcharr | Warn when the plugin repositories are unreachable"
+      ansible.builtin.debug:
+        msg: >-
+          Skipping Dispatcharr plugin pinning: the plugin repository lookup
+          failed ({{ ansible_failed_result.msg | default('unknown error') }}).
+          Dispatcharr itself, the remaining applications and the rest of the
+          stack still converge; re-run once the upstream repository answers.
+    - name: "Dispatcharr | Fail when plugin pinning is required"
+      ansible.builtin.fail:
+        msg: >-
+          Dispatcharr plugin pinning failed and
+          apps.hms.dispatcharr.plugins_required is true; fix the plugin
+          repository or disable the knob.
+      when: dispatcharr_plugins_required | default(false) | bool
 
 - name: "Dispatcharr | Load the source manifest"
   tags: [dispatcharr]

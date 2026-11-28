@@ -386,9 +386,17 @@ programmes. `?tvg_id_source=channel_number` restores the numeric ids.
 
 `plugins.yml` supplies the settings the deploy merges into the plugins listed in
 `apps.hms.dispatcharr.install_plugins`. It is read by
+`roles/hms/tasks/dispatcharr_plugins_tasks.yml` whenever Dispatcharr is deployed.
+The plugin code itself is installed by the deploy through the Dispatcharr API;
+this file does not install it.
 
 - The plugins to install are declared in `install_plugins`; their exact release
   pins live in `roles/hms/vars/main.yml` (`dispatcharr_plugin_versions`), not in
+  this file. The deploy installs every declared plugin that is missing or at a
+  different version, then uninstalls every installed plugin that is not
+  declared.
+- Settings entries for plugins that are not installed are ignored; they are not
+  deleted from this file.
 - Installation uses a dedicated `api` service account; its password
   is generated once into `vault_dispatcharr_api_key` (sent as `X-API-Key`), so no UI setup or
   operator credential is required.
@@ -396,5 +404,7 @@ programmes. `?tvg_id_source=channel_number` restores the numeric ids.
   settings; the rest keep their own storage and are listed with `settings: {}`.
 - Settings are merged, so omitted keys keep whatever the UI has stored.
 - The file is optional: without it the app defaults stay untouched. A malformed
+  manifest fails the deploy; a settings entry for a plugin that is not installed
+  is ignored.
 - The file lives under the hidden `.config/` directory so Ansible's host_vars
   loader does not read it as inventory variables.

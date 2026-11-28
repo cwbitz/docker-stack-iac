@@ -14,10 +14,8 @@ whisparr_enabled: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).ge
 subgen_enabled: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
 dispatcharr_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
 dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
-# Plugin slugs the deployment installs; empty = leave plugin management alone.
+# Plugin slugs the deployment installs; installed plugins not listed here are removed.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
-# Retired plugin slugs the deployment uninstalls; disjoint from install_plugins.
-dispatcharr_remove_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('remove_plugins', []) }}"
 dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
 dispatcharr_refresh_on_calendar: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('refresh_on_calendar', '') }}"
 # Proxy health timings in seconds, provisioned into Dispatcharr's proxy settings.
@@ -185,3 +183,8 @@ epg_lang: ""
 epg_days: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('days', 7) | int }}"
 epg_max_connections: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('max_connections', 2) | int }}"
 epg_node_options: "--max-old-space-size=6144"
+
+# Fail the play when the Dispatcharr plugin repositories cannot be reached.
+# Default false: the stack and the remaining applications converge, and the run
+# warns instead, because plugin pinning depends on a third-party repository.
+dispatcharr_plugins_required: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_required', false) | bool }}"

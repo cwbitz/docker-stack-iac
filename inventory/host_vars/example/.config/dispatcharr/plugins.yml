@@ -23,7 +23,6 @@ plugins:
       watchdog: "0 */6 * * *"
       auto_match: "30 */6 * * *"
       scan_missing: "0 7 * * *"
-      remove_bad_epg: "15 * * * *"
       heal_dry_run: ""
       heal_apply: "0 8 * * *"
     settings:
@@ -63,15 +62,3 @@ plugins:
       port: 9721
       exclude_groups: ""
       auto_reapply: true
-  event_channel_managarr:
-    settings:
-      share_usage_counts: false
-      channel_profile_name: ""
-      channel_groups: ""
-      name_source: Channel_Name
-      duplicate_strategy: lowest_number
-      keep_duplicates: false
-      past_date_grace_hours: 4
-      auto_rescan_on_m3u_refresh: true
-      auto_set_dummy_epg_on_hide: true
-      manage_dummy_epg: false

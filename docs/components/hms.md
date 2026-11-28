@@ -395,10 +395,21 @@ preserves hand-tuned lineup metadata.
 
 ## Dispatcharr plugins: provisioning and the recommended set
 
+`apps.hms.dispatcharr.install_plugins` is the single source of truth for the
+plugin set. The deploy reads the plugins actually installed in Dispatcharr,
+installs (or downgrades) every declared plugin to the exact release pinned in
+`roles/hms/vars/main.yml` (`dispatcharr_plugin_versions`), SHA256-verifies it,
+reloads the registry and applies the optional `enabled` switch, then uninstalls
+every installed plugin that is not in `install_plugins`. The reconciliation is
+idempotent: an absent plugin is installed, an unexpected one is removed, and a
+plugin already at its pin is left alone. Uninstalling a plugin only removes its
+code; its operator settings in `plugins.yml` are never rewritten.
 
 The optional `host_vars/<hostname>/.config/dispatcharr/plugins.yml` supplies the
 settings to merge into the plugin rows (`settings` JSONB, keyed by the plugin
 slug); release pins stay in `roles/hms/vars/main.yml`. Its absence means the app
+defaults stay untouched. Only entries for plugins that are actually installed
+are read; settings for a plugin outside `install_plugins` are ignored. Only
 plugins whose `plugin.json` declares `fields` can be provisioned this way; the
 others keep their own storage and are listed with `settings: {}`.
 
@@ -426,6 +437,10 @@ the sole matcher: do not run a second exact `tvg_id` pass beside it.
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),
 `channel_maparr`/`automap_channelarr` (overlap with Dispatcharr's built-in Auto
+Channel Sync), `underfed` (overlaps the proxy failover), `channel_name_cleaner`
+(names are cleaned by the generator), `stream_mapparr` (stream selection is
+part of the generated playlists), `epg_and_sports_editor` (overlaps the EPG
+matching and cleanup).
 
 `could_not_dispatch`'s in-use list is drawn on the optional second card
 (`media_source_full` in the plugin settings), so `show_in_use` has no effect

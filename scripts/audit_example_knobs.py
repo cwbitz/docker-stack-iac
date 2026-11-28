@@ -119,6 +119,7 @@ DERIVED = {
     "dispatcharr_stream_startup_timeout",
     "dispatcharr_connection_timeout",
     "dispatcharr_buffering_timeout",
+    "dispatcharr_plugins_required",
     "dispatcharr_refresh_on_calendar",
     "docker_network_backend_subnet",
     "docker_network_egress_subnet",

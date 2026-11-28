@@ -49,7 +49,6 @@ dispatcharr_version: "0.34.1"
 dispatcharr_plugin_versions:
   could_not_dispatch: "0.8.0"
   epg_janitor: "1.26.3262133"
-  event_channel_managarr: "1.26.3262214"
 
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 lidarr_version: "3.1.0.4875-ls45"
@@ -109,10 +108,3 @@ epg_guide_min_coverage: 0.75
 downloader_isolation_script: "/usr/local/sbin/downloader-isolation.sh"
 downloader_isolation_unit: "downloader-isolation.service"
 dispatcharr_failover_max_streams: 3
-
-# Pinned Dispatcharr plugin releases. The operator's plugins.yml only carries
-# settings/schedules; versions are project-owned so a host copy cannot drift.
-dispatcharr_plugin_versions:
-  epg_janitor: "1.26.3262133"
-  could_not_dispatch: "0.8.0"
-  event_channel_managarr: "1.26.3262214"

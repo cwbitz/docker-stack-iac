@@ -76,9 +76,9 @@ apps_knob_schema:
   hms.dispatcharr.install_plugins:
     var: dispatcharr_install_plugins
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
-  hms.dispatcharr.remove_plugins:
-    var: dispatcharr_remove_plugins
-    check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  hms.dispatcharr.plugins_required:
+    var: dispatcharr_plugins_required
+    check: "(v | string | trim) == '' or (v is boolean)"
   hms.dispatcharr.stream_startup_timeout:
     var: dispatcharr_stream_startup_timeout
     check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"
