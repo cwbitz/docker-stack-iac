@@ -4,6 +4,27 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
+python_bin="${PYTHON:-}"
+if [ -z "$python_bin" ]; then
+  for candidate in python3 python; do
+    if "$candidate" -c 'import yaml' >/dev/null 2>&1; then
+      python_bin="$candidate"
+      break
+    fi
+  done
+fi
+if [ -z "$python_bin" ]; then
+  shebang="$(head -1 "$(command -v ansible-playbook 2>/dev/null)" 2>/dev/null | sed -n 's/^#!//p')"
+  shebang="${shebang%% *}"
+  case "$shebang" in
+    *python*) python_bin="$shebang" ;;
+  esac
+fi
+if [ -z "$python_bin" ]; then
+  echo "ERROR: no Python with PyYAML found; set PYTHON=<path>." >&2
+  exit 1
+fi
+
 usage() {
   cat >&2 <<'EOF'
 usage: scripts/apps/iptv.sh <metadata|health|playlists|audit-overrides|routing> [options]
@@ -50,7 +71,7 @@ case "$command" in
       mkdir -p "$generated/$provider"
       args=()
       [ -n "${EPG_SITES:-}" ] && args+=(--epg-sites "$EPG_SITES")
-      python3 scripts/fetch_iptv_metadata.py "${args[@]}" \
+      "$python_bin" scripts/fetch_iptv_metadata.py "${args[@]}" \
         --out "$generated/$provider/metadata.yml"
     done
     ;;
@@ -61,7 +82,7 @@ case "$command" in
       echo "[iptv] health: $provider"
       args=()
       [ -n "${CONFIRMATIONS:-}" ] && args+=(--confirmations "$CONFIRMATIONS")
-      python3 scripts/audit_iptv_hosts.py \
+      "$python_bin" scripts/audit_iptv_hosts.py \
         --metadata "$dir/metadata.yml" \
         --state "$dir/host-health.yml" \
         --dead-out "$dir/dead-hosts.txt" "${args[@]}"
@@ -78,7 +99,7 @@ case "$command" in
       [ "${OVERRIDES_STRICT:-1}" = "0" ] && args+=(--no-stream-overrides-strict)
       [ -f "$dir/stream-overrides-audit.yml" ] && \
         args+=(--overrides-audit "$dir/stream-overrides-audit.yml")
-      python3 scripts/build_iptv_playlists.py \
+      "$python_bin" scripts/build_iptv_playlists.py \
         --metadata "$dir/metadata.yml" \
         --policy "$root/$provider/playlist-policy.yml" \
         --out-dir "$dir" \
@@ -97,7 +118,7 @@ case "$command" in
       args=()
       [ "${PROBE:-0}" = "1" ] && args+=(--probe)
       [ "${FAIL_EXPIRED:-0}" = "1" ] && args+=(--fail-expired)
-      python3 scripts/audit_iptv_overrides.py \
+      "$python_bin" scripts/audit_iptv_overrides.py \
         --metadata "$dir/metadata.yml" \
         --overrides "$root/$provider/stream-overrides.yml" \
         --report "$dir/stream-overrides-audit.yml" "${args[@]}"
@@ -136,7 +157,7 @@ case "$command" in
         echo "ERROR: --split-groups writes fixed 20-iptv-*-routing.dae names; use one provider." >&2
         exit 1
       fi
-      python3 scripts/build_iptv_routing.py \
+      "$python_bin" scripts/build_iptv_routing.py \
         --metadata "$dir/metadata.yml" \
         --defaults "$DEFAULTS" \
         --out "$root/honk/20-iptv-routing.dae" --major-minor "${args[@]}"

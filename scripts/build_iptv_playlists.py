@@ -12,6 +12,9 @@ lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` s
 no EPG assignment.
 
 Every playlist is written under the provider's ``playlists/`` directory; the base
+is ``playlist-full.yml``. Run through `HOST=<hostname> scripts/apps/iptv.sh
+playlists` or the deploy's ``iptv_data_tasks``, both with a Python that provides
+PyYAML.
 """
 import argparse
 import ipaddress
@@ -27,6 +30,8 @@ try:
     import yaml
 except ImportError:  # pragma: no cover - operator hint
     raise SystemExit(
+        "PyYAML is required; run via `HOST=<hostname> scripts/apps/iptv.sh "
+        "playlists` or the Ansible venv Python."
     )
 
 CAT_ORDER = [
