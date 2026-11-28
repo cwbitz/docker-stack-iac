@@ -13,6 +13,18 @@
   tags: [observability]
   when: not observability_enabled
 
+- name: "Observability | Deploy the OpenSearch log stack"
+  ansible.builtin.include_tasks: opensearch_tasks.yml
+  when: opensearch_enabled | bool
+
+- name: "Observability | Remove the OpenSearch log stack (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "opensearch"
+  when: not (opensearch_enabled | bool)
+
 - name: "[Observability] Remove the host units and scripts (disabled)"
   ansible.builtin.include_role:
     name: helpers

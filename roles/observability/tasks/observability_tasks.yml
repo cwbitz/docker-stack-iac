@@ -475,6 +475,24 @@
                  | dict2items | selectattr('key', 'ne', 'ingress_net')
                  | map(attribute='value') | first).IPAddress }}:3000
 
+- name: "Observability | Warn when the Grafana contact points use another ntfy topic"
+  tags: [observability]
+  vars:
+    observability_contact_points: >-
+      {{ lookup('ansible.builtin.file',
+                grafana_user_config_dir ~ '/alerting/contact-points.yml',
+                errors='ignore') | default('', true) }}
+  ansible.builtin.debug:
+    msg: >-
+      {{ grafana_user_config_dir }}/alerting/contact-points.yml does not reference
+      the ntfy topic '{{ observability_ntfy_topic }}' declared in
+      .config/observability/alerting.yml; the OpenSearch alerting monitors deliver
+      there, so one subscription no longer covers both.
+  when:
+    - grafana_enabled | bool
+    - observability_contact_points | length > 0
+    - not (observability_contact_points is search(observability_ntfy_topic))
+
 - name: "Observability | Delete Grafana's built-in empty contact point"
   tags: [observability]
   when:

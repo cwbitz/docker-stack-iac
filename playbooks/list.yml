@@ -26,6 +26,7 @@
       - grafana
       - prometheus
       - pyroscope
+      - opensearch-dashboards
       - vaultwarden
       - nextcloud_app
       - collabora
@@ -119,6 +120,11 @@
         path: /
         user: "-"
         note: "SSO"
+      opensearch-dashboards:
+        role: observability
+        path: /
+        user: "-"
+        note: "OpenSearch Dashboards; SSO"
       vaultwarden:
         role: productivity
         path: /admin

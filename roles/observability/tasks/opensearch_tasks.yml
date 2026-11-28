@@ -1,0 +1,120 @@
+---
+- name: "OpenSearch | Ensure the stack and GeoIP directories exist"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop: >-
+    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if opensearch_shipper_enabled | bool else []) }}
+
+- name: "OpenSearch | Download the DB-IP city database"
+  ansible.builtin.get_url:
+    url: "{{ opensearch_dbip_url }}"
+    dest: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+    timeout: 120
+    force: false
+  when:
+    - opensearch_shipper_enabled | bool
+    - not (ansible_check_mode | default(false))
+
+- name: "OpenSearch | Assert the GeoIP database is not truncated"
+  ansible.builtin.stat:
+    path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
+  register: opensearch_dbip_stat
+  when:
+    - opensearch_shipper_enabled | bool
+    - not (ansible_check_mode | default(false))
+
+- name: "OpenSearch | Fail when the GeoIP database is too small"
+  ansible.builtin.assert:
+    that:
+      - opensearch_dbip_stat.stat.size | int >= opensearch_dbip_min_bytes | int
+    fail_msg: >-
+      {{ opensearch_geoip_dir }}/dbip-city.mmdb is {{ opensearch_dbip_stat.stat.size }} bytes;
+      the DB-IP city archive should be >= {{ opensearch_dbip_min_bytes }}. Delete the file
+      and re-run to download it again.
+  when:
+    - opensearch_shipper_enabled | bool
+    - not (ansible_check_mode | default(false))
+
+- name: "OpenSearch | Converge the shipper configuration"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "opensearch"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "opensearch/vector.toml.j2"
+    seed_config_fragments_glob: "{{ opensearch_user_config_dir }}/*.toml"
+    seed_config_dest: "{{ opensearch_stack_root }}/vector.toml"
+    seed_config_file_mode: "0644"
+    seed_config_restart_container: "opensearch-shipper"
+  when: opensearch_shipper_enabled | bool
+
+- name: "OpenSearch | Deploy the stack"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "opensearch"
+
+- name: "OpenSearch | Wait for the cluster"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - opensearch
+      - curl
+      - -fsS
+      - "http://localhost:9200/_cluster/health"
+  register: opensearch_health
+  until: opensearch_health.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
+- name: "OpenSearch | Install the provisioning assets"
+  ansible.builtin.copy:
+    src: "opensearch/{{ item }}"
+    dest: "{{ opensearch_stack_root }}/{{ item }}"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0755"
+  loop:
+    - provision.py
+    - osd-map-sources.json
+    - osd-map-dest.json
+  when: opensearch_dashboards_enabled | bool
+
+- name: "OpenSearch | Provision the dashboards, alerting and anomaly detection"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - backend_net
+      - -e
+      - "OPENSEARCH_URL=http://opensearch:9200"
+      - -e
+      - "OPENSEARCH_DASHBOARDS_URL=http://opensearch-dashboards:5601"
+      - -e
+      - "NTFY_URL={{ opensearch_ntfy_url }}"
+      - -v
+      - "{{ opensearch_stack_root }}/provision.py:/provision.py:ro"
+      - -v
+      - "{{ opensearch_stack_root }}/osd-map-sources.json:/osd-map-sources.json:ro"
+      - -v
+      - "{{ opensearch_stack_root }}/osd-map-dest.json:/osd-map-dest.json:ro"
+      - python:3.13-alpine
+      - python
+      - /provision.py
+  register: opensearch_provision
+  changed_when: "'SUMMARY changed=0' not in opensearch_provision.stdout"
+  when: opensearch_dashboards_enabled | bool

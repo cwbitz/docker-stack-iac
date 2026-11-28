@@ -53,3 +53,30 @@ grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
 prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"
 prometheus_gomemlimit_ratio: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('gomemlimit_ratio', 0.7) }}"
+
+opensearch_enabled: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('enabled', false) | bool }}"
+opensearch_dashboards_enabled: >-
+  {{ opensearch_enabled | bool
+     and (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('enabled', true) | bool }}
+opensearch_shipper_enabled: >-
+  {{ opensearch_enabled | bool
+     and (apps | default({})).get('observability', {}).get('opensearch_shipper', {}).get('enabled', true) | bool }}
+opensearch_mem_limit: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('mem_limit', '2g') }}"
+opensearch_dashboards_mem_limit: >-
+  {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('mem_limit', '1g') }}
+opensearch_shipper_mem_limit: >-
+  {{ (apps | default({})).get('observability', {}).get('opensearch_shipper', {}).get('mem_limit', '') }}
+
+observability_ntfy_topic: >-
+  {{ ((lookup('ansible.builtin.file', observability_user_config_dir ~ '/alerting.yml',
+             errors='ignore') | default('', true) | from_yaml | default({}, true)).get('ntfy_topic', 'grafana_alerts')) }}
+
+opensearch_index_prefix: "suricata"
+opensearch_index_pattern: "{{ opensearch_index_prefix }}-*"
+opensearch_ntfy_url: "http://ntfy:80/{{ observability_ntfy_topic }}"
+opensearch_dbip_url: "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-city-ipv4.mmdb"
+opensearch_dbip_min_bytes: 50000000
+opensearch_geoip_dir: "{{ default_app_config_root }}/opensearch/geoip"
+opensearch_ingest_port: "8080"
+opensearch_stack_root: "{{ default_app_config_root }}/opensearch"
+opensearch_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/opensearch"

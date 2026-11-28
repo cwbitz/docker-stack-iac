@@ -1,0 +1,14 @@
+{
+  "id": "ids-map-sources",
+  "type": "map",
+  "namespaces": [],
+  "updated_at": "2026-11-24T10:52:00.148Z",
+  "version": "WzUxNCwxNl0=",
+  "attributes": {
+    "title": "Sources",
+    "description": "",
+    "layerList": "[{\"name\":\"Default map\",\"description\":\"\",\"type\":\"opensearch_vector_tile_map\",\"id\":\"11493b92-4ba2-45ce-8be6-9e548c88d8a2\",\"zoomRange\":[0,22],\"opacity\":100,\"visibility\":\"visible\"},{\"name\":\"Sources\",\"description\":\"\",\"type\":\"documents\",\"id\":\"802a898b-552e-4f57-88de-37e14d865e53\",\"zoomRange\":[0,22],\"opacity\":70,\"visibility\":\"visible\",\"source\":{\"documentRequestNumber\":1000,\"tooltipFields\":[],\"showTooltips\":false,\"displayTooltipsOnHover\":true,\"applyGlobalFilters\":true,\"indexPatternId\":\"ids-evE\",\"indexPatternRefName\":\"suricata-*\",\"filters\":[],\"geoFieldName\":\"src_geo_location\",\"geoFieldType\":\"geo_point\"},\"style\":{\"fillColor\":\"#7EE787\",\"borderColor\":\"#be0303\",\"borderThickness\":1,\"markerSize\":10,\"label\":{\"enabled\":false,\"textByFixed\":\"\",\"textByField\":\"\",\"textType\":\"by_field\",\"size\":15,\"borderWidth\":0,\"color\":\"#000000\",\"borderColor\":\"#FFFFFF\"}}}]",
+    "mapState": "{\"timeRange\":{\"from\":\"now-15m\",\"to\":\"now\"},\"query\":{\"query\":\"\",\"language\":\"kuery\"},\"refreshInterval\":{\"pause\":true,\"value\":12000}}"
+  },
+  "references": []
+}

@@ -1,0 +1,82 @@
+services:
+  opensearch:
+    image: {{ ('opensearchproject/opensearch:' ~ opensearch_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: opensearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    networks: [backend_net]
+{% if opensearch_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ opensearch_mem_limit }}"
+{% endif %}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+
+{% if opensearch_dashboards_enabled %}
+  opensearch-dashboards:
+    image: {{ ('opensearchproject/opensearch-dashboards:' ~ opensearch_dashboards_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: opensearch-dashboards
+    restart: unless-stopped
+    environment:
+      - OPENSEARCH_HOSTS=["http://opensearch:9200"]
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+    depends_on: [opensearch]
+{% if opensearch_dashboards_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ opensearch_dashboards_mem_limit }}"
+{% endif %}
+    networks: [backend_net, ingress_net]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.osd.rule=Host(`osd.{{ domain_name }}`)"
+      - "traefik.http.routers.osd.entrypoints=websecure"
+      - "traefik.http.routers.osd.tls=true"
+      - "traefik.http.routers.osd.middlewares=chain-private@file,auth-authentik@file"
+      - "traefik.http.services.osd.loadbalancer.server.port=5601"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+{% endif %}
+
+{% if opensearch_shipper_enabled %}
+  opensearch-shipper:
+    image: {{ ('timberio/vector:' ~ opensearch_shipper_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: opensearch-shipper
+    restart: unless-stopped
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - ./vector.toml:/etc/vector/vector.toml:ro
+      - {{ opensearch_geoip_dir }}:/etc/vector/geoip:ro
+    networks: [backend_net, ingress_net]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.opensearch-ingest.rule=Host(`opensearch.{{ domain_name }}`)"
+      - "traefik.http.routers.opensearch-ingest.entrypoints=websecure"
+      - "traefik.http.routers.opensearch-ingest.tls=true"
+      - "traefik.http.routers.opensearch-ingest.middlewares=chain-private@file"
+      - "traefik.http.services.opensearch-ingest.loadbalancer.server.port=8080"
+{% if opensearch_shipper_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ opensearch_shipper_mem_limit }}"
+{% endif %}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+{% endif %}
+
+volumes:
+  opensearch_data:
+    name: opensearch_data
+
+networks:
+  backend_net:
+    external: true
+  ingress_net:
+    external: true

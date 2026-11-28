@@ -1,0 +1,4 @@
+# ntfy topic both alert sources deliver to: the Grafana contact points in
+# .config/grafana/alerting/contact-points.yml and the OpenSearch alerting
+# monitors. One subscription on this topic receives both.
+ntfy_topic: "grafana_alerts"

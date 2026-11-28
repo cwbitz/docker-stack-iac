@@ -22,8 +22,26 @@ carries two overlapping disk alerts. The pin lives in the per-host rules file, s
 adding another host with a different budget is a copy of that rule with its
 `instance` label and threshold.
 
-## Per-host configuration (required minimum + user fragments)
+## OpenSearch / Suricata log stack
 
+A second compose project in the same role: `opensearch_tasks.yml` (templates under `templates/opensearch/`, assets under `files/opensearch/`). It is independent of `observability_enabled` — its own project, its own teardown — and is removed by `teardown_compose_stack` when the host disables it. Three independently switchable containers, each its own `apps.observability.*` entry:
+
+| Entry | Container / service | Role |
+|---|---|---|
+| `opensearch` | `opensearch` | Single-node cluster (security plugin off, `backend_net` only) that stores the daily `suricata-<date>` indices; `mem_limit` caps it. |
+| `opensearch_dashboards` | `opensearch-dashboards` | OpenSearch Dashboards at `osd.<domain>` behind `chain-private@file` + `auth-authentik@file`; its Authentik forward-auth application rides `opensearch_dashboards_enabled`, so disabling the container also removes its route and SSO application. |
+| `opensearch_shipper` | `opensearch-shipper` | Vector: NDJSON over HTTP on `opensearch.<domain>`, GeoIP-enriched, one index per day. `mem_limit` caps it. |
+
+`opensearch_dashboards` and `opensearch_shipper` require `opensearch.enabled` (no cluster, no clients) and default to `true`; the cluster itself defaults to `false` because the stack is heavy. The stack directory, both containers and the volume live under the `opensearch` names.
+
+`vector.toml` is converged through `seed_config` (startup minimum plus `host_vars/<host>/.config/opensearch/*.toml` fragments) and only restarts `opensearch-shipper` when its content changes; the stack itself deploys through `deploy_compose_stack`, so a rerun with no change is a no-op. The GeoIP database (DB-IP city) is downloaded once into `opensearch_geoip_dir` and size-checked before the shipper starts.
+
+`files/opensearch/provision.py` (run in a throwaway `python:3.13-alpine` container on `backend_net` after the cluster answers) owns the OpenSearch Dashboards content and the alerting/anomaly layer: the `suricata-*` index pattern, the `Suricata IDS (OpenSearch)` dashboard, its visualizations, a raw-event saved search, two alerting monitors (alert-rate spike, engine silent) and one anomaly detector. Every write compares against the stored object first and only POSTs/PUTs when it differs, then prints `SUMMARY changed=N`; the task maps that to `changed` via `changed_when`, so a converged run reports `changed=0`. Monitors are updated in place (`PUT`) instead of deleted and recreated, so their state survives a deploy, and the ntfy destination is looked up in the Notifications plugin before creating one.
+
+**Notification topic.** The topic both alert sources deliver to is operator content, declared once in `host_vars/<host>/.config/observability/alerting.yml` (`ntfy_topic`, default `grafana_alerts`); the Grafana contact points in `.config/grafana/alerting/contact-points.yml` carry the same topic in their webhook URLs, and one ntfy subscription receives both. The role reads the file for the OpenSearch monitors and has no `apps` knob for it.
+
+
+## Per-host configuration (required minimum + user fragments)
 Every component that reads a configuration file follows one model: the role
 renders **only what the container needs to start and to stay wired into this
 stack** (the ports other containers and Grafana datasources address, the storage
