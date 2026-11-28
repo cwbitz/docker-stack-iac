@@ -56,6 +56,9 @@ RADIO_PARAMETERS = (
 INPUT_MARKER = "-i {streamUrl}"
 LOCAL_STREAM_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 REFRESH_WAIT_SECONDS = 1800
+EPG_CACHE_TAIL_BYTES = 8192
+EPG_CACHE_POLL_SECONDS = 10
+EPG_CACHE_TIMEOUT_SECONDS = 900
 
 
 class Api(failover.Api):
@@ -91,6 +94,87 @@ def wait_for_sync(api, account_id, previous_updated):
             return account
         time.sleep(5)
     raise failover.ApiError("account refresh did not finish in time")
+
+
+def xmltv_cache_complete(path):
+    """True when the cached XMLTV file ends with a complete root element.
+
+    Mirrors Dispatcharr's own completeness check without importing its module:
+    a truncated download has no closing </tv> in the tail.
+    """
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as handle:
+            handle.seek(max(0, size - EPG_CACHE_TAIL_BYTES))
+            tail = handle.read()
+    except OSError:
+        return False
+    return b"</tv>" in tail
+
+
+def _wait_epg_source(api, source_id, poll, deadline):
+    """Poll one EPG source until it leaves the in-progress states."""
+    current = {}
+    while time.time() < deadline:
+        time.sleep(poll)
+        current = api._request("GET", f"/api/epg/sources/{source_id}/")
+        status = str(current.get("status") or "")
+        if status not in ("parsing", "pending", "downloading"):
+            break
+    return current
+
+
+def warm_epg_cache(api, poll=EPG_CACHE_POLL_SECONDS,
+                   timeout=EPG_CACHE_TIMEOUT_SECONDS):
+    """Download a missing or truncated EPG cache before the channel sync.
+
+    Dispatcharr has no download lock: when the cache is empty, every channel
+    program refresh triggered by the M3U sync downloads the same source at once
+    and they truncate each other's temporary file. Warming the cache serially
+    before the sync keeps that herd from starting. A source already downloading
+    is awaited instead of forced, so the warm-up never starts a second download.
+    A source that cannot be warmed is recorded and left to its own retry; the
+    playlist update continues.
+    """
+    summary = {"sources": 0, "missing": [], "warmed": [], "failed": []}
+    try:
+        sources = api.list("/api/epg/sources/")
+    except Exception as error:  # noqa: BLE001 - a warm-up must never block the sync
+        summary["failed"].append({"source": "list", "error": str(error)})
+        return summary
+    summary["sources"] = len(sources)
+    for source in sources:
+        if str(source.get("source_type") or "") != "xmltv":
+            continue
+        if not source.get("is_active", True):
+            continue
+        name = str(source.get("name") or source.get("id"))
+        source_id = source["id"]
+        cached = str(source.get("file_path") or "")
+        if cached and xmltv_cache_complete(cached):
+            continue
+        summary["missing"].append(name)
+        deadline = time.time() + timeout
+        try:
+            current = api._request("GET", f"/api/epg/sources/{source_id}/")
+            status = str(current.get("status") or "")
+            if status not in ("parsing", "pending", "downloading"):
+                api._request("POST", "/api/epg/import/",
+                             {"id": source_id, "force": True})
+            final = _wait_epg_source(api, source_id, poll, deadline)
+            status = str(final.get("status") or "")
+            final_path = str(final.get("file_path") or "")
+        except Exception as error:  # noqa: BLE001
+            summary["failed"].append({"source": name, "error": str(error)})
+            continue
+        if status == "success" or (final_path and xmltv_cache_complete(final_path)):
+            summary["warmed"].append(name)
+        else:
+            summary["failed"].append({
+                "source": name,
+                "error": f"status {status or 'unknown'} after {timeout}s",
+            })
+    return summary
 
 
 def refresh(api, account_id):
@@ -645,6 +729,7 @@ def main(argv=None):
     summary["profiles"] = len(ids)
 
     account_id, checksum = ensure_account(api, account, generated["base_path"], None)
+    summary["epg_cache"] = warm_epg_cache(api)
     refresh(api, account_id)
     summary["excluded_streams"] = prune_excluded_streams(
         api, generated["excluded_stream_hosts"] + generated["dead_stream_hosts"])

@@ -385,3 +385,89 @@ def test_reconcile_channel_numbers_updates_the_rows_without_an_override(
         {"id": 2, "channel_number": 11.0},
         {"id": 3, "channel_number": 12.0},
     ]
+
+
+def test_xmltv_cache_complete_reads_the_tail(tmp_path):
+    complete = tmp_path / "complete.xml"
+    complete.write_bytes(b"<tv>" + b"x" * 20000 + b"</tv>\n")
+    truncated = tmp_path / "truncated.xml"
+    truncated.write_bytes(b"<tv>" + b"x" * 20000)
+    assert MODULE.xmltv_cache_complete(str(complete))
+    assert not MODULE.xmltv_cache_complete(str(truncated))
+    assert not MODULE.xmltv_cache_complete(str(tmp_path / "missing.xml"))
+
+
+class EpgApi:
+    def __init__(self, sources, statuses=("success",)):
+        self.sources = [dict(source) for source in sources]
+        self.statuses = list(statuses)
+        self.calls = []
+
+    def list(self, path):
+        assert path == "/api/epg/sources/"
+        return [dict(source) for source in self.sources]
+
+    def _request(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if method == "GET" and path.startswith("/api/epg/sources/"):
+            source_id = int(path.rstrip("/").split("/")[-1])
+            row = next(s for s in self.sources if s["id"] == source_id)
+            status = self.statuses.pop(0) if self.statuses else "success"
+            return {**row, "status": status}
+        return {}
+
+
+def test_warm_epg_cache_skips_a_complete_cache(tmp_path, monkeypatch):
+    cached = tmp_path / "1.xml"
+    cached.write_bytes(b"<tv></tv>\n")
+    api = EpgApi([{"id": 1, "name": "epg", "source_type": "xmltv",
+                   "is_active": True, "file_path": str(cached)}])
+    summary = MODULE.warm_epg_cache(api)
+    assert summary["sources"] == 1
+    assert summary["missing"] == []
+    assert api.calls == []
+
+
+def test_warm_epg_cache_forces_an_import_for_a_missing_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _seconds: None)
+    api = EpgApi([{"id": 1, "name": "epg", "source_type": "xmltv",
+                   "is_active": True, "file_path": str(tmp_path / "1.xml")}],
+                 statuses=("error", "success"))
+    summary = MODULE.warm_epg_cache(api)
+    assert summary["missing"] == ["epg"]
+    assert summary["warmed"] == ["epg"]
+    assert ("POST", "/api/epg/import/", {"id": 1, "force": True}) in api.calls
+
+
+def test_warm_epg_cache_awaits_a_running_download_instead_of_forcing(tmp_path, monkeypatch):
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _seconds: None)
+    api = EpgApi([{"id": 1, "name": "epg", "source_type": "xmltv",
+                   "is_active": True, "file_path": str(tmp_path / "1.xml")}],
+                 statuses=("downloading", "success"))
+    summary = MODULE.warm_epg_cache(api)
+    assert summary["warmed"] == ["epg"]
+    assert not any(call[0] == "POST" for call in api.calls)
+
+
+def test_warm_epg_cache_records_a_failure_without_raising(tmp_path, monkeypatch):
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _seconds: None)
+    api = EpgApi([{"id": 1, "name": "epg", "source_type": "xmltv",
+                   "is_active": True, "file_path": str(tmp_path / "1.xml")}],
+                 statuses=("error", "error"))
+    summary = MODULE.warm_epg_cache(api)
+    assert summary["warmed"] == []
+    assert summary["failed"][0]["source"] == "epg"
+
+
+def test_warm_epg_cache_ignores_non_xmltv_and_inactive_sources(tmp_path):
+    api = EpgApi([
+        {"id": 1, "name": "epg", "source_type": "xmltv", "is_active": False,
+         "file_path": str(tmp_path / "1.xml")},
+        {"id": 2, "name": "other", "source_type": "other", "is_active": True,
+         "file_path": str(tmp_path / "2.xml")},
+    ])
+    summary = MODULE.warm_epg_cache(api)
+    assert summary["sources"] == 2
+    assert summary["missing"] == []
+    assert api.calls == []
+

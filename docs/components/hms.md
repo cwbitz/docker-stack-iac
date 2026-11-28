@@ -243,6 +243,12 @@ the mutable channel number, so the stack starts the image through
 the pinned image version; a version bump makes the deploy's verify step fail
 with the patch path. Remove it once the upstream default is stable.
 
+**EPG download race.** The upstream image has no lock in `fetch_xmltv`, so a
+scheduled source refresh and the per-channel program tasks can download the same
+source at once. The refresh script warms a missing or truncated cache before the
+channel sync, so the channel-sync herd does not start; a genuinely concurrent
+source refresh remains an upstream issue.
+
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
 `languages`, `countries`, `categories`, `blocklist`), dropping the excluded

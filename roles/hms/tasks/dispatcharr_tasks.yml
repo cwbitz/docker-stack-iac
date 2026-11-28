@@ -154,6 +154,7 @@
   tags: [dispatcharr]
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.command:
+    argv: [systemctl, start, --no-block, dispatcharr-refresh.service]
   changed_when: false
   register: dispatcharr_refresh_run
 
