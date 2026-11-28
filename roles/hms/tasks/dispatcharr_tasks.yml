@@ -6,6 +6,73 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "dispatcharr"
+    infra_stack_subdirs:
+      - output-ids
+    infra_stack_files:
+      - src: dispatcharr/output-ids/entrypoint.py
+        dest: output-ids/entrypoint.py
+        mode: "0755"
+      - src: dispatcharr/output-ids/apply_output_ids.py
+        dest: output-ids/apply_output_ids.py
+        mode: "0755"
+
+- name: "Dispatcharr | Apply the stable output ids"
+  tags: [dispatcharr]
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - python
+      - /opt/dispatcharr-patch/apply_output_ids.py
+  register: dispatcharr_runtime_patch
+  changed_when: >-
+    'default tvg_id_source' in (dispatcharr_runtime_patch.stdout | default(''))
+  retries: 30
+  delay: 2
+  until: dispatcharr_runtime_patch.rc == 0
+
+- name: "Dispatcharr | Restart after a runtime patch"
+  tags: [dispatcharr]
+  when:
+    - not ansible_check_mode
+    - dispatcharr_runtime_patch is changed
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - dispatcharr
+  changed_when: true
+
+- name: "Dispatcharr | Verify the stable output ids"
+  tags: [dispatcharr]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    argv:
+      - sh
+      - -c
+      - >-
+        grep -q "tvg_id_source', 'tvg_id'" /app/apps/output/views.py &&
+        grep -q "tvg_id_source', 'tvg_id'" /app/apps/output/epg.py
+  register: dispatcharr_output_ids
+  retries: 30
+  delay: 2
+  until: dispatcharr_output_ids.rc | default(1) == 0
+  changed_when: false
+
+- name: "Dispatcharr | Fail when the stable output ids are missing"
+  tags: [dispatcharr]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_output_ids.rc | default(1) == 0
+    fail_msg: >-
+      The pinned Dispatcharr image no longer matches the output-id patch
+      (roles/hms/templates/dispatcharr/output-ids/apply_output_ids.py).
+      Update the patch for the new image version. The panel still runs, but the
+      M3U/EPG output falls back to the mutable channel number.
 
 - name: "Dispatcharr | Provision the API service account"
   tags: [dispatcharr]
@@ -17,10 +84,6 @@
 
 - name: "Dispatcharr | Provision the plugins"
   tags: [dispatcharr]
-  ansible.builtin.include_tasks: dispatcharr_plugins_tasks.yml
-  when: >-
-    (dispatcharr_install_plugins | default([], true) | length) > 0
-    or (dispatcharr_remove_plugins | default([], true) | length) > 0
 
 - name: "Dispatcharr | Load the source manifest"
   tags: [dispatcharr]
@@ -72,7 +135,6 @@
   tags: [dispatcharr]
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.command:
-    argv: [systemctl, start, dispatcharr-refresh.service]
   changed_when: false
   register: dispatcharr_refresh_run
 

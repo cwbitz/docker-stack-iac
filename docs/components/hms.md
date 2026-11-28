@@ -102,7 +102,12 @@ when the set changes so Dispatcharr lists them alphabetically. Only the
 provider's own `<provider>` and `<provider>.*` profiles are managed; a profile
 created in the UI under another name is left alone. A profile is a filtered
 view over the same channels (numbers and guide shared, no duplicate streams); loading a lineup as its own M3U account would import nothing because
-Dispatcharr keys a stream by its URL.
+Dispatcharr keys a stream by its URL. The output endpoints use the channel's
+stable `tvg_id` as the guide id (the output-id patch below changes Dispatcharr's
+`channel_number` default); `?tvg_id_source=channel_number` restores the numeric
+ids. Reload the playlist **and** the guide in the client: an old playlist paired
+with a new guide maps channels by shifted channel numbers and shows one
+channel's programmes under another.
 Every channel name carries its country code in brackets in front of the
 upstream name (`[US] Aneflix Live`), taken from a country named at the start or
 end of the channel name (`NTD TV Canada` → `[CA]`), then the channel id's feed
@@ -229,6 +234,14 @@ to the stream pins. `radio_channels` names audio-only `tvg_id`s: the refresh
 keeps an `FFmpeg (Radio)` stream profile that adds a synthetic black video track
 to the stream audio and assigns it to those channels, because the live proxy
 buffers MPEG-TS chunks and an audio-only chain never fills that buffer.
+
+**Output ids.** The pinned Dispatcharr image defaults the M3U/EPG output id to
+the mutable channel number, so the stack starts the image through
+`output-ids/entrypoint.py`, which applies `apply_output_ids.py` and sets
+`tvg_id_source` to the stable `tvg_id` in both outputs.
+`?tvg_id_source=channel_number` restores the numeric ids. The patch is tied to
+the pinned image version; a version bump makes the deploy's verify step fail
+with the patch path. Remove it once the upstream default is stable.
 
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
 from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
@@ -358,9 +371,6 @@ browser-fetch proxy.
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
 source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
-accounts, so new channels pick up the guide by exact `tvg_id`. Channels the
-guide does not declare are left without an EPG assignment, so Dispatcharr's
-built-in dummy programmes apply. It validates every declared
 grab site against the running image and fails with the unsupported names, so a
 site the image cannot load cannot silently stop the guide. `playlist-policy.yml`
 keeps an `epg_exclude_sites` list for site slugs the pinned image does not ship;
@@ -370,15 +380,6 @@ missing or stale guide with no grab running, or a guide carrying fewer than thre
 quarters of the declared channels, fails the deploy with the guide path and the
 channel count.
 
-Dispatcharr only parses programme data for guide entries already mapped to a
-channel, so a fresh source starts empty: the deploy matches the guide to channels
-that have no assignment, and clears the assignment of channels the guide does not
-declare. A channel declared in
-the generated guide list but absent from the current guide keeps its previous
-assignment and is retried on the next run, so a guide that is still filling or
-temporarily incomplete is not cleared permanently. A cleared channel the guide
-later covers is matched on the next run. A fresh host needs a second
-run because the grab fills the source asynchronously. The guide's channel list is generated at
 `.cache/iptv/<host>/epg/channels.yml`; when it is empty the grab follows
 `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally
 narrowed by `epg_lang`). A non-empty list renders `channels.xml` into the stack
@@ -394,22 +395,10 @@ preserves hand-tuned lineup metadata.
 
 ## Dispatcharr plugins: provisioning and the recommended set
 
-`apps.hms.dispatcharr.install_plugins` is the install list and
-`remove_plugins` the retired list. While either is non-empty, the deploy
-creates/updates the dedicated `api` service account, generates its API key once
-into `vault_dispatcharr_api_key` and sends it as `X-API-Key`. Each install slug
-is resolved from the enabled plugin repositories, installed (or downgraded) to
-the exact release pinned in `roles/hms/vars/main.yml`
-(`dispatcharr_plugin_versions`), SHA256-verified, reloaded and given the optional
-`enabled` switch. Each retired slug that is still installed is
-uninstalled and the registry reloaded. Both paths are idempotent: an absent
-retired plugin is a no-op, and the lists must be disjoint.
 
 The optional `host_vars/<hostname>/.config/dispatcharr/plugins.yml` supplies the
 settings to merge into the plugin rows (`settings` JSONB, keyed by the plugin
 slug); release pins stay in `roles/hms/vars/main.yml`. Its absence means the app
-defaults stay untouched; a malformed manifest, or a settings entry for a plugin
-that is not in `install_plugins`, fails the deploy with the offending key. Only
 plugins whose `plugin.json` declares `fields` can be provisioned this way; the
 others keep their own storage and are listed with `settings: {}`.
 
@@ -420,7 +409,6 @@ target paid providers):
 |---|---|
 | `epg_janitor` | the single EPG matcher: name/callsign scoring scoped to the `epg` source at confidence 95, plus guide scanning, heal and the source-freshness watchdog |
 | `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead; the deploy hands it the service-account API key, so a channel returns to its stream once one answers |
-| `event_channel_managarr` | hides event channels with no active event and shows active ones; scope `channel_groups` to the event/sports groups |
 
 `epg_janitor` is the only EPG matcher. It runs these actions on the cron
 schedules from `plugins.yml` (`schedules` is deploy glue, not a plugin field):
@@ -428,10 +416,7 @@ schedules from `plugins.yml` (`schedules` is deploy glue, not a plugin field):
 | Knob | Default | Action |
 |---|---|---|
 | `watchdog` | `0 */6 * * *` | refresh an EPG source whose guide is near its horizon |
-| `auto_match` | `30 6 * * *` | `apply_auto_match`, one daily pass after the guide import |
 | `scan_missing` | `0 7 * * *` | read-only `scan_missing_epg` over a 12-hour window |
-| `heal_dry_run` | `30 7 * * 0` | read-only heal preview, weekly |
-| `heal_apply` | `0 8 * * 0` | heal assignment, weekly |
 
 An empty value removes that Beat task. Auto-match validates programme data
 (`allow_epg_without_programs: false`) and only searches the `epg` source, so a
@@ -441,10 +426,6 @@ the sole matcher: do not run a second exact `tvg_id` pass beside it.
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),
 `channel_maparr`/`automap_channelarr` (overlap with Dispatcharr's built-in Auto
-Channel Sync), `underfed` (overlaps the proxy failover plus `stream_mapparr`),
-`channel_name_cleaner` (names are cleaned; the bracketed status tags are a
-one-time cleanup), `stream_mapparr` (its post-scan trigger was the removed
-checker), `epg_and_sports_editor` (no rules; overlaps the EPG cleanup).
 
 `could_not_dispatch`'s in-use list is drawn on the optional second card
 (`media_source_full` in the plugin settings), so `show_in_use` has no effect

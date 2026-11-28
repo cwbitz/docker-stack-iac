@@ -3,6 +3,7 @@ services:
     image: {{ ('ghcr.io/dispatcharr/dispatcharr:' ~ dispatcharr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: dispatcharr
     restart: unless-stopped
+    entrypoint: ["/opt/dispatcharr-patch/entrypoint.py"]
 {% if dispatcharr_mem_limit | default('', true) | string | trim | length > 0 %}
     mem_limit: "{{ dispatcharr_mem_limit }}"
 {% endif %}
@@ -20,6 +21,8 @@ services:
       - "traefik.http.services.dispatcharr.loadbalancer.server.port=9191"
     volumes:
       - dispatcharr_data:/data
+      - dispatcharr_media:/app/media
+      - ./output-ids:/opt/dispatcharr-patch:ro
     networks:
       - hms_net
       - ingress_net
@@ -27,6 +30,8 @@ services:
 volumes:
   dispatcharr_data:
     name: dispatcharr_data
+  dispatcharr_media:
+    name: dispatcharr_media
 
 networks:
   hms_net:

@@ -36,8 +36,6 @@ channel number) across every profile that lists it.
   streams in total (default 3, in declaration order). `metadata.yml` is regenerated
   from upstream: keep the field in that pipeline or re-add it after a refresh.
 - `tvg_id` must match a channel id in the generated guide list for
-  automatic EPG mapping; channels the guide does not cover are pointed at the
-  empty guide source by the deploy after the channel sync.
 - The generator sorts every playlist alphabetically by channel name (leading
   punctuation is ignored) and writes `chno` from that order. The deploy renders
   `tvg-chno` from it and sets the account's groups to `provider` numbering, so
@@ -121,8 +119,6 @@ providers:
 
 The deploy creates the Dispatcharr M3U account with that URL, re-points it when
 the URL changes, refreshes it, assigns its groups to the profile and reconciles
-its lineups like any other provider. Its guide coverage depends on the tvg ids
-matching a configured EPG source; the rest fall back to the empty guide source.
 
 ## Following upstream iptv-org
 
@@ -380,30 +376,19 @@ together in the guide.
 
 ## Guide mapping
 
-The deploy creates the guide source before the M3U accounts, so newly created
-channels pick up their guide by exact `tvg_id`. Every channel the guide does not
-cover is left without an EPG assignment, so Dispatcharr's built-in dummy
-programmes apply. A channel with an EPG site but no programme data in the
-current window shows no data until the guide fills.
+The output playlist and guide use the channel's stable `tvg_id` as the id. The
+client must reload **both** after a lineup change: an old playlist paired with a
+new guide maps channels by shifted channel numbers and shows another channel's
+programmes. `?tvg_id_source=channel_number` restores the numeric ids.
 
-The deploy then matches the guide to channels that already existed without an
-assignment (restricted to the guide's known channel ids), and clears the
-assignment of every remaining channel. A fresh host converges on the second
-run: the guide grab fills the source asynchronously, so the first run may match
-nothing.
 
 ## Plugin configuration
 
 `plugins.yml` supplies the settings the deploy merges into the plugins listed in
 `apps.hms.dispatcharr.install_plugins`. It is read by
-`roles/hms/tasks/dispatcharr_plugins_tasks.yml` whenever `install_plugins` is
-non-empty. The plugin code itself is installed by the deploy through the
-Dispatcharr API; this file does not install it.
 
 - The plugins to install are declared in `install_plugins`; their exact release
   pins live in `roles/hms/vars/main.yml` (`dispatcharr_plugin_versions`), not in
-  this file. The deploy resolves each pinned release and its SHA256 from the
-  plugin repository and installs or downgrades to it.
 - Installation uses a dedicated `api` service account; its password
   is generated once into `vault_dispatcharr_api_key` (sent as `X-API-Key`), so no UI setup or
   operator credential is required.
@@ -411,7 +396,5 @@ Dispatcharr API; this file does not install it.
   settings; the rest keep their own storage and are listed with `settings: {}`.
 - Settings are merged, so omitted keys keep whatever the UI has stored.
 - The file is optional: without it the app defaults stay untouched. A malformed
-  manifest, or a settings entry for a plugin that is not in `install_plugins`,
-  fails the deploy with the offending key.
 - The file lives under the hidden `.config/` directory so Ansible's host_vars
   loader does not read it as inventory variables.
