@@ -57,7 +57,10 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "epg"
-    infra_stack_files: []
+    infra_stack_files:
+      - src: epg/fix-guide-entities.sh
+        dest: fix-guide-entities.sh
+        mode: "0755"
 
 - name: "EPG | Read the guide sites supported by the image"
   tags: [epg]

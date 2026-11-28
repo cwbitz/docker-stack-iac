@@ -26,6 +26,7 @@ services:
       - "traefik.http.services.epg.loadbalancer.server.port=3000"
     volumes:
       - epg_public:/epg/public
+      - ./fix-guide-entities.sh:/etc/periodic/hourly/fix-guide-entities:ro
 {% if epg_channels_resolved | length > 0 %}
       - ./channels.xml:/epg/public/channels.xml:ro
 {% endif %}
