@@ -135,6 +135,7 @@ def container_stats():
     out = {}
     for row in rows:
         name = row.get("Name", "")
+        if not name.startswith("idssoc-"):
             continue
         mem = str(row.get("MemUsage", "")).split("/")[0]
         out[name] = {
@@ -148,6 +149,7 @@ def volume_sizes():
     out = subprocess.run(["docker", "system", "df", "-v"], capture_output=True, text=True, check=False)
     sizes = {}
     for line in out.stdout.splitlines():
+        if "idssoc_" not in line:
             continue
         parts = line.split()
         if len(parts) >= 3:
@@ -242,9 +244,18 @@ def main():
 
     stats = container_stats()
     service_prefixes = {
+        "loki": ("idssoc-loki-", "idssoc-vector-loki-", "idssoc-grafana-"),
+        "elasticsearch": ("idssoc-elasticsearch-", "idssoc-vector-elasticsearch-", "idssoc-grafana-"),
+        "opensearch": ("idssoc-opensearch-", "idssoc-opensearch-dashboards-",
+                       "idssoc-vector-opensearch-", "idssoc-grafana-"),
+        "victorialogs": ("idssoc-victorialogs-", "idssoc-vector-victorialogs-", "idssoc-grafana-"),
+        "quickwit": ("idssoc-quickwit-", "idssoc-vector-quickwit-"),
+        "graylog": ("idssoc-graylog-", "idssoc-vector-graylog-", "idssoc-mongo-", "idssoc-opensearch-"),
+        "openobserve": ("idssoc-openobserve-", "idssoc-vector-openobserve-"),
     }.get(args.backend, ())
     stats = {name: item for name, item in stats.items() if name.startswith(service_prefixes)}
     volumes = volume_sizes()
+    backend_volumes = ["os_data"]
     volumes = {
         name: size for name, size in volumes.items()
         if any(name.endswith(suffix) for suffix in backend_volumes)

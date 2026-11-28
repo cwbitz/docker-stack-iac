@@ -1,4 +1,0 @@
-Placeholder so the per-backend dashboard mount always has a directory.
-VictoriaLogs is queried through the provisioned datasource; add a dashboard here
-by porting grafana/dashboards/loki/suricata.json to the LogsQL expressions in
-bench/queries/victorialogs.json.

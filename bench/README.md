@@ -1,149 +1,95 @@
-# IDS log backend benchmark
+# Suricata IDS stack: OpenSearch + OpenSearch Dashboards
 
-A self-contained harness for choosing the search backend that sits behind the
-openwrt-iac IDS slices (Suricata EVE, Snort3 `alert_json`, CrowdSec). It runs one
-backend at a time with the same synthetic corpus, the same shipper shape and the
-same six canonical queries, then records resource use, ingest completeness and
-query latency.
+The chosen IDS monitoring stack. One engine, one UI, one alerting path:
 
-Nothing here is deployed to a managed host. It is a disposable `docker compose`
-project: run it on a scratch VM, keep the results, delete the project.
+| Layer | Component |
+|---|---|
+| storage/search | **OpenSearch 3** (`127.0.0.1:9200`) |
+| UI | **OpenSearch Dashboards 3** (`127.0.0.1:5601`) |
+| shipping | **Vector** (`ingest/vector-opensearch.toml`) |
+| corpus (test) | `gen/gen_eve.py` (EVE + device syslog) |
 
-## Candidates
+Grafana, Loki, Elasticsearch, VictoriaLogs, Quickwit, Graylog and OpenObserve
+were removed from this stack; their evaluation results stay under `results/`.
 
-| Profile | Backend | Query language | UI under test |
+## Two variants (compare, then pick one)
+
+| Variant | Bring up | UI | Panels |
 |---|---|---|---|
-| `loki` | Grafana Loki 3.7 | LogQL | Grafana |
-| `elasticsearch` | Elasticsearch 9.5 | Query DSL | Grafana |
-| `opensearch` | OpenSearch 3.10 | Query DSL | Grafana + OpenSearch Dashboards |
-| `victorialogs` | VictoriaLogs 1.54 | LogsQL | Grafana |
-| `quickwit` | Quickwit 0.9 | Query DSL (Tantivy) | Quickwit UI |
-| `graylog` | Graylog 7.2 (+ Mongo, OpenSearch) | Lucene | Graylog UI |
-| `openobserve` | OpenObserve 1.1 | SQL / ES DSL | OpenObserve UI |
+| **A — pure OS + OSD** | `docker compose up -d` | OSD `http://127.0.0.1:5601` → *Suricata IDS (OpenSearch)* | 21 (no maps; top values as single-row tables) |
+| **B — OS + OSD + Grafana** | `docker compose --profile metrics up -d` | Grafana `http://127.0.0.1:33000` (admin/idsbench-admin) → *Suricata IDS (OpenSearch + Prometheus)* | 19 including both geomaps and the metrics row |
 
-Loki is the baseline because it already runs in the observability stack; the
-others are the replacements under evaluation.
-
-## Restricted networks
-
-Docker Hub blobs are served from a CDN that some networks block while the
-registry API itself answers. If `docker pull` stalls at "Waiting" while
-`curl https://registry-1.docker.io/v2/` returns 401, add a mirror to
-`/etc/docker/daemon.json` (`registry-mirrors`) and retry; the Elastic image
-comes from `docker.elastic.co`, which is a separate host and is not mirrored.
-Keep the mirror configuration out of the repository — it is host state.
-
-## Prerequisites
-
-- Docker Engine + Compose v2 on the test host, 8 GB RAM free, 40 GB disk free.
-- `python3` on the host (only the harness scripts use it, not the backends).
-- Nothing else: images are pulled on first run and pinned in `compose.yml`.
-
-## Run one backend
+Variant B adds Prometheus, a mock `ids_*` exporter (`metrics/ids_metrics.py`,
+standing in for the router's node exporter) and Grafana provisioned with the
+OpenSearch and Prometheus datasources. Metrics stay pull-based; events stay
+pushed by Vector.
 
 ```sh
-cd bench
-./run.sh elasticsearch 30     # backend, generation minutes
-# .cache/bench.env is generated from .env.example on first run
+./run.sh 3        # fresh corpus, ingest, provision UI/alerts/AD, measure
+./view.sh         # start the stack without re-ingesting
 ```
 
-`run.sh` prints a live `docker stats` sample, then writes:
+`run.sh` calls `opensearch/provision.py`, which creates (idempotently):
 
-- `results/<backend>-<UTC stamp>.json` — machine-readable run record
-- `results/RESULTS.md` — appended human-readable row
+- index pattern `suricata-*` (time field `eve_time`),
+- 17 visualizations and the **Suricata IDS (OpenSearch)** dashboard,
+- alerting monitors `IDS: alert rate spike` and `IDS: engine silent`,
+- the anomaly detector `ids-alert-volume` (per-signature alert volume,
+  1-minute buckets, started automatically).
 
-To look at a backend's UI against the data a run left behind (no generator, so
-the dataset stays frozen):
+## Panels
 
-```sh
-./view.sh elasticsearch 33000   # Grafana on 127.0.0.1:33000
-./view.sh opensearch 33002      # Grafana + OpenSearch Dashboards :5601
-./view.sh quickwit              # Quickwit UI :7280
-```
+`Suricata IDS (OpenSearch)` carries: Events, Alerts, Alert signatures, Alert
+category, Severity, Protocol, Destination ports, Top sources, Source countries,
+Type rules, Signature ID, Alert severity 1/2/3 timelines, Signature heatmap,
+Source IPs over time (stacked) and Raw events.
 
-Only one Grafana runs at a time: every stack shares the compose project and the
-port is the knob, while each backend keeps its own data volume.
+OpenSearch Dashboards supports every panel type used here (metric, pie/donut,
+bar, line, heatmap, table). The two **map** panels from the reference design are
+not included: OSD Maps needs a base-map/tile provider configured per deployment
+(`map.opensearch.org` is not reachable from every network), so a map panel
+would render empty. Add it in the UI once a tile source is chosen.
 
-Teardown is explicit so a failed run stays inspectable:
+## Alerting best practice for this data set
 
-```sh
-docker compose --profile elasticsearch down -v      # drop data
-docker compose --profile elasticsearch down         # keep volumes
-```
-
-## What is measured
-
-| Metric | How | Why it decides the choice |
+| Signal | Where | Threshold (starting point) |
 |---|---|---|
-| Ingest completeness | indexed count / generated count | a fast backend that drops events is useless |
-| Ingest lag | newest indexed timestamp vs generator stop time | alerting needs seconds, not minutes |
-| Query p50 / p95 | each canonical query run 5 times | dashboard refresh has to stay interactive |
-| RSS per container | `docker stats --no-stream` | the host runs Prometheus/Loki/Tempo already |
-| Disk per 10k events | named-volume size / generated events | drives the retention budget, independent of run length |
-| Full-text hit | fixed IOC query returns the seeded rows | the hunting workflow |
-| Cross-source hit | the same IP matched across the EVE and device-syslog streams | one timeline for IDS + DNS/CrowdSec |
+| alert rate spike | monitor `IDS: alert rate spike` | > 200 alerts in 5 min |
+| sensor silent | monitor `IDS: engine silent` | 0 events in 10 min |
+| per-signature volume anomaly | detector `ids-alert-volume` | AD grade > 0.7, 1-min buckets |
+| new signature first seen | add a monitor on `alert.signature.keyword` with a 24h baseline | > 0 in the last 15 min |
+| drops/asymmetry | not in the log stream: scrape the device's `ids_*` metrics (Prometheus) | — |
 
-Canonical queries live in `queries/<backend>.json` and are identical in intent:
+The monitors ship with **no actions** (`actions: []`) so they cannot page anyone
+until an operator attaches a destination. Add a webhook/Slack/email action in
+the Alerting UI or via `POST /_plugins/_alerting/monitors/<id>/_execute` payloads.
 
-1. `count_15m` — events in the last 15 minutes
-2. `top_signature` — top 10 alert signatures
-3. `top_src` — top 10 source addresses
-4. `severity` — alert severity distribution
-5. `ioc_text` — full-text search for a seeded marker string
-6. `ioc_correlation` — the same marker IP across EVE and device syslog
-7. `dest_port_24h` — top destination ports over 24 hours
+Anomaly detector results are queryable at
+`/_plugins/_anomaly_detection/detectors/<id>/_results`; to turn them into
+notifications use an **anomaly detector monitor** in the Alerting UI, or export
+the grade into an index and alert on it.
 
-The corpus is two streams: EVE JSON and device syslog (dnsmasq/honk/CrowdSec
-shapes) written next to it, so `ioc_correlation` measures whether the backend
-can put the sensor and the router on one timeline.
+## Device side (openwrt-iac)
 
-## Grafana dashboards and plugins
+The router ships EVE with `suricata.forward`; point it at this collector:
 
-- `elasticsearch` and `loki` ship a dashboard (`grafana/dashboards/<backend>/`);
-  OpenSearch and VictoriaLogs get a provisioned datasource and the same four
-  panels are a port of one of those files using `queries/<backend>.json`.
-- The Loki profile also provisions two alert rules (`ids-alert-rate`,
-  `ids-silent`) so the alerting experience is part of the comparison; the
-  Prometheus-side equivalents for the real stack live in
-  `inventory/host_vars/example/.config/grafana/alerting/rules.yml`.
-- Grafana installs the OpenSearch and VictoriaLogs datasource plugins on start
-  (`GF_INSTALL_PLUGINS`), so the first start needs egress to `grafana.com`.
-- Quickwit, Graylog and OpenObserve are judged in their own UIs; their query
-  specs in `queries/` document the exact searches to reproduce by hand.
+```yaml
+suricata:
+  forward:
+    enabled: true
+    url: "https://<collector>/ingest/..."   # Vector source endpoint
+    format: ndjson
+```
 
-## Decision rules
+`snort3` writes `alert_json.txt`; the same shipper concept applies (a Vector
+source per format). The device-side `suricata.forward` already supports NDJSON
+and Loki payloads; for this stack use NDJSON into Vector.
 
-Suggested pass line for a home-lab sensor at 200 eps sustained:
+## Limitations
 
-- ingest completeness ≥ 99.5 %, ingest lag < 5 s
-- query p95 < 3 s for all six queries
-- total RSS < 2 GB (or < 4 GB if it replaces both Loki and a search tier)
-- 30-day retention fits the disk budget
-
-Record the numbers, not impressions; the free-text "UI experience" column is the
-only subjective field and it is last.
-
-## Known limits (read before trusting a row)
-
-- The corpus is synthetic: realistic field shapes and cardinality, not real
-  traffic. Absolute throughput numbers are host-specific; compare rows, not
-  vendors.
-- GeoIP enrichment is emulated with pre-enriched fields (`src_geo_country`), so
-  the harness measures the store and query path, not the enrichment pipeline.
-- Each backend is fed by Vector over its native or compatibility API; the
-  Graylog path uses a GELF HTTP input and the Quickwit path its ingest API, so
-  the shipper cost differs slightly per row. Retries are bounded (2 attempts):
-  an unreachable sink shows up as lost events in completeness instead of
-  silently duplicating the index.
-- Graylog, Quickwit and OpenObserve are judged in their own UI; the other four
-  are judged in the Grafana instance this project starts. Only Elasticsearch and
-  Loki carry a prebuilt dashboard, so UI impressions for the rest come from
-  reproducing the queries by hand — say so when you record them.
-- `mem_limit` values are deliberate and equal-ish (1–2 GB) so one backend cannot
-  starve the host; they are not tuned per product.
-- OpenObserve is not measured: 1.1.2 rejects the Elasticsearch-compatible search
-  route this harness uses and wants its own `query.sql` API with a native ingest
-  path, so wiring it fairly is a separate task.
-- Graylog indexes custom GELF fields as keywords: field-exact filters work, a
-  bare term only matches `short_message`, which is why the harness puts the
-  event type, signature and message into that field.
+- Corpus is synthetic; the measurements under `results/` are comparative, not
+  production capacity numbers.
+- The dashboards were provisioned through the saved-objects API and verified to
+  exist; visual layout should be eyeballed once in the browser.
+- Maps and anomaly-detector actions need operator configuration as described
+  above.
