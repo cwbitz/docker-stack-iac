@@ -42,7 +42,7 @@ server {
 {% if mapping.scheme == 'https' %}
 {% if mapping.sni | default(true) %}
         proxy_ssl_server_name on;
-        proxy_ssl_name $upstream;
+        proxy_ssl_name {{ mapping.host.split(':')[0] }};
 {% else %}
         proxy_ssl_server_name off;
 {% endif %}
@@ -56,7 +56,45 @@ server {
         sub_filter_once off;
         sub_filter '{{ mapping.scheme }}://{{ mapping.host }}{{ mapping.path }}' '/{{ mapping.id }}/';
         sub_filter 'http://{{ mapping.host }}{{ mapping.path }}' '/{{ mapping.id }}/';
+        sub_filter 'https://scrt.cdnmedia.tv/' '/scrt-es/';
+        sub_filter 'http://scrt.cdnmedia.tv/' '/scrt-es/';
     }
+{% for root in mapping.root_paths | default([]) %}
+    location {{ root }} {
+        proxy_pass {{ mapping.scheme }}://{{ mapping.host }}{{ root }};
+        proxy_http_version 1.1;
+        proxy_set_header Host {{ mapping.host }};
+{% if mapping.referer is defined and mapping.referer %}
+        proxy_set_header Referer "{{ mapping.referer }}";
+{% endif %}
+{% if mapping.user_agent is defined and mapping.user_agent %}
+        proxy_set_header User-Agent "{{ mapping.user_agent }}";
+{% endif %}
+{% if mapping.cookie is defined and mapping.cookie %}
+        proxy_set_header Cookie "{{ mapping.cookie }}";
+{% endif %}
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+{% if mapping.scheme == 'https' %}
+{% if mapping.sni | default(true) %}
+        proxy_ssl_server_name on;
+        proxy_ssl_name {{ mapping.host.split(':')[0] }};
+{% else %}
+        proxy_ssl_server_name off;
+{% endif %}
+        proxy_ssl_verify off;
+{% endif %}
+        sub_filter_types application/vnd.apple.mpegurl application/x-mpegurl text/plain;
+        sub_filter_once off;
+        sub_filter '{{ mapping.scheme }}://{{ mapping.host }}{{ root }}' '{{ root }}';
+        sub_filter 'http://{{ mapping.host }}{{ root }}' '{{ root }}';
+        sub_filter 'https://scrt.cdnmedia.tv/' '/scrt-es/';
+        sub_filter 'http://scrt.cdnmedia.tv/' '/scrt-es/';
+    }
+{% endfor %}
 {% if mapping.cf | default(false) %}
     location = /_cf_{{ mapping.id }} {
         internal;

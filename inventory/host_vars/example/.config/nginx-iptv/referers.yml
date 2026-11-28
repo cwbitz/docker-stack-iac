@@ -11,8 +11,10 @@
 # `sni: false` connects without a TLS SNI name (an edge that drops the handshake
 # on its own name but serves the property from the default certificate);
 # `redirects` rewrites a `Location` header to another mapping (`from` is the
-# upstream prefix, `to` the mapping id). An empty `mappings` list disables the
-# container.
+# upstream prefix, `to` the mapping id). `root_paths` lists upstream
+# root-relative HLS paths (for example `/hls/`) that the proxy serves with the
+# same headers, so a manifest that returns `/hls/...` does not send the player
+# outside the proxy. An empty `mappings` list disables the container.
 proxy_base: "http://nginx-iptv"
 mappings: []
 #  - id: "example-channel"
@@ -22,5 +24,7 @@ mappings: []
 #    referer: "https://www.example.com/"
 #    user_agent: "VLC/3.0.21 LibVLC/3.0.21"
 #    cookie: "session=example"
+#    root_paths:
+#      - "/live/"
 #    channels:
 #      - "ExampleChannel.xx@SD"
