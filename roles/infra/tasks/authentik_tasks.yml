@@ -89,23 +89,44 @@
         mode: "0600"
         secret: true
 
-- name: "Authentik | Select the enabled forward-auth apps"
+- name: "Authentik | Reset the enabled forward-auth app list"
   tags: [authentik]
   ansible.builtin.set_fact:
-    authentik_sso_active: >-
-      {{ (authentik_sso_apps
-          | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
-          | selectattr('container', 'undefined') | list)
-         + (authentik_sso_apps
-            | selectattr('oidc_enabled', 'defined') | selectattr('oidc_enabled')
-            | selectattr('container', 'defined')
-            | rejectattr('container', 'in', authentik_sso_disabled_names) | list) }}
+    authentik_sso_active: []
+
+- name: "Authentik | Assert every forward-auth gate resolves"
+  tags: [authentik]
+  ansible.builtin.assert:
+    that:
+      - (item.get('enabled_var') or '') == '' or (item.get('enabled_var') in vars)
+    fail_msg: >-
+      {{ item.slug }} gates on the undefined variable {{ item.get('enabled_var') }};
+      an unknown gate would silently prune the application.
+    quiet: true
+  loop: "{{ authentik_sso_apps }}"
+  loop_control:
+    label: "{{ item.slug }}"
+
+- name: "Authentik | Select the enabled forward-auth apps"
+  tags: [authentik]
   vars:
-    authentik_sso_disabled_names: >-
+    authentik_sso_disabled_containers: >-
       {{ (apps | default({})) | dict2items | map(attribute='value') | map('dict2items')
          | flatten(levels=1)
          | selectattr('value.enabled', 'defined') | rejectattr('value.enabled')
          | map(attribute='key') | list }}
+  ansible.builtin.set_fact:
+    authentik_sso_active: >-
+      {{ authentik_sso_active
+         + ([item] if (
+              (item.get('oidc_enabled', false) | bool)
+              and ((item.get('container') or '') not in authentik_sso_disabled_containers)
+              and (((item.get('enabled_var') or '') | length) == 0
+                   or (lookup('vars', item.get('enabled_var'), default=false) | bool))
+            ) else []) }}
+  loop: "{{ authentik_sso_apps }}"
+  loop_control:
+    label: "{{ item.slug }}"
 
 - name: "Authentik | Compute the forward-auth apps to prune"
   tags: [authentik]
@@ -286,6 +307,34 @@
   register: authentik_application_created
   no_log: true
 
+- name: "Authentik | Point existing forward-auth applications at their provider"
+  tags: [authentik]
+  vars:
+    authentik_sso_provider_pk: >-
+      {{ (authentik_providers_final.json.results
+          | selectattr('name', 'equalto', app_lookup.sso_app.slug) | first).pk }}
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/applications/{{ app_lookup.sso_app.slug }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      name: "{{ app_lookup.sso_app.name }}"
+      provider: "{{ authentik_sso_provider_pk }}"
+    status_code: [200]
+  loop: "{{ authentik_application_lookup.results | default([]) }}"
+  loop_control:
+    loop_var: app_lookup
+    label: "{{ app_lookup.sso_app.slug }}"
+  changed_when: true
+  when:
+    - app_lookup.status == 200
+    - (app_lookup.json.name | default('')) != app_lookup.sso_app.name
+      or (app_lookup.json.provider | default('') | string) != (authentik_sso_provider_pk | string)
+  no_log: true
+
 - name: "Authentik | Find the embedded outpost"
   tags: [authentik]
   ansible.builtin.uri:
@@ -345,7 +394,7 @@
   ansible.builtin.set_fact:
     authentik_oidc_active: >-
       {{ authentik_oidc_active | default([])
-         + ([item.key] if (lookup('vars', item.value.oidc_enabled_var) | default(false)) | bool else []) }}
+         + ([item.key] if (lookup('vars', item.value.oidc_enabled_var, default=false) | bool) else []) }}
   loop: "{{ authentik_oidc_catalog | dict2items }}"
   loop_control:
     label: "{{ item.key }}"

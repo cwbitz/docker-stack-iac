@@ -81,9 +81,21 @@ netbird_management_url: >-
 sshd_hardening_enabled: "{{ (sshd | default({})).get('hardening_enabled', false) | bool }}"
 sshd_permit_root_login: "{{ (sshd | default({})).get('permit_root_login', 'no') }}"
 
-arcane_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}"
-dockhand_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('oidc_enabled', false) | bool }}"
-grafana_oidc_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}"
-nextcloud_oidc_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}"
-vaultwarden_oidc_enabled: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('oidc_enabled', false) | bool }}"
-gitlab_oidc_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}"
+arcane_oidc_enabled: >-
+  {{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool
+     and (apps | default({})).get('infra', {}).get('arcane', {}).get('oidc_enabled', false) | bool }}
+grafana_oidc_enabled: >-
+  {{ (apps | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool
+     and (apps | default({})).get('observability', {}).get('grafana', {}).get('oidc_enabled', false) | bool }}
+nextcloud_oidc_enabled: >-
+  {{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool
+     and (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('oidc_enabled', false) | bool }}
+vaultwarden_oidc_enabled: >-
+  {{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool
+     and (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('oidc_enabled', false) | bool }}
+gitlab_oidc_enabled: >-
+  {{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('enabled', true) | bool
+     and (apps | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}
+borgui_oidc_enabled: >-
+  {{ (apps | default({})).get('backup', {}).get('borgui', {}).get('enabled', true) | bool
+     and (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}

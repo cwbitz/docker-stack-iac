@@ -1,6 +1,5 @@
 ---
 borgui_enabled: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('enabled', false) | bool }}"
-borgui_oidc_enabled: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
 borgui_subdomain: "borgui"
 borgui_api_base_url: "https://{{ borgui_subdomain }}.{{ domain_name }}"
 borgui_api_username: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('api_username', 'admin') }}"
