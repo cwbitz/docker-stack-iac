@@ -19,6 +19,12 @@ TEMPLATES = "roles/*/templates/*/docker-compose.yml.j2"
 SERVICE_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 CONTAINER_RE = re.compile(r"container_name:\s*([^\s]+)")
 META_RE = re.compile(r"^      ([A-Za-z0-9_.-]+):\n        role:", re.M)
+API_ONLY_CONTAINERS = {
+    "opensearch-shipper",
+    "nextcloud_push",
+    "nextcloud_whiteboard",
+    "remnawave-subscription-page",
+}
 
 
 def ui_containers(root: str) -> dict[str, str]:
@@ -31,7 +37,8 @@ def ui_containers(root: str) -> dict[str, str]:
 
         def flush() -> None:
             if name and has_host and container and "{{" not in container:
-                found[container] = path
+                if container not in API_ONLY_CONTAINERS:
+                    found[container] = path
 
         with open(path, encoding="utf-8") as handle:
             for line in handle:
@@ -40,7 +47,7 @@ def ui_containers(root: str) -> dict[str, str]:
                     continue
                 if line.lstrip().startswith("{%"):
                     continue
-                if in_services and line and not line.startswith(" "):
+                if in_services and line.strip() and not line.startswith(" "):
                     in_services = False
                 if not in_services:
                     continue
