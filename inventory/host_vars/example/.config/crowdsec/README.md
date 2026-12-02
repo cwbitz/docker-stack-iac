@@ -12,7 +12,7 @@ defaults — no log acquisition, no remediation and no metrics.
   the observability stack scrapes (`crowdsec:6060`).
 - `profiles.yaml` — remediation. The reference bans the source for 4h and
   routes the alert to the `crowdsec_alerts` notification.
-- `notifications.yaml` — the HTTP target. The reference sends to ntfy with the
+- `alerting.yaml` — the HTTP target. The reference sends to ntfy with the
   basic-auth header read from `${NTFY_ALERT_AUTH}` in the container
   environment (the role derives it from the vault), so the file carries no
   credential. Remove this file and its `notifications:` references from

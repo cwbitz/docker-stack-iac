@@ -21,7 +21,6 @@ crowdsec_blocklist_import_batch_size: "{{ (apps | default({})).get('infra', {}).
 crowdsec_blocklist_import_decision_duration: >-
   {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
      .get('decision_duration', '24h') }}
-crowdsec_alert_topic: "crowdsec_alerts"
 ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
 
 netbird_ip_forwarding: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
