@@ -6,7 +6,9 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 
-{% for container in docker_restart_socket_consumers %}
-docker inspect "{{ container }}" >/dev/null 2>&1 && \
-    docker restart "{{ container }}" >/dev/null 2>&1 || true
-{% endfor %}
+{% raw %}for _container in $(docker ps --format '{{.Names}}'); do
+    if docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$_container" 2>/dev/null \
+        | grep -qx '/var/run/docker.sock'; then
+        docker restart "$_container" >/dev/null 2>&1 || true
+    fi
+done{% endraw %}

@@ -82,7 +82,6 @@ WIRING = {
     "ssh_become",
     "ssh_common_args",
     "ansible_become",
-    "docker_restart_socket_consumers",
 }
 
 DERIVED = {

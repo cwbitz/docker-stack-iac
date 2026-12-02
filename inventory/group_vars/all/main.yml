@@ -57,9 +57,6 @@ github_proxy: "{{ ((mirrors | default({}, true)).github | default('')) }}"
 gitlab_registry_mirror: "{{ ((mirrors | default({}, true)).gitlab | default('')) }}"
 docker_registry_mirrors: "{{ ((mirrors | default({}, true)).docker_registry | default([])) }}"
 
-docker_restart_socket_consumers:
-  - socket_proxy
-
 docker_engine_version: "29.10.1"
 docker_compose_version: "5.8.0"
 docker_containerd_version: "2.4.2"

@@ -22,7 +22,3 @@ docker_daemon_managed: >-
 # Page reclaim policy for container workloads: page cache is cheap to drop (the
 # nightly backup streams through it), a swapped working set costs page-in later.
 docker_vm_swappiness: 10
-
-# Containers that bind-mount the Docker socket and must be restarted after
-# dockerd recreates it. The project baseline lists socket_proxy.
-docker_restart_socket_consumers: []
