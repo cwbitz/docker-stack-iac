@@ -46,6 +46,5 @@ endpoints = ["http://opensearch:9200"]
 mode = "bulk"
 bulk.index = "{{ opensearch_index_prefix }}-%Y.%m.%d"
 api_version = "v8"
-id_key = "flow_id"
 request.retry_attempts = 2
 request.retry_initial_backoff_secs = 1

@@ -63,11 +63,12 @@ apps:
   observability:
     opensearch:
       enabled: false
-      mem_limit: "2g"
+      mem_limit: "3g"
+      heap_size: "1g"
     opensearch_dashboards:
       enabled: true
       mem_limit: "1g"
-    opensearch_shipper:
+    vector:
       enabled: true
     cadvisor:
       enabled: false

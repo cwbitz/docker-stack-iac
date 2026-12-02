@@ -15,7 +15,6 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 INDEX_PATTERN_ID = "ids-evE"
 INDEX_PATTERN = "suricata-*"
@@ -26,6 +25,25 @@ SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
 COUNT = {"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {}}
 FIELDS = set()
 CHANGED = 0
+
+FIELD_TYPES = {
+    "eve_time": "date",
+    "event_type": "keyword",
+    "src_ip": "ip",
+    "dest_ip": "ip",
+    "src_geo_country": "keyword",
+    "dest_geo_country": "keyword",
+    "src_geo_location": "geo_point",
+    "dest_geo_location": "geo_point",
+    "dest_port": "integer",
+    "proto": "keyword",
+    "alert.signature": "keyword",
+    "alert.category": "keyword",
+    "alert.signature_id": "long",
+    "alert.severity": "integer",
+}
+FIELD_TYPE_NAMES = {"date": "date", "keyword": "string", "ip": "ip",
+                    "geo_point": "geo_point", "integer": "number", "long": "number"}
 
 
 def call(method, url, body=None, timeout=30, raw=False):
@@ -101,6 +119,21 @@ def index_fields(osd, pattern, attempts=10, delay=3):
             time.sleep(delay)
 
 
+def catalog_fields():
+    """The dashboard's field set, described from the index template mapping."""
+    return [{"name": name, "type": FIELD_TYPE_NAMES[es_type], "esTypes": [es_type],
+             "count": 0, "scripted": False, "searchable": True,
+             "aggregatable": True, "readFromDocValues": True}
+            for name, es_type in FIELD_TYPES.items()]
+
+
+def pattern_fields(live_fields):
+    """The stored pattern fields: the catalog, overlaid with the live mapping."""
+    by_name = {field["name"]: field for field in catalog_fields()}
+    by_name.update({field["name"]: field for field in live_fields if field.get("name")})
+    return [by_name[name] for name in sorted(by_name)]
+
+
 def put_object(osd, kind, oid, body):
     """Write a saved object only when it differs from the stored one."""
     global CHANGED
@@ -138,6 +171,23 @@ def put_index_template(os, name, body):
     call("PUT", f"{os}/_index_template/{name}", body)
     CHANGED += 1
     print(f"changed index template {name}")
+
+
+def ensure_single_node_replicas(os):
+    """Keep every index replica-free: a single node cannot allocate a replica."""
+    global CHANGED
+    current = call("GET", f"{os}/_settings?filter_path=**.number_of_replicas")
+    stale = sorted(
+        name for name, body in (current or {}).items()
+        if (body.get("settings", {}).get("index", {}).get("number_of_replicas", "0")
+            != "0"))
+    if not stale:
+        print("unchanged index replicas")
+        return
+    call("PUT", f"{os}/*/_settings?expand_wildcards=all",
+         {"index": {"number_of_replicas": 0}})
+    CHANGED += 1
+    print(f"changed index replicas ({len(stale)}): {', '.join(stale)}")
 
 
 def terms(field, size=10, schema="segment", order_by="1", order="desc", label=""):
@@ -214,82 +264,150 @@ def donut(osd, vid, title, field, size=10, query=""):
     viz(osd, vid, title, "pie",
         {"type": "pie", "addTooltip": True, "addLegend": True, "legendPosition": "right",
          "isDonut": True,
-         "labels": {"show": True, "values": True, "last_level": True, "truncate": 100}},
+         "labels": {"show": True, "values": True, "last_level": True,
+                    "truncate": 100, "fontSize": "9px"}},
         [COUNT, terms(kw(field), size)], query=query)
 
 
-def bar(osd, vid, title, field, size=10, query=""):
-    viz(osd, vid, title, "histogram",
-        {"type": "histogram", "grid": {"categoryLines": False},
-         "categoryAxes": [{"id": "CategoryAxis-1", "type": "category",
-                           "position": "bottom", "show": True, "style": {},
-                           "scale": {"type": "linear"},
-                           "labels": {"show": True, "filter": True, "rotate": 0,
-                                      "truncate": 100},
-                           "title": {}}],
-         "valueAxes": [{"id": "ValueAxis-1", "name": "LeftAxis-1", "type": "value",
-                        "position": "left", "show": True, "style": {},
-                        "scale": {"type": "linear", "mode": "normal"},
-                        "labels": {"show": True, "rotate": 0, "filter": False,
-                                   "truncate": 100},
-                        "title": {"text": "Count"}}],
-         "seriesParams": [{"show": True, "type": "histogram", "mode": "normal",
-                           "data": {"label": "Count", "id": "1"},
-                           "valueAxis": "ValueAxis-1", "drawWidth": 1,
-                           "drawLinesBetweenPoints": True, "showCircles": False}],
-         "addTooltip": True, "addLegend": False, "legendPosition": "right",
-         "times": [], "addTimeMarker": False, "labels": {"show": True}},
-        [COUNT, terms(kw(field), size, label="Country")], query=query)
+def vega_terms_bar(osd, vid, title, field, size=10):
+    """Single-series bar chart with a per-bar hover highlight."""
+    spec = {
+        "$schema": "https://vega.github.io/schema/vega/v5.json",
+        "padding": 5,
+        "data": [{
+            "name": "table",
+            "url": {"index": INDEX_PATTERN, "%context%": True,
+                    "%timefield%": TIME_FIELD,
+                    "body": {"size": 0, "aggs": {"groups": {
+                        "terms": {"field": field, "size": size}}}}},
+            "format": {"property": "aggregations.groups.buckets"},
+        }],
+        "scales": [
+            {"name": "x", "type": "band", "domain": {"data": "table", "field": "key"},
+             "range": "width", "paddingInner": 0.2, "paddingOuter": 0.1},
+            {"name": "y", "type": "linear",
+             "domain": {"data": "table", "field": "doc_count"},
+             "range": "height", "nice": True, "zero": True},
+        ],
+        "axes": [
+            {"orient": "bottom", "scale": "x", "title": "Country"},
+            {"orient": "left", "scale": "y", "title": "Count"},
+        ],
+        "signals": [{"name": "hovered", "value": None, "on": [
+            {"events": "rect:mouseover", "update": "datum.key"},
+            {"events": "rect:mouseout", "update": "null"},
+        ]}],
+        "marks": [
+            {"type": "rect", "from": {"data": "table"}, "encode": {
+                "enter": {"x": {"scale": "x", "field": "key"},
+                          "width": {"scale": "x", "band": 1},
+                          "y": {"scale": "y", "field": "doc_count"},
+                          "y2": {"scale": "y", "value": 0},
+                          "fill": {"value": "#7EE787"}},
+                "update": {
+                    "opacity": [{"test": "datum.key === hovered", "value": 1},
+                                {"value": 0.45}],
+                    "tooltip": {"signal":
+                                "{'Country': datum.key, 'Events': datum.doc_count}"},
+                },
+            }},
+            {"type": "text", "from": {"data": "table"}, "interactive": False,
+             "encode": {
+                "enter": {"x": {"scale": "x", "field": "key", "band": 0.5},
+                          "y": {"scale": "y", "field": "doc_count", "offset": -4},
+                          "text": {"field": "doc_count"},
+                          "align": {"value": "center"},
+                          "baseline": {"value": "bottom"},
+                          "fill": {"value": "#DDDDDD"},
+                          "fontSize": {"value": 11}},
+                "update": {"opacity": [
+                    {"test": "datum.key === hovered", "value": 1},
+                    {"value": 0.65}]},
+            }},
+        ],
+    }
+    vega_vis(osd, vid, title, spec)
 
 
-def area(osd, vid, title, query):
-    viz(osd, vid, title, "area",
-        {"type": "area", "grid": {"categoryLines": False},
-         "categoryAxes": [{"id": "CategoryAxis-1", "type": "category",
-                           "position": "bottom", "show": True, "style": {},
-                           "scale": {"type": "linear"},
-                           "labels": {"show": True, "filter": True, "rotate": 0,
-                                      "truncate": 100},
-                           "title": {}}],
-         "valueAxes": [{"id": "ValueAxis-1", "name": "LeftAxis-1", "type": "value",
-                        "position": "left", "show": True, "style": {},
-                        "scale": {"type": "linear", "mode": "normal"},
-                        "labels": {"show": True, "rotate": 0, "filter": False,
-                                   "truncate": 100},
-                        "title": {"text": "Alerts"}}],
-         "seriesParams": [{"show": True, "type": "area", "mode": "normal",
-                           "data": {"label": "Count", "id": "1"},
-                           "valueAxis": "ValueAxis-1", "drawWidth": 1,
-                           "drawLinesBetweenPoints": True, "interpolate": "linear",
-                           "showCircles": False}],
-         "addTooltip": True, "addLegend": False, "legendPosition": "right",
-         "times": [], "addTimeMarker": False, "labels": {"show": False}},
-        [COUNT, date_histogram()], query=query)
-
-
-def stacked_timeline(osd, vid, title, field, size=10, query=""):
-    viz(osd, vid, title, "histogram",
-        {"type": "histogram", "grid": {"categoryLines": False},
-         "categoryAxes": [{"id": "CategoryAxis-1", "type": "category",
-                           "position": "bottom", "show": True, "style": {},
-                           "scale": {"type": "linear"},
-                           "labels": {"show": True, "filter": True, "rotate": 0,
-                                      "truncate": 100},
-                           "title": {}}],
-         "valueAxes": [{"id": "ValueAxis-1", "name": "LeftAxis-1", "type": "value",
-                        "position": "left", "show": True, "style": {},
-                        "scale": {"type": "linear", "mode": "normal"},
-                        "labels": {"show": True, "rotate": 0, "filter": False,
-                                   "truncate": 100},
-                        "title": {"text": "Alerts"}}],
-         "seriesParams": [{"show": True, "type": "histogram", "mode": "stacked",
-                           "data": {"label": "Count", "id": "1"},
-                           "valueAxis": "ValueAxis-1", "drawWidth": 1,
-                           "drawLinesBetweenPoints": True, "showCircles": False}],
-         "addTooltip": True, "addLegend": True, "legendPosition": "right",
-         "times": [], "addTimeMarker": False, "labels": {"show": False},
-         "mode": "stacked"},
-        [COUNT, date_histogram(), terms(kw(field), size, "group")], query=query)
+def vega_stacked_timeline(osd, vid, title, field, size=10, query="",
+                          legend_title=""):
+    """Stacked 30-minute timeline with a per-segment hover highlight."""
+    spec = {
+        "$schema": "https://vega.github.io/schema/vega/v5.json",
+        "padding": 5,
+        "data": [{
+            "name": "table",
+            "url": {"index": INDEX_PATTERN,
+                    "body": {
+                        "size": 0,
+                        "query": {"bool": {"must": (
+                            ([{"query_string": {"query": query}}] if query else [])
+                            + [{"range": {TIME_FIELD: {"%timefilter%": True}}}]
+                        )}},
+                        "aggs": {"groups": {
+                            "terms": {"field": field, "size": size},
+                            "aggs": {"time": {
+                                "date_histogram": {"field": TIME_FIELD,
+                                                   "fixed_interval": "30m",
+                                                   "min_doc_count": 1},
+                            }},
+                        }},
+                    }},
+            "format": {"property": "aggregations.groups.buckets"},
+            "transform": [
+                {"type": "flatten", "fields": ["time.buckets"],
+                 "as": ["time_bucket"]},
+                {"type": "formula", "as": "time", "expr": "datum.time_bucket.key"},
+                {"type": "formula", "as": "time_end",
+                 "expr": "datum.time_bucket.key + 1800000"},
+                {"type": "formula", "as": "group", "expr": "datum.key"},
+                {"type": "formula", "as": "count",
+                 "expr": "datum.time_bucket.doc_count"},
+                {"type": "stack", "groupby": ["time"], "field": "count",
+                 "sort": {"field": "group"}, "as": ["y0", "y1"]},
+            ],
+        }],
+        "scales": [
+            {"name": "x", "type": "time",
+             "domain": {"data": "table", "fields": ["time", "time_end"]},
+             "range": "width"},
+            {"name": "y", "type": "linear", "domain": {"data": "table", "field": "y1"},
+             "range": "height", "nice": True, "zero": True},
+            {"name": "color", "type": "ordinal",
+             "domain": {"data": "table", "field": "group"}, "range": "category"},
+        ],
+        "axes": [
+            {"orient": "bottom", "scale": "x", "title": "eve_time",
+             "format": "%H:%M"},
+            {"orient": "left", "scale": "y", "title": "Alerts"},
+        ],
+        "legends": ([{"fill": "color", "orient": "right", "title": legend_title}]
+                    if legend_title else []),
+        "signals": [{"name": "hovered", "value": None, "on": [
+            {"events": "rect:mouseover",
+             "update": "datum.time + '|' + datum.group"},
+            {"events": "rect:mouseout", "update": "null"},
+        ]}],
+        "marks": [{
+            "type": "rect", "from": {"data": "table"}, "encode": {
+                "enter": {"x": {"scale": "x", "field": "time"},
+                          "x2": {"scale": "x", "field": "time_end"},
+                          "y": {"scale": "y", "field": "y0"},
+                          "y2": {"scale": "y", "field": "y1"},
+                          "fill": {"scale": "color", "field": "group"}},
+                "update": {
+                    "opacity": [
+                        {"test": "datum.time + '|' + datum.group === hovered",
+                         "value": 1},
+                        {"value": 0.45}],
+                    "tooltip": {"signal":
+                                "{'Time': timeFormat(datum.time, '%Y-%m-%d %H:%M'), "
+                                "'Group': datum.group, 'Alerts': datum.count}"},
+                },
+            },
+        }],
+    }
+    vega_vis(osd, vid, title, spec)
 
 
 def heatmap(osd, vid, title, field, size=15, query=""):
@@ -359,22 +477,60 @@ def monitor_signature(body):
     }
 
 
-def find_destination(os):
-    """Return the existing ntfy destination id, whichever plugin owns it."""
+DESTINATION_NAME = "ntfy-opensearch"
+
+
+def destination_body(ntfy_url):
+    return {"config": {"name": DESTINATION_NAME, "config_type": "webhook",
+                       "webhook": {"url": ntfy_url, "method": "POST",
+                                   "header_params": {"Title": "IDS alert"}}}}
+
+
+def put_destination(os, ntfy_url):
+    """Create or converge the ntfy webhook, keeping its id when only the URL moved."""
+    global CHANGED
     try:
         configs = call("GET", f"{os}/_plugins/_notifications/configs")
     except Exception:  # noqa: BLE001 - the notifications plugin is optional
-        configs = {}
+        configs = {"config_list": []}
+    body = destination_body(ntfy_url)
     for entry in configs.get("config_list", []):
-        if (entry.get("config") or {}).get("name") == "ntfy-ids":
+        stored = entry.get("config") or {}
+        if stored.get("name") == DESTINATION_NAME:
+            if same(body["config"], stored):
+                print(f"unchanged destination {DESTINATION_NAME}")
+                return entry.get("config_id", "")
+            call("PUT", f"{os}/_plugins/_notifications/configs/{entry.get('config_id', '')}",
+                 body)
+            CHANGED += 1
+            print(f"changed destination {DESTINATION_NAME}")
             return entry.get("config_id", "")
     hits = search_quiet(f"{os}/_plugins/_alerting/destinations/_search",
                         {"query": {"match_all": {}}, "size": 100}
                         ).get("hits", {}).get("hits", [])
     for hit in hits:
-        if hit.get("_source", {}).get("name") == "ntfy-ids":
+        if hit.get("_source", {}).get("name") == DESTINATION_NAME:
+            print(f"unchanged destination {DESTINATION_NAME}")
             return hit["_id"]
-    return ""
+    try:
+        created = call("POST", f"{os}/_plugins/_notifications/configs", body)
+        CHANGED += 1
+        print(f"changed destination {DESTINATION_NAME}")
+        return created.get("config_id", "")
+    except Exception:  # noqa: BLE001 - fall back to the legacy destinations API
+        pass
+    try:
+        created = call("POST", f"{os}/_plugins/_alerting/destinations", {
+            "name": DESTINATION_NAME, "type": "custom_webhook",
+            "custom_webhook": {"url": ntfy_url, "method": "POST",
+                               "header_params": {"Title": "IDS alert",
+                                                 "Tags": "rotating_light"}},
+        })
+        CHANGED += 1
+        print(f"changed destination {DESTINATION_NAME}")
+        return created.get("_id", "")
+    except Exception:  # noqa: BLE001 - OpenSearch 3 moved destinations to Notifications
+        return ""
 
 
 def put_monitor(os, body):
@@ -483,6 +639,104 @@ def raw_search(osd, sid, title, columns):
     put_object(osd, "search", sid, body)
 
 
+def vega_vis(osd, vid, title, spec):
+    body = {
+        "attributes": {
+            "title": title,
+            "visState": json.dumps({"title": title, "type": "vega", "aggs": [],
+                                    "params": {"spec": json.dumps(spec)}}),
+            "uiStateJSON": "{}",
+            "description": "",
+            "version": 1,
+            "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
+                "query": {"query": "", "language": "kuery"}, "filter": [],
+                "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index"})},
+        },
+        "references": [{"name": "kibanaSavedObjectMeta.searchSourceJSON.index",
+                        "type": "index-pattern", "id": INDEX_PATTERN_ID}],
+    }
+    put_object(osd, "visualization", vid, body)
+
+
+def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
+             latitude=20, longitude=0, zoom=2):
+    """Geo map with a count label per grid point, rendered by the Vega map engine."""
+    spec = {
+        "$schema": "https://vega.github.io/schema/vega/v5.json",
+        "config": {"kibana": {
+            "type": "map", "latitude": latitude, "longitude": longitude,
+            "zoom": zoom, "scrollWheelZoom": True,
+        }, "scrollWheelZoom": True},
+        "data": [{
+            "name": "table",
+            "url": {
+                "index": INDEX_PATTERN,
+                "%context%": True,
+                "%timefield%": TIME_FIELD,
+                "body": {
+                    "size": 0,
+                    "aggs": {"gridSplit": {
+                        "geotile_grid": {"field": geo_field, "precision": 4,
+                                         "size": 10000},
+                        "aggs": {"gridCentroid": {"geo_centroid": {"field": geo_field}}},
+                    }},
+                },
+            },
+            "format": {"property": "aggregations.gridSplit.buckets"},
+            "transform": [{"type": "geopoint", "projection": "projection",
+                           "fields": ["gridCentroid.location.lon",
+                                      "gridCentroid.location.lat"]}],
+        }],
+        "scales": [{"name": "gridSize", "type": "linear",
+                    "domain": {"data": "table", "field": "doc_count"},
+                    "range": [60, 900]}],
+        "signals": [{"name": "hovered", "value": None, "on": [
+            {"events": "@gridMarker:mouseover",
+             "update": "datum.x + '|' + datum.y"},
+            {"events": "@gridMarker:mouseout", "update": "null"},
+        ]}],
+        "marks": [
+            {"name": "gridMarker", "type": "symbol", "from": {"data": "table"},
+             "encode": {"update": {
+                 "size": [
+                     {"test": "datum.x + '|' + datum.y === hovered",
+                      "signal": "scale('gridSize', datum.doc_count) * 1.5"},
+                     {"scale": "gridSize", "field": "doc_count"}],
+                 "fill": [
+                     {"test": "datum.x + '|' + datum.y === hovered",
+                      "value": "#FF4D4F"},
+                     {"value": color}],
+                 "fillOpacity": [
+                     {"test": "datum.x + '|' + datum.y === hovered", "value": 0.8},
+                     {"value": 0.45}],
+                 "stroke": [
+                     {"test": "datum.x + '|' + datum.y === hovered",
+                      "value": "#FF4D4F"},
+                     {"value": color}],
+                 "strokeWidth": {"value": 1},
+                 "xc": {"signal": "datum.x"}, "yc": {"signal": "datum.y"},
+                 "tooltip": {"signal":
+                             "{'Events': datum.doc_count, "
+                             "'Longitude': datum.gridCentroid.location.lon, "
+                             "'Latitude': datum.gridCentroid.location.lat}"},
+             }}},
+            {"name": "gridLabel", "type": "text", "from": {"data": "table"},
+             "interactive": False,
+             "encode": {
+                 "enter": {"fill": {"value": "#FFFFFF"},
+                           "text": {"signal": "datum.doc_count"}},
+                 "update": {"x": {"signal": "datum.x"},
+                            "y": {"signal": "datum.y"},
+                            "dx": {"value": 0}, "dy": {"value": 4},
+                            "fontSize": {"value": 12},
+                            "fontWeight": {"value": "bold"},
+                            "align": {"value": "center"}},
+             }},
+        ],
+    }
+    vega_vis(osd, vid, title, spec)
+
+
 def main():
     global CHANGED
     parser = argparse.ArgumentParser()
@@ -491,50 +745,42 @@ def main():
                                                         "http://127.0.0.1:5601"))
     args = parser.parse_args()
 
+    put_index_template(args.os, "single-node", {
+        "index_patterns": ["*"],
+        "priority": 0,
+        "template": {"settings": {"index": {"number_of_replicas": "0"}}},
+    })
+    ensure_single_node_replicas(args.os)
+
     put_index_template(args.os, "ids", {
         "index_patterns": [INDEX_PATTERN],
         "priority": 500,
         "template": {
-            "settings": {"index": {"codec": "best_compression"}},
+            "settings": {"index": {"codec": "best_compression",
+                                   "number_of_replicas": "0"}},
             "mappings": {
                 "dynamic_templates": [{"strings": {
                     "match_mapping_type": "string",
                     "mapping": {"type": "keyword", "ignore_above": 1024}}}],
-                "properties": {
-                    "eve_time": {"type": "date"},
-                    "src_geo_location": {"type": "geo_point"},
-                    "dest_geo_location": {"type": "geo_point"},
-                    "src_ip": {"type": "ip"},
-                    "dest_ip": {"type": "ip"},
-                    "dest_port": {"type": "integer"},
-                    "alert.severity": {"type": "integer"},
-                },
+                "properties": {name: {"type": es_type}
+                               for name, es_type in FIELD_TYPES.items()},
             },
         },
     })
 
-    pattern_fields = index_fields(args.osd, INDEX_PATTERN)
-    FIELDS.update(f["name"] for f in pattern_fields.get("fields", []))
+    live_fields = index_fields(args.osd, INDEX_PATTERN).get("fields", [])
+    fields = pattern_fields(live_fields)
+    FIELDS.update(field["name"] for field in fields)
     put_object(args.osd, "index-pattern", INDEX_PATTERN_ID,
                {"attributes": {"title": INDEX_PATTERN, "timeFieldName": TIME_FIELD,
-                               "fields": json.dumps(pattern_fields.get("fields", []))}})
+                               "fields": json.dumps(fields)}})
 
-    def map_payload(vid, title, geo_field):
-        payload = json.loads(
-            (Path(__file__).resolve().parent / "osd-map-sources.json").read_text())
-        layer_list = json.loads(payload["attributes"]["layerList"])
-        layer_list[1]["source"]["geoFieldName"] = geo_field
-        layer_list[1]["name"] = title
-        map_state = json.loads(payload["attributes"]["mapState"])
-        map_state["timeRange"] = {"from": "now-24h", "to": "now"}
-        attributes = dict(payload["attributes"], title=title,
-                          layerList=json.dumps(layer_list),
-                          mapState=json.dumps(map_state))
-        put_object(args.osd, "map", vid,
-                   {"attributes": attributes, "references": payload.get("references", [])})
-
-    map_payload("ids-map-sources", "Sources IPs", "src_geo_location")
-    map_payload("ids-map-dest", "Destinations IPs", "dest_geo_location")
+    vega_map(args.osd, "ids-map-sources", "Sources IPs", "src_geo_location",
+             color="#4EA1FF")
+    vega_map(args.osd, "ids-map-dest", "Destinations IPs", "dest_geo_location",
+             color="#FFB020")
+    delete_quiet(f"{args.osd}/api/saved_objects/map/ids-map-sources")
+    delete_quiet(f"{args.osd}/api/saved_objects/map/ids-map-dest")
 
     top_metric(args.osd, "ids-top-signature", "Top alert signature",
                "alert.signature", query="event_type:alert")
@@ -551,49 +797,48 @@ def main():
           query="event_type:alert")
     donut(args.osd, "ids-category", "Alert category", "alert.category", 10,
           query="event_type:alert")
-    bar(args.osd, "ids-countries", "Countries codes", "src_geo_country", 10)
-    for severity in (1, 2, 3):
-        area(args.osd, f"ids-sev{severity}", f"Alert severity {severity}",
-             f"event_type:alert AND alert.severity:{severity}")
+    vega_terms_bar(args.osd, "ids-countries", "Countries codes", "src_geo_country", 10)
+    vega_stacked_timeline(args.osd, "ids-severity", "Alert severity over time",
+                          "alert.severity", 5, query="event_type:alert",
+                          legend_title="Severity")
     heatmap(args.osd, "ids-heatmap", "Signature heatmap", "alert.signature", 15,
             query="event_type:alert")
     donut(args.osd, "ids-types", "Type rules", "event_type", 10)
     donut(args.osd, "ids-sigid", "Signature ID", "alert.signature_id", 10,
           query="event_type:alert")
-    stacked_timeline(args.osd, "ids-ips-time", "Source IPs over time", "src_ip", 10,
-                     query="event_type:alert")
+    vega_stacked_timeline(args.osd, "ids-ips-time", "Source IPs over time", "src_ip",
+                          10, query="event_type:alert", legend_title="Source IP")
     raw_search(args.osd, "ids-raw", "Raw events",
                ["event_type", "alert.signature", "src_ip", "dest_ip", "dest_port", "proto"])
     delete_quiet(f"{args.osd}/api/saved_objects/visualization/ids-raw")
+    for stale in ("ids-sev1", "ids-sev2", "ids-sev3"):
+        delete_quiet(f"{args.osd}/api/saved_objects/visualization/{stale}")
 
     layout_spec = [
-        ("ids-top-signature", 0, 0, 12, 4),
-        ("ids-top-category", 12, 0, 12, 4),
-        ("ids-top-source", 24, 0, 12, 4),
-        ("ids-top-country", 36, 0, 12, 4),
-        ("ids-events", 0, 4, 24, 4),
-        ("ids-alerts", 24, 4, 24, 4),
-        ("ids-map-sources", 0, 8, 24, 13),
-        ("ids-map-dest", 24, 8, 24, 13),
-        ("ids-proto", 0, 21, 16, 8),
-        ("ids-signatures", 16, 21, 16, 8),
-        ("ids-ports", 32, 21, 16, 8),
-        ("ids-category", 0, 29, 24, 8),
-        ("ids-countries", 24, 29, 24, 8),
-        ("ids-sev1", 0, 37, 16, 8),
-        ("ids-sev2", 16, 37, 16, 8),
-        ("ids-sev3", 32, 37, 16, 8),
-        ("ids-heatmap", 0, 45, 32, 9),
-        ("ids-types", 32, 45, 16, 9),
-        ("ids-sigid", 0, 54, 16, 8),
-        ("ids-ips-time", 16, 54, 32, 8),
-        ("ids-raw", 0, 62, 48, 10),
+        ("ids-top-signature", 0, 0, 12, 6),
+        ("ids-top-category", 12, 0, 12, 6),
+        ("ids-top-source", 24, 0, 12, 6),
+        ("ids-top-country", 36, 0, 12, 6),
+        ("ids-events", 0, 6, 24, 7),
+        ("ids-alerts", 24, 6, 24, 7),
+        ("ids-map-sources", 0, 13, 24, 20),
+        ("ids-map-dest", 24, 13, 24, 20),
+        ("ids-proto", 0, 33, 16, 12),
+        ("ids-ports", 16, 33, 16, 12),
+        ("ids-types", 32, 33, 16, 12),
+        ("ids-signatures", 0, 45, 16, 12),
+        ("ids-category", 16, 45, 16, 12),
+        ("ids-sigid", 32, 45, 16, 12),
+        ("ids-severity", 0, 57, 24, 12),
+        ("ids-heatmap", 24, 57, 24, 12),
+        ("ids-ips-time", 0, 69, 24, 12),
+        ("ids-countries", 24, 69, 24, 12),
+        ("ids-raw", 0, 81, 48, 24),
     ]
     panels = []
     references = []
     for index, (vid, x, y, w, h) in enumerate(layout_spec):
-        kind = "map" if vid.startswith("ids-map") else (
-            "search" if vid == "ids-raw" else "visualization")
+        kind = "search" if vid == "ids-raw" else "visualization"
         panels.append({
             "id": f"panel-{index}",
             "type": kind,
@@ -625,30 +870,8 @@ def main():
     put_object(args.osd, "dashboard", DASHBOARD_ID, dashboard)
 
     # ---------------------------------------------------------------- alerting
-    ntfy_url = os.environ.get("NTFY_URL", "http://ntfy:80/grafana_alerts")
-    destination = find_destination(args.os)
-    if destination == "":
-        try:
-            created = call("POST", f"{args.os}/_plugins/_notifications/configs", {
-                "config": {"name": "ntfy-ids", "config_type": "webhook",
-                           "webhook": {"url": ntfy_url, "method": "POST",
-                                       "header_params": {"Title": "IDS alert"}}}})
-            destination = created.get("config_id", "")
-            CHANGED += 1
-        except Exception:
-            pass
-    if destination == "":
-        try:
-            created = call("POST", f"{args.os}/_plugins/_alerting/destinations", {
-                "name": "ntfy-ids", "type": "custom_webhook",
-                "custom_webhook": {"url": ntfy_url, "method": "POST",
-                                   "header_params": {"Title": "IDS alert",
-                                                     "Tags": "rotating_light"}},
-            })
-            destination = created.get("_id", "")
-            CHANGED += 1
-        except Exception:  # noqa: BLE001 - OpenSearch 3 moved destinations to Notifications
-            destination = ""
+    ntfy_url = os.environ.get("NTFY_URL", "http://ntfy:80/opensearch_alerts")
+    destination = put_destination(args.os, ntfy_url)
 
     put_monitor(args.os, monitor("IDS: alert rate spike", "event_type:alert", 200, 5,
                                  destination))

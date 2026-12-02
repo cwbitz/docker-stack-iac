@@ -1,0 +1,4 @@
+# ntfy topic the OpenSearch alerting monitors deliver to. Keep it distinct from
+# Grafana's topic (.config/grafana/alerting/contact-points.yml) so each app owns
+# its own channel; subscribe to both on the client to see every alert.
+ntfy_topic: "opensearch_alerts"

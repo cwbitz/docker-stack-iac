@@ -7,7 +7,10 @@ services:
       - discovery.type=single-node
       - DISABLE_SECURITY_PLUGIN=true
       - DISABLE_INSTALL_DEMO_CONFIG=true
-      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+      # The heap is only part of the container footprint: metaspace, code
+      # cache, Netty direct buffers and the plugin thread stacks add ~1 GiB,
+      # so mem_limit needs that headroom on top of the heap.
+      - OPENSEARCH_JAVA_OPTS=-Xms{{ opensearch_heap_size }} -Xmx{{ opensearch_heap_size }}
       - bootstrap.memory_lock=true
     ulimits:
       memlock: { soft: -1, hard: -1 }
@@ -46,10 +49,10 @@ services:
       options: { max-size: "10m", max-file: "2" }
 {% endif %}
 
-{% if opensearch_shipper_enabled %}
-  opensearch-shipper:
-    image: {{ ('timberio/vector:' ~ opensearch_shipper_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
-    container_name: opensearch-shipper
+{% if vector_enabled %}
+  vector:
+    image: {{ ('timberio/vector:' ~ vector_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: vector
     restart: unless-stopped
     command: ["--config", "/etc/vector/vector.toml"]
     volumes:
@@ -63,8 +66,8 @@ services:
       - "traefik.http.routers.opensearch-ingest.tls=true"
       - "traefik.http.routers.opensearch-ingest.middlewares=chain-private@file"
       - "traefik.http.services.opensearch-ingest.loadbalancer.server.port=8080"
-{% if opensearch_shipper_mem_limit | string | trim | length > 0 %}
-    mem_limit: "{{ opensearch_shipper_mem_limit }}"
+{% if vector_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ vector_mem_limit }}"
 {% endif %}
     logging:
       driver: json-file

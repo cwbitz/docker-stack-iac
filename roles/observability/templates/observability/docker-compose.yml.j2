@@ -171,15 +171,15 @@ services:
       - /run/log/journal:/run/log/journal:ro
       - {{ default_app_config_root }}/traefik/logs:/var/log/traefik:ro
       - /etc/machine-id:/etc/machine-id:ro
-{% if (alloy_otlp_publish | length > 0) or (alloy_syslog_publish | length > 0) %}
+{% if (alloy_otlp_publish_final | length > 0) or (alloy_syslog_publish_final | length > 0) %}
     ports:
-{% if alloy_otlp_publish | length > 0 %}
-      - "{{ alloy_otlp_publish }}:4317"
-      - "{{ alloy_otlp_publish }}:4318"
+{% if alloy_otlp_publish_final | length > 0 %}
+      - "{{ alloy_otlp_publish_final }}:4317:4317"
+      - "{{ alloy_otlp_publish_final }}:4318:4318"
 {% endif %}
-{% if alloy_syslog_publish | length > 0 %}
-      - "{{ alloy_syslog_publish }}:5514/udp"
-      - "{{ alloy_syslog_publish }}:5514/tcp"
+{% if alloy_syslog_publish_final | length > 0 %}
+      - "{{ alloy_syslog_publish_final }}:5514:5514/udp"
+      - "{{ alloy_syslog_publish_final }}:5514:5514/tcp"
 {% endif %}
 {% endif %}
     networks:
@@ -187,7 +187,7 @@ services:
       # port-publish (DNAT) rule for a container whose only network is internal
       # (a published Loki needs ingress_net for the same reason).
       - backend_net
-{% if (alloy_otlp_publish | length > 0) or (alloy_syslog_publish | length > 0) %}
+{% if (alloy_otlp_publish_final | length > 0) or (alloy_syslog_publish_final | length > 0) %}
       - ingress_net
 {% endif %}
 {% endif %}
