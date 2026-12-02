@@ -249,6 +249,7 @@
       invalidation_flow: "{{ authentik_invalidation_flow }}"
       external_host: "https://{{ item.slug }}.{{ domain_name }}"
       mode: "forward_single"
+      access_token_validity: "{{ authentik_forward_auth_token_validity }}"
     status_code: [200, 201]
   loop: "{{ authentik_sso_active }}"
   when: item.slug not in (authentik_providers.json.results | map(attribute='name') | list)
@@ -284,6 +285,32 @@
   when: authentik_sso_active | length > 0
 
   no_log: true
+
+- name: "Authentik | Extend the forward-auth session lifetime"
+  tags: [authentik]
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/{{ item.pk }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    validate_certs: true
+    body_format: json
+    body:
+      mode: "{{ item.mode }}"
+      internal_host: "{{ item.internal_host | default('') }}"
+      access_token_validity: "{{ authentik_forward_auth_token_validity }}"
+    status_code: [200]
+  loop: >-
+    {{ (authentik_providers_final | default({}, true)).get('json', {}).get('results', [])
+       | selectattr('name', 'in', authentik_sso_active | map(attribute='slug') | list)
+       | rejectattr('access_token_validity', 'equalto', authentik_forward_auth_token_validity)
+       | list }}
+  loop_control:
+    label: "{{ item.name }}"
+  when: authentik_sso_active | length > 0
+  changed_when: true
+  no_log: true
+
 - name: "Authentik | Create missing applications"
   tags: [authentik]
   ansible.builtin.uri:

@@ -96,6 +96,8 @@ authentik_sso_apps:
     enabled_var: "opensearch_dashboards_enabled"
     oidc_enabled: true
 
+authentik_forward_auth_token_validity: "days=1"
+
 authentik_oidc_catalog:
   arcane:
     name: "Arcane"

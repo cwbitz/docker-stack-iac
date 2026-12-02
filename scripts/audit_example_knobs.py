@@ -306,6 +306,7 @@ INTERNAL = {
     "arcane_version",
     "arr_4k_instances",
     "audiobookshelf_version",
+    "authentik_forward_auth_token_validity",
     "authentik_oidc_catalog",
     "authentik_sso_apps",
     "authentik_version",
