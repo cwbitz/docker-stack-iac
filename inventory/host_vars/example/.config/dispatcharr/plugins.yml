@@ -19,19 +19,18 @@
 plugins:
   epg_janitor:
     schedules:
-      # Cron (system timezone). Empty disables the task.
+      # Cron (system timezone). Empty disables the task. These are the
+      # read-only and freshness actions. `auto_match` / `heal_apply` are not
+      # scheduled by the project; run them manually from the panel after
+      # setting the plugin's Channel Profile scope.
       watchdog: "0 */6 * * *"
-      auto_match: "30 */6 * * *"
       scan_missing: "0 7 * * *"
       # Destructive: it removes the EPG binding of every channel the last
-      # scan_missing run found empty. A live run removed 135 of 2741 bindings,
-      # so keep it off and let auto_match plus heal_apply converge instead.
+      # scan_missing run found empty.
       remove_bad_epg: ""
       heal_dry_run: ""
-      heal_apply: "0 8 * * *"
     settings:
       share_usage_counts: false
-      channel_profile_name: ""
       selected_groups: ""
       ignore_groups: ""
       enable_db_AU: true
@@ -54,7 +53,7 @@ plugins:
       remove_epg_with_suffix: false
       ignore_quality_tags: true
       ignore_regional_tags: true
-      ignore_geographic_tags: true
+      ignore_geographic_tags: false
       ignore_misc_tags: true
       watchdog_enabled: true
       watchdog_check_interval_hours: 6

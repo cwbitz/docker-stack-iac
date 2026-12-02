@@ -113,6 +113,11 @@
   when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_sources_tasks.yml
 
+- name: "Dispatcharr | Apply the EPG schedules"
+  tags: [dispatcharr]
+  when: "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
+  ansible.builtin.include_tasks: dispatcharr_epg_schedules_tasks.yml
+
 - name: "Dispatcharr | Ensure the managed M3U accounts exist"
   tags: [dispatcharr]
   when:

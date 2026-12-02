@@ -415,8 +415,3 @@
          | selectattr('value.settings', 'defined')
          | selectattr('key', 'in', dispatcharr_plugins_installed_normalized)
          | map(attribute='key') | join(', ') }}.
-
-- name: "DispatcharrPlugins | Apply the EPG schedules"
-  tags: [dispatcharr]
-  ansible.builtin.include_tasks: dispatcharr_epg_schedules_tasks.yml
-  when: "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
