@@ -252,3 +252,8 @@ vault_substore_backend_path: ""
 # leaving the key out is equivalent.
 # ==============================================================================
 
+# Remnawave panel node key (the `SECRET_KEY` a proxy node presents to the panel).
+# Read from the panel once and stored here; every declared node uses the same
+# value, so a node installed elsewhere can be given it from the same vault.
+vault_remnawave_node_secret: ""
+

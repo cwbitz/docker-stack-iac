@@ -161,6 +161,7 @@ remnawave_subscribers_config: "{{ remnawave_user_config_dir }}/subscribers.yml"
 remnawave_squads_config: "{{ remnawave_user_config_dir }}/squads.yml"
 remnawave_subscriber_expire_at: "{{ '%Y-%m-%dT%H:%M:%S.000Z' | strftime((ansible_date_time.epoch | int) + 315360000) }}"
 remnawave_profile_name: "reality-hy2"
+remnawave_node_secret_var: "vault_remnawave_node_secret"
 remnawave_stock_profile_uuid: "00000000-0000-0000-0000-000000000000"
 # Profile defaults; the topology file's `profile:` block overrides them.
 remnawave_reality_port: 443

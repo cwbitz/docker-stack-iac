@@ -282,6 +282,7 @@ INTERNAL = {
     "searxng_user_config_dir",
     "vaultwarden_user_config_dir",
     "remnawave_user_config_dir",
+    "remnawave_node_secret_var",
     "remnawave_nodes_config",
     "remnawave_subscribers_config",
     "remnawave_squads_config",
