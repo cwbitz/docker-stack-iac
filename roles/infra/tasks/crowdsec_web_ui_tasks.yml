@@ -1,4 +1,28 @@
 ---
+- name: "CrowdSecWebUI | Assert the local LAPI machine password is set"
+  tags: [crowdsec_web_ui]
+  ansible.builtin.assert:
+    that:
+      - vault_crowdsec_webui_machine_password is mapping
+      - vault_crowdsec_webui_machine_password.get(inventory_hostname, '') | string | trim | length > 0
+    fail_msg: >-
+      Add vault_crowdsec_webui_machine_password[{{ inventory_hostname }}] (generate
+      it with `openssl rand -hex 32`) so the web UI can log in to this LAPI.
+
+- name: "CrowdSecWebUI | Assert every remote LAPI has a machine password"
+  tags: [crowdsec_web_ui]
+  ansible.builtin.assert:
+    that:
+      - vault_crowdsec_webui_machine_password.get(item.name, '') | string | trim | length > 0
+    fail_msg: >-
+      Add vault_crowdsec_webui_machine_password[{{ item.name }}] (the key must
+      match the `name` in apps.infra.crowdsec_web_ui.remote_nodes; generate it
+      with `openssl rand -hex 32`) and create the same `crowdsec-web-ui` machine
+      account on that LAPI (cscli machines add crowdsec-web-ui --password ... -f /dev/null).
+  loop: "{{ crowdsec_web_ui_remote_nodes | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: "CrowdSecWebUI | Deploy the CrowdSec web UI"
   tags: [crowdsec_web_ui]
   ansible.builtin.include_role:
