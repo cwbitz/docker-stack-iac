@@ -125,6 +125,11 @@
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
   ansible.builtin.include_tasks: dispatcharr_account_bootstrap_tasks.yml
 
+- name: "Dispatcharr | Remove providers no longer declared"
+  tags: [dispatcharr]
+  when: dispatcharr_playlist_accounts is defined
+  ansible.builtin.include_tasks: dispatcharr_cleanup_tasks.yml
+
 - name: "Dispatcharr | Install the periodic refresh"
   tags: [dispatcharr]
   when:
@@ -155,18 +160,23 @@
     - (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) == 0
   ansible.builtin.include_tasks: dispatcharr_failover_tasks.yml
 
-- name: "Dispatcharr | Refresh from the managed host now"
-  tags: [dispatcharr]
-  when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
-  ansible.builtin.command:
-    argv: [systemctl, start, --no-block, dispatcharr-refresh.service]
-  changed_when: false
-  register: dispatcharr_refresh_run
-
 - name: "Dispatcharr | Ensure the guide source"
   tags: [dispatcharr]
   when: epg_enabled | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_source_tasks.yml
+
+- name: "Dispatcharr | Match the guide to the channels"
+  tags: [dispatcharr]
+  when: epg_enabled | default(false) | bool
+  ansible.builtin.include_tasks: dispatcharr_epg_match_tasks.yml
+
+- name: "Dispatcharr | Refresh from the managed host now"
+  tags: [dispatcharr]
+  when: (dispatcharr_refresh_on_calendar | default('', true) | string | trim | length) > 0
+  ansible.builtin.command:
+    argv: [systemctl, start, dispatcharr-refresh.service]
+  changed_when: false
+  register: dispatcharr_refresh_run
 
 - name: "Dispatcharr | Provision the XC users"
   tags: [dispatcharr]

@@ -10,9 +10,15 @@
 # (Dispatcharr keys a stream by its URL).
 # One entry per upstream provider: a local `playlist` (mutually exclusive with
 # the remote `url`), the base `profile`, and the optional `lineups_file`.
+#
+# The iptv-org entry points at the playlist generated from
+# `.config/dispatcharr/iptv-org/` (metadata + policy), not at the upstream
+# iptv-org/iptv M3U: the generator applies country/category lineups, exclusions,
+# stream overrides and the referer/wrapper profiles. Use `url:` only for a
+# remote M3U the project imports as-is.
 providers:
   - name: iptv-org
-    playlist: iptv-org/playlists/playlist-full.yml
+    playlist: iptv-org/playlists/playlist-00.yml
     profile: iptv-org
     auto_sync: true
     lineups_file: iptv-org/lineups.yml
@@ -23,6 +29,33 @@ providers:
   # - name: provider-x
   #   url: https://example.com/playlist.m3u
   #   profile: Provider
+  #   auto_sync: true
+  #
+  # A non-iptv-org catalog uses `m3u` (URL or a path relative to this file)
+  # plus `playlist`; the deploy converts it to metadata.yml:
+  # - name: burningc4
+  #   m3u: https://raw.githubusercontent.com/BurningC4/Chinese-IPTV/master/TV-IPV4.m3u
+  #   playlist: burningc4/playlists/playlist-00.yml
+  #   profile: BurningC4
+  #   auto_sync: true
+  #   lineups_file: burningc4/lineups.yml
+  #   metadata:
+  #     country_code: CN
+  #     country: China
+  #     language: Chinese
+  #     group: General
+  #     # adapter: auto
+  #     # group_map: {"央视": "News"}
+  #     # epg: {site: epg.example, lang: zh, site_id: "{tvg_id}"}
+  #     # epg_map: {cctv1: {site: epg.example, site_id: cctv1, lang: zh}}
+  #     # For an iptv-org-compatible API instead of the default:
+  #     # api_base: https://example.com/api
+  #     # epg_sites: [tv.trueid.net]
+  #
+  # Real-world remote example (Chinese IPTV, imported as-is):
+  # - name: kimentanm
+  #   url: https://raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u
+  #   profile: Kimentanm
   #   auto_sync: true
 
 # Xtream Codes clients authenticate with a Dispatcharr user: the username is

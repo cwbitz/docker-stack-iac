@@ -13,3 +13,4 @@
 jmp2.uk
 *.pluto.tv
 *.plutotv.net
+*.eu.cdn-redge.media

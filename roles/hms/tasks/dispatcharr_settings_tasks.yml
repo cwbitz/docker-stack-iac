@@ -36,7 +36,8 @@
          or (dispatcharr_proxy_settings_group.value.connection_timeout | default(0) | int)
          != (dispatcharr_connection_timeout | int)
          or (dispatcharr_proxy_settings_group.value.buffering_timeout | default(0) | int)
-         != (dispatcharr_buffering_timeout | int))
+         != (dispatcharr_buffering_timeout | int)
+    or (dispatcharr_proxy_settings_group.value.validate_redirect_urls | default(true) | bool))
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/core/settings/{{ dispatcharr_proxy_settings_group.id }}/"
     method: PATCH
@@ -49,6 +50,7 @@
                'stream_startup_timeout': dispatcharr_stream_startup_timeout | int,
                'connection_timeout': dispatcharr_connection_timeout | int,
                'buffering_timeout': dispatcharr_buffering_timeout | int,
+               'validate_redirect_urls': false,
              }) }}
     validate_certs: true
     status_code: [200, 201, 400]
@@ -66,4 +68,70 @@
     msg: >-
       Dispatcharr rejected the proxy settings with HTTP
       {{ dispatcharr_settings_write.status | default('none') }}; run
+      `docker logs dispatcharr` for the validation error.
+
+- name: "DispatcharrSettings | Read the stream profiles"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/core/streamprofiles/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_stream_profiles_stored
+  check_mode: false
+  no_log: true
+
+- name: "DispatcharrSettings | Resolve the FFmpeg and stream settings"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_ffmpeg_profile: >-
+      {{ ((dispatcharr_stream_profiles_stored.json.results
+           | default(dispatcharr_stream_profiles_stored.json))
+          | selectattr('name', 'equalto', 'FFmpeg') | list | first) | default({}, true) }}
+    dispatcharr_stream_settings_group: >-
+      {{ (dispatcharr_settings_stored.json
+          | selectattr('key', 'equalto', 'stream_settings') | list
+          | first) | default({}, true) }}
+
+- name: "DispatcharrSettings | Fail when the global stream defaults are missing"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_ffmpeg_profile.id is defined
+      - dispatcharr_stream_settings_group.id is defined
+    fail_msg: >-
+      Dispatcharr returned no `FFmpeg` stream profile or no `stream_settings`
+      group; the global default is the fallback for channels without a profile.
+
+- name: "DispatcharrSettings | Keep the global default on FFmpeg"
+  tags: [dispatcharr]
+  when: >-
+    not ansible_check_mode
+    and (dispatcharr_stream_settings_group.value.default_stream_profile | default(0) | int)
+        != (dispatcharr_ffmpeg_profile.id | int)
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/core/settings/{{ dispatcharr_stream_settings_group.id }}/"
+    method: PATCH
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      value: >-
+        {{ dispatcharr_stream_settings_group.value
+           | combine({'default_stream_profile': dispatcharr_ffmpeg_profile.id | int}) }}
+    validate_certs: true
+    status_code: [200, 201, 400]
+  register: dispatcharr_stream_settings_write
+  changed_when: true
+  failed_when: false
+  no_log: true
+
+- name: "DispatcharrSettings | Fail when the panel rejected the stream defaults"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_stream_settings_write.status is defined
+    - (dispatcharr_stream_settings_write.status | int) not in [200, 201]
+  ansible.builtin.fail:
+    msg: >-
+      Dispatcharr rejected the stream settings with HTTP
+      {{ dispatcharr_stream_settings_write.status | default('none') }}; run
       `docker logs dispatcharr` for the validation error.

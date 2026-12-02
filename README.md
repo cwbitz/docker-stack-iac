@@ -170,7 +170,7 @@ The preflight play validates the running ansible-core engine against the support
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
 | `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
-| `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/playlists/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
+| `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/health/stream-health/countries/playlists/audit-overrides/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
 `inventory/knob_schema.yml` expression evaluated against the committed

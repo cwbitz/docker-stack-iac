@@ -13,6 +13,10 @@ A channel's country is the country its feed broadcasts to: the single `c/<ISO>`
 entry of the feed's `broadcast_area`. A feed that covers several countries (or
 only a region/subdivision) keeps the channel's own country. Feed ids are not
 countries (`SD`, `East`, `Spanish`, `LatinAmerica`), so they are never used.
+
+The API base defaults to `https://iptv-org.github.io/api`; `--api-base` (or a
+provider's `metadata.api_base`) selects a mirror or fork that serves the same
+JSON files. A different schema needs its own adapter.
 """
 from __future__ import annotations
 

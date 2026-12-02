@@ -116,3 +116,23 @@ def test_an_ip_literal_needs_no_dns(monkeypatch):
     monkeypatch.setattr(MODULE, "doh_answers", fake)
     assert MODULE.lookup("192.0.2.10") == "ok"
     assert called == []
+
+
+def test_audit_deadline_marks_unreached_hosts_unknown_without_hanging(monkeypatch):
+    import time
+
+    def slow(host, timeout=None, doh_url=None):
+        if host == "stuck.example":
+            time.sleep(2)
+            return "ok"
+        return "ok"
+
+    monkeypatch.setattr(MODULE, "lookup", slow)
+    state = {"stuck.example": {"misses": 2, "last_status": "missing"}}
+    started = time.monotonic()
+    MODULE.audit(["stuck.example", "fast.example"], state, workers=2,
+                 max_seconds=0.3)
+    assert time.monotonic() - started < 1.5
+    assert state["fast.example"]["last_status"] == "ok"
+    assert state["stuck.example"]["last_status"] == "unknown"
+    assert state["stuck.example"]["misses"] == 2

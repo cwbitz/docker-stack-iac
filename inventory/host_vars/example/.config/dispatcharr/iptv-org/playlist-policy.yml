@@ -17,17 +17,32 @@ exclude_categories:
 # and drops out of the lineups only when none is left.
 exclude_stream_hosts: []
 
-# Stream hosts whose beacon-style playlists need the relaxed HLS demuxer
-# (`-extension_picky 0 -allowed_extensions ALL`). The refresh keeps an
-# `FFmpeg (HLS)` profile with those input options and assigns it to the channels
-# whose whole stream chain is HLS; a channel that carries a plain MPEG-TS source
-# stays on the default profile, because an HLS-only input option aborts it.
-hls_relaxed_hosts: []
+# Stream hosts resolved by yt-dlp instead of ffmpeg. A channel whose whole
+# stream chain is on these hosts gets the `yt-dlp` profile, which resolves the
+# live manifest and muxes it to MPEG-TS. Use it for a public channel that only
+# offers a YouTube live page; keep the YouTube URL in the stream override.
+ytdlp_hosts:
+  - youtube.com
+  - youtu.be
+  - youtube-nocookie.com
 
 # Audio-only channels. The refresh keeps an `FFmpeg (Radio)` profile that adds
 # a synthetic black video track and assigns it to these tvg_ids, so
 # Dispatcharr's live proxy can buffer and serve a normal MPEG-TS channel.
 radio_channels: []
+
+# Channels served through the panel's `IPTV Resolver` profile. The resolver picks
+# one mode per URL: HLS/DASH through Streamlink, every other endpoint through
+# FFmpeg, radio through the synthetic-video transcode. It fetches a normal
+# mapping with its headers, keeps a `proxy: true` or `sni: false` mapping behind
+# nginx and remuxes to MPEG-TS. `wrapper_all` covers every channel except the
+# radio and YouTube profiles; `wrapper_countries` and `wrapper_channels` pin a
+# subset when it is false; `wrapper_exclude_channels` leaves a channel on the
+# panel default.
+wrapper_all: false
+wrapper_countries: []
+wrapper_channels: []
+wrapper_exclude_channels: []
 
 # iptv-org/epg site slugs the pinned image does not ship. The generator drops
 # their channels from epg/channels.yml, so a newer catalog entry cannot fail the
@@ -65,3 +80,8 @@ country_category_lineups:
     - Animation
     - Family
     - Kids
+
+# tvg_id to the ISO 639-2 audio language the resolver selects. The catalog
+# language is the default; pin a channel whose source carries several
+# renditions but whose catalog entry names the wrong one.
+language_overrides: {}

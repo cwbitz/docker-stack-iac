@@ -1,11 +1,12 @@
 [Unit]
-Description=Refresh the iptv-org data and reconcile Dispatcharr
+Description=Refresh the managed IPTV provider data and reconcile Dispatcharr
 After=docker.service
 Requires=docker.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=0
 {% if epg_enabled | default(false) | bool %}
 ExecStartPre=/usr/local/bin/epg-guide-dedupe.py
 {% endif %}
-ExecStart=/usr/bin/docker exec dispatcharr python /data/refresh/scripts/dispatcharr_refresh.py --config /data/refresh/config --api-url http://127.0.0.1:9191 --api-key-file /data/refresh/api.key --max-streams {{ dispatcharr_failover_max_streams }}
+ExecStart=/bin/sh -c 'for p in {{ dispatcharr_refresh_names | join(" ") }}; do /usr/bin/docker exec dispatcharr python /data/refresh/scripts/dispatcharr_refresh.py --config /data/refresh/config --out-dir /data/refresh/generated --provider "$p" --api-url http://127.0.0.1:9191 --api-key-file /data/refresh/api.key --max-streams {{ dispatcharr_failover_max_streams }} || exit 1; done'

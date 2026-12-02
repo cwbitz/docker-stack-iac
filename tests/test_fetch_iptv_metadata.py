@@ -1,4 +1,4 @@
-"""Coverage for ``scripts/fetch_iptv_metadata.py``.
+"""Coverage for ``scripts/iptv_adapters/iptv-org/fetch_iptv_metadata.py``.
 
 The module reads and writes with PyYAML, which the test interpreter does not
 provide, so it is loaded with a stub for that import; ``build`` works on plain
@@ -16,7 +16,7 @@ import urllib.error
 
 import pytest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "fetch_iptv_metadata.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "iptv_adapters" / "iptv-org" / "fetch_iptv_metadata.py"
 
 
 def load_module():

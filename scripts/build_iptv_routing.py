@@ -2,15 +2,15 @@
 """Generate the honk IPTV routing fragment from Dispatcharr channel metadata.
 
 One rule decides every stream host: a host used by channels of **one** country
-takes that country's group (``direct`` for a skipped country, the fragment
-fallback when the router declares no group for it); a host used by channels of
+takes that country's group (``direct`` for a skipped country, the shared group
+when the router declares no group for it); a host used by channels of
 **more than one** country takes the shared group (``--shared-group``, default
 IPTV), because a single host cannot be split per channel and the shared group is
 a manually selected escape hatch. IP-literal hosts are routed with ``dip()``
 only: a DNS qname or a domain rule cannot match an IP literal.
 
-Hosts mapped to the fallback are omitted: ``config.dae`` already carries the
-routing fallback and ``00-default-routing.dae`` the DNS fallback.
+Every host is emitted: a country without a group takes the shared group, so a
+geo-locked CDN never sees the default egress.
 
 A host whose group the shared rule gets wrong is pinned in
 ``--group-hosts`` (``<host|*.suffix> <GROUP>`` per line); the pin wins over the
@@ -189,7 +189,7 @@ def choose_groups(channels: list[dict[str, str]], groups: set[str],
                   fallback: str, excluded: set[str] | None = None,
                   skip_countries: set[str] | None = None,
                   shared_group: str = "IPTV") -> dict[str, str]:
-    """One country keeps its group; several countries share one group."""
+    """One country keeps its group; several or unknown countries share one."""
     excluded = excluded or set()
     skip_countries = skip_countries or set()
     countries: dict[str, set[str]] = {}
@@ -215,7 +215,7 @@ def choose_groups(channels: list[dict[str, str]], groups: set[str],
         elif code in groups:
             chosen[host] = code
         else:
-            chosen[host] = fallback
+            chosen[host] = shared_group
     return chosen
 
 

@@ -14,8 +14,7 @@
     iptv_data_providers: >-
       {{ ((lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
            | default({}, true)).providers | default([], true))
-         | selectattr('playlist', 'defined')
-         | map(attribute='name') | unique | list }}
+         | selectattr('playlist', 'defined') | list }}
 
 - name: "IptvData | Default to no providers"
   tags: [dispatcharr, epg]
@@ -29,7 +28,7 @@
   become: false
   check_mode: false
   ansible.builtin.file:
-    path: "{{ iptv_generated_root }}/{{ item }}"
+    path: "{{ iptv_generated_root }}/{{ item.name }}"
     state: directory
     mode: "0755"
   loop: "{{ iptv_data_providers }}"
@@ -44,7 +43,7 @@
     state: directory
     mode: "0755"
 
-- name: "IptvData | Fetch the provider metadata"
+- name: "IptvData | Generate the provider metadata"
   tags: [dispatcharr, epg]
   delegate_to: localhost
   become: false
@@ -52,10 +51,16 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
-      - "{{ playbook_dir }}/../scripts/fetch_iptv_metadata.py"
+      - "{{ playbook_dir }}/../scripts/generate_iptv_metadata.py"
+      - "--sources"
+      - "{{ dispatcharr_sources_config }}"
+      - "--provider"
+      - "{{ item.name }}"
       - "--out"
-      - "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
-    creates: "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
+      - "{{ iptv_generated_root }}/{{ item.name }}/metadata.yml"
+      - "--if-missing"
+    chdir: "{{ playbook_dir }}/.."
+  changed_when: true
   loop: "{{ iptv_data_providers }}"
 
 - name: "IptvData | Generate the playlists and guide list"
@@ -68,25 +73,52 @@
       - "{{ ansible_playbook_python }}"
       - "{{ playbook_dir }}/../scripts/build_iptv_playlists.py"
       - "--metadata"
-      - "{{ iptv_generated_root }}/{{ item }}/metadata.yml"
+      - "{{ iptv_generated_root }}/{{ item.name }}/metadata.yml"
       - "--policy"
-      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/playlist-policy.yml"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item.name }}/playlist-policy.yml"
       - "--out-dir"
-      - "{{ iptv_generated_root }}/{{ item }}"
+      - "{{ iptv_generated_root }}/{{ item.name }}"
       - "--epg-out"
       - "{{ epg_generated_config_dir }}/channels.yml"
       - "--referer-map"
       - "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
       - "--dead-hosts"
-      - "{{ iptv_generated_root }}/{{ item }}/dead-hosts.txt"
+      - "{{ iptv_generated_root }}/{{ item.name }}/dead-hosts.txt"
       - "--stream-overrides"
-      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/stream-overrides.yml"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item.name }}/stream-overrides.yml"
       - "--overrides-audit"
-      - "{{ dispatcharr_sources_config_dir }}/{{ item }}/stream-overrides-audit.yml"
+      - "{{ dispatcharr_sources_config_dir }}/{{ item.name }}/stream-overrides-audit.yml"
+      - "--stream-health"
+      - "{{ iptv_generated_root }}/{{ item.name }}/stream-health.yml"
       - "--no-stream-overrides-strict"
     chdir: "{{ playbook_dir }}/.."
   changed_when: true
   loop: "{{ iptv_data_providers }}"
+
+- name: "IptvData | Find the generated provider directories"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.find:
+    paths: "{{ iptv_generated_root }}"
+    file_type: directory
+    recurse: false
+  register: iptv_data_generated_dirs
+
+- name: "IptvData | Prune generated provider directories no longer declared"
+  tags: [dispatcharr, epg]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ iptv_data_generated_dirs.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when:
+    - (item.path | basename) not in (iptv_data_providers | map(attribute='name') | list)
+    - (item.path | basename) != 'epg'
 
 - name: "IptvData | Install the guide deduplicator"
   tags: [dispatcharr, epg]

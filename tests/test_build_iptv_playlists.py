@@ -167,6 +167,31 @@ def test_excluded_streams_drop_urls_and_orphan_channels():
     assert [row["url"] for row in kept[0]["streams"]] == ["https://cdn.example.com/live.m3u8"]
 
 
+def test_pinned_tvg_ids_resolve_exact_main_feed_and_alias():
+    entries = [
+        channel(tvg_id="Example.us@SD", is_main_feed=True),
+        channel(tvg_id="Example.us@HD", is_main_feed=False),
+        channel(tvg_id="Other.us@SD", is_main_feed=True),
+    ]
+    assert MODULE.pinned_tvg_ids(
+        entries, {"Example.us@SD": {"streams": ["https://cdn.example/pin"]}}) == {"Example.us@SD"}
+    assert MODULE.pinned_tvg_ids(
+        entries, {"Example.us": {"streams": ["https://cdn.example/pin"]}}) == {"Example.us@SD"}
+    assert MODULE.pinned_tvg_ids(
+        entries, {"Old.us@SD": {"aliases": ["Other.us@SD"],
+                               "streams": ["https://cdn.example/pin"]}}) == {"Other.us@SD"}
+
+
+def test_excluded_streams_keep_a_channel_with_a_resolvable_pin():
+    item = channel(streams=[
+        {"url": "https://amg.x.playouts.now.amagi.tv/playlist.m3u8", "quality": "1080p"},
+    ])
+    kept = MODULE.drop_excluded_streams(
+        [item], ["playouts.now.amagi.tv"], protected={"Example.us@SD"})
+    assert len(kept) == 1
+    assert kept[0]["streams"] == []
+
+
 def test_excluded_streams_apply_to_the_url_shape():
     entry = channel(url="https://amg.x.playouts.now.amagi.tv/playlist.m3u8",
                     alt_urls=["https://cdn.example.com/live.m3u8"])
@@ -750,6 +775,104 @@ def test_a_replace_pin_can_refuse_the_catalog_fallback():
     assert item["streams"] == []
 
 
+def test_load_stream_health_reads_the_dead_urls(tmp_path, monkeypatch):
+    path = tmp_path / MODULE.STREAM_HEALTH
+    path.write_text("health: placeholder\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "generated_at": "2026-12-01T00:00:00+00:00",
+        "dead_streams": [{"tvg_id": "Example.us@SD",
+                          "url": "http://192.0.2.50/live.m3u8",
+                          "error": "HTTP 404", "checked_at": "2026-12-01T00:00:00+00:00"}],
+    })
+    health = MODULE.load_stream_health(str(path))
+    assert health["dead_urls"] == {"http://192.0.2.50/live.m3u8"}
+    assert health["generated_at"] == "2026-12-01T00:00:00+00:00"
+    assert health["stale"] is False
+
+
+def test_a_stale_stream_health_report_is_ignored(tmp_path, monkeypatch, capsys):
+    path = tmp_path / MODULE.STREAM_HEALTH
+    path.write_text("health: placeholder\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "generated_at": "2020-01-01T00:00:00+00:00",
+        "dead_streams": [{"tvg_id": "Example.us@SD",
+                          "url": "http://192.0.2.51/live.m3u8"}],
+    })
+    health = MODULE.load_stream_health(str(path))
+    assert health["dead_urls"] == set()
+    assert health["stale"] is True
+    assert "older than" in capsys.readouterr().err
+
+
+def test_an_absent_stream_health_report_is_empty(tmp_path):
+    health = MODULE.load_stream_health(str(tmp_path / "absent.yml"))
+    assert health == {"dead_urls": set(), "generated_at": "", "stale": False}
+
+
+def test_dead_catalog_urls_drop_the_stream_and_keep_the_rest():
+    item = channel(streams=[
+        {"url": "https://cdn.example/dead.m3u8", "quality": "1080p", "labels": []},
+        {"url": "https://cdn.example/live.m3u8", "quality": "720p", "labels": []},
+    ])
+    kept = MODULE.drop_dead_streams([item], {"https://cdn.example/dead.m3u8"})
+    assert [row["url"] for row in kept[0]["streams"]] == [
+        "https://cdn.example/live.m3u8"]
+    assert [row["url"] for row in item["streams"]] == [
+        "https://cdn.example/dead.m3u8", "https://cdn.example/live.m3u8"]
+
+
+def test_a_channel_with_only_dead_streams_is_dropped():
+    item = channel(streams=[
+        {"url": "https://cdn.example/dead.m3u8", "quality": "1080p", "labels": []},
+    ])
+    assert MODULE.drop_dead_streams([item], {"https://cdn.example/dead.m3u8"}) == []
+
+
+def test_a_channel_with_only_dead_streams_is_kept_for_a_resolvable_pin():
+    item = channel(streams=[
+        {"url": "https://cdn.example/dead.m3u8", "quality": "1080p", "labels": []},
+    ])
+    kept = MODULE.drop_dead_streams(
+        [item], {"https://cdn.example/dead.m3u8"}, protected={"Example.us@SD"})
+    assert len(kept) == 1
+    assert kept[0]["streams"] == []
+
+
+def test_dead_catalog_urls_apply_to_the_url_shape():
+    item = channel(url="https://cdn.example/dead.m3u8",
+                   alt_urls=["https://cdn.example/live.m3u8"])
+    kept = MODULE.drop_dead_streams([item], {"https://cdn.example/dead.m3u8"})
+    assert kept[0]["url"] == ""
+    assert kept[0]["alt_urls"] == ["https://cdn.example/live.m3u8"]
+    assert MODULE.stream_urls(kept[0]) == ["https://cdn.example/live.m3u8"]
+
+
+def test_dead_catalog_urls_leave_an_operator_pin_alone():
+    item = channel(streams=[
+        {"url": "https://cdn.example/live.m3u8", "quality": "1080p", "labels": []},
+    ])
+    kept = MODULE.drop_dead_streams([item], {"https://cdn.example/pin.m3u8"})
+    MODULE.apply_stream_overrides(
+        kept, {"Example.us@SD": {"streams": ["https://cdn.example/pin.m3u8"]}})
+    assert MODULE.stream_urls(kept[0]) == [
+        "https://cdn.example/pin.m3u8", "https://cdn.example/live.m3u8"]
+
+
+def test_load_referer_map_carries_the_tls_flags(tmp_path, monkeypatch):
+    path = tmp_path / "referers.yml"
+    path.write_text("mappings: []\n", encoding="utf-8")
+    monkeypatch.setattr(MODULE.yaml, "safe_load", lambda *args, **kwargs: {
+        "proxy_base": "http://nginx-iptv",
+        "mappings": [{"id": "edge", "scheme": "https", "host": "edge.example",
+                      "path": "/out/", "user_agent": "Edge/1.0",
+                      "sni": False, "proxy": True}],
+    })
+    mapping = MODULE.load_referer_map(str(path))["mappings"][0]
+    assert mapping["sni"] is False
+    assert mapping["proxy"] is True
+    assert mapping["prefix"] == "https://edge.example/out/"
+
+
 def test_load_override_audit_reads_the_dead_urls(tmp_path, monkeypatch):
     path = tmp_path / "stream-overrides-audit.yml"
     path.write_text("audit: placeholder\n", encoding="utf-8")
@@ -866,3 +989,79 @@ def test_dedupe_promotes_the_alternative_for_the_url_shape():
     assert pinned["url"] == "http://192.0.2.45/backup.m3u8"
     assert pinned["alt_urls"] == []
     assert only["url"] == "http://192.0.2.44/live.m3u8"
+
+
+def test_main_rejects_the_operator_config_directory_as_out_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", [
+        "build_iptv_playlists.py",
+        "--metadata", str(tmp_path / "metadata.yml"),
+        "--policy", str(tmp_path / "playlist-policy.yml"),
+        "--out-dir", str(tmp_path),
+        "--epg-out", str(tmp_path / "channels.yml"),
+    ])
+    with pytest.raises(SystemExit):
+        MODULE.main()
+
+
+def test_dedupe_display_names_keeps_the_matching_feed():
+    entries = [
+        {"tvg_id": "AMCLatinAmerica.us@SD", "name": "AMC Latin America",
+         "country_code": "US", "languages": [], "streams": [{"url": "u1"}]},
+        {"tvg_id": "AMCLatinAmerica.us@Panregional", "name": "AMC Latin America",
+         "country_code": "US", "languages": ["spa"],
+         "streams": [{"url": "u2"}, {"url": "u3"}]},
+        {"tvg_id": "Cinemax.us@West", "name": "Cinemax West",
+         "country_code": "US", "languages": ["eng"], "streams": [{"url": "u4"}]},
+        {"tvg_id": "ApnaPunjabTV.ca@SD", "name": "Apna Punjab TV",
+         "country_code": "IN", "languages": ["hin"], "streams": [{"url": "u5"}]},
+        {"tvg_id": "ApnaPunjabTV.in@SD", "name": "Apna Punjab TV",
+         "country_code": "IN", "languages": ["pan"], "streams": [{"url": "u6"}]},
+    ]
+    kept = MODULE.dedupe_display_names(entries)
+    assert [entry["tvg_id"] for entry in kept] == [
+        "AMCLatinAmerica.us@Panregional", "Cinemax.us@West", "ApnaPunjabTV.in@SD"]
+
+
+def test_dedupe_display_names_prefers_a_live_entry():
+    entries = [
+        {"tvg_id": "AMCLatinAmerica.us@Panregional", "name": "AMC Latin America",
+         "country_code": "US", "languages": ["spa"], "streams": []},
+        {"tvg_id": "AMCLatinAmerica.us@SD", "name": "AMC Latin America",
+         "country_code": "US", "languages": [], "streams": [{"url": "u1"}]},
+    ]
+    kept = MODULE.dedupe_display_names(entries)
+    assert [entry["tvg_id"] for entry in kept] == ["AMCLatinAmerica.us@SD"]
+
+
+def test_write_languages_maps_the_first_iso_code(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        MODULE.yaml, "safe_dump",
+        lambda data, handle, **kwargs: handle.write(
+            "".join(f"{key}: {value}\n" for key, value in data.items())))
+    MODULE.write_languages(str(tmp_path), [
+        {"tvg_id": "Cinecanal.us@Panregional", "languages": ["spa", "eng"]},
+        {"tvg_id": "NoLang.us@SD", "languages": []},
+        {"tvg_id": "", "languages": ["eng"]},
+    ])
+    text = (tmp_path / "languages.yml").read_text(encoding="utf-8")
+    assert 'Cinecanal.us@Panregional: spa' in text
+    assert "NoLang" not in text
+
+
+def test_language_overrides_beat_the_catalog(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        MODULE.yaml, "safe_dump",
+        lambda data, handle, **kwargs: handle.write(
+            "".join(f"{key}: {value}\n" for key, value in data.items())))
+    overrides = MODULE.load_language_overrides(
+        {"language_overrides": {"Cinecanal.us@Panregional": "ENG"}})
+    assert overrides == {"Cinecanal.us@Panregional": "eng"}
+    MODULE.write_languages(str(tmp_path), [
+        {"tvg_id": "Cinecanal.us@Panregional", "languages": ["spa"]},
+        {"tvg_id": "CinemaxLatinAmerica.us@SD", "languages": ["spa"]},
+    ], overrides)
+    text = (tmp_path / "languages.yml").read_text(encoding="utf-8")
+    assert "Cinecanal.us@Panregional: eng" in text
+    assert "CinemaxLatinAmerica.us@SD: spa" in text
+    with __import__("pytest").raises(SystemExit):
+        MODULE.load_language_overrides({"language_overrides": {"A.us@SD": "??"}})

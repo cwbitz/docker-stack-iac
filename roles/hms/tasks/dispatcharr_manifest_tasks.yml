@@ -50,6 +50,27 @@
         | rejectattr('playlist', 'string') | list | length == 0
       - dispatcharr_playlist_accounts | selectattr('url', 'defined')
         | rejectattr('url', 'string') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
+        | rejectattr('playlist', 'defined') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
+        | selectattr('url', 'defined') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
+        | rejectattr('m3u', 'string') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
+        | map(attribute='m3u') | select('match', '^/') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
+        | rejectattr('metadata', 'mapping') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
+        | map(attribute='metadata') | selectattr('name_source', 'defined')
+        | map(attribute='name_source') | reject('in', ['auto', 'display', 'tvg-name'])
+        | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
+        | map(attribute='metadata') | selectattr('api_base', 'defined')
+        | map(attribute='api_base') | reject('string') | list | length == 0
+      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
+        | map(attribute='metadata') | selectattr('adapter', 'defined')
+        | map(attribute='adapter') | reject('in', ['auto', 'iptv-org', 'm3u'])
+        | list | length == 0
       - dispatcharr_playlist_accounts | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
       - dispatcharr_playlist_accounts | map(attribute='name') | select('search', '\.') | list | length == 0
       - dispatcharr_playlist_accounts | map(attribute='name') | unique | list | length
@@ -58,4 +79,6 @@
       {{ dispatcharr_sources_config }} must be a mapping with a non-empty
       `providers` list; every entry needs a unique `name`, a `profile`, and
       exactly one of `playlist` (a local file the deploy renders) or `url`
-      (a remote M3U source).
+      (a remote M3U source). `playlist` may add `m3u` (an M3U catalog the deploy
+      converts to metadata.yml) and `metadata` (country/group/language/EPG
+      defaults); `url` never takes either.

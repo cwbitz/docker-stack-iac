@@ -20,12 +20,14 @@ host that comes back disappears from the file on the next run.
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import datetime
 import ipaddress
 import json
 import os
+import queue
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -40,6 +42,7 @@ STATUS_UNKNOWN = "unknown"
 DEFAULT_CONFIRMATIONS = 3
 DEFAULT_WORKERS = 32
 DEFAULT_TIMEOUT_SECONDS = 5
+DEFAULT_MAX_SECONDS = 180
 MAX_MISSING_RATIO = 0.5
 
 
@@ -132,26 +135,69 @@ def write_dead_hosts(path, hosts, state):
 
 
 def audit(hosts, state, workers=DEFAULT_WORKERS, timeout=DEFAULT_TIMEOUT_SECONDS,
-          now=None, max_missing_ratio=MAX_MISSING_RATIO, doh_url=DOH_URL):
+          now=None, max_missing_ratio=MAX_MISSING_RATIO, doh_url=DOH_URL,
+          max_seconds=DEFAULT_MAX_SECONDS):
     """Resolve every host and fold the answers into ``state``.
 
     A run in which most hosts answer "no address" is a resolver outage, not a
     dead catalog: it is refused before any record is touched, so a broken
     lookup can never accumulate confirmations towards a deletion.
+
+    The workers are daemon threads and the whole run is bounded by
+    ``max_seconds``. urllib's socket timeout does not cover a resolver that
+    never answers, so one stuck DoH lookup must not keep the daily refresh
+    alive; hosts it did not reach are recorded as ``unknown`` and lose no
+    confirmations.
     """
     now = now or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    results = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futures = {pool.submit(lookup, host, timeout, doh_url): host for host in hosts}
-        for done, future in enumerate(concurrent.futures.as_completed(futures), 1):
-            results[futures[future]] = future.result()
-            if done % 500 == 0:
-                print(f"audit: {done}/{len(futures)} hosts", file=sys.stderr)
-    missing = sum(1 for status in results.values() if status == STATUS_MISSING)
-    if results and missing / len(results) > max_missing_ratio:
-        raise SystemExit(f"audit: {missing}/{len(results)} hosts answered no address; "
+    if not hosts:
+        return state
+    tasks: queue.Queue[str] = queue.Queue()
+
+    def worker() -> None:
+        while True:
+            try:
+                host = tasks.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                status = lookup(host, timeout, doh_url)
+            except Exception:  # pragma: no cover - defensive per-host boundary
+                status = STATUS_UNKNOWN
+            with lock:
+                results[host] = status
+
+    results: dict[str, str] = {}
+    lock = threading.Lock()
+    for host in hosts:
+        tasks.put(host)
+    threads = [threading.Thread(target=worker, daemon=True)
+               for _ in range(max(1, min(workers, len(hosts))))]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + max(0, max_seconds)
+    last_report = 0
+    while True:
+        with lock:
+            done = len(results)
+        if done >= len(hosts) or time.monotonic() >= deadline:
+            break
+        if done - last_report >= 500:
+            print(f"audit: {done}/{len(hosts)} hosts", file=sys.stderr)
+            last_report = done
+        time.sleep(0.1)
+    with lock:
+        finished = dict(results)
+    for host in hosts:
+        finished.setdefault(host, STATUS_UNKNOWN)
+    if len(finished) > len(results):
+        print(f"audit: deadline {max_seconds}s reached; "
+              f"{len(hosts) - len(results)} hosts marked unknown", file=sys.stderr)
+    missing = sum(1 for status in finished.values() if status == STATUS_MISSING)
+    if finished and missing / len(finished) > max_missing_ratio:
+        raise SystemExit(f"audit: {missing}/{len(finished)} hosts answered no address; "
                          "the resolver looks broken, refusing to record this run")
-    for host, status in results.items():
+    for host, status in finished.items():
         update(state, host, status, now)
     return state
 
@@ -164,6 +210,8 @@ def main(argv=None):
     parser.add_argument("--confirmations", type=int, default=DEFAULT_CONFIRMATIONS)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+    parser.add_argument("--max-seconds", type=float, default=DEFAULT_MAX_SECONDS,
+                        help="hard deadline for the whole audit; unreached hosts stay unknown")
     parser.add_argument("--doh-url", default=DOH_URL,
                         help="public DoH endpoint the queries go to")
     args = parser.parse_args(argv)
@@ -172,7 +220,8 @@ def main(argv=None):
     state = {}
     if os.path.isfile(args.state):
         state = yaml.safe_load(open(args.state, encoding="utf-8")) or {}
-    audit(hosts, state, args.workers, args.timeout, doh_url=args.doh_url)
+    audit(hosts, state, args.workers, args.timeout,
+          doh_url=args.doh_url, max_seconds=args.max_seconds)
     open(args.state, "w", encoding="utf-8").write(
         yaml.safe_dump(state, allow_unicode=True, sort_keys=True))
     dead = dead_hosts(state, args.confirmations)

@@ -1,0 +1,102 @@
+---
+- name: "DispatcharrCleanup | Read the M3U accounts"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_cleanup_accounts
+  check_mode: false
+  no_log: true
+
+- name: "DispatcharrCleanup | Read the channel profiles"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/"
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200]
+  register: dispatcharr_cleanup_profiles
+  check_mode: false
+  no_log: true
+
+- name: "DispatcharrCleanup | Resolve the stale managed provider names"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_cleanup_stale_names: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- set declared = dispatcharr_playlist_accounts | map(attribute='name') | list -%}
+      {%- for account in (dispatcharr_cleanup_accounts.json.results
+                          | default(dispatcharr_cleanup_accounts.json)) -%}
+      {%-   set props = account.custom_properties if (account.custom_properties is mapping) else {} -%}
+      {%-   if (props.get('managed_by') == 'docker-stack-iac')
+             and (account.name not in declared) -%}
+      {%-     set _ = ns.items.append(account.name) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+
+- name: "DispatcharrCleanup | Resolve the stale managed profiles and accounts"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_cleanup_stale_profiles: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for profile in (dispatcharr_cleanup_profiles.json.results
+                          | default(dispatcharr_cleanup_profiles.json)) -%}
+      {%-   for root in dispatcharr_cleanup_stale_names -%}
+      {%-     if profile.name == root or profile.name.startswith(root ~ '.') -%}
+      {%-       set _ = ns.items.append(profile) -%}
+      {%-     endif -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ ns.items }}
+    dispatcharr_cleanup_stale_accounts: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- set declared = dispatcharr_playlist_accounts | map(attribute='name') | list -%}
+      {%- for account in (dispatcharr_cleanup_accounts.json.results
+                          | default(dispatcharr_cleanup_accounts.json)) -%}
+      {%-   set props = account.custom_properties if (account.custom_properties is mapping) else {} -%}
+      {%-   if (props.get('managed_by') == 'docker-stack-iac')
+             and (account.name not in declared) -%}
+      {%-     set _ = ns.items.append(account) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+
+- name: "DispatcharrCleanup | Remove profiles of a provider no longer declared"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/channels/profiles/{{ item.id }}/"
+    method: DELETE
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 204, 404]
+  loop: "{{ dispatcharr_cleanup_stale_profiles }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+  no_log: true
+
+- name: "DispatcharrCleanup | Remove the account of a provider no longer declared"
+  tags: [dispatcharr]
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/m3u/accounts/{{ item.id }}/"
+    method: DELETE
+    headers: "{{ dispatcharr_api_headers }}"
+    validate_certs: true
+    status_code: [200, 204, 404]
+  loop: "{{ dispatcharr_cleanup_stale_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+  no_log: true
+
+- name: "DispatcharrCleanup | Report the removed providers"
+  tags: [dispatcharr]
+  when: (dispatcharr_cleanup_stale_names | length) > 0
+  ansible.builtin.debug:
+    msg: >-
+      Removed stale managed provider(s): {{ dispatcharr_cleanup_stale_names | join(', ') }}.
+      Their managed profiles and M3U account are deleted; channels they owned may
+      remain as unmanaged rows until the next sync.

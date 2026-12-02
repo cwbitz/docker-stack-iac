@@ -15,8 +15,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
-import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -24,25 +22,13 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import audit_iptv_streams as streams  # noqa: E402
 import build_iptv_playlists as playlists  # noqa: E402
 
 
-def probe(url, timeout):
-    ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        return "ffprobe not installed"
-    try:
-        result = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries", "stream=codec_type",
-             "-of", "csv=p=0", url],
-            capture_output=True, text=True, timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        return f"ffprobe timed out after {timeout}s"
-    if result.returncode == 0 and "video" in result.stdout:
-        return ""
-    message = (result.stderr or result.stdout or "").strip().splitlines()
-    return message[0][:200] if message else f"exit {result.returncode}"
+def probe(url, timeout, referer_map=None, insecure=False):
+    """'' when the pinned URL still serves content, otherwise the reason."""
+    return streams.probe(url, referer_map, timeout, insecure)
 
 
 def main() -> int:
@@ -51,8 +37,12 @@ def main() -> int:
     parser.add_argument("--overrides", required=True)
     parser.add_argument("--report", help="write the audit result as YAML")
     parser.add_argument("--probe", action="store_true",
-                        help="ffprobe every pinned URL (uses the control node's egress)")
-    parser.add_argument("--probe-timeout", type=int, default=20)
+                        help="probe every pinned URL (uses the control node's egress)")
+    parser.add_argument("--probe-timeout", type=float, default=20)
+    parser.add_argument("--referer-map",
+                        help="operator referers.yml; applied to the probed pins")
+    parser.add_argument("--insecure", action="store_true",
+                        help="skip certificate verification for every probed pin")
     parser.add_argument("--fail-expired", action="store_true",
                         help="exit non-zero when a pin is past its review_after date")
     args = parser.parse_args()
@@ -61,9 +51,10 @@ def main() -> int:
     overrides = playlists.load_stream_overrides(args.overrides)
     dead = []
     if args.probe:
+        referer_map = playlists.load_referer_map(args.referer_map)
         for tvg_id, spec in overrides.items():
             for url in spec["streams"]:
-                error = probe(url, args.probe_timeout)
+                error = probe(url, args.probe_timeout, referer_map, args.insecure)
                 if error:
                     dead.append({"tvg_id": tvg_id, "url": url, "error": error})
     report = {}

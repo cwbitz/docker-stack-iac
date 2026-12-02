@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Refresh the provider data and reconcile Dispatcharr from the managed host.
 
-Usage: dispatcharr_refresh.py --config <dir> --api-url <url> --api-key-file <file>
-                              [--provider iptv-org] [--check]
+Usage: dispatcharr_refresh.py --config <dir> --out-dir <dir> --api-url <url>
+                              --api-key-file <file> [--provider iptv-org] [--check]
 
 One implementation of the data path: the deploy runs it and the host timer runs
-the same file. `--check` only regenerates the local files.
+the same file. `--config` holds the operator inputs (policy, stream pins, audit,
+referer map); `--out-dir` is the generated data root, so the config tree stays
+operator-owned. `--check` only regenerates the local files.
 
   1. fetch the iptv-org data into the provider's `metadata.yml`
   2. regenerate the base/lineup playlists, the lineup manifest and the guide list
@@ -26,9 +28,7 @@ import json
 import os
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
 import yaml
 
@@ -37,23 +37,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audit_iptv_hosts as audits  # noqa: E402
 import build_iptv_playlists as playlists  # noqa: E402
 import dispatcharr_failover as failover  # noqa: E402
-import fetch_iptv_metadata as fetcher  # noqa: E402
+import generate_iptv_metadata as metadata_generator  # noqa: E402
 
 PAGE = 10000
-TIMEOUT = 120
-HLS_PROFILE_NAME = "FFmpeg (HLS)"
-HLS_INPUT_OPTIONS = "-extension_picky 0 -allowed_extensions ALL"
+
+RESOLVER_PROFILE_NAME = "IPTV Resolver"
+LEGACY_PROFILE_NAMES = ("IPTV Wrapper",)
+YTDLP_PROFILE_NAME = "yt-dlp"
+YTDLP_PARAMETERS = ("--hls-use-mpegts "
+                    "-f bv*[height<=720]+ba/b[height<=720]/bv*+ba/b "
+                    "-o - {streamUrl}")
+YTDLP_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
 RADIO_PROFILE_NAME = "FFmpeg (Radio)"
-RADIO_PARAMETERS = (
-    "-fflags +genpts+discardcorrupt "
-    "-f lavfi -i color=c=black:s=640x360:r=1 "
-    "-user_agent {userAgent} -i {streamUrl} "
-    "-map 0:v -map 1:a -c:v libx264 -preset ultrafast -tune zerolatency "
-    "-pix_fmt yuv420p -g 25 -c:a aac -b:a 128k -max_interleave_delta 100K "
-    "-mpegts_flags +pat_pmt_at_frames+resend_headers+initial_discontinuity "
-    "-f mpegts pipe:1"
-)
-INPUT_MARKER = "-i {streamUrl}"
+RADIO_COMMAND = "python3"
+RADIO_PARAMETERS = ("/data/refresh/scripts/iptv_stream_resolver.py "
+                    "--radio --tvg-id {tvgId} {streamUrl}")
 LOCAL_STREAM_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 REFRESH_WAIT_SECONDS = 1800
 EPG_CACHE_TAIL_BYTES = 8192
@@ -199,18 +197,46 @@ def render_m3u(channels, marker=None):
     return "\n".join(lines) + "\n"
 
 
-def reload_playlists(config, provider):
-    meta_path = os.path.join(config, provider, "metadata.yml")
-    policy_path = os.path.join(config, provider, "playlist-policy.yml")
-    out_dir = os.path.join(config, provider)
-    epg_path = os.path.join(config, "epg", "channels.yml")
-    referer_path = os.path.join(config, "nginx-iptv", "referers.yml")
+def primary_stream_url(entry):
+    """The URL the playlist writer selects as a channel's primary stream."""
+    urls = playlists.select_stream_urls(entry)
+    return urls[0] if urls else ""
 
-    entries = fetcher.build(fetcher.load_api(fetcher.DEFAULT_API),
-                            set(fetcher.DEFAULT_EXCLUDED.split(",")), set())
-    with open(meta_path, "w", encoding="utf-8") as handle:
-        yaml.safe_dump(entries, handle, allow_unicode=True, sort_keys=False,
-                       default_flow_style=False, width=4096)
+
+def proxy_channel_ids(entries, referer_map):
+    """Channels whose stream URL is rewritten to the referer proxy."""
+    proxy_base = str((referer_map or {}).get("proxy_base") or "").rstrip("/")
+    if not proxy_base:
+        return set()
+    prefix = proxy_base + "/"
+    excluded = set()
+    for entry in entries or ():
+        url = playlists.rewrite_url(primary_stream_url(entry), referer_map)
+        tvg_id = str(entry.get("tvg_id") or "").strip()
+        if tvg_id and url.startswith(prefix):
+            excluded.add(tvg_id)
+    return excluded
+
+
+def reload_playlists(config, provider, out_root):
+    """Regenerate the provider's artifacts under ``out_root``.
+
+    The operator inputs (``playlist-policy.yml``, ``stream-overrides.yml``, the
+    audit and the referer map) stay in ``config``; everything the run produces
+    goes to ``out_root/<provider>/`` (metadata, playlists, manifest, reports)
+    and ``out_root/epg/`` (the guide list).
+    """
+    inputs_dir = os.path.join(config, provider)
+    out_dir = os.path.join(out_root, provider)
+    meta_path = os.path.join(out_dir, "metadata.yml")
+    policy_path = os.path.join(inputs_dir, "playlist-policy.yml")
+    epg_path = os.path.join(out_root, "epg", "channels.yml")
+    referer_path = os.path.join(config, "nginx-iptv", "referers.yml")
+    os.makedirs(out_dir, exist_ok=True)
+
+    metadata_generator.generate(os.path.join(config, "sources.yml"), provider,
+                                meta_path)
+    entries = yaml.safe_load(open(meta_path, encoding="utf-8")) or []
 
     policy = yaml.safe_load(open(policy_path, encoding="utf-8")) or {}
     excluded = set(policy.get("exclude_categories") or playlists.EXCLUDED_CATEGORIES)
@@ -224,31 +250,66 @@ def reload_playlists(config, provider):
     audits.audit(unique_hosts, health)
     with open(health_path, "w", encoding="utf-8") as handle:
         yaml.safe_dump(health, handle, allow_unicode=True, sort_keys=True)
-    excluded_hls_hosts = playlists.excluded_stream_hosts(
-        policy, policy_path, "hls_relaxed_hosts")
+    wrapper_countries = {str(code).strip().upper()
+                         for code in (policy.get("wrapper_countries") or [])
+                         if str(code).strip()}
+    wrapper_channels = [str(tvg_id).strip()
+                        for tvg_id in (policy.get("wrapper_channels") or [])
+                        if str(tvg_id).strip()]
+    wrapper_excludes = {str(tvg_id).strip()
+                        for tvg_id in (policy.get("wrapper_exclude_channels") or [])
+                        if str(tvg_id).strip()}
+    wrapper_all = bool(policy.get("wrapper_all"))
+    wrapper_radio_ids = {str(tvg_id).strip()
+                         for tvg_id in (policy.get("radio_channels") or [])
+                         if str(tvg_id).strip()}
+    wrapper_ytdlp_hosts = {str(host).strip().lower()
+                           for host in (policy.get("ytdlp_hosts") or [])
+                           if str(host).strip()}
     confirmations = int(policy.get("dead_host_confirmations") or audits.DEFAULT_CONFIRMATIONS)
     dead = audits.dead_hosts(health, confirmations)
     audits.write_dead_hosts(dead_path, dead, health)
-    entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead)
-    entries = playlists.dedupe_stream_urls(entries)
-    overrides_path = os.path.join(out_dir, "stream-overrides.yml")
+    overrides_path = os.path.join(inputs_dir, "stream-overrides.yml")
     overrides = playlists.load_stream_overrides(overrides_path)
+    protected = playlists.pinned_tvg_ids(entries, overrides)
+    entries = playlists.drop_excluded_streams(entries, excluded_hosts + dead, protected)
+    stream_health = playlists.load_stream_health(
+        os.path.join(inputs_dir, playlists.STREAM_HEALTH))
+    entries = playlists.drop_dead_streams(entries, stream_health["dead_urls"], protected)
+    entries = playlists.dedupe_stream_urls(entries)
     audit = playlists.load_override_audit(
-        os.path.join(out_dir, playlists.OVERRIDES_AUDIT))
+        os.path.join(inputs_dir, playlists.OVERRIDES_AUDIT))
     override_report = {}
     entries = playlists.apply_stream_overrides(
         entries, overrides, strict=False, report=override_report,
         dead_urls=audit["dead_urls"])
     override_report["audit_generated_at"] = audit["generated_at"]
     override_report_path = playlists.write_override_report(out_dir, override_report)
+    entries = playlists.dedupe_display_names(entries)
     countries = playlists.CountryIndex(
         entries, playlists.load_country_overrides(policy, entries))
     base = [entry for entry in entries
             if entry.get("group") not in excluded and playlists.stream_urls(entry)]
+
+    def is_ytdlp_entry(entry):
+        host = urllib.parse.urlsplit(primary_stream_url(entry)).hostname or ""
+        return any(host == value or host.endswith("." + value)
+                   for value in wrapper_ytdlp_hosts)
+
+    referer_map = playlists.load_referer_map(referer_path)
+    proxy_ids = set(proxy_channel_ids(base, referer_map))
+
+    wrapper_selected = (
+        {entry["tvg_id"] for entry in base if not is_ytdlp_entry(entry)}
+        if wrapper_all else
+        {entry["tvg_id"] for entry in base
+         if (entry.get("country_code") or "").strip().upper() in wrapper_countries})
+    wrapper_ids = sorted((wrapper_selected | set(wrapper_channels))
+                         - wrapper_excludes - wrapper_radio_ids)
+
     lineups = playlists.build_lineups(
         base, countries, policy,
         {entry.get("group") for entry in entries if entry.get("group")})
-    referer_map = playlists.load_referer_map(referer_path)
     playlist_dir = os.path.join(out_dir, playlists.PLAYLIST_DIR)
     os.makedirs(playlist_dir, exist_ok=True)
     os.makedirs(os.path.dirname(epg_path), exist_ok=True)
@@ -283,6 +344,8 @@ def reload_playlists(config, provider):
         yaml.safe_dump(guide, handle, allow_unicode=True, sort_keys=False,
                        default_flow_style=False)
     playlists.prune_generated(out_dir, playlist_dir, written)
+    playlists.write_languages(out_dir, base,
+                              playlists.load_language_overrides(policy))
     return {
         "entries": len(entries), "base": len(base), "lineups": len(lineups),
         "guide": len(guide), "base_path": base_path, "manifest": manifest,
@@ -293,44 +356,26 @@ def reload_playlists(config, provider):
         "radio_channels": [str(tvg_id).strip()
                            for tvg_id in (policy.get("radio_channels") or [])
                            if str(tvg_id).strip()],
+        "wrapper_channels": wrapper_channels,
+        "wrapper_countries": sorted(wrapper_countries),
+        "wrapper_all": wrapper_all,
+        "wrapper_channel_ids": wrapper_ids,
+        "proxy_channels": sorted(proxy_ids),
         "host_health": {"hosts": len(unique_hosts), "dead": len(dead),
                         "confirmations": confirmations},
-        "hls_relaxed_hosts": excluded_hls_hosts,
+        "stream_health": {"generated_at": stream_health["generated_at"],
+                          "dead_streams": len(stream_health["dead_urls"])},
+        "ytdlp_hosts": [str(host).strip()
+                        for host in (policy.get("ytdlp_hosts") or YTDLP_HOSTS)
+                        if str(host).strip()],
         "dead_stream_hosts": dead,
     }
 
 
-def hls_parameters(base):
-    """The FFmpeg parameters with the relaxed HLS input options in front of -i."""
-    if HLS_INPUT_OPTIONS in base:
-        return base
-    if INPUT_MARKER not in base:
-        raise SystemExit(f"the FFmpeg profile has no {INPUT_MARKER!r} placeholder")
-    return base.replace(INPUT_MARKER, f"{HLS_INPUT_OPTIONS} {INPUT_MARKER}", 1)
-
-
-def ensure_hls_profile(api):
-    """Create or refresh the HLS-relaxed profile; return (id, base parameters)."""
-    profiles = {row["name"]: row
-                for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
-    if "FFmpeg" not in profiles:
-        raise SystemExit("the panel has no FFmpeg stream profile to derive from")
-    parameters = hls_parameters(profiles["FFmpeg"].get("parameters") or "")
-    existing = profiles.get(HLS_PROFILE_NAME)
-    if existing:
-        if (existing.get("parameters") or "") != parameters:
-            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/",
-                         {"parameters": parameters})
-        return existing["id"]
-    created = api._request("POST", "/api/core/streamprofiles/", {
-        "name": HLS_PROFILE_NAME, "command": "ffmpeg", "parameters": parameters,
-        "is_active": True})
-    return created["id"]
-
-
-def is_hls(url):
-    path = urllib.parse.urlsplit(str(url or "")).path.lower()
-    return path.endswith((".m3u8", ".m3u"))
+def is_youtube(url, hosts=YTDLP_HOSTS):
+    host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    return any(host == domain or host.endswith("." + domain)
+               for domain in hosts)
 
 
 def is_local_stream(url):
@@ -338,73 +383,113 @@ def is_local_stream(url):
     return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower() in LOCAL_STREAM_HOSTS
 
 
-def assign_hls_profile(api, profile_id, hosts):
-    """Give the HLS profile to the channels whose whole stream chain is HLS.
+def ensure_ytdlp_profile(api):
+    """Create or refresh the yt-dlp profile used for YouTube live streams."""
+    profiles = {row["name"]: row
+                for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
+    existing = profiles.get(YTDLP_PROFILE_NAME)
+    if existing:
+        if (existing.get("parameters") or "") != YTDLP_PARAMETERS:
+            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/",
+                         {"parameters": YTDLP_PARAMETERS})
+        return existing["id"]
+    created = api._request("POST", "/api/core/streamprofiles/", {
+        "name": YTDLP_PROFILE_NAME, "command": "yt-dlp",
+        "parameters": YTDLP_PARAMETERS, "is_active": True})
+    return created["id"]
 
-    An input option of the HLS demuxer aborts a plain MPEG-TS source, so a
-    channel that carries one keeps the default profile.
+
+def assign_stream_profiles(api, resolver_id, ytdlp_id, radio_id,
+                           resolver_ids, ytdlp_hosts, radio_ids):
+    """Give every channel its one stream profile, in a single pass.
+
+    A declared radio channel keeps the radio profile (the panel's audio path
+    cannot play the raw source), a channel whose whole chain is YouTube takes
+    yt-dlp (ffmpeg cannot open the watch page), a declared resolver channel
+    takes the resolver, and every other channel falls back to the panel
+    default, which is the absence of a profile. The local slate stream is not
+    part of the chain: the resolver appends it to a declared channel afterwards.
     """
-    if not hosts:
-        return {"assigned": 0, "cleared": 0}
     urls = {row["id"]: row.get("url") or ""
             for row in api.list(f"/api/channels/streams/?page_size={PAGE}")}
-    counts = {"assigned": 0, "cleared": 0}
-    channels = api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all")
-    for channel in channels:
+    resolvers = {str(tvg_id).strip() for tvg_id in resolver_ids if str(tvg_id).strip()}
+    radios = {str(tvg_id).strip() for tvg_id in radio_ids if str(tvg_id).strip()}
+    counts = {"resolver": 0, "ytdlp": 0, "radio": 0, "cleared": 0}
+    for channel in api.list(
+            f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
+        tvg_id = str(channel.get("tvg_id") or "").strip()
         chain = [urls.get(stream_id, "") for stream_id in channel.get("streams") or []]
         chain = [url for url in chain if url and not is_local_stream(url)]
-        wanted = (bool(chain)
-                  and all(is_hls(url) for url in chain)
-                  and any(playlists.host_excluded(playlists.stream_host(url), hosts)
-                          for url in chain))
-        current = channel.get("stream_profile_id")
-        if wanted and current != profile_id:
-            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
-                         {"stream_profile_id": profile_id})
-            counts["assigned"] += 1
-        elif not wanted and current == profile_id:
-            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
-                         {"stream_profile_id": None})
-            counts["cleared"] += 1
+        if tvg_id in radios:
+            target, kind = radio_id, "radio"
+        elif chain and all(is_youtube(url, ytdlp_hosts) for url in chain):
+            target, kind = ytdlp_id, "ytdlp"
+        elif tvg_id in resolvers:
+            target, kind = resolver_id, "resolver"
+        else:
+            target, kind = None, "cleared"
+        if (channel.get("stream_profile_id") or None) == target:
+            continue
+        api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
+                     {"stream_profile_id": target})
+        counts[kind] += 1
     return counts
 
 
 def ensure_radio_profile(api):
-    """Create or refresh the synthetic-video profile used for audio-only streams."""
+    """Create or refresh the wrapper's synthetic-video radio profile."""
     profiles = {row["name"]: row
                 for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
-    if "FFmpeg" not in profiles:
-        raise SystemExit("the panel has no FFmpeg stream profile to derive from")
     existing = profiles.get(RADIO_PROFILE_NAME)
+    body = {
+        "name": RADIO_PROFILE_NAME,
+        "command": RADIO_COMMAND,
+        "parameters": RADIO_PARAMETERS,
+        "is_active": True,
+    }
     if existing:
-        if (existing.get("parameters") or "") != RADIO_PARAMETERS:
-            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/",
-                         {"parameters": RADIO_PARAMETERS})
+        if (existing.get("command") != RADIO_COMMAND
+                or (existing.get("parameters") or "") != RADIO_PARAMETERS):
+            api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/", body)
         return existing["id"]
-    created = api._request("POST", "/api/core/streamprofiles/", {
-        "name": RADIO_PROFILE_NAME, "command": "ffmpeg",
-        "parameters": RADIO_PARAMETERS, "is_active": True})
+    created = api._request("POST", "/api/core/streamprofiles/", body)
     return created["id"]
 
 
-def assign_radio_profile(api, profile_id, tvg_ids):
-    """Give the radio profile to the declared audio-only channels, clear the rest."""
-    wanted = {str(tvg_id) for tvg_id in tvg_ids if str(tvg_id).strip()}
-    if not wanted:
-        return {"assigned": 0, "cleared": 0}
-    counts = {"assigned": 0, "cleared": 0}
-    for channel in api.list(f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all"):
-        tvg_id = channel.get("tvg_id") or ""
-        current = channel.get("stream_profile_id")
-        if tvg_id in wanted and current != profile_id:
-            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
-                         {"stream_profile_id": profile_id})
-            counts["assigned"] += 1
-        elif tvg_id not in wanted and current == profile_id:
-            api._request("PATCH", f"/api/channels/channels/{channel['id']}/",
-                         {"stream_profile_id": None})
-            counts["cleared"] += 1
-    return counts
+def ensure_resolver_profile(api):
+    """Create or refresh the stream resolver profile."""
+    profiles = {row["name"]: row
+                for row in failover._rows(api._request("GET", "/api/core/streamprofiles/"))}
+    body = {
+        "name": RESOLVER_PROFILE_NAME,
+        "command": "python3",
+        "parameters": ("/data/refresh/scripts/iptv_stream_resolver.py "
+                       "--tvg-id {tvgId} {streamUrl}"),
+        "is_active": True,
+    }
+    existing = profiles.get(RESOLVER_PROFILE_NAME)
+    if existing:
+        api._request("PATCH", f"/api/core/streamprofiles/{existing['id']}/", body)
+        return existing["id"]
+    created = api._request("POST", "/api/core/streamprofiles/", body)
+    return created["id"]
+
+
+def prune_stream_profiles(api, names):
+    """Delete a superseded stream profile once no channel references it."""
+    rows = failover._rows(api._request("GET", "/api/core/streamprofiles/"))
+    profiles = {row["name"]: row for row in rows}
+    used = {channel.get("stream_profile_id")
+            for channel in api.list(
+                f"/api/channels/channels/?page_size={PAGE}&visibility_filter=all")}
+    removed = []
+    for name in names:
+        row = profiles.get(name)
+        if not row or row["id"] in used:
+            continue
+        api._request("DELETE", f"/api/core/streamprofiles/{row['id']}/")
+        removed.append(name)
+    return removed
 
 
 def ensure_profiles(api, base_name, lineup_names):
@@ -479,11 +564,14 @@ def reconcile_groups(api, account_id, profile_id):
 
 
 def reconcile_base_profile(api, base_profile_id, base_path):
-    """Enable every channel the base playlist declares in the base profile.
+    """Reconcile the base profile membership to the base playlist.
 
     The M3U sync creates a channel even when an existing row kept a disabled
     base-profile membership, so a channel can sit in the playlist and stay
-    absent from every output until its membership is enabled.
+    absent from every output until its membership is enabled. The reverse also
+    matters: a channel that left the catalog stays enabled in the base profile
+    unless the stale membership is disabled, even after the playlist no longer
+    declares it. Reconcile both directions, like the lineup profiles.
     """
     declared = yaml.safe_load(open(base_path, encoding="utf-8"))
     by_tvg = {}
@@ -496,6 +584,8 @@ def reconcile_base_profile(api, base_profile_id, base_path):
         f"&page_size={PAGE}&visibility_filter=all")}
     changes = [{"channel_id": channel_id, "enabled": True}
                for channel_id in desired - enabled]
+    changes += [{"channel_id": channel_id, "enabled": False}
+                for channel_id in enabled - desired]
     if changes:
         api._request("PATCH",
                      f"/api/channels/profiles/{base_profile_id}/channels/bulk-update/",
@@ -698,12 +788,19 @@ def dedupe_channels(api, base_path, dry_run=False):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
+    parser.add_argument("--out-dir", required=True)
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--api-key-file", required=True)
-    parser.add_argument("--provider", default="iptv-org")
+    parser.add_argument("--provider", help="generated provider name; defaults to the first playlist provider")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--max-streams", type=int, default=3)
     args = parser.parse_args(argv)
+
+    config_root = os.path.abspath(args.config)
+    out_root = os.path.abspath(args.out_dir)
+    if out_root == config_root or out_root.startswith(config_root + os.sep):
+        parser.error(f"--out-dir {args.out_dir} is inside the config tree; "
+                     "generated files must not land in the operator config")
 
     api_key = open(args.api_key_file, encoding="utf-8").read().strip()
     if not api_key:
@@ -712,18 +809,32 @@ def main(argv=None):
 
     sources = yaml.safe_load(
         open(os.path.join(args.config, "sources.yml"), encoding="utf-8")) or {}
-    account = next(provider for provider in sources.get("providers") or []
-                   if provider.get("playlist"))
-    provider_dir = os.path.join(args.config, args.provider)
-    generated = reload_playlists(args.config, args.provider)
-    summary = {"provider": args.provider,
+    providers = sources.get("providers") or []
+    provider_name = args.provider or next(
+        (str(provider.get("name")) for provider in providers
+         if provider.get("playlist")), None)
+    if not provider_name:
+        raise SystemExit("sources.yml: no generated playlist provider; pass --provider")
+    account = next((provider for provider in providers
+                    if str(provider.get("name")) == provider_name), None)
+    if account is None or not account.get("playlist"):
+        raise SystemExit(f"sources.yml: no generated playlist provider named {provider_name!r}")
+    provider_dir = os.path.join(args.out_dir, provider_name)
+    generated = reload_playlists(args.config, provider_name, args.out_dir)
+    summary = {"provider": provider_name,
                **{name: generated[name]
                   for name in ("entries", "base", "lineups", "guide", "host_health",
-                               "hls_relaxed_hosts", "stream_overrides",
-                               "radio_channels")}}
+                               "ytdlp_hosts", "stream_overrides",
+                               "radio_channels", "wrapper_channels",
+                               "wrapper_countries", "wrapper_all",
+                               "wrapper_channel_ids", "proxy_channels")}}
     if args.check:
         print(json.dumps(summary, indent=1))
         return 0
+
+    wrapper_ids = {str(tvg_id).strip()
+                   for tvg_id in generated.get("wrapper_channel_ids", [])
+                   if str(tvg_id).strip()}
 
     api = Api(args.api_url, api_key)
     ids = ensure_profiles(api, account["profile"], list(generated["manifest"]))
@@ -753,12 +864,12 @@ def main(argv=None):
         summary["primary_overrides"] = failover.reconcile(
             api, failover.load_channels([generated["base_path"]], only=override_only),
             False, args.max_streams)
-    summary["hls_profile"] = assign_hls_profile(
-        api, ensure_hls_profile(api), generated["hls_relaxed_hosts"])
-    if generated.get("radio_channels"):
-        summary["radio_profile"] = assign_radio_profile(
-            api, ensure_radio_profile(api), generated["radio_channels"])
     summary["repair"] = repair_channels(api, ids[account["profile"]])
+    summary["stream_profiles"] = assign_stream_profiles(
+        api, ensure_resolver_profile(api), ensure_ytdlp_profile(api),
+        ensure_radio_profile(api), wrapper_ids, generated["ytdlp_hosts"],
+        generated["radio_channels"])
+    summary["legacy_profiles"] = prune_stream_profiles(api, LEGACY_PROFILE_NAMES)
     summary["orphan_prune"] = prune_orphan_streams(api, account_id)
     summary["checksum"] = checksum
     print(json.dumps(summary, indent=1, default=str))

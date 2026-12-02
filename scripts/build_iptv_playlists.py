@@ -8,11 +8,11 @@ list, everything else in ``Others``, or one bucket per country code with
 ``all``). ``country_category_lineups`` selects the country buckets that get
 category lineups and the categories to keep in them; every bucket keeps its own
 lineup, however few channels it holds. Channels keep their metadata ``tvg_id`` so
-``epg_janitor`` can match the guide by name; a channel without a guide entry keeps
-no EPG assignment.
+the deploy maps the guide by exact id; a channel without a guide entry keeps no
+EPG assignment.
 
 Every playlist is written under the provider's ``playlists/`` directory; the base
-is ``playlist-full.yml``. Run through `HOST=<hostname> scripts/apps/iptv.sh
+is ``playlist-00.yml``. Run through `HOST=<hostname> scripts/apps/iptv.sh
 playlists` or the deploy's ``iptv_data_tasks``, both with a Python that provides
 PyYAML.
 """
@@ -50,8 +50,9 @@ OTHERS = "Others"
 ALL = "all"
 PLAYLIST_DIR = "playlists"
 LEGACY_PLAYLIST_DIRS = ("playlist",)
-BASE_PLAYLIST = "playlist-full.yml"
+BASE_PLAYLIST = "playlist-00.yml"
 MANIFEST = "lineups.yml"
+LANGUAGES = "languages.yml"
 GENERATED_MARKER = "# Generated from metadata.yml and playlist-policy.yml - do not edit by hand."
 
 
@@ -414,6 +415,42 @@ def _remove_stream_url(entry, url):
         entry["alt_urls"] = alternatives
 
 
+TVG_COUNTRY = re.compile(r"^[^.]+\.([a-z]{2})@")
+
+
+def _duplicate_rank(entry):
+    """Prefer the feed whose tvg_id country matches, then language, then sources."""
+    match = TVG_COUNTRY.match(str(entry.get("tvg_id") or ""))
+    country = str(entry.get("country_code") or "").lower()
+    return (1 if match and match.group(1) == country else 0,
+            len(entry.get("streams") or []),
+            1 if entry.get("languages") else 0)
+
+
+def dedupe_display_names(entries):
+    """Keep one entry per display name inside a country.
+
+    The catalog lists the same channel twice with an HD/SD or foreign-feed
+    suffix (``AMC Latin America`` as ``@Panregional`` and ``@SD``). Dispatcharr
+    would import both. Rank by: the tvg_id country matches the channel country,
+    then a known language, then more sources; ties keep the first entry.
+    """
+    picked = {}
+    keys = []
+    for entry in entries:
+        name = str(entry.get("name") or "").strip().casefold()
+        if not name:
+            key = ("", id(entry))
+        else:
+            key = ((entry.get("country_code") or "").upper(), name)
+        if key not in picked:
+            picked[key] = entry
+            keys.append(key)
+        elif _duplicate_rank(entry) > _duplicate_rank(picked[key]):
+            picked[key] = entry
+    return [picked[key] for key in keys]
+
+
 def dedupe_stream_urls(entries):
     """Give each stream URL to exactly one playlist entry.
 
@@ -507,6 +544,8 @@ OVERRIDE_METADATA = ("reason", "verified_at", "review_after", "expected_name",
                      "expected_group")
 OVERRIDES_REPORT = "stream-overrides-report.yml"
 OVERRIDES_AUDIT = "stream-overrides-audit.yml"
+STREAM_HEALTH = "stream-health.yml"
+DEFAULT_STREAM_HEALTH_MAX_AGE_HOURS = 168
 
 
 def _override_date(value, source, channel_id, key):
@@ -642,6 +681,46 @@ def load_override_audit(path):
     }
 
 
+def load_stream_health(path, max_age_hours=DEFAULT_STREAM_HEALTH_MAX_AGE_HOURS,
+                       now=None):
+    """Dead catalog URLs from a stream-health report, plus its timestamp.
+
+    The report is a single probe snapshot, so a stale one is ignored: the daily
+    refresh replays it for every run, and an old snapshot must not keep a
+    recovered stream out of the playlists forever. ``stale`` tells the caller a
+    fresh probe is due.
+    """
+    if not path or not os.path.isfile(path):
+        return {"dead_urls": set(), "generated_at": "", "stale": False}
+    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{path}: the stream-health report must be a mapping")
+    dead = set()
+    for row in payload.get("dead_streams") or []:
+        if not isinstance(row, dict):
+            raise SystemExit(f"{path}: every dead_streams entry must be a mapping")
+        url = str(row.get("url") or "").strip()
+        if url:
+            dead.add(url)
+    generated_at = str(payload.get("generated_at") or "")
+    stale = False
+    if dead and max_age_hours and generated_at:
+        try:
+            stamp = datetime.fromisoformat(generated_at)
+        except ValueError:
+            stamp = None
+        if stamp is not None:
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age = (now or datetime.now(timezone.utc)) - stamp
+            if age.total_seconds() > max_age_hours * 3600:
+                stale = True
+                dead = set()
+                print(f"warning: {path} is older than {max_age_hours}h; "
+                      "ignoring its dead streams", file=sys.stderr)
+    return {"dead_urls": dead, "generated_at": generated_at, "stale": stale}
+
+
 def _resolve_override(key, spec, by_id):
     """Resolve an override key to a catalog tvg_id and the resolution kind."""
     if key in by_id:
@@ -661,6 +740,22 @@ def _resolve_override(key, spec, by_id):
         if candidates:
             return None, "ambiguous"
     return None, "missing"
+
+
+def pinned_tvg_ids(entries, overrides):
+    """Channels a resolvable operator pin will attach to.
+
+    The dead/excluded-host filters run before the pins; without this set a
+    channel whose catalog streams all failed would be removed before its pin
+    could replace them, and the pin would be reported missing.
+    """
+    by_id = {entry.get("tvg_id"): entry for entry in entries}
+    protected = set()
+    for key, spec in (overrides or {}).items():
+        tvg_id, _ = _resolve_override(key, spec, by_id)
+        if tvg_id:
+            protected.add(tvg_id)
+    return protected
 
 
 def apply_stream_overrides(entries, overrides, strict=True, report=None,
@@ -837,6 +932,40 @@ def write_playlist(path, items, header, countries, numbered=False, referer_map=N
     open(path, "w").write("\n".join(lines) + "\n")
 
 
+def load_language_overrides(policy):
+    """The operator's tvg_id -> ISO 639-2 audio language pins."""
+    raw = (policy or {}).get("language_overrides") or {}
+    if not isinstance(raw, dict):
+        raise SystemExit("language_overrides must map a tvg_id to an ISO 639 code")
+    overrides = {}
+    for tvg_id, code in raw.items():
+        value = str(code or "").strip().lower()
+        if not re.fullmatch(r"[a-z]{2,3}", value):
+            raise SystemExit(
+                f"language_overrides value {code!r} for {tvg_id} is not an ISO 639 code")
+        overrides[str(tvg_id).strip()] = value
+    return overrides
+
+
+def write_languages(out_dir, entries, overrides=None):
+    """Write tvg_id -> ISO 639-2 audio language for the stream resolver."""
+    languages = {}
+    for entry in entries or ():
+        tvg_id = entry.get("tvg_id")
+        if not tvg_id:
+            continue
+        code = (overrides or {}).get(tvg_id) or (
+            entry["languages"][0] if entry.get("languages") else "")
+        if code:
+            languages[tvg_id] = code
+    with open(os.path.join(out_dir, LANGUAGES), "w", encoding="utf-8") as handle:
+        handle.write(GENERATED_MARKER + "\n")
+        handle.write("# tvg_id to the channel's first ISO 639-2 audio language; the\n"
+                     "# stream resolver selects the matching audio rendition.\n")
+        yaml.safe_dump(languages, handle, allow_unicode=True, sort_keys=True,
+                       default_flow_style=False)
+
+
 def prune_generated(out_dir, playlist_dir, keep):
     """Remove generated playlist files that are not part of this run."""
     legacy_dirs = [os.path.join(out_dir, name) for name in LEGACY_PLAYLIST_DIRS]
@@ -894,10 +1023,16 @@ def host_excluded(host, suffixes):
     return any(host == suffix or host.endswith("." + suffix) for suffix in suffixes)
 
 
-def drop_excluded_streams(entries, hosts):
-    """Drop the streams on an excluded host; a channel left with none is dropped."""
+def drop_excluded_streams(entries, hosts, protected=None):
+    """Drop the streams on an excluded host; a channel left with none is dropped.
+
+    ``protected`` is the set of tvg_ids a resolvable operator pin will attach to;
+    those entries are kept even when every catalog stream is filtered, so the pin
+    can replace them instead of being reported missing.
+    """
     if not hosts:
         return list(entries)
+    protected = set(protected or ())
     kept = []
     for entry in entries:
         rows = entry.get("streams") or []
@@ -906,7 +1041,7 @@ def drop_excluded_streams(entries, hosts):
                 row for row in rows
                 if not host_excluded(stream_host(row.get("url")), hosts)
             ]
-            if not remaining:
+            if not remaining and entry.get("tvg_id") not in protected:
                 continue
             kept.append(dict(entry, streams=remaining))
             continue
@@ -917,7 +1052,37 @@ def drop_excluded_streams(entries, hosts):
             url for url in entry.get("alt_urls") or []
             if not host_excluded(stream_host(url), hosts)
         ]
-        if stream_urls(entry):
+        if stream_urls(entry) or entry.get("tvg_id") in protected:
+            kept.append(entry)
+    return kept
+
+
+def drop_dead_streams(entries, urls, protected=None):
+    """Drop the catalog URLs a stream audit found dead; an empty channel goes.
+
+    The filter matches the URL exactly, so a channel keeps its other sources and
+    only leaves the playlists when nothing is left. ``protected`` entries stay
+    for a resolvable operator pin; the pin's own dead-URL handling runs later.
+    """
+    dead = set(urls or ())
+    if not dead:
+        return list(entries)
+    protected = set(protected or ())
+    kept = []
+    for entry in entries:
+        rows = entry.get("streams") or []
+        if rows:
+            remaining = [row for row in rows if row.get("url") not in dead]
+            if not remaining and entry.get("tvg_id") not in protected:
+                continue
+            kept.append(dict(entry, streams=remaining))
+            continue
+        entry = dict(entry)
+        if entry.get("url") in dead:
+            entry["url"] = ""
+        entry["alt_urls"] = [url for url in entry.get("alt_urls") or []
+                             if url not in dead]
+        if stream_urls(entry) or entry.get("tvg_id") in protected:
             kept.append(entry)
     return kept
 
@@ -953,6 +1118,8 @@ def load_referer_map(path):
         user_agent = str(entry.get("user_agent") or "").strip()
         cookie = str(entry.get("cookie") or "").strip()
         cf = bool(entry.get("cf", False))
+        sni = entry.get("sni", True) is not False
+        proxy = bool(entry.get("proxy", False))
         prefix_path = str(entry.get("path") or "").strip()
         if not re.fullmatch(r"[a-z0-9-]+", identifier):
             raise SystemExit(f"{path}: invalid mapping id {identifier!r}")
@@ -976,6 +1143,8 @@ def load_referer_map(path):
             "user_agent": user_agent,
             "cookie": cookie,
             "cf": cf,
+            "sni": sni,
+            "proxy": proxy,
             "prefix": f"{scheme}://{host}{prefix_path}",
         })
     mappings.sort(key=lambda item: len(item["prefix"]), reverse=True)
@@ -1010,6 +1179,8 @@ def main():
                         help="operator stream pins; defaults to no overrides")
     parser.add_argument("--overrides-audit",
                         help="audit report whose dead pins are skipped and reported")
+    parser.add_argument("--stream-health",
+                        help="stream audit report whose dead catalog URLs are skipped")
     parser.add_argument(
         "--stream-overrides-strict",
         action=argparse.BooleanOptionalAction,
@@ -1019,14 +1190,22 @@ def main():
     )
     args = parser.parse_args()
 
+    if os.path.abspath(args.out_dir) == os.path.dirname(os.path.abspath(args.policy)):
+        raise SystemExit(
+            f"--out-dir {args.out_dir} is the operator config directory that holds "
+            f"{args.policy}; generated playlists belong under .cache/iptv/<host>/<provider>")
+
     metadata = yaml.safe_load(open(args.metadata)) or []
     policy = yaml.safe_load(open(args.policy)) or {}
     excluded = set(policy.get("exclude_categories") or EXCLUDED_CATEGORIES)
     policy_hosts = excluded_stream_hosts(policy, args.policy)
     drop_hosts = policy_hosts + load_dead_hosts(getattr(args, "dead_hosts", None))
-    metadata = drop_excluded_streams(metadata, drop_hosts)
-    metadata = dedupe_stream_urls(metadata)
     overrides = load_stream_overrides(getattr(args, "stream_overrides", None))
+    protected = pinned_tvg_ids(metadata, overrides)
+    metadata = drop_excluded_streams(metadata, drop_hosts, protected)
+    stream_health = load_stream_health(getattr(args, "stream_health", None))
+    metadata = drop_dead_streams(metadata, stream_health["dead_urls"], protected)
+    metadata = dedupe_stream_urls(metadata)
     audit = load_override_audit(getattr(args, "overrides_audit", None))
     override_report = {}
     metadata = apply_stream_overrides(
@@ -1038,6 +1217,9 @@ def main():
     override_report_path = (
         write_override_report(args.out_dir, override_report)
         if args.stream_overrides else "")
+    before_dedupe = len(metadata)
+    metadata = dedupe_display_names(metadata)
+    duplicates_dropped = before_dedupe - len(metadata)
 
     epg_exclude_sites = load_epg_exclude_sites(policy, args.policy)
     country_overrides = load_country_overrides(policy, metadata)
@@ -1085,6 +1267,9 @@ def main():
         )
         written.add(filename)
 
+    write_languages(args.out_dir, base,
+                    load_language_overrides(policy))
+
     lineup_map = {profile: f"{PLAYLIST_DIR}/{filename}"
                   for profile, filename, _, _ in lineups}
     open(os.path.join(args.out_dir, MANIFEST), "w").write(
@@ -1122,9 +1307,15 @@ def main():
     summary = {
         "metadata": len(metadata),
         "base": len(base),
+        "duplicates_dropped": duplicates_dropped,
         "excluded": sorted(excluded),
         "excluded_stream_hosts": policy_hosts,
         "dead_stream_hosts": drop_hosts[len(policy_hosts):],
+        "stream_health": {
+            "generated_at": stream_health["generated_at"],
+            "dead_streams": len(stream_health["dead_urls"]),
+            "stale": stream_health["stale"],
+        },
         "stream_overrides": override_report,
         "stream_overrides_report": override_report_path,
         "unsupported_streams": unsupported,

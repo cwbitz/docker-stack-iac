@@ -1,8 +1,12 @@
 ---
-- name: "DispatcharrRefresh | Resolve the provider"
+- name: "DispatcharrRefresh | Resolve the providers"
   tags: [dispatcharr]
   ansible.builtin.set_fact:
-    dispatcharr_refresh_provider: "{{ dispatcharr_playlist_accounts[0].playlist.split('/')[0] }}"
+    dispatcharr_refresh_providers: >-
+      {{ dispatcharr_playlist_accounts | selectattr('playlist', 'defined') | list }}
+    dispatcharr_refresh_names: >-
+      {{ dispatcharr_playlist_accounts | selectattr('playlist', 'defined')
+         | map(attribute='name') | list }}
     dispatcharr_refresh_stage: "/tmp/dispatcharr-refresh"
 
 - name: "DispatcharrRefresh | Ensure the refresh directories"
@@ -15,26 +19,55 @@
       - mkdir
       - -p
       - /data/refresh/scripts
-      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}"
-      - "/data/refresh/config/epg"
-      - "/data/refresh/config/nginx-iptv"
+      - /data/refresh/config
+      - /data/refresh/config/nginx-iptv
+      - /data/refresh/generated/epg
   changed_when: false
 
-- name: "DispatcharrRefresh | Stat the stream overrides"
+- name: "DispatcharrRefresh | Ensure each provider directory"
   tags: [dispatcharr]
-  delegate_to: localhost
-  become: false
-  ansible.builtin.stat:
-    path: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
-  register: dispatcharr_refresh_overrides
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - mkdir
+      - -p
+      - "/data/refresh/config/{{ item }}"
+      - "/data/refresh/generated/{{ item }}"
+  loop: "{{ dispatcharr_refresh_names }}"
+  changed_when: false
 
-- name: "DispatcharrRefresh | Stat the override audit"
+- name: "DispatcharrRefresh | Drop generated files left in the config tree"
   tags: [dispatcharr]
-  delegate_to: localhost
-  become: false
-  ansible.builtin.stat:
-    path: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
-  register: dispatcharr_refresh_audit
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -rf
+      - "/data/refresh/config/{{ item }}/metadata.yml"
+      - "/data/refresh/config/{{ item }}/lineups.yml"
+      - "/data/refresh/config/{{ item }}/referer-proxy.json"
+      - "/data/refresh/config/{{ item }}/stream-overrides-report.yml"
+      - "/data/refresh/config/{{ item }}/host-health.yml"
+      - "/data/refresh/config/{{ item }}/dead-hosts.txt"
+      - "/data/refresh/config/{{ item }}/playlists"
+  loop: "{{ dispatcharr_refresh_names }}"
+  changed_when: false
+
+- name: "DispatcharrRefresh | Drop the guide list left in the config tree"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -f
+      - /data/refresh/config/epg/channels.yml
+  changed_when: false
 
 - name: "DispatcharrRefresh | Ensure the staging directories"
   tags: [dispatcharr]
@@ -44,8 +77,18 @@
     mode: "0755"
   loop:
     - scripts
-    - config/{{ dispatcharr_refresh_provider }}
+    - config
     - config/nginx-iptv
+
+- name: "DispatcharrRefresh | Drop the superseded adapter layout"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/{{ item }}"
+    state: absent
+  loop:
+    - scripts/iptv_adapters
+    - scripts/fetch_iptv_metadata.py
+    - scripts/import_m3u_metadata.py
 
 - name: "DispatcharrRefresh | Stage the refresh files on the host"
   tags: [dispatcharr]
@@ -58,61 +101,38 @@
       dest: scripts/audit_iptv_hosts.py
     - src: "{{ playbook_dir }}/../scripts/build_iptv_playlists.py"
       dest: scripts/build_iptv_playlists.py
-    - src: "{{ playbook_dir }}/../scripts/fetch_iptv_metadata.py"
-      dest: scripts/fetch_iptv_metadata.py
+    - src: "{{ playbook_dir }}/../scripts/generate_iptv_metadata.py"
+      dest: scripts/generate_iptv_metadata.py
     - src: "{{ playbook_dir }}/../scripts/dispatcharr_failover.py"
       dest: scripts/dispatcharr_failover.py
     - src: "{{ playbook_dir }}/../scripts/dispatcharr_refresh.py"
       dest: scripts/dispatcharr_refresh.py
+    - src: "{{ playbook_dir }}/../scripts/iptv_stream_resolver.py"
+      dest: scripts/iptv_stream_resolver.py
     - src: "{{ dispatcharr_sources_config }}"
       dest: config/sources.yml
-    - src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
-      dest: "config/{{ dispatcharr_refresh_provider }}/playlist-policy.yml"
-    - src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
-      dest: "config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
-      optional: true
     - src: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
       dest: config/nginx-iptv/referers.yml
-  when: not (item.optional | default(false)) or dispatcharr_refresh_overrides.stat.exists
   loop_control:
     label: "{{ item.dest }}"
 
-- name: "DispatcharrRefresh | Drop an undeclared stream overrides file"
+- name: "DispatcharrRefresh | Stage the metadata adapters"
   tags: [dispatcharr]
-  ansible.builtin.file:
-    path: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
-    state: absent
-  when: not dispatcharr_refresh_overrides.stat.exists
-
-- name: "DispatcharrRefresh | Drop an undeclared stream overrides file from the panel"
-  tags: [dispatcharr]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - exec
-      - dispatcharr
-      - rm
-      - -f
-      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}/stream-overrides.yml"
-  when: not dispatcharr_refresh_overrides.stat.exists
-  changed_when: false
-
-- name: "DispatcharrRefresh | Stage the override audit on the host"
-  tags: [dispatcharr]
-  when: dispatcharr_refresh_audit.stat.exists
   ansible.builtin.copy:
-    src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
-    dest: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
+    src: "{{ playbook_dir }}/../scripts/iptv_adapters"
+    dest: "{{ dispatcharr_refresh_stage }}/scripts/"
     mode: "0644"
+    directory_mode: "0755"
 
-- name: "DispatcharrRefresh | Drop an undeclared override audit file"
+- name: "DispatcharrRefresh | Stage each provider"
   tags: [dispatcharr]
-  ansible.builtin.file:
-    path: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
-    state: absent
-  when: not dispatcharr_refresh_audit.stat.exists
+  ansible.builtin.include_tasks: dispatcharr_refresh_provider_tasks.yml
+  loop: "{{ dispatcharr_refresh_providers }}"
+  loop_control:
+    loop_var: provider
+    label: "{{ provider.name }}"
 
-- name: "DispatcharrRefresh | Drop an undeclared override audit file from the panel"
+- name: "DispatcharrRefresh | Drop the superseded adapter layout from the panel"
   tags: [dispatcharr]
   ansible.builtin.command:
     argv:
@@ -120,9 +140,10 @@
       - exec
       - dispatcharr
       - rm
-      - -f
-      - "/data/refresh/config/{{ dispatcharr_refresh_provider }}/stream-overrides-audit.yml"
-  when: not dispatcharr_refresh_audit.stat.exists
+      - -rf
+      - /data/refresh/scripts/iptv_adapters
+      - /data/refresh/scripts/fetch_iptv_metadata.py
+      - /data/refresh/scripts/import_m3u_metadata.py
   changed_when: false
 
 - name: "DispatcharrRefresh | Copy the staged files into the panel volume"

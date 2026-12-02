@@ -56,12 +56,12 @@ def write(tmp_path, name, text):
     return path
 
 
-def test_country_group_fallback_and_shared_group(tmp_path):
+def test_country_group_shared_group_and_unknown_country(tmp_path):
     channels = MODULE.load_channels(str(write(tmp_path, "metadata.yml", METADATA)))
     groups = MODULE.load_groups(str(write(tmp_path, "defaults.dae", DEFAULTS)))
     chosen = MODULE.choose_groups(channels, groups, "HK")
     assert chosen["a.example"] == "US"
-    assert chosen["c.example"] == "HK"
+    assert chosen["c.example"] == "IPTV"
     assert chosen["shared.example"] == "IPTV"
 
 
@@ -77,11 +77,11 @@ def test_ip_literal_uses_dip_and_never_dns(tmp_path):
     assert ") -> UK" in output
 
 
-def test_fallback_host_is_omitted(tmp_path):
+def test_an_unknown_country_is_rendered_on_the_shared_group(tmp_path):
     channels = MODULE.load_channels(str(write(tmp_path, "metadata.yml", METADATA)))
     groups = MODULE.load_groups(str(write(tmp_path, "defaults.dae", DEFAULTS)))
     output = MODULE.render(MODULE.choose_groups(channels, groups, "HK"), "HK")
-    assert "c.example" not in output
+    assert 'qname(full: "c.example") -> googledns_iptv' in output
     assert output.endswith("\n") and not output.endswith("\n\n")
 
 
@@ -297,9 +297,9 @@ def test_a_host_of_several_countries_takes_the_shared_group():
 
 
 
-def test_a_country_without_a_group_falls_back():
+def test_a_country_without_a_group_takes_the_shared_group():
     channels = [{"country_code": "PL", "url": "https://pl.example/live.m3u8"}]
-    assert MODULE.choose_groups(channels, {"US"}, "HK")["pl.example"] == "HK"
+    assert MODULE.choose_groups(channels, {"US"}, "HK")["pl.example"] == "IPTV"
 
 
 def test_shared_hosts_file_pins_hosts_and_suffixes(tmp_path):

@@ -14,6 +14,9 @@ whisparr_enabled: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).ge
 subgen_enabled: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('enabled', true) | bool }}"
 dispatcharr_enabled: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('enabled', true) | bool }}"
 dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
+dispatcharr_uwsgi_workers: "{{ ((apps | default({})).get('hms', {}).get('dispatcharr', {}).get('uwsgi_workers', 4) | int) or 4 }}"
+dispatcharr_celery_max_workers: "{{ ((apps | default({})).get('hms', {}).get('dispatcharr', {}).get('celery_max_workers', 6) | int) or 6 }}"
+dispatcharr_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('hwaccel_backend', '') | string | trim }}"
 # Plugin slugs the deployment installs; installed plugins not listed here are removed.
 dispatcharr_install_plugins: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('install_plugins', []) }}"
 dispatcharr_api_url: "https://dispatcharr.{{ domain_name }}"
@@ -22,6 +25,26 @@ dispatcharr_refresh_on_calendar: "{{ (apps | default({})).get('hms', {}).get('di
 dispatcharr_stream_startup_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('stream_startup_timeout', 40) | int }}"
 dispatcharr_connection_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('connection_timeout', 20) | int }}"
 dispatcharr_buffering_timeout: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('buffering_timeout', 20) | int }}"
+dispatcharr_resolver_max_height: >-
+  {{ ((apps | default({})).get('hms', {}).get('dispatcharr', {}).get('resolver_max_height', '1080')
+      | string | trim) | int }}
+dispatcharr_resolver_sorting_excludes: >-
+  {{ ('>' ~ (dispatcharr_resolver_max_height | int) ~ 'p')
+     if (dispatcharr_resolver_max_height | int) > 0 else '' }}
+dispatcharr_resolver_transcode_config: >-
+  {{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('resolver_transcode', {}) }}
+dispatcharr_resolver_transcode: >-
+  {{ (dispatcharr_resolver_transcode_config.enabled | default(false) | bool)
+     if dispatcharr_resolver_transcode_config is mapping else false }}
+dispatcharr_resolver_transcode_bitrate: >-
+  {{ (dispatcharr_resolver_transcode_config.bitrate | default('4M') | string)
+     if dispatcharr_resolver_transcode_config is mapping else '4M' }}
+dispatcharr_resolver_transcode_maxrate: >-
+  {{ (dispatcharr_resolver_transcode_config.maxrate | default('6M') | string)
+     if dispatcharr_resolver_transcode_config is mapping else '6M' }}
+dispatcharr_resolver_transcode_bufsize: >-
+  {{ (dispatcharr_resolver_transcode_config.bufsize | default('8M') | string)
+     if dispatcharr_resolver_transcode_config is mapping else '8M' }}
 dispatcharr_api_username: "api"
 # Per-host Recyclarr content (`*.yml` merged over the derived configuration).
 recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/recyclarr"

@@ -6,6 +6,8 @@ import pathlib
 import sys
 import types
 
+import pytest
+
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "dispatcharr_refresh.py"
 
 
@@ -96,18 +98,21 @@ def test_prune_excluded_streams_is_a_noop_without_hosts():
     assert api.calls == []
 
 
-def test_hls_parameters_insert_the_input_options_before_the_input():
-    base = "ffmpeg -fflags +genpts -i {streamUrl} -map 0 -c copy"
-    relaxed = MODULE.hls_parameters(base)
-    assert "-extension_picky 0 -allowed_extensions ALL -i {streamUrl}" in relaxed
-    assert MODULE.hls_parameters(relaxed) == relaxed
+def test_primary_stream_url_uses_the_playlist_selection():
+    entry = {"streams": [
+        {"url": "https://cdn.example/low.m3u8", "quality": "480p"},
+        {"url": "https://cdn.example/high.m3u8", "quality": "1080p"}]}
+    assert MODULE.primary_stream_url(entry) == "https://cdn.example/high.m3u8"
+    assert MODULE.primary_stream_url({"streams": []}) == ""
 
 
-def test_is_hls_only_accepts_playlist_paths():
-    assert MODULE.is_hls("https://cdn.example/a/index.m3u8?token=1")
-    assert MODULE.is_hls("https://cdn.example/list.m3u")
-    assert not MODULE.is_hls("http://192.0.2.1:8000/play/a08p")
-    assert not MODULE.is_hls("")
+def test_is_youtube_accepts_only_the_youtube_hosts():
+    assert MODULE.is_youtube("https://www.youtube.com/channel/UC/live")
+    assert MODULE.is_youtube("https://youtu.be/abc")
+    assert MODULE.is_youtube("https://www.youtube-nocookie.com/embed/abc")
+    assert not MODULE.is_youtube("https://cdn.example/live.m3u8")
+    assert not MODULE.is_youtube("https://notyoutube.com/live")
+    assert not MODULE.is_youtube("")
 
 
 class ProfileApi(FakeApi):
@@ -126,27 +131,25 @@ class ProfileApi(FakeApi):
 BASE_FFMPEG = "ffmpeg -fflags +genpts -i {streamUrl} -map 0 -c copy"
 
 
-def test_ensure_hls_profile_copies_the_ffmpeg_profile_once():
+def test_ensure_ytdlp_profile_creates_the_command_once():
     api = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG}])
-    assert MODULE.ensure_hls_profile(api) == 200
+    assert MODULE.ensure_ytdlp_profile(api) == 200
     created = [call for call in api.calls if call[0] == "POST"][0][2]
-    assert created["name"] == "FFmpeg (HLS)"
-    assert created["command"] == "ffmpeg"
-    assert "-extension_picky 0" in created["parameters"]
+    assert created["name"] == "yt-dlp"
+    assert created["command"] == "yt-dlp"
+    assert created["parameters"] == MODULE.YTDLP_PARAMETERS
 
-    relaxed = MODULE.hls_parameters(BASE_FFMPEG)
-    again = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG},
-                        {"id": 200, "name": "FFmpeg (HLS)", "parameters": relaxed}])
-    assert MODULE.ensure_hls_profile(again) == 200
+    again = ProfileApi([{"id": 200, "name": "yt-dlp",
+                         "parameters": MODULE.YTDLP_PARAMETERS}])
+    assert MODULE.ensure_ytdlp_profile(again) == 200
     assert again.calls == [("GET", "/api/core/streamprofiles/", None)]
 
 
-def test_ensure_hls_profile_refreshes_a_stale_copy():
-    api = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG},
-                      {"id": 200, "name": "FFmpeg (HLS)", "parameters": "old"}])
-    assert MODULE.ensure_hls_profile(api) == 200
+def test_ensure_ytdlp_profile_refreshes_a_stale_copy():
+    api = ProfileApi([{"id": 200, "name": "yt-dlp", "parameters": "old"}])
+    assert MODULE.ensure_ytdlp_profile(api) == 200
     assert ("PATCH", "/api/core/streamprofiles/200/",
-            {"parameters": MODULE.hls_parameters(BASE_FFMPEG)}) in api.calls
+            {"parameters": MODULE.YTDLP_PARAMETERS}) in api.calls
 
 
 class AssignApi(FakeApi):
@@ -159,31 +162,31 @@ class AssignApi(FakeApi):
         return self.streams if "streams" in path else self.channels
 
 
-def test_assign_hls_profile_touches_only_all_hls_channels_on_a_relaxed_host():
+def test_assign_stream_profiles_gives_each_channel_one_profile():
     api = AssignApi(
-        [{"id": 1, "url": "https://a.playouts.now.amagi.tv/x.m3u8"},
-         {"id": 2, "url": "https://cdn.example/y.m3u8"},
-         {"id": 3, "url": "http://192.0.2.1:8000/play/ts"}],
-        [{"id": 10, "streams": [1, 2], "stream_profile_id": None},
-         {"id": 11, "streams": [2], "stream_profile_id": None},
-         {"id": 12, "streams": [1, 3], "stream_profile_id": None},
-         {"id": 13, "streams": [2], "stream_profile_id": 200}])
-    counts = MODULE.assign_hls_profile(api, 200, ["playouts.now.amagi.tv"])
-    assert counts == {"assigned": 1, "cleared": 1}
+        [{"id": 1, "url": "https://www.youtube.com/channel/UC/live"},
+         {"id": 2, "url": "https://cdn.example/live.m3u8"},
+         {"id": 3, "url": "http://127.0.0.1:9721/slate.ts?channel=abc"},
+         {"id": 4, "url": "https://cdn.example/audio.mp3"},
+         {"id": 5, "url": "https://cdn.example/other.m3u8"}],
+        [{"id": 10, "tvg_id": "Radio.au@SD", "streams": [4], "stream_profile_id": None},
+         {"id": 11, "tvg_id": "Clip.us@SD", "streams": [1, 3], "stream_profile_id": None},
+         {"id": 12, "tvg_id": "Wrap.de@SD", "streams": [2], "stream_profile_id": 9},
+         {"id": 13, "tvg_id": "Mixed.us@SD", "streams": [1, 2], "stream_profile_id": None},
+         {"id": 14, "tvg_id": "Gone.us@SD", "streams": [5], "stream_profile_id": 9}])
+    assert MODULE.assign_stream_profiles(
+        api, 9, 200, 300,
+        ["Radio.au@SD", "Wrap.de@SD", "Mixed.us@SD"],
+        ["youtube.com"], ["Radio.au@SD"]) == {
+        "resolver": 1, "ytdlp": 1, "radio": 1, "cleared": 1}
     patches = {(call[1], tuple((call[2] or {}).items()))
                for call in api.calls if call[0] == "PATCH"}
-    assert ("/api/channels/channels/10/", (("stream_profile_id", 200),)) in patches
-    assert ("/api/channels/channels/13/", (("stream_profile_id", None),)) in patches
-    assert len([call for call in api.calls if call[0] == "PATCH"]) == 2
-
-
-def test_a_local_slate_does_not_disqualify_an_all_hls_chain():
-    api = AssignApi(
-        [{"id": 1, "url": "https://a.playouts.now.amagi.tv/x.m3u8"},
-         {"id": 2, "url": "http://127.0.0.1:9721/slate.ts?channel=abc"}],
-        [{"id": 20, "streams": [1, 2], "stream_profile_id": None}])
-    assert MODULE.assign_hls_profile(api, 300, ["playouts.now.amagi.tv"]) == {
-        "assigned": 1, "cleared": 0}
+    assert patches == {
+        ("/api/channels/channels/10/", (("stream_profile_id", 300),)),
+        ("/api/channels/channels/11/", (("stream_profile_id", 200),)),
+        ("/api/channels/channels/13/", (("stream_profile_id", 9),)),
+        ("/api/channels/channels/14/", (("stream_profile_id", None),)),
+    }
 
 
 class ChannelListApi(FakeApi):
@@ -200,7 +203,7 @@ class ChannelListApi(FakeApi):
 
 
 def test_reconcile_base_profile_enables_declared_channels(monkeypatch, tmp_path):
-    playlist = tmp_path / "playlist-full.yml"
+    playlist = tmp_path / "playlist-00.yml"
     playlist.write_text("channels: []\n")
     monkeypatch.setattr(
         MODULE.yaml, "safe_load",
@@ -211,34 +214,33 @@ def test_reconcile_base_profile_enables_declared_channels(monkeypatch, tmp_path)
             {"channels": [{"channel_id": 2, "enabled": True}]}) in api.calls
 
 
-def test_ensure_radio_profile_creates_the_synthetic_video_profile():
+def test_reconcile_base_profile_disables_channels_that_left_the_playlist(monkeypatch, tmp_path):
+    playlist = tmp_path / "playlist-00.yml"
+    playlist.write_text("channels: []\n")
+    monkeypatch.setattr(
+        MODULE.yaml, "safe_load",
+        lambda *args, **kwargs: {"channels": [{"tvg_id": "A"}]})
+    api = ChannelListApi([{"id": 1, "tvg_id": "A"}, {"id": 2, "tvg_id": "B"}], [1, 2])
+    assert MODULE.reconcile_base_profile(api, 1, str(playlist)) == 1
+    assert ("PATCH", "/api/channels/profiles/1/channels/bulk-update/",
+            {"channels": [{"channel_id": 2, "enabled": False}]}) in api.calls
+
+
+def test_ensure_radio_profile_creates_the_wrapper_radio_profile():
     api = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG}])
     assert MODULE.ensure_radio_profile(api) == 200
     created = [call for call in api.calls if call[0] == "POST"][0][2]
     assert created["name"] == "FFmpeg (Radio)"
-    assert "-f lavfi -i color=" in created["parameters"]
-    assert "-map 0:v -map 1:a" in created["parameters"]
+    assert created["command"] == "python3"
+    assert "iptv_stream_resolver.py --radio" in created["parameters"]
+    assert "{streamUrl}" in created["parameters"]
 
     again = ProfileApi([{"id": 1, "name": "FFmpeg", "parameters": BASE_FFMPEG},
                        {"id": 200, "name": "FFmpeg (Radio)",
+                        "command": MODULE.RADIO_COMMAND,
                         "parameters": MODULE.RADIO_PARAMETERS}])
     assert MODULE.ensure_radio_profile(again) == 200
     assert again.calls == [("GET", "/api/core/streamprofiles/", None)]
-
-
-def test_assign_radio_profile_sets_the_declared_and_clears_the_rest():
-    api = AssignApi([], [
-        {"id": 10, "tvg_id": "2GB.au@SD", "stream_profile_id": None},
-        {"id": 11, "tvg_id": "Old.au@SD", "stream_profile_id": 300},
-        {"id": 12, "tvg_id": "Other.us@SD", "stream_profile_id": None},
-    ])
-    assert MODULE.assign_radio_profile(api, 300, ["2GB.au@SD"]) == {
-        "assigned": 1, "cleared": 1}
-    patches = {(call[1], tuple((call[2] or {}).items()))
-               for call in api.calls if call[0] == "PATCH"}
-    assert ("/api/channels/channels/10/", (("stream_profile_id", 300),)) in patches
-    assert ("/api/channels/channels/11/", (("stream_profile_id", None),)) in patches
-    assert len([call for call in api.calls if call[0] == "PATCH"]) == 2
 
 
 class RepairApi(FakeApi):
@@ -471,3 +473,66 @@ def test_warm_epg_cache_ignores_non_xmltv_and_inactive_sources(tmp_path):
     assert summary["missing"] == []
     assert api.calls == []
 
+
+
+def test_proxy_channel_ids_marks_only_proxied_channels():
+    entries = [
+        {"tvg_id": "A.us@SD",
+         "streams": [{"url": "https://cdn.example/live/master.m3u8"}]},
+        {"tvg_id": "B.us@SD",
+         "streams": [{"url": "https://other.example/live.m3u8"}]},
+    ]
+    referer_map = {
+        "proxy_base": "http://nginx-iptv",
+        "mappings": [{"id": "cdn-example", "prefix": "https://cdn.example/"}],
+    }
+    assert MODULE.proxy_channel_ids(entries, referer_map) == {"A.us@SD"}
+    assert MODULE.proxy_channel_ids(entries, {}) == set()
+
+
+def test_ensure_resolver_profile_creates_the_python_profile():
+    api = ProfileApi([])
+    assert MODULE.ensure_resolver_profile(api) == 200
+    created = [call for call in api.calls if call[0] == "POST"][0][2]
+    assert created["name"] == "IPTV Resolver"
+    assert created["command"] == "python3"
+    assert created["parameters"].endswith("--tvg-id {tvgId} {streamUrl}")
+
+
+class ProfileChannelsApi(AssignApi):
+    def __init__(self, profiles, channels):
+        super().__init__([], channels)
+        self.profiles = profiles
+
+    def _request(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if method == "GET" and path == "/api/core/streamprofiles/":
+            return {"results": list(self.profiles)}
+        return {}
+
+
+def test_prune_stream_profiles_deletes_only_unreferenced_legacy_names():
+    api = ProfileChannelsApi([{"id": 9, "name": "IPTV Wrapper"},
+                              {"id": 10, "name": "IPTV Resolver"}],
+                             [{"id": 1, "stream_profile_id": 10}])
+    assert MODULE.prune_stream_profiles(api, ("IPTV Wrapper",)) == ["IPTV Wrapper"]
+    assert ("DELETE", "/api/core/streamprofiles/9/", None) in api.calls
+    api2 = ProfileChannelsApi([{"id": 9, "name": "IPTV Wrapper"}],
+                              [{"id": 1, "stream_profile_id": 9}])
+    assert MODULE.prune_stream_profiles(api2, ("IPTV Wrapper",)) == []
+    assert not [call for call in api2.calls if call[0] == "DELETE"]
+
+
+def test_ensure_resolver_profile_refreshes_an_existing_copy():
+    api = ProfileApi([{"id": 9, "name": "IPTV Resolver", "parameters": "old"}])
+    assert MODULE.ensure_resolver_profile(api) == 9
+    assert api.calls[-1][0] == "PATCH"
+
+
+def test_main_rejects_an_out_dir_inside_the_config_tree(tmp_path):
+    config = tmp_path / "config"
+    for out_dir in (config, config / "generated"):
+        with pytest.raises(SystemExit):
+            MODULE.main(["--config", str(config), "--out-dir", str(out_dir),
+                         "--api-url", "http://127.0.0.1",
+                         "--api-key-file", str(tmp_path / "api.key")])

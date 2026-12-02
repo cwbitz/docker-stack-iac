@@ -1,6 +1,6 @@
 # hms
 
-`roles/hms/` (`hms` tag, `roles/hms/tasks/main.yml`): flat per-app task files — `seerr_tasks.yml`, `radarr_tasks.yml`, `sonarr_tasks.yml`, `whisparr_tasks.yml`, `lidarr_tasks.yml`, `prowlarr_tasks.yml`, `bazarr_tasks.yml`, `recyclarr_tasks.yml`, `cleanuparr_tasks.yml`, `flaresolverr_tasks.yml`, `qbittorrent_tasks.yml`, `sabnzbd_tasks.yml`, `jellyfin_tasks.yml`, `audiobookshelf_tasks.yml`, `storyteller_tasks.yml`, `calibre_web_automated_tasks.yml`, `bindery_cwa_tasks.yml`/`bindery_abs_tasks.yml`, `kapowarr_tasks.yml`, `komga_tasks.yml`, `autobrr_tasks.yml`, `navidrome_tasks.yml`, `feishin_tasks.yml`, `subgen_tasks.yml`, `dispatcharr_tasks.yml`, `epg_tasks.yml`, `immich_tasks.yml` (+ optional `sonarr_4k_tasks.yml`/`radarr_4k_tasks.yml`, see the 4K convention in `AGENTS.md`). Linuxserver apps run as `data_puid`/`data_pgid` with named `/config` volumes and mount the shared data root once as `{{ data_path }}:/data` (`/data/media/...`, `/data/downloads/...` — see [Shared data root](#shared-data-root-hardlinks-and-4k-roots)); all attach `hms_net` (+`ingress_net` for Traefik-exposed UIs); the two downloaders keep only `ingress_net`, so the arr apps still reach them by name while the media services stay off their segment. Each arr app (sonarr/radarr/lidarr/whisparr) creates its own `media/<type>` + `downloads/<type>` subdirs (tvshows/movies/music/nsfw) in its task before deploy. `seerr` consumes the shared Postgres (`vault_postgres_seerr_password`; TMDB metadata uses Seerr's built-in API key, no user credential needed). sonarr/radarr/lidarr/prowlarr/whisparr each provision their own API key (in `vault.yml`) injected as `<APP>__AUTH__APIKEY` (Servarr reads it from the environment, overriding config.xml — no manual paste needed; the UI field is read-only), and recyclarr renders the same keys into its config. Jellyfin's transcoding baseline (`nvenc`/`qsv`/`vaapi` per detected backend, HDR tone mapping, segment deletion) is rendered into `config/config/encoding.xml` from `inventory/host_vars/<host>/.config/jellyfin/encoding.yml`, and the `iac` admin API key is created once from `vault_jellyfin_admin_password` and stored in `vault_jellyfin_api_key`. `navidrome` (Subsonic-compatible music server, scans `media/music` read-only, `/data` volume, routed at `https://navidrome.<domain>`) and `feishin` (stateless music-player web client pre-wired to navidrome via `SERVER_URL=https://navidrome.<domain>`) form the music streaming tier. `subgen` (mccloud/subgen, Whisper transcription) generates subtitles for media with no external subs (e.g. `media/nsfw`) in folder-watch mode (`TRANSCRIBE_FOLDERS`, `MONITOR=true`). `dispatcharr` (IPTV & stream management backend, AIO image bundling its own Postgres/Redis, `/data` volume, Traefik UI) imports M3U/Xtream sources and can feed Jellyfin as a live-TV source via HDHomeRun emulation. `immich` is a 4-service stack (server + machine-learning + **in-stack valkey Redis**, `REDIS_HOSTNAME=immich-redis` + **dedicated** vectorchord postgres, NOT the shared db layer; uploads mount at `/data`). `storyteller` requires `STORYTELLER_SECRET_KEY` (generated per host into `vault.yml`, absent env otherwise aborts startup). `sabnzbd`'s public hostname is added to `[misc] host_whitelist` (it refuses proxied requests otherwise) and `[misc] local_ranges` is set to the private ranges plus the CGNAT `100.64.0.0/10` (defining `local_ranges` replaces SABnzbd's RFC1918 auto-detection, and without it SABnzbd treats NetBird/Tailscale peers as external internet access and refuses them). The arr UIs require their own Forms login (`ensure_servarr_auth` reads and PUTs the instance's `/api/<version>/config/host` with its `X-Api-Key` — `v3` for sonarr/radarr/whisparr, `v1` for lidarr — so nothing is stopped and no file is edited; a fresh install is left open (`authenticationMethod: none`) until the first-run wizard has created the admin user, after which `forms` + `enabled` is enforced). `Enabled` (not `DisabledForLocalAddresses`) is required because every request arrives from the private reverse-proxy network, which `DisabledForLocalAddresses` treats as local and skips auth for — no session is enforced and logout has no effect. Their API key is still injected from the vault. Hardware-accelerated components (jellyfin, subgen, immich machine-learning, storyteller) are gated by the **single global `hwaccel_enabled`** switch: when on, each auto-detects the host backend by priority (NVIDIA→AMD→Intel→none) and pulls the matching image variant + device mounts, falling back to the CPU image when no device is found. Per-component `*_hwaccel_backend` / `*_hwaccel_device` overrides support multi-GPU hosts (see [gpu.md](../gpu.md)). qBittorrent may join `macvlan_net` (`qbittorrent_use_macvlan`, default false); when enabled it gets a real LAN IP, so its WebUI is bound to a static ingress_net address (`qbittorrent_ingress_ip`, rendered into `qBittorrent.conf` via `WebUI\Address`) to keep the WebUI Traefik-only and off the LAN. `sabnzbd` carries the same opt-in (`sabnzbd_use_macvlan`, `sabnzbd_macvlan_ip`) with its own `.config/sabnzbd/macvlan-default-route.sh`, so both downloaders can sit on a separate macvlan segment while their UIs stay on `ingress_net`. The macvlan LAN address is auto-assigned by Docker from the macvlan subnet unless pinned with `qbittorrent_macvlan_ip` / `sabnzbd_macvlan_ip` (containers `macvlan_ip`); pin it to an address reserved outside the router's DHCP pool / static assignments to avoid collisions with fixed LAN devices. With macvlan enabled the container also gets `NET_ADMIN` and an operator-owned `.config/qbittorrent/macvlan-default-route.sh` copied to `/custom-cont-init.d/10-macvlan-default-route.sh` (the operator fills the address and gateway) to point the default route at the macvlan gateway, so all egress leaves with the LAN address (the container's `dns` is set to that gateway); a router rule can then keep that address entirely off a transparent proxy. Docker's declarative `gw_priority` network option expresses the same default-gateway choice, but it needs Engine ≥ 28 and a Compose that understands it, so the hook covers older engines. Its WebUI login is a user-overridable vault credential (`vault_qbittorrent_admin_password`, hashed by `roles/helpers/tasks/hash_qbittorrent_password.yml` and rendered as `WebUI\Password_PBKDF2`); because a single-file bind mount breaks qBittorrent's atomic `qBittorrent_new.conf` → `qBittorrent.conf` rename, the rendered config is seeded INTO the `qbittorrent_config` named volume (while the container is stopped, tracked by a checksum marker) rather than bind-mounted, and `[Meta] MigrationVersion` (`qbittorrent_migration_version`) is pinned so a config migration doesn't clear the WebUI credentials. Wired into `playbooks/site.yml` as **Phase 7**.
+`roles/hms/` (`hms` tag, `roles/hms/tasks/main.yml`): flat per-app task files — `seerr_tasks.yml`, `radarr_tasks.yml`, `sonarr_tasks.yml`, `whisparr_tasks.yml`, `lidarr_tasks.yml`, `prowlarr_tasks.yml`, `bazarr_tasks.yml`, `recyclarr_tasks.yml`, `cleanuparr_tasks.yml`, `flaresolverr_tasks.yml`, `qbittorrent_tasks.yml`, `sabnzbd_tasks.yml`, `jellyfin_tasks.yml`, `audiobookshelf_tasks.yml`, `storyteller_tasks.yml`, `calibre_web_automated_tasks.yml`, `bindery_cwa_tasks.yml`/`bindery_abs_tasks.yml`, `kapowarr_tasks.yml`, `komga_tasks.yml`, `autobrr_tasks.yml`, `navidrome_tasks.yml`, `feishin_tasks.yml`, `subgen_tasks.yml`, `dispatcharr_tasks.yml`, `epg_tasks.yml`, `immich_tasks.yml` (+ optional `sonarr_4k_tasks.yml`/`radarr_4k_tasks.yml`, see the 4K convention in `AGENTS.md`). Linuxserver apps run as `data_puid`/`data_pgid` with named `/config` volumes and mount the shared data root once as `{{ data_path }}:/data` (`/data/media/...`, `/data/downloads/...` — see [Shared data root](#shared-data-root-hardlinks-and-4k-roots)); all attach `hms_net` (+`ingress_net` for Traefik-exposed UIs); the two downloaders keep only `ingress_net`, so the arr apps still reach them by name while the media services stay off their segment. Each arr app (sonarr/radarr/lidarr/whisparr) creates its own `media/<type>` + `downloads/<type>` subdirs (tvshows/movies/music/nsfw) in its task before deploy. `seerr` consumes the shared Postgres (`vault_postgres_seerr_password`; TMDB metadata uses Seerr's built-in API key, no user credential needed). sonarr/radarr/lidarr/prowlarr/whisparr each provision their own API key (in `vault.yml`) injected as `<APP>__AUTH__APIKEY` (Servarr reads it from the environment, overriding config.xml — no manual paste needed; the UI field is read-only), and recyclarr renders the same keys into its config. Jellyfin's transcoding baseline (`nvenc`/`qsv`/`vaapi` per detected backend, HDR tone mapping, segment deletion) is rendered into `config/config/encoding.xml` from `inventory/host_vars/<host>/.config/jellyfin/encoding.yml`, and the `iac` admin API key is created once from `vault_jellyfin_admin_password` and stored in `vault_jellyfin_api_key`. `navidrome` (Subsonic-compatible music server, scans `media/music` read-only, `/data` volume, routed at `https://navidrome.<domain>`) and `feishin` (stateless music-player web client pre-wired to navidrome via `SERVER_URL=https://navidrome.<domain>`) form the music streaming tier. `subgen` (mccloud/subgen, Whisper transcription) generates subtitles for media with no external subs (e.g. `media/nsfw`) in folder-watch mode (`TRANSCRIBE_FOLDERS`, `MONITOR=true`). `dispatcharr` (IPTV & stream management backend, AIO image bundling its own Postgres/Redis, `/data` volume, Traefik UI) imports M3U/Xtream sources and can feed Jellyfin as a live-TV source via HDHomeRun emulation; `apps.hms.dispatcharr.uwsgi_workers` / `celery_max_workers` cap the AIO's worker pools and `mem_limit` bounds the container for the full M3U refresh. `immich` is a 4-service stack (server + machine-learning + **in-stack valkey Redis**, `REDIS_HOSTNAME=immich-redis` + **dedicated** vectorchord postgres, NOT the shared db layer; uploads mount at `/data`). `storyteller` requires `STORYTELLER_SECRET_KEY` (generated per host into `vault.yml`, absent env otherwise aborts startup). `sabnzbd`'s public hostname is added to `[misc] host_whitelist` (it refuses proxied requests otherwise) and `[misc] local_ranges` is set to the private ranges plus the CGNAT `100.64.0.0/10` (defining `local_ranges` replaces SABnzbd's RFC1918 auto-detection, and without it SABnzbd treats NetBird/Tailscale peers as external internet access and refuses them). The arr UIs require their own Forms login (`ensure_servarr_auth` reads and PUTs the instance's `/api/<version>/config/host` with its `X-Api-Key` — `v3` for sonarr/radarr/whisparr, `v1` for lidarr — so nothing is stopped and no file is edited; a fresh install is left open (`authenticationMethod: none`) until the first-run wizard has created the admin user, after which `forms` + `enabled` is enforced). `Enabled` (not `DisabledForLocalAddresses`) is required because every request arrives from the private reverse-proxy network, which `DisabledForLocalAddresses` treats as local and skips auth for — no session is enforced and logout has no effect. Their API key is still injected from the vault. Hardware-accelerated components (jellyfin, subgen, immich machine-learning, storyteller) are gated by the **single global `hwaccel_enabled`** switch: when on, each auto-detects the host backend by priority (NVIDIA→AMD→Intel→none) and pulls the matching image variant + device mounts, falling back to the CPU image when no device is found. Per-component `*_hwaccel_backend` / `*_hwaccel_device` overrides support multi-GPU hosts (see [gpu.md](../gpu.md)). qBittorrent may join `macvlan_net` (`qbittorrent_use_macvlan`, default false); when enabled it gets a real LAN IP, so its WebUI is bound to a static ingress_net address (`qbittorrent_ingress_ip`, rendered into `qBittorrent.conf` via `WebUI\Address`) to keep the WebUI Traefik-only and off the LAN. `sabnzbd` carries the same opt-in (`sabnzbd_use_macvlan`, `sabnzbd_macvlan_ip`) with its own `.config/sabnzbd/macvlan-default-route.sh`, so both downloaders can sit on a separate macvlan segment while their UIs stay on `ingress_net`. The macvlan LAN address is auto-assigned by Docker from the macvlan subnet unless pinned with `qbittorrent_macvlan_ip` / `sabnzbd_macvlan_ip` (containers `macvlan_ip`); pin it to an address reserved outside the router's DHCP pool / static assignments to avoid collisions with fixed LAN devices. With macvlan enabled the container also gets `NET_ADMIN` and an operator-owned `.config/qbittorrent/macvlan-default-route.sh` copied to `/custom-cont-init.d/10-macvlan-default-route.sh` (the operator fills the address and gateway) to point the default route at the macvlan gateway, so all egress leaves with the LAN address (the container's `dns` is set to that gateway); a router rule can then keep that address entirely off a transparent proxy. Docker's declarative `gw_priority` network option expresses the same default-gateway choice, but it needs Engine ≥ 28 and a Compose that understands it, so the hook covers older engines. Its WebUI login is a user-overridable vault credential (`vault_qbittorrent_admin_password`, hashed by `roles/helpers/tasks/hash_qbittorrent_password.yml` and rendered as `WebUI\Password_PBKDF2`); because a single-file bind mount breaks qBittorrent's atomic `qBittorrent_new.conf` → `qBittorrent.conf` rename, the rendered config is seeded INTO the `qbittorrent_config` named volume (while the container is stopped, tracked by a checksum marker) rather than bind-mounted, and `[Meta] MigrationVersion` (`qbittorrent_migration_version`) is pinned so a config migration doesn't clear the WebUI credentials. Wired into `playbooks/site.yml` as **Phase 7**.
 
 
 **Whisparr ecosystem notes**: Recyclarr only supports `sonarr`/`radarr` service types — a `whisparr:` config section is **invalid** (fails the whole config); Whisparr quality sync would require Configarr (experimental, and quality-definition sync unavailable). Cleanuparr **does** support Whisparr v2/v3 (add it in the Cleanuparr UI at `http://whisparr:6969`). Bazarr does **not** support Whisparr and no fork adds it, so Whisparr subtitles are handled by **SubGen** (see above), not Bazarr.
@@ -40,7 +40,7 @@ Prowlarr manages indexers for the arr family and the two Bindery instances; it r
 - `audiobookshelf` runs as `user: data_puid:data_pgid`; an init container chowns the `/config` and `/metadata` volumes on every deploy, and `media/audiobooks` + `media/podcasts` are created by its task.
 - `bindery-cwa` reconciles against the real CWA library (`media/books`) and hands finished ebooks to CWA's watcher through a dedicated ingest folder: host `downloads/cwa-ingest` is mounted at `/cwa-book-ingest` (`CWA_INGEST_DIR`) in `calibre_web_automated`, and Bindery writes to the same directory as `/data/downloads/cwa-ingest`. Keep the two paths distinct per container — `bindery-cwa` addresses it through `/data`, CWA through `/cwa-book-ingest`.
 - `bindery-abs` reconciles against `media/audiobooks`, which is AudiobookShelf's `/audiobooks`; the integration talks to `http://audiobookshelf` (port 80) with an ABS API key.
-- `epg` runs the iptv-org EPG generator (`ghcr.io/iptv-org/epg`, pinned by digest) to build an XMLTV guide at `https://epg.<domain>/guide.xml` (internal `http://epg:3000/guide.xml`); it keeps the guide in the `epg_public` volume and is the EPG source for Dispatcharr. It is optional and not backed up (regenerable). Two grab modes, chosen by the generated guide list at `.cache/iptv/<host>/epg/channels.yml`: when it is empty the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally narrowed by `epg_lang`); a non-empty list renders `channels.xml` into the stack directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES` so only the listed `{xmltv_id, site, url, lang}` entries are grabbed. `epg_cron` sets the refresh schedule and `epg_days` the guide window (`epg_max_connections` bounds concurrent requests). Channel ids match iptv-org playlists' `tvg-id`, so Dispatcharr auto-matches the sites it covers. Before each daily refresh, `epg-guide-dedupe.py` removes programme lines that repeat the same channel, start, stop and title; it skips a guide that is recent or lacks its closing `</tv>`, so it never races a running grab.
+- `epg` runs the iptv-org EPG generator (`ghcr.io/iptv-org/epg`, pinned by digest) to build an XMLTV guide at `https://epg.<domain>/guide.xml` (internal `http://epg:3000/guide.xml`); it keeps the guide in the `epg_public` volume and is the EPG source for Dispatcharr. It is optional and not backed up (regenerable). Two grab modes, chosen by the generated guide list at `.cache/iptv/<host>/epg/channels.yml`: when it is empty the grab follows `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally narrowed by `epg_lang`); a non-empty list renders `channels.xml` into the stack directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES` so only the listed `{xmltv_id, site, url, lang}` entries are grabbed. `epg_cron` sets the refresh schedule and `epg_days` the guide window (`epg_max_connections` bounds concurrent requests). Channel ids match iptv-org playlists' `tvg-id`, so Dispatcharr maps each channel to the guide by exact id. Before each daily refresh, `epg-guide-dedupe.py` removes programme lines that repeat the same channel, start, stop and title; it skips a guide that is recent or lacks its closing `</tv>`, so it never races a running grab.
 - `kapowarr` manages a comic library at `media/comics` (mounted as `/comics`) with its state in the `kapowarr_db` volume (`/app/db`) and downloads staged in `downloads/kapowarr` (`/app/temp_downloads`); it is routed at `https://kapowarr.<domain>` and reads comics through its own volume/key search, not Prowlarr.
 - `komga` (comic/manga server) serves the same `media/comics` library at `/data` (`https://komga.<domain>`, LAN/VPN only) with its state in the `komga_config` bind-backed named volume at `{{ data_path }}/komga/config`, owned by `data_puid`/`data_pgid` so the container runs unprivileged.
 - `autobrr` watches indexer IRC announce channels (and Torznab/RSS feeds) and pushes matching releases into qBittorrent/SABnzbd or the arr apps by container name over `hms_net`; state lives in the `autobrr_config` volume, and it is routed at `https://autobrr.<domain>`.
@@ -60,7 +60,7 @@ A stream the sync leaves without a channel is either given a channel (when its
 tracks what is in use instead of accumulating orphan rows.
 
 A fresh host creates **one M3U account per provider** declared in `sources.yml`
-(with `playlist`), named after that provider — `iptv-org` here. The account is
+(with `playlist` or `url`), named after that provider — `iptv-org` here. The account is
 created by the deploy's account task (or by `dispatcharr_refresh.py` on a host
 whose refresh runs from a calendar) from the same manifest; no other account is
 produced by the project. An account created by hand is outside the managed set
@@ -69,7 +69,30 @@ and is left untouched.
 **Sources, providers and profiles.** `.config/dispatcharr/sources.yml` declares
 each upstream M3U provider and its profile. Each provider names a `playlist` file
 (or a remote `url`), the `profile` that receives its auto-synced channels, and an
-optional `auto_sync` flag. The deploy renders each playlist to a static M3U,
+optional `auto_sync` flag. `playlist:` targets the project's generated playlist
+YAML (`channels:` with `name`/`tvg_id`/`url`), not an arbitrary M3U: the deploy
+fetches the provider metadata, builds the playlists/lineups/EPG list, renders the
+M3U, and uploads it. `url:` bypasses that whole flow: Dispatcharr fetches the
+remote M3U as-is, so no policy, stream overrides, lineups or generated guide list
+apply. The operator-facing field reference and the full `playlist:` generation
+flow are in the committed
+[`.config/dispatcharr` README](../../inventory/host_vars/example/.config/dispatcharr/README.md).
+The `playlist:` path supports a non-iptv-org catalog through `m3u:`:
+`generate_iptv_metadata.py` dispatches on `metadata.adapter` (`auto` = `m3u`
+when `m3u:` is set, otherwise `iptv-org`; `iptv-org`; `m3u`) and writes the
+project metadata schema. The default iptv-org API is
+`https://iptv-org.github.io/api`; `metadata.api_base` points at a mirror or fork
+with the same JSON schema. It is an iptv-org adapter parameter, not a generic
+cross-project switch: a different schema needs its own adapter function
+(registered in `ADAPTER_FUNCTIONS`, with modules under `scripts/iptv_adapters/`) or the M3U converter. The M3U does not
+reliably carry
+country, group, language or EPG, so the provider's `metadata:` block supplies
+them; without an EPG input the playlist is generated but the guide list stays
+empty. Use `url:` for a provider that should be imported as-is. The periodic
+refresh service reconciles the first declared generated provider; a second
+generated provider is regenerated on deploy, so refresh it manually
+(`dispatcharr_refresh.py --provider <name>`) or give it its own timer.
+The deploy renders each `playlist:` provider to a static M3U,
 creates or updates the Dispatcharr M3U account, ensures the profile exists,
 enables auto channel sync on the account's groups, assigns those groups to the
 profile, and refreshes the account. Unchanged content is not re-uploaded, and
@@ -78,10 +101,11 @@ profile membership is reconciled on refresh. A row that duplicates a declared
 deleted, so the base profile never carries two channels for one guide id.
 
 Each provider carries **one base playlist**
-(`iptv-org/playlists/playlist-full.yml`) and a set of **lineup profiles**
-generated per country and category, in a directory per provider
-(`.config/dispatcharr/<provider>/`; the generated playlists live under its
-`playlists/` subdirectory). Jellyfin consumes the profile
+(`iptv-org/playlists/playlist-00.yml`) and a set of **lineup profiles**
+generated per country and category under the provider's generated data root
+(`.cache/iptv/<host>/<provider>/`; the playlists live under its `playlists/`
+subdirectory, while `.config/dispatcharr/<provider>/` holds only the operator
+inputs). Jellyfin consumes the profile
 it needs, for example `http://dispatcharr:9191/output/m3u/iptv-org.US.News` and
 the matching `/output/epg/...` URL (same `hms_net`), or the equivalent Traefik
 URLs; `iptv-org` serves the full base set (the dot separator needs no
@@ -94,7 +118,9 @@ iptv-org categories: `country_lineups` (`all` or a list, the rest in
 `Others`) selects the country lineups, `country_category_lineups` (the
 `countries` to expand and the `categories` to keep in them) narrows the
 country/category ones — next to the base
-`playlists/playlist-full.yml` and the `lineups.yml` manifest. `lineups_file` on
+`playlists/playlist-00.yml` and the `lineups.yml` manifest. The `00` prefix keeps
+the base playlist first among the `playlist-*.yml` files; the base profile
+already sorts before the `provider.<lineup>` profiles. `lineups_file` on
 the provider in `sources.yml` maps a lineup key to each playlist; the deploy
 prefixes the key with the provider name and dots (`iptv-org.US.News`), enables
 exactly those channels in the profile, and recreates the profiles in name order
@@ -123,27 +149,53 @@ filter. A stack rebuilt
 without its `dispatcharr_data` volume converges the providers, profiles and
 channels from these files without re-adding channels one by one.
 
-**Unplayable stream hosts.** Two policy knobs in
-`<provider>/playlist-policy.yml` decide what happens to a stream the proxy cannot
-play; both match the host itself and every subdomain, and a channel keeps its
-remaining `alt_urls` (it leaves the lineups only when none is left).
+**Unplayable stream hosts.** `exclude_stream_hosts` in
+`<provider>/playlist-policy.yml` drops a host outright before the playlists are
+written; a channel keeps its remaining `alt_urls` (it leaves the lineups only
+when none is left). The resolver handles the remaining sources: HLS/DASH through
+Streamlink, every other endpoint through FFmpeg, with the 40s
+`stream_startup_timeout` covering the slow public feeds.
 
-`exclude_stream_hosts` drops a host outright, before the playlists are written.
-`hls_relaxed_hosts` keeps the stream and hands its channel a dedicated stream
-profile instead: amagi's beacon variant playlists list segment URLs without a
-file extension (`.../beacon/<id>?bcn=1&...`), which the bundled ffmpeg refuses
-(`is not in allowed_segment_extensions`), leaving the input without streams — the
-proxy then logs `Failed to set value '0' for option 'map'` and serves nothing.
-`-extension_picky 0 -allowed_extensions ALL` plays those sources, but the options
-are HLS-only: on a plain MPEG-TS input ffmpeg aborts with `Option extension_picky
-not found`, so they cannot go into the default profile. The refresh therefore
-keeps an unlocked `FFmpeg (HLS)` profile whose parameters mirror the built-in
-`FFmpeg` profile with those two input options, and assigns it only to a channel
-whose whole stream chain is HLS and touches a relaxed host; a channel that
-carries a plain MPEG-TS source keeps the default. The panel's own
-`could_not_dispatch` slate is ignored when deciding. Measured first bytes on
-`playouts.now.amagi.tv` are 22-31 s, which is why `stream_startup_timeout`
-defaults to 40 s.
+The `IPTV Resolver` profile runs `scripts/iptv_stream_resolver.py` instead of
+the panel's ffmpeg command. The resolver picks one mode per URL: a radio channel
+gets the synthetic-video transcode, an HLS manifest is resolved by Streamlink at
+its best rendition, everything else (a `.php` resolver, a raw MPEG-TS URL, a
+manifest Streamlink cannot translate) is fetched by FFmpeg directly. A normal
+mapping is fetched with its Referer/User-Agent/Cookie headers; a mapping flagged
+`proxy: true` (or `sni: false`) stays behind `nginx-iptv`, which owns the
+SNI-off / certificate rules and rewrites HLS segment URLs. A DASH manifest is
+fetched directly with the mapping headers because nginx does not rewrite DASH
+XML. Streamlink resolves an HLS or DASH manifest at its best rendition under the
+operator's resolution cap: `apps.hms.dispatcharr.resolver_max_height` (default
+1080) renders `IPTV_RESOLVER_SORTING_EXCLUDES=">1080p"`; `0` removes the cap.
+This is a **resolution** cap, not a bitrate cap: the selected rendition is the
+highest one below it, and its encoder's bitrate still varies. A channel that
+stutters at 1080p can be capped at `720`, or the explicit transcode profile
+(`resolver_transcode.enabled: true`, NVENC) can impose a hard encoder ceiling with
+`resolver_transcode.maxrate` (`resolver_transcode.bitrate`/`.bufsize` tune the
+rest). The resolver reads `<provider>/languages.yml`
+(written by the playlist build from the catalog's `languages` field) and passes
+`--hls-audio-select <code>` to Streamlink, so a multi-audio master plays the
+channel's own language rendition instead of whichever track comes first. The
+FFmpeg input sets `-extension_picky 0 -allowed_extensions ALL`, because public
+feeds serve tokenized segment paths without a filename extension. The default
+output is a single-program `-c copy` MPEG-TS remux, so the panel adds no
+transcode cost or generation loss; `IPTV_RESOLVER_TRANSCODE=1` switches the
+profile's output to `h264_nvenc`/AAC for the explicit transcode set. `wrapper_all` assigns every
+channel except the radio and YouTube profiles; `wrapper_countries` and
+`wrapper_channels` pin a subset when it is false; `wrapper_exclude_channels`
+leaves an exception on the panel default. The panel currently runs
+`wrapper_all: true`; the refresh also deletes the superseded `IPTV Wrapper`
+profile once no channel references it.
+
+A public channel that only offers a YouTube live page is resolved by the bundled
+`yt-dlp` instead of ffmpeg. The refresh keeps an unlocked `yt-dlp` profile
+(`--hls-use-mpegts -f bv*+ba/b -o - {streamUrl}`) and assigns it to a channel
+whose whole stream chain is on `ytdlp_hosts` (`youtube.com`, `youtu.be`,
+`youtube-nocookie.com`); the stream override carries the `.../channel/<id>/live`
+URL. No extra container or package is needed: Dispatcharr ships `yt-dlp` at
+`/dispatcharrpy/bin/yt-dlp` and its stream profile model accepts a non-ffmpeg
+command.
 
 A host that stops resolving is not excluded by hand. `<provider>/host-health.yml`
 records one DNS confirmation per host per run (`scripts/apps/iptv.sh health`, and
@@ -156,6 +208,42 @@ playlist generator drops those URLs like an exclusion; a host that comes back
 leaves the file on the next run. A run in which most hosts answer "no address" is
 refused as a resolver outage, so it can never accumulate confirmations towards a
 deletion.
+
+**Dead streams.** A host that still resolves can serve nothing, so
+`scripts/apps/iptv.sh health` also probes each channel's primary catalog URL
+(`scripts/apps/iptv.sh stream-health` runs only that step) and records the
+failures in `<provider>/stream-health.yml` as `dead_streams`. The probe is an
+8 s ranged GET with the `referers.yml` Referer/User-Agent/Cookie headers chosen
+by the longest `scheme://host` + `path` prefix; a `sni: false` or `proxy: true`
+mapping is fetched without SNI and without certificate verification, as the
+wrapper fetches it. A stream counts as dead on an empty reply, a TLS error, a
+timeout, a 4xx/5xx status, or a zero/HTML body where a manifest or media was
+expected; a URL the run's deadline did not reach stays unrecorded, and a
+YouTube watch page is left to `yt-dlp` instead of being probed as a manifest. The
+playlist
+generator drops a dead catalog URL and keeps the channel's other sources,
+dropping the channel only when nothing is left; the deploy stages the report for
+the host refresh, so the offline playlists and the panel agree. The report is a
+snapshot and is ignored after 7 days, at which point a fresh probe is due.
+
+`HOST=<host> scripts/apps/iptv.sh countries` runs the same probe per country, A
+to Z, over every source of every channel (not only the primary), and writes
+`<provider>/countries/<CC>.yml` plus an `index.yml`. Each country file lists the
+dead streams with their failing layer (`manifest`/`variant`/`segment`), the
+channels left without a live source, the channels whose manifest audio renditions
+do not include the catalog language, the untagged-audio sources, and the
+duplicate display names within that country. It only reports; the per-channel
+pins stay operator decisions. `scripts/build_iptv_stream_health.py --countries
+<dir> --out <stream-health.yml> --summary` merges the country files into the
+report the playlist build consumes and prints the per-country totals.
+
+`scripts/report_iptv_routing_gaps.py --metadata <metadata.yml> --routing-dir
+<config/dispatcharr/honk>` cross-checks every catalog host against the generated
+route: a host used by one country but routed to the shared `IPTV` group, to
+another country, or not routed at all (the HK fallback) reaches the wrong egress
+and a geo-locked CDN answers 403. Pin a host that is genuinely country-specific
+in `iptv-group-hosts.txt` and regenerate; a host several countries need belongs
+in the shared group.
 
 **Fallback streams.** A channel entry may declare `alt_urls`: further stream
 URLs for the same channel, tried after the primary one. Dispatcharr keys a
@@ -221,6 +309,16 @@ stale pin must not stop the daily update of every other channel. Both write
 `missing`, `ambiguous`, `expired`, `identity_changed`, `dead_pins` and
 `fallback_to_original` entries.
 
+A missing pin does not create a channel: the channel is absent from the generated
+playlist. The refresh reconciles the base profile both ways, so a channel that
+left the playlist is disabled there as well as in the lineup profiles; the
+channel row may remain in Dispatcharr until its streams are gone, but it is no
+longer enabled in a managed profile. Best practice is tolerant on the unattended
+deploy/refresh (an upstream removal must not abort the stack), strict in a
+pre-deploy/CI check (`OVERRIDES_STRICT=1` and/or `audit-overrides`) so drift is
+visible, and a cleanup of pins whose `tvg_id` no longer exists; `review_after`,
+`expected_name` and `expected_group` catch stale and reused ids.
+
 **Override audit.** `HOST=<host> scripts/apps/iptv.sh audit-overrides` checks
 every pin against the current `metadata.yml` and writes
 `<provider>/stream-overrides-audit.yml`; it exits non-zero on a missing or
@@ -229,11 +327,37 @@ cannot read. `FAIL_EXPIRED=1` also fails a passed `review_after`. The deploy
 stages the audit next to the pins, so the refresh skips the dead URLs and lists
 a `replace` pin with no live URL under `fallback_to_original`.
 
+**Housekeeping across provider changes.** The automation is declarative, so a
+long-lived host does not accumulate generated state indefinitely:
+
+- `build_iptv_playlists.py` prunes generated `playlist-*.yml` files that are not
+  in the current run (this also removes the old `playlist-full.yml` after the
+  rename) and the generated provider directories under `.cache/iptv/<host>/` for
+  providers no longer declared; `epg/` is kept.
+- The refresh reconciles the base and lineup profiles both ways, deletes a stale
+  lineup profile (`ensure_profiles`), deduplicates auto-created channel rows
+  (`dedupe_channels`), prunes orphan streams of the managed account
+  (`prune_orphan_streams`) and deletes superseded stream profiles
+  (`prune_stream_profiles`).
+- The deploy removes a managed M3U account and its `<provider>`/`<provider>.*`
+  profiles once the provider disappears from `sources.yml`; only accounts marked
+  `managed_by: docker-stack-iac` are touched.
+- Operator config (`playlist-policy.yml`, `stream-overrides.yml`, a provider's
+  `.config` directory) is never deleted automatically: removing a provider is a
+  deliberate config edit, and its files stay for inspection. Stale pins are
+  reported by the audit, not silently removed.
+- Dispatcharr-owned state (channel rows that no longer have a stream, EPG
+  programs for a removed channel) is outside these scripts; the account/profile
+  deletion removes the managed membership, and the next sync drops the streams.
+  Check `/api/channels/channels/` after a provider removal on a disposable host.
+
 **Radio and guide pins.** `playlist-policy.yml` carries two operator lists next
-to the stream pins. `radio_channels` names audio-only `tvg_id`s: the refresh
-keeps an `FFmpeg (Radio)` stream profile that adds a synthetic black video track
-to the stream audio and assigns it to those channels, because the live proxy
-buffers MPEG-TS chunks and an audio-only chain never fills that buffer.
+to the stream pins. `radio_channels` names raw/non-HLS audio-only `tvg_id`s: the
+refresh keeps an `FFmpeg (Radio)` stream profile that runs the wrapper's
+`--radio` mode, a synthetic black video track plus the raw audio. The black
+keyframe gives the live proxy the video-time and segment structure it needs.
+An HLS audio-only source stays on the normal wrapper; the panel's HLS output
+manager sets its cold-start floor.
 
 **Shared stream URLs.** A URL that appears under several playlist entries is
 assigned to one channel: the entry that would otherwise have no stream first,
@@ -257,9 +381,14 @@ channel sync, so the channel-sync herd does not start; a genuinely concurrent
 source refresh remains an upstream issue.
 
 **Metadata.** `HOST=<host> scripts/apps/iptv.sh metadata` rebuilds `<provider>/metadata.yml`
-from the iptv-org API (`channels`, `streams`, `feeds`, `guides`, `logos`,
-`languages`, `countries`, `categories`, `blocklist`), dropping the excluded
-categories, closed channels and blocklisted ids. An iptv-org feed is a channel
+from an iptv-org-compatible API (`channels`, `streams`, `feeds`, `guides`,
+`logos`, `languages`, `countries`, `categories`, `blocklist`), dropping the
+excluded categories, closed channels and blocklisted ids. The default API is
+`https://iptv-org.github.io/api`; `metadata.api_base` overrides it for a mirror
+or fork with the same schema. A different schema uses the `m3u:` converter or a
+dedicated adapter. Other catalogs exist (for example IPTV Nexus/dearbulut/iptv,
+IPTV-Scanner, Free-TV/IPTV) but publish a different JSON/Markdown shape, so
+`api_base` alone does not adapt them. An iptv-org feed is a channel
 of its own — it carries its own language, broadcast area and guide, and
 `tvg_id` is `<channel>@<feed>` — so one entry is written per channel/feed with
 every stream kept under `streams`. A feed id that names a country sets the
@@ -354,40 +483,34 @@ shows only `/live/...` playback) is replaying its local copy; remove and re-add
 the source in the app, or force its playlist reload.
 
 **Referer proxy.** Streams that reject a request without a `Referer` are served
-through the `nginx-iptv` container (`nginx-iptv`) on `hms_net`. The operator
-owns the host→Referer map at
+through the `nginx-iptv` container (`nginx-iptv`) on `hms_net`, or fetched
+directly by the `IPTV Resolver` from the same map. A mapping flagged
+`proxy: true` (or `sni: false`) always stays behind nginx for the SNI-off /
+certificate rules; every other mapping is fetched directly with its headers.
+The operator owns the host→Referer map at
 `inventory/host_vars/<host>/.config/nginx-iptv/referers.yml`; the playlist
 generator rewrites every matching URL to `http://nginx-iptv/<id>/<rest>` and
 writes `referer-proxy.json`, so Dispatcharr uses the proxy without separate
 header configuration. Relative HLS segments stay behind the
 proxy; absolute URLs in the manifest are rewritten. The container is not
-published on the LAN: Dispatcharr's Proxy/FFmpeg path fetches through it. A
-mapping can set `sni: false` for an edge that drops the handshake on its own
+published on the LAN: the wrapper, not the player, resolves the compose-network
+name. A mapping can set `sni: false` for an edge that drops the handshake on its own
 name but serves the property from the default certificate, and `redirects` to
 rewrite a `Location` header from another mapping (an upstream short link that
 answers with a proxied host). It adds only a Referer; token/signature refresh,
 DRM, login/session, anti-bot and non-HTTP protocols are out of scope.
 
-**Cloudflare.** One `flaresolverr` container is shared by Prowlarr and
-`flaresolverr-dispatcharr-bridge`. The bridge caches the resulting
-cookies/User-Agent per host and `nginx-iptv` injects them through an internal
-`auth_request`. The operator settings live in
-`.config/flaresolverr/settings.yml`; `clients/dispatcharr.yml` is the host
-allowlist (no `sonarr.yml`: Sonarr does not call FlareSolverr, Prowlarr owns
-indexer Cloudflare). A `cf: true` mapping also names a `solve_path`, so the
-bridge fetches the manifest rather than the bare host. A split solver was
-measured: 4 concurrent solves were equal, but 8 concurrent took about 48s on
-one container versus about 16s on two; the single container is the chosen
-footprint trade-off. Header injection cannot beat a host that binds
-`cf_clearance` to the browser TLS/JS fingerprint; that needs a full
-browser-fetch proxy.
+**Cloudflare.** The shared `flaresolverr` container serves only Prowlarr's
+indexer proxy at `http://flaresolverr:8191`. The referer proxy forwards the
+operator headers only, so a Cloudflare challenge is not solved and a challenged
+source keeps its non-proxied stream (or no stream).
 
 **Guide.** When `apps.hms.epg.enabled` is on, the deploy creates the `epg` XMLTV
-source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the M3U
-accounts. `epg_janitor` is the sole matcher: its `auto_match` action assigns
-entries by name/callsign within the `epg` source, and a channel the guide does
-not cover keeps no EPG assignment, so Dispatcharr's built-in dummy programmes
-apply. It validates every declared
+source pointing at `http://epg:3000/guide.xml` (same `hms_net`) before the
+managed-host refresh. The generated guide channel ids are the playlist
+`tvg_id`s, and the deploy maps each channel to the guide entry with the same
+`tvg_id`; a channel the guide does not cover keeps no EPG assignment, so
+Dispatcharr's built-in dummy programmes apply. The deploy validates every declared
 grab site against the running image and fails with the unsupported names, so a
 site the image cannot load cannot silently stop the guide. `playlist-policy.yml`
 keeps an `epg_exclude_sites` list for site slugs the pinned image does not ship;
@@ -398,21 +521,29 @@ quarters of the declared channels, fails the deploy with the guide path and the
 channel count.
 
 Dispatcharr only parses programme data for guide entries mapped to a channel.
-`epg_janitor`'s `auto_match` action assigns entries by name/callsign within the
-`epg` source; a channel the guide does not cover keeps no assignment, and a guide
-entry without programme data is not assigned (`allow_epg_without_programs:
-false`). Both are retried on the next scheduled pass, so a guide that is still
-filling is not cleared permanently. The guide's channel list is generated at
-`.cache/iptv/<host>/epg/channels.yml`; when it is empty the grab follows
-`apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`, optionally
-narrowed by `epg_lang`). A non-empty list renders `channels.xml` into the stack
-directory, mounts it read-only at `/epg/public/channels.xml`, and drops `SITES`.
+The deploy maps by exact `tvg_id` and also repairs a wrong binding: a channel
+whose guide entry carries another channel's `tvg_id` is moved to the right entry
+when the guide declares one, and cleared when it does not. The plugin's
+name-based writes are not scheduled by the project; run them manually from the
+panel for a remote provider whose `tvg_id`s do not match the generated guide.
+Set the plugin's Channel Profile scope before a manual run and keep the
+generated lineup out of it. With `ignore_geographic_tags: true` those writes
+strip the `[CC]` tag and bind the first same-named channel from another country
+(`[TH] Channel 5` to `[RU] Channel 5`, `[TH] Channel 8` to `[RU] Channel 8`);
+the committed setting is `false` so a name match stays country-aware. The guide's channel list is
+generated at `.cache/iptv/<host>/epg/channels.yml`; when it is empty the grab
+follows `apps.hms.epg.sites` (comma-separated names from iptv-org's `SITES.md`,
+optionally narrowed by `epg_lang`). A non-empty list renders `channels.xml` into
+the stack directory, mounts it read-only at `/epg/public/channels.xml`, and
+drops `SITES`.
 
 **Manual fallback.** If a channel is added in the UI instead, mirror it back
 into the matching playlist; otherwise it disappears when the stack is rebuilt
-from scratch. Exact channel numbering, per-profile overrides and manual EPG
-overrides are UI-owned state in the `dispatcharr_data` volume, which the backup
-scheme archives. Streams are regenerable from the playlists; the volume is what
+from scratch. The generated guide mapping is authoritative: the deploy repairs a
+binding that points at another channel's guide entry and clears one whose
+channel has no guide entry. Exact channel numbering and per-profile overrides
+are UI-owned state in the `dispatcharr_data` volume, which the backup scheme
+archives. Streams are regenerable from the playlists; the volume is what
 preserves hand-tuned lineup metadata.
 
 
@@ -441,26 +572,43 @@ target paid providers):
 
 | Plugin | Why |
 |---|---|
-| `epg_janitor` | the single EPG matcher: name/callsign scoring scoped to the `epg` source at confidence 95, plus guide scanning, heal and the source-freshness watchdog |
+| `epg_janitor` | guide-source freshness watchdog and missing-guide scan; name-based matching is a manual panel action for remote M3U providers, while the generated lineup uses the deploy's exact `tvg_id` pass |
 | `could_not_dispatch` | shows a slate instead of a black screen when every stream of a channel is dead; the deploy hands it the service-account API key, so a channel returns to its stream once one answers |
 
-`epg_janitor` is the only EPG matcher. It runs these actions on the cron
-schedules from `plugins.yml` (`schedules` is deploy glue, not a plugin field):
+`epg_janitor` runs these read-only/freshness actions on the cron schedules from
+`plugins.yml` (`schedules` is deploy glue, not a plugin field):
 
 | Knob | Default | Action |
 |---|---|---|
-| `watchdog` | `0 */6 * * *` | refresh an EPG source whose guide is near its horizon |
-| `auto_match` | `30 */6 * * *` | `apply_auto_match`, one pass every six hours |
-| `scan_missing` | `0 7 * * *` | read-only `scan_missing_epg` over a 12-hour window |
-| `remove_bad_epg` | `""` | destructive: clears the EPG binding of every channel the last scan found empty |
-| `heal_dry_run` | `""` | read-only heal preview |
-| `heal_apply` | `0 8 * * *` | heal assignment, daily |
+| `schedules.watchdog` | `0 */6 * * *` | refresh an EPG source whose guide is near its horizon |
+| `schedules.scan_missing` | `0 7 * * *` | read-only `scan_missing_epg` over a 12-hour window |
+| `schedules.remove_bad_epg` | `""` | destructive: clears the EPG binding of every channel the last scan found empty |
+| `schedules.heal_dry_run` | `""` | read-only heal preview |
 
-An empty value removes that Beat task. Auto-match validates programme data
-(`allow_epg_without_programs: false`) and only searches the `epg` source, so a
-guide entry without programmes is never assigned; those channels fall back to
-Dispatcharr's dummy EPG. Because auto-match rewrites assignments by name, it is
-the sole matcher: do not run a second exact `tvg_id` pass beside it.
+The name-based write actions (`auto_match`, `heal_apply`) are **not scheduled**
+by the project. Run them manually from the panel for a remote provider whose M3U
+`tvg_id`s do not match the generated guide. The plugin stores one Channel Profile
+scope (`settings.channel_profile_name`); the project does not manage it, so the
+panel keeps its last value. Check it before a manual run: a stale generated
+profile targets the exact-id lineup, and an empty scope matches every channel.
+A non-existent profile, or one with no visible channels, makes the plugin fail
+before matching. Both write actions share that one scope; the plugin stores a
+single settings object, so per-action scopes are not supported.
+
+The scope limits which channels the matcher may change, not which guide source
+it reads (`epg_sources_to_match`). It does not make the match safe for a remote
+provider whose guide names lack the `[CC]` tag: `ignore_geographic_tags: false`
+keeps the tag in both names, so `[TH] Channel 8` only matches `[TH] Channel 8`
+instead of `[RU]`/`[SG]`, but the matching is still name-based. Within one
+country, similar names (HD/SD or sibling feeds) can still be overwritten, and
+`allow_epg_without_programs` changes the candidate set; the exact `tvg_id` pass
+remains the only identity-level guarantee.
+
+The deploy's exact matcher reads the generated `channels.yml`, assigns the guide
+entry whose `tvg_id` equals the channel's `tvg_id`, corrects an assignment that
+points at another channel's entry, and clears one whose channel has no guide
+entry. A guide entry without programmes is still mapped; Dispatcharr shows no
+programmes until the source fills.
 
 Redundant for this deployment: `lineuparr` (needs a provider lineup),
 `channel_maparr`/`automap_channelarr` (overlap with Dispatcharr's built-in Auto
@@ -475,26 +623,18 @@ while the deploy renders a single card.
 
 ### Proxy health timings
 
-Dispatcharr's proxy decides on its own when a stream is dead and the channel
-fails over to the next stream in its chain, ending on the `could_not_dispatch`
-slate. Its health clock is what makes a channel disappear right after tuning in:
-the upstream defaults abort a freshly opened stream after 8 s without data
-(`stream_startup_timeout`), while the free HLS sources of this lineup need far
-longer before they emit their first frame — measured on the deployed host:
-15-22 s on the Rakuten/3ABN sources, 22-31 s on amagi's beacon playlists, 5.9 s
-on a fast one. Every one of
-those slow starts was aborted at exactly 8.0 s, the channel flipped to the slate,
-and the plugin's recovery sent it back 30 s later into the same clock.
-
-The deploy therefore provisions three timings into Dispatcharr's
-`proxy_settings` group (other keys in that group stay operator-owned and are
-preserved):
+Dispatcharr's proxy decides when a stream is dead and the channel fails over to
+the next stream in its chain, ending on the `could_not_dispatch` slate. The
+deploy provisions three timings into the `proxy_settings` group (other keys in
+that group stay operator-owned and are preserved):
 
 | Knob (`apps.hms.dispatcharr.*`) | Default | What it governs |
 |---|---|---|
 | `stream_startup_timeout` | `40` | seconds without data on a new connection before the next stream is tried |
 | `connection_timeout` | `20` | seconds without data on a running stream before it counts as unhealthy |
 | `buffering_timeout` | `20` | seconds of stalled playback before failover |
+| `resolver_max_height` | `1080` | highest HLS/DASH rendition height (`0` = no cap); a resolution cap, not a bitrate cap |
+| `resolver_transcode` | `{enabled: false, bitrate: "4M", maxrate: "6M", bufsize: "8M"}` | NVENC transcode mapping; `enabled` switches it on, `maxrate` is the hard ceiling |
 
 The trade-off is the other direction: a genuinely dead channel now walks its
 whole stream chain before the slate appears, so the wait before the card grows
@@ -503,3 +643,8 @@ the knobs for providers that answer fast; keep them above the slowest source of
 the lineup. The current values are only written when they differ from the panel,
 so a UI edit is corrected on the next deploy — override the knob in
 `apps.yml` instead of editing the panel.
+
+The host health is DNS-only: a host that answers DNS but returns an empty or
+TLS-broken stream stays in the chain until the failover timings expire. Pin the
+working URL in `stream-overrides.yml` or add the host to
+`exclude_stream_hosts`.

@@ -7,3 +7,8 @@
 # countries it takes the shared group, so a country-restricted channel on that
 # host leaves through the wrong egress. Pin such a host here when the rest of
 # its channels tolerate the group that the restricted one needs.
+
+# Redge's r.eu entry point is used by the DE and FR feeds; keep the exact
+# entry and its numbered edges on the shared IPTV node instead of the CN direct
+# fallback that one catalog channel would otherwise select.
+r.eu.cdn-redge.media IPTV

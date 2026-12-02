@@ -1,0 +1,128 @@
+---
+- name: "DispatcharrRefreshProvider | Stat the playlist policy"
+  tags: [dispatcharr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/playlist-policy.yml"
+  register: dispatcharr_refresh_provider_policy
+
+- name: "DispatcharrRefreshProvider | Fail when the playlist policy is missing"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_refresh_provider_policy.stat.exists
+    fail_msg: >-
+      {{ dispatcharr_sources_config_dir }}/{{ provider.name }}/playlist-policy.yml
+      is missing; the refresh needs it for every playlist provider.
+
+- name: "DispatcharrRefreshProvider | Stat the optional files"
+  tags: [dispatcharr]
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/stream-overrides.yml"
+    - "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/stream-overrides-audit.yml"
+    - "{{ iptv_generated_root }}/{{ provider.name }}/stream-health.yml"
+  register: dispatcharr_refresh_provider_optional
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: "DispatcharrRefreshProvider | Resolve the optional file flags"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_refresh_provider_overrides: "{{ dispatcharr_refresh_provider_optional.results[0].stat }}"
+    dispatcharr_refresh_provider_audit: "{{ dispatcharr_refresh_provider_optional.results[1].stat }}"
+    dispatcharr_refresh_provider_health: "{{ dispatcharr_refresh_provider_optional.results[2].stat }}"
+
+- name: "DispatcharrRefreshProvider | Ensure the staging directory"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}"
+    state: directory
+    mode: "0755"
+
+- name: "DispatcharrRefreshProvider | Stage the playlist policy"
+  tags: [dispatcharr]
+  ansible.builtin.copy:
+    src: "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/playlist-policy.yml"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}/playlist-policy.yml"
+    mode: "0644"
+
+- name: "DispatcharrRefreshProvider | Stage the stream overrides"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_provider_overrides.exists
+  ansible.builtin.copy:
+    src: "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/stream-overrides.yml"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}/stream-overrides.yml"
+    mode: "0644"
+
+- name: "DispatcharrRefreshProvider | Stage the override audit"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_provider_audit.exists
+  ansible.builtin.copy:
+    src: "{{ dispatcharr_sources_config_dir }}/{{ provider.name }}/stream-overrides-audit.yml"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}/stream-overrides-audit.yml"
+    mode: "0644"
+
+- name: "DispatcharrRefreshProvider | Stage the stream health"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_provider_health.exists
+  ansible.builtin.copy:
+    src: "{{ iptv_generated_root }}/{{ provider.name }}/stream-health.yml"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}/stream-health.yml"
+    mode: "0644"
+
+- name: "DispatcharrRefreshProvider | Drop undeclared optional files"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/config/{{ provider.name }}/{{ item.name }}"
+    state: absent
+  loop:
+    - {name: stream-overrides.yml, exists: "{{ dispatcharr_refresh_provider_overrides.exists }}"}
+    - {name: stream-overrides-audit.yml, exists: "{{ dispatcharr_refresh_provider_audit.exists }}"}
+    - {name: stream-health.yml, exists: "{{ dispatcharr_refresh_provider_health.exists }}"}
+  when: not (item.exists | bool)
+
+- name: "DispatcharrRefreshProvider | Drop undeclared optional files from the panel"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -f
+      - "/data/refresh/config/{{ provider.name }}/{{ item.name }}"
+  loop:
+    - {name: stream-overrides.yml, exists: "{{ dispatcharr_refresh_provider_overrides.exists }}"}
+    - {name: stream-overrides-audit.yml, exists: "{{ dispatcharr_refresh_provider_audit.exists }}"}
+    - {name: stream-health.yml, exists: "{{ dispatcharr_refresh_provider_health.exists }}"}
+  when: not (item.exists | bool)
+  changed_when: false
+
+- name: "DispatcharrRefreshProvider | Resolve the local M3U input"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_refresh_provider_m3u: "{{ provider.m3u | default('', true) }}"
+    dispatcharr_refresh_provider_m3u_local: >-
+      {{ ((provider.m3u | default('', true) | string | trim | length) > 0)
+         and not (provider.m3u | default('', true) is match('^https?://')) }}
+
+- name: "DispatcharrRefreshProvider | Ensure the local M3U staging directory"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_provider_m3u_local | bool
+  ansible.builtin.file:
+    path: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider_m3u | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: "DispatcharrRefreshProvider | Stage the local M3U input"
+  tags: [dispatcharr]
+  when: dispatcharr_refresh_provider_m3u_local | bool
+  ansible.builtin.copy:
+    src: "{{ dispatcharr_sources_config_dir }}/{{ dispatcharr_refresh_provider_m3u }}"
+    dest: "{{ dispatcharr_refresh_stage }}/config/{{ dispatcharr_refresh_provider_m3u }}"
+    mode: "0644"
