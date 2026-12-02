@@ -71,7 +71,6 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | dispatcharr | ghcr | `dispatcharr_version` |
 | epg (iptv-org) | ghcr | `epg_version` |
 | nginx-iptv | dockerhub | `nginx_iptv_version` |
-| flaresolverr-dispatcharr-bridge | dockerhub | `flaresolverr_bridge_version` |
 | lidarr | ghcr | `lidarr_version` |
 | navidrome | ghcr | `navidrome_version` |
 | feishin | ghcr | `feishin_version` |

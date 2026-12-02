@@ -147,11 +147,6 @@
   tags: [dispatcharr]
   when: dispatcharr_enabled
 
-- name: "HMS | Deploy the FlareSolverr dispatcharr bridge"
-  ansible.builtin.include_tasks: flaresolverr_bridge_tasks.yml
-  tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
-  when: dispatcharr_enabled
-
 - name: "HMS | Deploy the IPTV referer proxy"
   ansible.builtin.include_tasks: nginx_iptv_tasks.yml
   tags: [dispatcharr, nginx_iptv]
@@ -184,16 +179,6 @@
   vars:
     infra_stack_name: "nginx-iptv"
   tags: [dispatcharr, nginx_iptv]
-  when: not dispatcharr_enabled
-
-- name: "HMS | Remove the FlareSolverr dispatcharr bridge (disabled)"
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: teardown_compose_stack
-  vars:
-    infra_stack_name: "flaresolverr-dispatcharr-bridge"
-    infra_stack_tag: "flaresolverr_bridge"
-  tags: [dispatcharr, nginx_iptv, flaresolverr_bridge]
   when: not dispatcharr_enabled
 
 - name: "HMS | Deploy Lidarr"

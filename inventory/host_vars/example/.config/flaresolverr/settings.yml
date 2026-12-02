@@ -1,11 +1,6 @@
-# Operator-owned FlareSolverr and flaresolverr-dispatcharr-bridge settings.
+# Operator-owned FlareSolverr settings.
 #
-# FlareSolverr is the browser solver. flaresolverr-dispatcharr-bridge caches the solved cookies
-# per host and feeds them to nginx-iptv through auth_request.
+# FlareSolverr is the browser solver Prowlarr uses for indexer Cloudflare.
 log_level: "info"
 port: 8191
 timeout_ms: 60000
-cache_ttl: 1800
-flaresolverr_bridge_port: 8090
-solver_url: "http://flaresolverr:8191/v1"
-default_user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.7727.55 Safari/537.36"

@@ -1,6 +1,0 @@
-# Hosts flaresolverr-dispatcharr-bridge is allowed to solve. Only consumers that actually fetch a
-# page through FlareSolverr belong here; Sonarr is not one of them (Prowlarr
-# manages indexer Cloudflare).
-hosts: {}
-#  example.com:
-#    timeout_ms: 60000
