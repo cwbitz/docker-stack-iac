@@ -229,3 +229,27 @@ def test_prefix_and_vm_interface_payloads_match_the_netbox_api():
     )
     assert vm_interface["name"] == "eth0"
     assert "type" not in vm_interface
+
+
+class _QueryRecordingApi(FakeApi):
+    """FakeApi that records every read query the reconciler sends."""
+
+    def __init__(self):
+        super().__init__()
+        self.queries = []
+
+    def get_list(self, endpoint, query=None):
+        self.queries.append((endpoint, dict(query or {})))
+        return []
+
+
+def test_check_mode_never_filters_by_a_synthetic_parent_id():
+    reconciler = MODULE.Reconciler("https://netbox.example", "nbt_key.token", 5.0, True, False)
+    reconciler.api = _QueryRecordingApi()
+    reconciler.ensure_tag()
+    reconciler.reconcile(minimal_topology())
+    assert reconciler.actions
+    assert all(
+        not any(isinstance(value, int) and value <= 0 for value in query.values())
+        for _, query in reconciler.api.queries
+    )

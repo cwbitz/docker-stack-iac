@@ -490,10 +490,16 @@ class Reconciler:
             entry["fields"] = sorted(fields)
         self.actions.append(entry)
 
+    @staticmethod
+    def _planned_parent(query: dict[str, Any]) -> bool:
+        """True when a filter carries a synthetic id for an object still to be created."""
+        return any(isinstance(value, int) and value <= 0 for value in query.values())
+
     def find(self, endpoint: str, query: dict[str, Any]) -> list[dict[str, Any]]:
         key = self._key(endpoint, query)
         if key not in self.cache:
-            self.cache[key] = self.api.get_list(endpoint, query)
+            # A planned parent only has a synthetic id, which no stored row can carry.
+            self.cache[key] = [] if self._planned_parent(query) else self.api.get_list(endpoint, query)
         return self.cache[key]
 
     def resolve(self, endpoint: str, query: dict[str, Any], label: str) -> int:
