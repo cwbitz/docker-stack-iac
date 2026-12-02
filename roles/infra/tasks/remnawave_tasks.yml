@@ -601,6 +601,7 @@
           Authorization: "Bearer {{ vault_remnawave_api_token }}"
         validate_certs: true
         status_code: [200]
+      check_mode: false
       loop:
         - { path: "config-profiles" }
         - { path: "nodes" }
@@ -763,6 +764,7 @@
       loop_control:
         label: "{{ item.path }}"
       register: remnawave_squad_topology
+      check_mode: false
       no_log: true
 
     - name: "[Remnawave] Build the internal squad plan"
@@ -920,6 +922,7 @@
       loop_control:
         label: "{{ item.path }}"
       register: remnawave_subscriber_topology
+      check_mode: false
       no_log: true
 
     - name: "[Remnawave] Build the subscriber plan"
@@ -1143,6 +1146,7 @@
       loop_control:
         label: "{{ item.path }}"
       register: remnawave_host_topology
+      check_mode: false
       no_log: true
 
     - name: "[Remnawave] Build the host plan"
