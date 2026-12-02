@@ -107,7 +107,9 @@
      | selectattr('name', 'equalto', borgui_api_repo_name) | list | length) > 0
   retries: 10
   delay: 3
-  when: borgui_api_repo_id | int == 0
+  when:
+    - borgui_api_repo_id | int == 0
+    - not ansible_check_mode
   no_log: true
 
 - name: "BorgUI-API | Resolve the repository id"
@@ -117,7 +119,9 @@
       {{ (borgui_api_repos2.json.repositories | default([]))
          | selectattr('name', 'equalto', borgui_api_repo_name)
          | map(attribute='id') | list | first | default(0) }}
-  when: borgui_api_repo_id | int == 0
+  when:
+    - borgui_api_repo_id | int == 0
+    - not ansible_check_mode
   no_log: true
 
 - name: "BorgUI-API | Assert the repository now exists"
@@ -126,9 +130,11 @@
     that:
       - borgui_api_repo_id | int > 0
     fail_msg: "borg-ui repository '{{ borgui_api_repo_name }}' could not be created or found."
+  when: not ansible_check_mode
 
 - name: "BorgUI-API | Read the repository"
   tags: [borgui]
+  when: borgui_api_repo_id | int > 0
   ansible.builtin.uri:
     url: "{{ borgui_api_base_url }}/api/repositories/{{ borgui_api_repo_id | int }}"
     method: GET
@@ -216,7 +222,9 @@
      | selectattr('name', 'equalto', borgui_api_plan_name) | list | length) > 0
   retries: 10
   delay: 3
-  when: borgui_api_plan_id | int == 0
+  when:
+    - borgui_api_plan_id | int == 0
+    - not ansible_check_mode
   no_log: true
 
 - name: "BorgUI-API | Resolve the plan id"
@@ -226,7 +234,9 @@
       {{ (borgui_api_plans2.json.backup_plans | default([]))
          | selectattr('name', 'equalto', borgui_api_plan_name)
          | map(attribute='id') | list | first | default(0) }}
-  when: borgui_api_plan_id | int == 0
+  when:
+    - borgui_api_plan_id | int == 0
+    - not ansible_check_mode
   no_log: true
 
 - name: "BorgUI-API | Assert the plan now exists"
@@ -235,6 +245,7 @@
     that:
       - borgui_api_plan_id | int > 0
     fail_msg: "borg-ui backup plan '{{ borgui_api_plan_name }}' could not be created or found."
+  when: not ansible_check_mode
 
 - name: "BorgUI-API | Reconcile the plan settings"
   tags: [borgui]
