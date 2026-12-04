@@ -178,6 +178,8 @@
       - "NTFY_DEST_SURICATA=ntfy-suricata"
       - -e
       - "NTFY_DEST_SNORT3=ntfy-snort3"
+      - -e
+      - "OSD_REFRESH_INTERVAL_SECONDS={{ opensearch_dashboards_refresh_interval_seconds | int }}"
       - -v
       - "{{ opensearch_stack_root }}/provision_ids_dashboard.py:/provision_ids_dashboard.py:ro"
       - -v

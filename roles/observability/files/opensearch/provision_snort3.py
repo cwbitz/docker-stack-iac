@@ -90,7 +90,11 @@ def main():
                                                        "http://127.0.0.1:9200"))
     parser.add_argument("--osd", default=os.environ.get("OPENSEARCH_DASHBOARDS_URL",
                                                         "http://127.0.0.1:5601"))
+    parser.add_argument("--refresh-interval-seconds", type=int,
+                        default=int(os.environ.get("OSD_REFRESH_INTERVAL_SECONDS") or "300"))
     args = parser.parse_args()
+    if args.refresh_interval_seconds < 5:
+        parser.error("--refresh-interval-seconds must be at least 5")
     configure()
 
     p.put_index_template(args.os, "single-node", {
@@ -200,7 +204,8 @@ def main():
             "timeRestore": True,
             "timeFrom": "now-24h",
             "timeTo": "now",
-            "refreshInterval": {"pause": False, "value": 30000},
+            "refreshInterval": {"pause": False,
+                                "value": args.refresh_interval_seconds * 1000},
             "kibanaSavedObjectMeta": {"searchSourceJSON": SEARCH_SOURCE},
         },
         "references": references,

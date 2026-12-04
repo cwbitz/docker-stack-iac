@@ -5,6 +5,8 @@ import json
 import pathlib
 import sys
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OPENSEARCH = ROOT / "roles/observability/files/opensearch"
 sys.path.insert(0, str(OPENSEARCH))
@@ -56,6 +58,69 @@ def test_snort3_provisioner_builds_a_separate_profile(monkeypatch, capsys):
     assert "snort3-alert-volume" in text
     assert "suricata-*" not in text
     assert "SUMMARY changed=" in capsys.readouterr().out
+
+
+def fake_calls(monkeypatch):
+    """Record every body the provisioner sends, and answer like a fresh cluster."""
+    bodies = []
+
+    def fake(method, url, body=None, timeout=30, raw=False):
+        if body is not None:
+            bodies.append(body)
+        if method == "GET":
+            if "_index_template" in url or "/api/saved_objects/" in url:
+                raise RuntimeError(f"{method} {url} -> 404: missing")
+            if "_settings" in url:
+                return {}
+            if "_fields_for_wildcard" in url:
+                return {"fields": []}
+            if "_notifications/configs" in url:
+                return {"config_list": []}
+            if "_alerting/monitors/_search" in url:
+                return {"hits": {"hits": []}}
+            if "_anomaly_detection/detectors/_search" in url:
+                return {"hits": {"hits": []}}
+        return {}
+
+    monkeypatch.setattr(p, "call", fake)
+    return bodies
+
+
+def dashboard_body(bodies):
+    return next(body for body in bodies
+                if body.get("attributes", {}).get("title") == "Snort3 IDS (OpenSearch)")
+
+
+def test_dashboard_refresh_interval_follows_the_argument(monkeypatch):
+    bodies = fake_calls(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["provision_snort3.py", "--os", "http://os",
+                                      "--osd", "http://osd",
+                                      "--refresh-interval-seconds", "600"])
+
+    snort3.main()
+
+    assert dashboard_body(bodies)["attributes"]["refreshInterval"] == {
+        "pause": False, "value": 600000}
+
+
+def test_dashboard_refresh_interval_defaults_to_five_minutes(monkeypatch):
+    monkeypatch.delenv("OSD_REFRESH_INTERVAL_SECONDS", raising=False)
+    bodies = fake_calls(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["provision_snort3.py", "--os", "http://os",
+                                      "--osd", "http://osd"])
+
+    snort3.main()
+
+    assert dashboard_body(bodies)["attributes"]["refreshInterval"] == {
+        "pause": False, "value": 300000}
+
+
+def test_refresh_interval_below_five_seconds_is_rejected(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["provision_snort3.py",
+                                      "--refresh-interval-seconds", "0"])
+
+    with pytest.raises(SystemExit):
+        snort3.main()
 
 
 def test_stacked_timeline_legend_hover_is_a_real_mark(monkeypatch):

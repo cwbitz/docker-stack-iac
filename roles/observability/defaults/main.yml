@@ -65,6 +65,8 @@ opensearch_mem_limit: "{{ (apps | default({})).get('observability', {}).get('ope
 opensearch_heap_size: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('heap_size', '1g') }}"
 opensearch_dashboards_mem_limit: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('mem_limit', '1g') }}
+opensearch_dashboards_refresh_interval_seconds: >-
+  {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
 ids_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('ids_receiver', {}).get('mem_limit', '') }}"
 
 opensearch_ntfy_topic_suricata: >-
