@@ -68,6 +68,7 @@ apps:
     opensearch_dashboards:
       enabled: true
       mem_limit: "1g"
+      refresh_interval_seconds: 300
     ids_receiver:
       enabled: true
     cadvisor:
@@ -214,6 +215,7 @@ apps:
       celery_max_workers: 6
       hwaccel_backend: ""
       stream_startup_timeout: 40
+      max_retries: 1
       connection_timeout: 20
       buffering_timeout: 20
       install_plugins: []

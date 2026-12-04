@@ -369,14 +369,38 @@ deploy renders that slate as a pure-black 1920x1080 card with a white caption;
 `plugins.could_not_dispatch.slate` sets `text`, `font_size`, `background` and
 `foreground` (`0xRRGGBB`); it re-renders only when the render signature changes
 and restarts the plugin fallback so the new image is served. The deploy
-provisions three timings into the `proxy_settings` group (other keys in that
+provisions these timings into the `proxy_settings` group (other keys in that
 group stay operator-owned and are preserved):
 
 | Knob (`apps.hms.dispatcharr.*`) | Default | What it governs |
 |---|---|---|
 | `stream_startup_timeout` | `40` | seconds without data on a new connection before the next stream is tried |
+| `max_retries` | `1` | attempts per stream URL before the chain advances |
 | `connection_timeout` | `20` | seconds without data on a running stream before it counts as unhealthy |
 | `buffering_timeout` | `20` | seconds of stalled playback before failover |
+
+### Guarded stream profiles
+
+Every channel is assigned a guarded profile by `scripts/assign_stream_profiles.py`
+on deploy and in the daily refresh: `Streamlink (guarded)`,
+`Streamlink (headers, guarded)`, `Streamlink (insecure, guarded)`,
+`Streamlink (headers, insecure, guarded)`, `FFmpeg (guarded)` and
+`yt-dlp (guarded)`. `scripts/stream_guard.py` starts the matching command,
+forwards its MPEG-TS unchanged, and exits non-zero when the relayed transport
+stream has not carried any audio or video elementary stream within
+`stream_guard.grace` seconds (default 15). A source that is genuinely video-only
+or audio-only is relayed unchanged.
+Dispatcharr then advances the chain, so a source that accepts the
+connection but never produces decodable media reaches the slate instead of
+buffering indefinitely. Each channel uses one upstream connection: the guard
+inspects the output of the real command rather than probing the URL separately.
+
+The slate URL is relayed as-is by the guard. Dispatcharr applies the channel
+profile to the fallback stream too, so the slate has to play under every
+profile; a raw `.ts` is not a URL Streamlink accepts, and the relay is what
+makes the fallback work for Streamlink channels. `max_retries: 1` keeps a
+failed first attempt from spending the startup budget three times, so a dead
+source reaches the slate in about 15 seconds.
 
 The trade-off is the other direction: a genuinely dead channel now walks its
 whole stream chain before the slate appears, so the wait before the card grows

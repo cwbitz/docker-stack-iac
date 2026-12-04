@@ -22,6 +22,8 @@
       dest: scripts/apply_channel_names.py
     - src: "{{ playbook_dir }}/../scripts/dispatcharr_refresh_apply.py"
       dest: scripts/dispatcharr_refresh_apply.py
+    - src: "{{ playbook_dir }}/../scripts/stream_guard.py"
+      dest: scripts/stream_guard.py
     - src: "{{ dispatcharr_sources_config }}"
       dest: config/config.yml
     - src: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"

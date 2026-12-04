@@ -49,6 +49,9 @@ apps_knob_schema:
   observability.opensearch.heap_size:
     var: opensearch_heap_size
     check: "(v | string | trim) == '' or (v | string) is match('^[1-9][0-9]*[kKmMgGtT]$')"
+  observability.opensearch_dashboards.refresh_interval_seconds:
+    var: opensearch_dashboards_refresh_interval_seconds
+    check: "(v | string | trim) == '' or (((v | string) is match('^[0-9]+$')) and (v | int) >= 5)"
   observability.prometheus.publish_addr:
     var: prometheus_publish_addr
     check: "(v | string | trim) == '' or (v is string)"
@@ -97,6 +100,9 @@ apps_knob_schema:
   hms.dispatcharr.stream_startup_timeout:
     var: dispatcharr_stream_startup_timeout
     check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"
+  hms.dispatcharr.max_retries:
+    var: dispatcharr_max_retries
+    check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 5)"
   hms.dispatcharr.connection_timeout:
     var: dispatcharr_connection_timeout
     check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"

@@ -8,6 +8,24 @@ profiles:
   - name: "Streamlink (headers, insecure)"
     command: python3
     parameters: "/data/import/scripts/streamlink_headers.py --insecure --map /data/import/config/stream-headers.json {streamUrl}"
+  - name: "Streamlink (guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate streamlink --user-agent {userAgent} {streamUrl}"
+  - name: "FFmpeg (guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate ffmpeg --user-agent {userAgent} {streamUrl}"
+  - name: "Streamlink (headers, guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate headers --map /data/import/config/stream-headers.json --user-agent {userAgent} {streamUrl}"
+  - name: "Streamlink (insecure, guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate streamlink --insecure --user-agent {userAgent} {streamUrl}"
+  - name: "Streamlink (headers, insecure, guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate headers --insecure --map /data/import/config/stream-headers.json --user-agent {userAgent} {streamUrl}"
+  - name: "yt-dlp (guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate ytdlp --user-agent {userAgent} {streamUrl}"
   - name: yt-dlp
     command: yt-dlp
     parameters: "--hls-use-mpegts -f bv*[height<=720]+ba/b[height<=720]/bv*+ba/b -o - {streamUrl}"

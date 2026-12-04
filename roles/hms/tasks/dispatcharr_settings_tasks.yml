@@ -33,6 +33,8 @@
     not ansible_check_mode
     and ((dispatcharr_proxy_settings_group.value.stream_startup_timeout | default(0) | int)
          != (dispatcharr_stream_startup_timeout | int)
+         or (dispatcharr_proxy_settings_group.value.max_retries | default(3) | int)
+         != (dispatcharr_max_retries | int)
          or (dispatcharr_proxy_settings_group.value.connection_timeout | default(0) | int)
          != (dispatcharr_connection_timeout | int)
          or (dispatcharr_proxy_settings_group.value.buffering_timeout | default(0) | int)
@@ -48,6 +50,7 @@
         {{ dispatcharr_proxy_settings_group.value
            | combine({
                'stream_startup_timeout': dispatcharr_stream_startup_timeout | int,
+               'max_retries': dispatcharr_max_retries | int,
                'connection_timeout': dispatcharr_connection_timeout | int,
                'buffering_timeout': dispatcharr_buffering_timeout | int,
                'validate_redirect_urls': false,

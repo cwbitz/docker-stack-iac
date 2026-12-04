@@ -183,20 +183,24 @@ matches is not written, so a converged host reports no change.
 
 ## Stream profiles
 
-Every imported channel is assigned a stream profile by
+Every imported channel is assigned a guarded stream profile by
 `scripts/assign_stream_profiles.py`:
 
-- `yt-dlp` for YouTube live pages;
-- `Streamlink (headers)` when the source M3U entry carries a `Referer` or
-  `User-Agent` (the profile wrapper reads the header map);
-- `Streamlink` for HLS/DASH;
-- `FFmpeg` for every other URL.
+- `yt-dlp (guarded)` for YouTube live pages;
+- `Streamlink (headers, guarded)` when the source M3U entry carries a `Referer`
+  or `User-Agent` (the profile wrapper reads the header map);
+- `Streamlink (guarded)` for HLS/DASH;
+- `FFmpeg (guarded)` for every other URL.
 
-The panel's built-in `Streamlink` profile is the global default. The two extra
-profiles are rendered from `roles/hms/templates/dispatcharr/stream-profiles.yml.j2`;
-the header map is written to `/data/import/config/stream-headers.json`. The
-script also sets the panel's `is_radio` flag for channels marked radio or named
-"radio", and only patches a channel whose profile or flag differs.
+The guarded profiles are rendered from
+`roles/hms/templates/dispatcharr/stream-profiles.yml.j2`; each wraps the real
+command with `scripts/stream_guard.py`, which forwards the MPEG-TS unchanged and
+fails over when neither audio nor video has arrived within `stream_guard.grace`
+seconds (default 15). A genuinely video-only or audio-only source is relayed
+unchanged. The slate URL is relayed without the gate. The header map is written to
+`/data/import/config/stream-headers.json`. The script also sets the panel's
+`is_radio` flag for channels marked radio or named "radio", and only patches a
+channel whose profile or flag differs.
 
 ## Referer proxy
 

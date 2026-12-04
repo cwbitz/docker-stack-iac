@@ -33,6 +33,14 @@ import yaml
 HEADERS_PROFILE = "Streamlink (headers)"
 YTDLP_PROFILE = "yt-dlp"
 YTDLP_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+GUARDED = {
+    "Streamlink": "Streamlink (guarded)",
+    "FFmpeg": "FFmpeg (guarded)",
+    "Streamlink (headers)": "Streamlink (headers, guarded)",
+    "Streamlink (insecure)": "Streamlink (insecure, guarded)",
+    "Streamlink (headers, insecure)": "Streamlink (headers, insecure, guarded)",
+    "yt-dlp": "yt-dlp (guarded)",
+}
 ATTR = re.compile(r'([A-Za-z0-9_-]+)=("[^"]*"|[^,\s]*)')
 
 
@@ -224,7 +232,10 @@ def main(argv=None):
                    for row in api.rows("/api/channels/streams/?page_size=10000")}
     channels = api.rows(f"/api/channels/channels/?page_size=10000&visibility_filter=all")
     counts = {"headers": 0, "ytdlp": 0, "streamlink": 0, "ffmpeg": 0,
-              "override": 0, "radio": 0}
+              "override": 0, "radio": 0,
+              "streamlink+guarded": 0, "ffmpeg+guarded": 0,
+              "headers+guarded": 0, "ytdlp+guarded": 0,
+              "override+guarded": 0}
 
     def assign(channel):
         chain = [stream_urls.get(stream_id, "") for stream_id in channel.get("streams") or []]
@@ -235,20 +246,26 @@ def main(argv=None):
         if url:
             override = overrides.get(tvg_id)
             if override:
-                target = ids[str(override)]
+                name = str(override)
                 kind = "override"
             elif is_youtube(url):
-                target = ytdlp_id
+                name = YTDLP_PROFILE
                 kind = "ytdlp"
             elif url in headers:
-                target = headers_id
+                name = HEADERS_PROFILE
                 kind = "headers"
             elif is_hls(url):
-                target = streamlink_id
+                name = "Streamlink"
                 kind = "streamlink"
             else:
-                target = ffmpeg_id
+                name = "FFmpeg"
                 kind = "ffmpeg"
+            guarded = GUARDED.get(name)
+            if guarded and guarded in ids:
+                name = guarded
+                kind = f"{kind}+guarded"
+            target = ids.get(name) or {"Streamlink": streamlink_id,
+                                       "FFmpeg": ffmpeg_id}[name]
             if channel.get("stream_profile_id") != target:
                 body["stream_profile_id"] = target
         radio = tvg_id in radio_ids or "radio" in str(channel.get("name") or "").lower()

@@ -37,6 +37,19 @@
              | default({}, true)).get('plugins', {}) or {}).get('could_not_dispatch', {})
            or {}).get('slate', {})) }}
 
+- name: "DispatcharrSources | Resolve the stream guard"
+  tags: [dispatcharr]
+  when: dispatcharr_sources_config_stat.stat.exists
+  ansible.builtin.set_fact:
+    dispatcharr_stream_guard: >-
+      {{ dispatcharr_sources_manifest.get('stream_guard', {})
+         if dispatcharr_sources_manifest.get('stream_guard', {}) is mapping
+         else {} }}
+    dispatcharr_stream_guard_grace: >-
+      {{ (dispatcharr_sources_manifest.get('stream_guard', {})
+          if dispatcharr_sources_manifest.get('stream_guard', {}) is mapping
+          else {}).get('grace', 15) | float }}
+
 - name: "DispatcharrSources | Validate the top-level manifest keys"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
@@ -44,13 +57,15 @@
     that:
       - dispatcharr_sources_manifest.keys()
         | difference(['providers', 'xc_users', 'plugins', 'stream_profile_overrides',
-                       'channel_profiles', 'channel_names', 'channel_groups'])
+                       'channel_profiles', 'channel_names', 'channel_groups',
+                       'stream_guard'])
         | length == 0
     fail_msg: >-
       {{ dispatcharr_sources_config }} declares unknown key(s):
       {{ dispatcharr_sources_manifest.keys()
          | difference(['providers', 'xc_users', 'plugins', 'stream_profile_overrides',
-                       'channel_profiles', 'channel_names', 'channel_groups'])
+                       'channel_profiles', 'channel_names', 'channel_groups',
+                       'stream_guard'])
          | join(', ') }}.
 
 - name: "DispatcharrSources | Validate the source manifest"
@@ -149,6 +164,19 @@
       `sort_by_name` (boolean) and `prefer` (list); got
       {{ dispatcharr_channel_groups.keys()
          | difference(['single_category', 'sort_by_name', 'prefer']) | join(', ') }}.
+
+- name: "DispatcharrSources | Validate the stream guard"
+  tags: [dispatcharr]
+  when: dispatcharr_sources_config_stat.stat.exists
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_sources_manifest.get('stream_guard', {}) is mapping
+      - dispatcharr_stream_guard.keys() | difference(['grace']) | length == 0
+      - (dispatcharr_stream_guard.grace | default(15)) | float >= 1
+      - (dispatcharr_stream_guard.grace | default(15)) | float <= 120
+    fail_msg: >-
+      `stream_guard` may only carry `grace` (seconds, 1-120); got
+      {{ dispatcharr_stream_guard.keys() | difference(['grace']) | join(', ') }}.
 
 - name: "DispatcharrSources | Validate the stream-profile overrides"
   tags: [dispatcharr]

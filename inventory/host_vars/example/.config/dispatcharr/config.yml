@@ -3,7 +3,8 @@
 # policy. `providers`/`xc_users` are consumed by the deploy and the import,
 # `plugins` by the plugin task, `channel_profiles` by
 # scripts/build_profile_channels.py, `channel_groups`/`channel_names` by the
-# source rewrite and scripts/apply_channel_names.py.
+# source rewrite and scripts/apply_channel_names.py, `stream_guard` by the
+# guarded stream profiles.
 providers:
 - name: iptv-org
   url: https://iptv-org.github.io/iptv/index.m3u
@@ -11,6 +12,10 @@ providers:
   auto_sync: true
 xc_users: []
 stream_profile_overrides: {}
+# Seconds a guarded stream profile waits for audio (and video, when the source
+# declares it) before Dispatcharr fails over to the could_not_dispatch slate.
+stream_guard:
+  grace: 15
 plugins:
   epg_janitor:
     schedules:
