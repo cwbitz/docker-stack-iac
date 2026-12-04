@@ -1,0 +1,71 @@
+service:
+  flush: 1
+  log_level: info
+  http_server: on
+  http_listen: 0.0.0.0
+  http_port: 2021
+
+pipeline:
+  inputs:
+    - name: http
+      listen: 0.0.0.0
+      port: 8080
+      tag: ids
+
+  filters:
+    - name: lua
+      match: ids
+      script: /fluent-bit/etc/ids-receiver.lua
+      call: normalize
+
+    - name: geoip2
+      match: ids
+      database: /fluent-bit/etc/geoip/dbip-city.mmdb
+      lookup_key: _src
+      record:
+        - src_geo_country _src %{country_code}
+        - src_geo_latitude _src %{latitude}
+        - src_geo_longitude _src %{longitude}
+
+    - name: geoip2
+      match: ids
+      database: /fluent-bit/etc/geoip/dbip-city.mmdb
+      lookup_key: _dst
+      record:
+        - dest_geo_country _dst %{country_code}
+        - dest_geo_latitude _dst %{latitude}
+        - dest_geo_longitude _dst %{longitude}
+
+    - name: lua
+      match: ids
+      script: /fluent-bit/etc/ids-receiver.lua
+      call: finalize
+
+    - name: rewrite_tag
+      match: ids
+      rule: $job ^suricata$ suricata false
+
+    - name: rewrite_tag
+      match: ids
+      rule: $job ^snort3$ snort3 false
+
+  outputs:
+    - name: opensearch
+      match: snort3
+      host: opensearch
+      port: 9200
+      index: {{ opensearch_snort3_index_prefix }}-%Y.%m.%d
+      suppress_type_name: on
+      logstash_format: off
+      retry_limit: 10
+      net.io_timeout: 10
+
+    - name: opensearch
+      match: suricata
+      host: opensearch
+      port: 9200
+      index: {{ opensearch_suricata_index_prefix }}-%Y.%m.%d
+      suppress_type_name: on
+      logstash_format: off
+      retry_limit: 10
+      net.io_timeout: 10

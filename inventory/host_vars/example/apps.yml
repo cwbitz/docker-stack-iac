@@ -68,7 +68,7 @@ apps:
     opensearch_dashboards:
       enabled: true
       mem_limit: "1g"
-    vector:
+    ids_receiver:
       enabled: true
     cadvisor:
       enabled: false

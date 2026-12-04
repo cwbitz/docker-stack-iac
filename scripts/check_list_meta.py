@@ -20,7 +20,7 @@ SERVICE_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 CONTAINER_RE = re.compile(r"container_name:\s*([^\s]+)")
 META_RE = re.compile(r"^      ([A-Za-z0-9_.-]+):\n        role:", re.M)
 API_ONLY_CONTAINERS = {
-    "vector",
+    "fluent-bit",
     "nextcloud_push",
     "nextcloud_whiteboard",
     "remnawave-subscription-page",

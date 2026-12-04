@@ -73,8 +73,8 @@ groups:
     folder: Alert rules
     interval: 1m
     rules:
-      - uid: user-example-ids-silent
-        title: "IDS: engine silent"
+      - uid: user-example-ids-snort3-silent
+        title: "IDS: Snort3 engine silent"
         condition: C
         for: 10m
         noDataState: Alerting
@@ -82,7 +82,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "No Suricata counters on {{ $labels.instance }}; the sensor or the node exporter is down"
+          summary: "No Snort3 counters on {{ $labels.instance }}; the engine, the perf-monitor exporter or the node exporter is down"
         data:
           - refId: A
             relativeTimeRange:
@@ -91,7 +91,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: 'ids_up{engine="suricata"}'
+              expr: 'snort3_engine_up{engine="snort3"}'
               instant: false
               intervalMs: 1000
               maxDataPoints: 43200
@@ -132,7 +132,7 @@ groups:
               type: threshold
 
       - uid: user-example-ids-drops
-        title: "IDS: packet drops"
+        title: "IDS: Snort3 packet drops"
         condition: C
         for: 10m
         noDataState: OK
@@ -140,7 +140,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Suricata dropped more than 5 packets/s on {{ $labels.instance }}; the capture path cannot keep up"
+          summary: "Snort3 dropped more than 5 packets/s on {{ $labels.instance }}; the capture path cannot keep up"
         data:
           - refId: A
             relativeTimeRange:
@@ -149,7 +149,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: 'sum by (instance) (rate(ids_drops_total{engine="suricata"}[5m]))'
+              expr: 'sum by (instance) (rate(snort3_drops_total{engine="snort3"}[5m]))'
               instant: false
               intervalMs: 1000
               maxDataPoints: 43200
@@ -207,7 +207,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: 'ids_forward_up{engine="suricata"}'
+              expr: 'suricata_forward_up{engine="suricata"}'
               instant: false
               intervalMs: 1000
               maxDataPoints: 43200

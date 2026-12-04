@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Provision the OpenSearch Dashboards UI and the IDS alerting/AD layer.
+"""Shared builders for OpenSearch Dashboards and alerting/AD provisioning.
 
-Creates: index template, index pattern, visualizations, one dashboard, one raw
-event saved search, alerting monitors and an anomaly detector. Idempotent:
-existing objects are overwritten.
-
-Usage: provision.py [--os http://127.0.0.1:9200] [--osd http://127.0.0.1:5601]
+The engine profile (index pattern, field catalog, saved-object ids and
+destination) is set by the calling profile before these builders run.
 """
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -16,34 +14,18 @@ import time
 import urllib.error
 import urllib.request
 
-INDEX_PATTERN_ID = "ids-evE"
-INDEX_PATTERN = "suricata-*"
-DASHBOARD_ID = "ids-overview"
+INDEX_PATTERN_ID = ""
+INDEX_PATTERN = ""
+DASHBOARD_ID = ""
 TIME_FIELD = "eve_time"
-SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
-                            "filter": [], "index": INDEX_PATTERN_ID})
 COUNT = {"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {}}
 FIELDS = set()
 CHANGED = 0
 
-FIELD_TYPES = {
-    "eve_time": "date",
-    "event_type": "keyword",
-    "src_ip": "ip",
-    "dest_ip": "ip",
-    "src_geo_country": "keyword",
-    "dest_geo_country": "keyword",
-    "src_geo_location": "geo_point",
-    "dest_geo_location": "geo_point",
-    "dest_port": "integer",
-    "proto": "keyword",
-    "alert.signature": "keyword",
-    "alert.category": "keyword",
-    "alert.signature_id": "long",
-    "alert.severity": "integer",
-}
+FIELD_TYPES = {}
 FIELD_TYPE_NAMES = {"date": "date", "keyword": "string", "ip": "ip",
-                    "geo_point": "geo_point", "integer": "number", "long": "number"}
+                    "geo_point": "geo_point", "integer": "number", "long": "number",
+                    "double": "number"}
 
 
 def call(method, url, body=None, timeout=30, raw=False):
@@ -198,7 +180,8 @@ def terms(field, size=10, schema="segment", order_by="1", order="desc", label=""
     return {"id": "2", "enabled": True, "type": "terms", "schema": schema, "params": params}
 
 
-def date_histogram(field=TIME_FIELD, schema="segment"):
+def date_histogram(field=None, schema="segment"):
+    field = field or TIME_FIELD
     return {"id": "3", "enabled": True, "type": "date_histogram", "schema": schema,
             "params": {"field": field, "interval": "auto", "min_doc_count": 1,
                        "drop_partials": False, "timeRange": {"from": "now-24h",
@@ -366,27 +349,38 @@ def vega_stacked_timeline(osd, vid, title, field, size=10, query="",
                 {"type": "stack", "groupby": ["time"], "field": "count",
                  "sort": {"field": "group"}, "as": ["y0", "y1"]},
             ],
+        }, {
+            "name": "legend",
+            "source": "table",
+            "transform": [
+                {"type": "aggregate", "groupby": ["group"]},
+                {"type": "collect", "sort": {"field": "group"}},
+            ],
         }],
         "scales": [
             {"name": "x", "type": "time",
              "domain": {"data": "table", "fields": ["time", "time_end"]},
-             "range": "width"},
+             "range": [0, {"signal": "width - 130"}]},
             {"name": "y", "type": "linear", "domain": {"data": "table", "field": "y1"},
              "range": "height", "nice": True, "zero": True},
             {"name": "color", "type": "ordinal",
              "domain": {"data": "table", "field": "group"}, "range": "category"},
+            {"name": "legendY", "type": "band",
+             "domain": {"data": "legend", "field": "group"},
+             "range": [{"signal": "18"}, {"signal": "height"}]},
         ],
         "axes": [
-            {"orient": "bottom", "scale": "x", "title": "eve_time",
+            {"orient": "bottom", "scale": "x", "title": TIME_FIELD,
              "format": "%H:%M"},
             {"orient": "left", "scale": "y", "title": "Alerts"},
         ],
-        "legends": ([{"fill": "color", "orient": "right", "title": legend_title}]
-                    if legend_title else []),
         "signals": [{"name": "hovered", "value": None, "on": [
-            {"events": "rect:mouseover",
-             "update": "datum.time + '|' + datum.group"},
+            {"events": "rect:mouseover", "update": "datum.group"},
             {"events": "rect:mouseout", "update": "null"},
+            {"events": "@legendSymbol:mouseover", "update": "datum.group"},
+            {"events": "@legendLabel:mouseover", "update": "datum.group"},
+            {"events": "@legendSymbol:mouseout", "update": "null"},
+            {"events": "@legendLabel:mouseout", "update": "null"},
         ]}],
         "marks": [{
             "type": "rect", "from": {"data": "table"}, "encode": {
@@ -397,14 +391,40 @@ def vega_stacked_timeline(osd, vid, title, field, size=10, query="",
                           "fill": {"scale": "color", "field": "group"}},
                 "update": {
                     "opacity": [
-                        {"test": "datum.time + '|' + datum.group === hovered",
-                         "value": 1},
+                        {"test": "datum.group === hovered", "value": 1},
                         {"value": 0.45}],
                     "tooltip": {"signal":
                                 "{'Time': timeFormat(datum.time, '%Y-%m-%d %H:%M'), "
                                 "'Group': datum.group, 'Alerts': datum.count}"},
                 },
             },
+        }, {
+            "name": "legendSymbol", "type": "symbol", "from": {"data": "legend"},
+            "encode": {"enter": {
+                "x": {"signal": "width - 120"},
+                "y": {"scale": "legendY", "field": "group"},
+                "shape": {"value": "circle"}, "size": {"value": 90},
+                "fill": {"scale": "color", "field": "group"}},
+                "update": {"opacity": [
+                    {"test": "datum.group === hovered", "value": 1},
+                    {"value": 0.55}]}},
+        }, {
+            "name": "legendLabel", "type": "text", "from": {"data": "legend"},
+            "encode": {"enter": {
+                "x": {"signal": "width - 102"},
+                "y": {"scale": "legendY", "field": "group"},
+                "dy": {"value": 4}, "text": {"field": "group"},
+                "fill": {"value": "#DDDDDD"}, "fontSize": {"value": 10}},
+                "update": {"opacity": [
+                    {"test": "datum.group === hovered", "value": 1},
+                    {"value": 0.55}]}},
+        }, {
+            "name": "legendTitle", "type": "text",
+            "encode": {"enter": {
+                "x": {"signal": "width - 120"}, "y": {"value": 2},
+                "text": {"value": legend_title or ""},
+                "fill": {"value": "#FFFFFF"}, "fontSize": {"value": 11},
+                "fontWeight": {"value": "bold"}}},
         }],
     }
     vega_vis(osd, vid, title, spec)
@@ -423,7 +443,8 @@ def heatmap(osd, vid, title, field, size=15, query=""):
         [COUNT, terms(kw(field), size, "group"), date_histogram()], query=query)
 
 
-def monitor(name, must, threshold, minutes, destination="", mode="gt"):
+def monitor(name, must, threshold, minutes, destination="", mode="gt",
+            throttle_minutes=0, message=""):
     painless = (f"(ctx.results[0]?.aggregations?.count?.value ?: 0) == {threshold}"
                 if mode == "eq"
                 else f"ctx.results[0].aggregations.count.value > {threshold}")
@@ -436,14 +457,18 @@ def monitor(name, must, threshold, minutes, destination="", mode="gt"):
             "size": 0,
             "query": {"bool": {"must": [
                 {"query_string": {"query": must}},
-                {"range": {"eve_time": {"gte": f"now-{minutes}m"}}},
+                {"range": {TIME_FIELD: {"gte": f"now-{minutes}m"}}},
             ]}},
             "aggregations": {"count": {"value_count": {"field": "_id"}}}}}}],
         "triggers": [{"name": "threshold", "severity": "1",
                       "condition": {"script": {"source": painless, "lang": "painless"}},
                       "actions": ([{"name": "ntfy", "destination_id": destination,
+                                    "throttle_enabled": throttle_minutes > 0,
+                                    "throttle": {"unit": "MINUTES",
+                                                 "value": throttle_minutes},
                                     "subject_template": {"source": name, "lang": "mustache"},
-                                    "message_template": {"source": name, "lang": "mustache"}}]
+                                    "message_template": {"source": message or name,
+                                                         "lang": "mustache"}}]
                                   if destination else [])}],
         "ui_metadata": {"schedule": {"timezone": None,
                                      "period": {"interval": 1, "unit": "MINUTES"}}},
@@ -457,6 +482,14 @@ def trigger_body(trigger):
         if isinstance(only, dict):
             return only
     return trigger or {}
+
+
+def action_throttle(action):
+    """Normalise an action's notification throttle for comparison."""
+    throttle = action.get("throttle") or {}
+    return (bool(action.get("throttle_enabled")),
+            throttle.get("unit") or "MINUTES",
+            int(throttle.get("value") or 0))
 
 
 def monitor_signature(body):
@@ -474,16 +507,30 @@ def monitor_signature(body):
         "destinations": sorted(action.get("destination_id", "")
                                for trigger in triggers
                                for action in (trigger.get("actions") or [])),
+        "throttles": sorted(action_throttle(action)
+                            for trigger in triggers
+                            for action in (trigger.get("actions") or [])),
+        "templates": sorted(
+            ((action.get("subject_template") or {}).get("source", ""),
+             (action.get("message_template") or {}).get("source", ""))
+            for trigger in triggers
+            for action in (trigger.get("actions") or [])),
     }
 
 
-DESTINATION_NAME = "ntfy-opensearch"
+DESTINATION_NAME = os.environ.get("NTFY_DEST", "ntfy-alerts")
 
 
 def destination_body(ntfy_url):
+    headers = {"Title": "IDS alert", "Priority": "4",
+               "Tags": DESTINATION_NAME.replace("ntfy-", "")}
+    password = os.environ.get("NTFY_ALERT_PASSWORD", "").strip('"').strip("'")
+    if password:
+        token = base64.b64encode(f"admin:{password}".encode()).decode()
+        headers["Authorization"] = "Basic " + token
     return {"config": {"name": DESTINATION_NAME, "config_type": "webhook",
                        "webhook": {"url": ntfy_url, "method": "POST",
-                                   "header_params": {"Title": "IDS alert"}}}}
+                                   "header_params": headers}}}
 
 
 def put_destination(os, ntfy_url):
@@ -550,6 +597,20 @@ def put_monitor(os, body):
         call("PUT", f"{os}/_plugins/_alerting/monitors/{current['_id']}", body)
     CHANGED += 1
     print(f"changed monitor {body['name']}")
+
+
+def delete_monitor(os, name):
+    """Remove a monitor the profile no longer owns."""
+    global CHANGED
+    hits = search_quiet(f"{os}/_plugins/_alerting/monitors/_search",
+                        {"query": {"match_all": {}}, "size": 200}
+                        ).get("hits", {}).get("hits", [])
+    for hit in hits:
+        if hit.get("_source", {}).get("name") == name:
+            call("DELETE", f"{os}/_plugins/_alerting/monitors/{hit['_id']}")
+            CHANGED += 1
+            print(f"deleted monitor {name}")
+            return
 
 
 def detector():
@@ -665,8 +726,8 @@ def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
         "$schema": "https://vega.github.io/schema/vega/v5.json",
         "config": {"kibana": {
             "type": "map", "latitude": latitude, "longitude": longitude,
-            "zoom": zoom, "scrollWheelZoom": True,
-        }, "scrollWheelZoom": True},
+            "zoom": zoom, "zoomControl": True, "scrollWheelZoom": False,
+        }},
         "data": [{
             "name": "table",
             "url": {
@@ -692,28 +753,32 @@ def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
                     "range": [60, 900]}],
         "signals": [{"name": "hovered", "value": None, "on": [
             {"events": "@gridMarker:mouseover",
-             "update": "datum.x + '|' + datum.y"},
+             "update": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon"},
             {"events": "@gridMarker:mouseout", "update": "null"},
         ]}],
         "marks": [
             {"name": "gridMarker", "type": "symbol", "from": {"data": "table"},
+             "interactive": True,
              "encode": {"update": {
                  "size": [
-                     {"test": "datum.x + '|' + datum.y === hovered",
-                      "signal": "scale('gridSize', datum.doc_count) * 1.5"},
+                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
+                      "signal": "scale('gridSize', datum.doc_count) * 2"},
                      {"scale": "gridSize", "field": "doc_count"}],
                  "fill": [
-                     {"test": "datum.x + '|' + datum.y === hovered",
-                      "value": "#FF4D4F"},
+                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
+                      "value": "#FFD166"},
                      {"value": color}],
                  "fillOpacity": [
-                     {"test": "datum.x + '|' + datum.y === hovered", "value": 0.8},
-                     {"value": 0.45}],
+                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered", "value": 1},
+                     {"value": 0.6}],
                  "stroke": [
-                     {"test": "datum.x + '|' + datum.y === hovered",
-                      "value": "#FF4D4F"},
+                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
+                      "value": "#FFFFFF"},
                      {"value": color}],
-                 "strokeWidth": {"value": 1},
+                 "strokeWidth": [
+                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
+                      "value": 3},
+                     {"value": 1}],
                  "xc": {"signal": "datum.x"}, "yc": {"signal": "datum.y"},
                  "tooltip": {"signal":
                              "{'Events': datum.doc_count, "
@@ -735,154 +800,3 @@ def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
         ],
     }
     vega_vis(osd, vid, title, spec)
-
-
-def main():
-    global CHANGED
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--os", default=os.environ.get("OPENSEARCH_URL", "http://127.0.0.1:9200"))
-    parser.add_argument("--osd", default=os.environ.get("OPENSEARCH_DASHBOARDS_URL",
-                                                        "http://127.0.0.1:5601"))
-    args = parser.parse_args()
-
-    put_index_template(args.os, "single-node", {
-        "index_patterns": ["*"],
-        "priority": 0,
-        "template": {"settings": {"index": {"number_of_replicas": "0"}}},
-    })
-    ensure_single_node_replicas(args.os)
-
-    put_index_template(args.os, "ids", {
-        "index_patterns": [INDEX_PATTERN],
-        "priority": 500,
-        "template": {
-            "settings": {"index": {"codec": "best_compression",
-                                   "number_of_replicas": "0"}},
-            "mappings": {
-                "dynamic_templates": [{"strings": {
-                    "match_mapping_type": "string",
-                    "mapping": {"type": "keyword", "ignore_above": 1024}}}],
-                "properties": {name: {"type": es_type}
-                               for name, es_type in FIELD_TYPES.items()},
-            },
-        },
-    })
-
-    live_fields = index_fields(args.osd, INDEX_PATTERN).get("fields", [])
-    fields = pattern_fields(live_fields)
-    FIELDS.update(field["name"] for field in fields)
-    put_object(args.osd, "index-pattern", INDEX_PATTERN_ID,
-               {"attributes": {"title": INDEX_PATTERN, "timeFieldName": TIME_FIELD,
-                               "fields": json.dumps(fields)}})
-
-    vega_map(args.osd, "ids-map-sources", "Sources IPs", "src_geo_location",
-             color="#4EA1FF")
-    vega_map(args.osd, "ids-map-dest", "Destinations IPs", "dest_geo_location",
-             color="#FFB020")
-    delete_quiet(f"{args.osd}/api/saved_objects/map/ids-map-sources")
-    delete_quiet(f"{args.osd}/api/saved_objects/map/ids-map-dest")
-
-    top_metric(args.osd, "ids-top-signature", "Top alert signature",
-               "alert.signature", query="event_type:alert")
-    top_metric(args.osd, "ids-top-category", "Top alert category",
-               "alert.category", query="event_type:alert")
-    top_metric(args.osd, "ids-top-source", "Top source IP", "src_ip")
-    top_metric(args.osd, "ids-top-country", "Top country code", "src_geo_country")
-    count_metric(args.osd, "ids-events", "Events")
-    count_metric(args.osd, "ids-alerts", "Alerts", query="event_type:alert")
-    donut(args.osd, "ids-proto", "Protocol", "proto")
-    donut(args.osd, "ids-signatures", "Alert signatures", "alert.signature", 10,
-          query="event_type:alert")
-    donut(args.osd, "ids-ports", "Port destination", "dest_port", 10,
-          query="event_type:alert")
-    donut(args.osd, "ids-category", "Alert category", "alert.category", 10,
-          query="event_type:alert")
-    vega_terms_bar(args.osd, "ids-countries", "Countries codes", "src_geo_country", 10)
-    vega_stacked_timeline(args.osd, "ids-severity", "Alert severity over time",
-                          "alert.severity", 5, query="event_type:alert",
-                          legend_title="Severity")
-    heatmap(args.osd, "ids-heatmap", "Signature heatmap", "alert.signature", 15,
-            query="event_type:alert")
-    donut(args.osd, "ids-types", "Type rules", "event_type", 10)
-    donut(args.osd, "ids-sigid", "Signature ID", "alert.signature_id", 10,
-          query="event_type:alert")
-    vega_stacked_timeline(args.osd, "ids-ips-time", "Source IPs over time", "src_ip",
-                          10, query="event_type:alert", legend_title="Source IP")
-    raw_search(args.osd, "ids-raw", "Raw events",
-               ["event_type", "alert.signature", "src_ip", "dest_ip", "dest_port", "proto"])
-    delete_quiet(f"{args.osd}/api/saved_objects/visualization/ids-raw")
-    for stale in ("ids-sev1", "ids-sev2", "ids-sev3"):
-        delete_quiet(f"{args.osd}/api/saved_objects/visualization/{stale}")
-
-    layout_spec = [
-        ("ids-top-signature", 0, 0, 12, 6),
-        ("ids-top-category", 12, 0, 12, 6),
-        ("ids-top-source", 24, 0, 12, 6),
-        ("ids-top-country", 36, 0, 12, 6),
-        ("ids-events", 0, 6, 24, 7),
-        ("ids-alerts", 24, 6, 24, 7),
-        ("ids-map-sources", 0, 13, 24, 20),
-        ("ids-map-dest", 24, 13, 24, 20),
-        ("ids-proto", 0, 33, 16, 12),
-        ("ids-ports", 16, 33, 16, 12),
-        ("ids-types", 32, 33, 16, 12),
-        ("ids-signatures", 0, 45, 16, 12),
-        ("ids-category", 16, 45, 16, 12),
-        ("ids-sigid", 32, 45, 16, 12),
-        ("ids-severity", 0, 57, 24, 12),
-        ("ids-heatmap", 24, 57, 24, 12),
-        ("ids-ips-time", 0, 69, 24, 12),
-        ("ids-countries", 24, 69, 24, 12),
-        ("ids-raw", 0, 81, 48, 24),
-    ]
-    panels = []
-    references = []
-    for index, (vid, x, y, w, h) in enumerate(layout_spec):
-        kind = "search" if vid == "ids-raw" else "visualization"
-        panels.append({
-            "id": f"panel-{index}",
-            "type": kind,
-            "panelIndex": str(index),
-            "gridData": {"x": x, "y": y, "w": w, "h": h, "i": str(index)},
-            "version": "3.0.0",
-            "panelRefName": f"panel_{index}",
-        })
-        references.append({"name": f"panel_{index}", "type": kind, "id": vid})
-
-    dashboard = {
-        "attributes": {
-            "title": "Suricata IDS (OpenSearch)",
-            "hits": 0,
-            "description": "IDS overview: top offenders, geo maps, distributions, "
-                           "severity timelines and raw events",
-            "panelsJSON": json.dumps(panels),
-            "optionsJSON": json.dumps({"useMargins": True, "syncColors": False,
-                                       "hidePanelTitles": False}),
-            "version": 1,
-            "timeRestore": True,
-            "timeFrom": "now-24h",
-            "timeTo": "now",
-            "refreshInterval": {"pause": False, "value": 30000},
-            "kibanaSavedObjectMeta": {"searchSourceJSON": SEARCH_SOURCE},
-        },
-        "references": references,
-    }
-    put_object(args.osd, "dashboard", DASHBOARD_ID, dashboard)
-
-    # ---------------------------------------------------------------- alerting
-    ntfy_url = os.environ.get("NTFY_URL", "http://ntfy:80/opensearch_alerts")
-    destination = put_destination(args.os, ntfy_url)
-
-    put_monitor(args.os, monitor("IDS: alert rate spike", "event_type:alert", 200, 5,
-                                 destination))
-    put_monitor(args.os, monitor("IDS: engine silent (no events)", "*", 0, 10,
-                                 destination, mode="eq"))
-
-    # ------------------------------------------------------- anomaly detection
-    put_detector(args.os, detector())
-
-    print(f"SUMMARY changed={CHANGED}")
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -6,3 +6,7 @@
 - name: "Observability | Reload Prometheus"
   ansible.builtin.command: docker kill -s HUP prometheus
   changed_when: true
+
+- name: "Observability | Restart the IDS receiver"
+  ansible.builtin.command: docker restart fluent-bit
+  changed_when: true

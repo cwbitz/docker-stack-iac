@@ -7,7 +7,7 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop: >-
-    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if vector_enabled | bool else []) }}
+    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if ids_receiver_enabled | bool else []) }}
 
 - name: "OpenSearch | Download the DB-IP city database"
   ansible.builtin.get_url:
@@ -19,7 +19,7 @@
     timeout: 120
     force: false
   when:
-    - vector_enabled | bool
+    - ids_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Assert the GeoIP database is not truncated"
@@ -27,7 +27,7 @@
     path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
   register: opensearch_dbip_stat
   when:
-    - vector_enabled | bool
+    - ids_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Fail when the GeoIP database is too small"
@@ -39,23 +39,33 @@
       the DB-IP city archive should be >= {{ opensearch_dbip_min_bytes }}. Delete the file
       and re-run to download it again.
   when:
-    - vector_enabled | bool
+    - ids_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
-- name: "OpenSearch | Converge the Vector configuration"
+- name: "OpenSearch | Converge the IDS receiver configuration"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
   vars:
-    seed_config_tag: "vector"
+    seed_config_tag: "ids-receiver"
     seed_config_mode: "converge"
     seed_config_format: "text"
-    seed_config_template: "opensearch/vector.toml.j2"
-    seed_config_fragments_glob: "{{ opensearch_user_config_dir }}/*.toml"
-    seed_config_dest: "{{ opensearch_stack_root }}/vector.toml"
+    seed_config_template: "opensearch/ids-receiver.yaml.j2"
+    seed_config_fragments_glob: "{{ opensearch_user_config_dir }}/*.yaml"
+    seed_config_dest: "{{ opensearch_stack_root }}/ids-receiver.yaml"
     seed_config_file_mode: "0644"
-    seed_config_restart_container: "vector"
-  when: vector_enabled | bool
+    seed_config_restart_container: "fluent-bit"
+  when: ids_receiver_enabled | bool
+
+- name: "OpenSearch | Install the IDS receiver Lua script"
+  ansible.builtin.copy:
+    src: "opensearch/ids-receiver.lua"
+    dest: "{{ opensearch_stack_root }}/ids-receiver.lua"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  notify: "Observability | Restart the IDS receiver"
+  when: ids_receiver_enabled | bool
 
 - name: "OpenSearch | Deploy the stack"
   ansible.builtin.include_role:
@@ -97,6 +107,43 @@
   changed_when: false
   when: opensearch_dashboards_enabled | bool
 
+- name: "OpenSearch | Read the Dashboards advanced settings"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - opensearch-dashboards
+      - curl
+      - -fsS
+      - -H
+      - "osd-xsrf: true"
+      - "http://localhost:5601/api/opensearch-dashboards/settings"
+  register: opensearch_dashboards_settings
+  changed_when: false
+  when: opensearch_dashboards_enabled | bool
+
+- name: "OpenSearch | Hide the document meta fields Dashboards cannot render"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - opensearch-dashboards
+      - curl
+      - -fsS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - -H
+      - "osd-xsrf: true"
+      - "http://localhost:5601/api/opensearch-dashboards/settings"
+      - -d
+      - '{"changes":{"metaFields":["_source"]}}'
+  changed_when: true
+  when:
+    - opensearch_dashboards_enabled | bool
+    - (opensearch_dashboards_settings.stdout | from_json).settings.metaFields.userValue | default([]) != ['_source']
+
 - name: "OpenSearch | Install the provisioning assets"
   ansible.builtin.copy:
     src: "opensearch/{{ item }}"
@@ -105,7 +152,8 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop:
-    - provision.py
+    - provision_ids_dashboard.py
+    - provision_snort3.py
   when: opensearch_dashboards_enabled | bool
 
 - name: "OpenSearch | Provision the dashboards, alerting and anomaly detection"
@@ -116,17 +164,29 @@
       - --rm
       - --network
       - backend_net
+      - --env-file
+      - "{{ default_app_config_root }}/observability/.env"
       - -e
       - "OPENSEARCH_URL=http://opensearch:9200"
       - -e
       - "OPENSEARCH_DASHBOARDS_URL=http://opensearch-dashboards:5601"
       - -e
-      - "NTFY_URL={{ opensearch_ntfy_url }}"
+      - "NTFY_URL_SURICATA={{ opensearch_ntfy_url_suricata }}"
+      - -e
+      - "NTFY_URL_SNORT3={{ opensearch_ntfy_url_snort3 }}"
+      - -e
+      - "NTFY_DEST_SURICATA=ntfy-suricata"
+      - -e
+      - "NTFY_DEST_SNORT3=ntfy-snort3"
       - -v
-      - "{{ opensearch_stack_root }}/provision.py:/provision.py:ro"
+      - "{{ opensearch_stack_root }}/provision_ids_dashboard.py:/provision_ids_dashboard.py:ro"
+      - -v
+      - "{{ opensearch_stack_root }}/provision_snort3.py:/provision_snort3.py:ro"
       - python:3.13-alpine
       - python
-      - /provision.py
+      - /provision_snort3.py
   register: opensearch_provision
-  changed_when: "'SUMMARY changed=0' not in opensearch_provision.stdout"
+  changed_when: >-
+    (opensearch_provision.stdout | regex_findall('SUMMARY changed=([0-9]+)')
+     | map('int') | sum) > 0
   when: opensearch_dashboards_enabled | bool
