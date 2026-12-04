@@ -1,0 +1,13 @@
+profiles:
+  - name: "Streamlink (headers)"
+    command: python3
+    parameters: "/data/import/scripts/streamlink_headers.py --map /data/import/config/stream-headers.json {streamUrl}"
+  - name: "Streamlink (insecure)"
+    command: streamlink
+    parameters: "--http-no-ssl-verify --http-header User-Agent={userAgent} --ffmpeg-fout mpegts --stdout {streamUrl} best"
+  - name: "Streamlink (headers, insecure)"
+    command: python3
+    parameters: "/data/import/scripts/streamlink_headers.py --insecure --map /data/import/config/stream-headers.json {streamUrl}"
+  - name: yt-dlp
+    command: yt-dlp
+    parameters: "--hls-use-mpegts -f bv*[height<=720]+ba/b[height<=720]/bv*+ba/b -o - {streamUrl}"

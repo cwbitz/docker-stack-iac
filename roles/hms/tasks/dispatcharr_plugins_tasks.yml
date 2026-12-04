@@ -38,7 +38,7 @@
 - name: "DispatcharrPlugins | Stat the plugin manifest"
   tags: [dispatcharr]
   ansible.builtin.stat:
-    path: "{{ dispatcharr_plugins_config_dir }}/plugins.yml"
+    path: "{{ dispatcharr_plugins_config_dir }}/config.yml"
   delegate_to: localhost
   register: dispatcharr_plugins_manifest_stat
 
@@ -50,7 +50,7 @@
       - dispatcharr_plugins_manifest_stat.stat.exists
     fail_msg: >-
       install_plugins is non-empty but
-      {{ dispatcharr_plugins_config_dir }}/plugins.yml is missing. Declare every
+      {{ dispatcharr_plugins_config_dir }}/config.yml is missing. Declare every
       installed plugin there with an exact `version` pin (and optional settings).
 
 - name: "DispatcharrPlugins | Default the plugin manifest when none is installed"
@@ -65,7 +65,7 @@
   when: (dispatcharr_install_plugins | length) > 0
   ansible.builtin.set_fact:
     dispatcharr_plugins_manifest: >-
-      {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/plugins.yml') | from_yaml }}
+      {{ lookup('ansible.builtin.file', dispatcharr_plugins_config_dir ~ '/config.yml') | from_yaml }}
 
 - name: "DispatcharrPlugins | Validate the plugin manifest"
   tags: [dispatcharr]
@@ -76,7 +76,7 @@
       - dispatcharr_plugins_manifest.plugins is mapping
       - (dispatcharr_plugins_manifest.plugins.keys() | sort) == (dispatcharr_install_plugins | sort)
     fail_msg: >-
-      {{ dispatcharr_plugins_config_dir }}/plugins.yml must be a mapping with a
+      {{ dispatcharr_plugins_config_dir }}/config.yml must be a mapping with a
       `plugins` mapping whose keys exactly match install_plugins. Every plugin
       the deploy installs needs an entry here (with a `version` pin); a settings
       entry for a plugin that is not installed is a configuration error.
@@ -88,7 +88,7 @@
       - dispatcharr_plugin_versions[item] is defined
       - (dispatcharr_plugin_versions[item] | string | trim | length) > 0
     fail_msg: >-
-      Plugin '{{ item }}' has no `version` pin in plugins.yml. Add
+      Plugin '{{ item }}' has no `version` pin in config.yml. Add
       `version: <release>` (the exact version from the plugin repository).
   loop: "{{ dispatcharr_install_plugins }}"
   loop_control:
@@ -104,7 +104,7 @@
       - (dispatcharr_plugins_manifest.plugins[item].enabled is not defined)
         or (dispatcharr_plugins_manifest.plugins[item].enabled is boolean)
     fail_msg: >-
-      Plugin '{{ item }}' in plugins.yml must be a mapping; its `settings` key
+      Plugin '{{ item }}' in config.yml must be a mapping; its `settings` key
       (when present) must be a mapping and `enabled` (when present) a boolean.
   loop: "{{ dispatcharr_install_plugins }}"
   loop_control:
@@ -185,7 +185,7 @@
                   'slug': result.item.slug,
                   'repo_id': result.item.repo_id,
                   'version': pin,
-                  'download_url': release.url,
+                  'download_url': release.source_url,
                   'sha256': release.checksum_sha256,
                   'min_dispatcharr_version': release.min_dispatcharr_version | default('', true),
                   'max_dispatcharr_version': release.max_dispatcharr_version | default('', true)
@@ -229,14 +229,17 @@
   when: >-
     (dispatcharr_plugin_installs.results is defined)
     and ((dispatcharr_plugin_installs.results
+          | selectattr('status', 'defined')
           | rejectattr('status', 'in', [200, 201]) | list | length) > 0)
   ansible.builtin.fail:
     msg: >-
       Dispatcharr rejected the install of
       {{ dispatcharr_plugin_installs.results
+         | selectattr('status', 'defined')
          | rejectattr('status', 'in', [200, 201])
          | map(attribute='item.key') | join(', ') }}
       (HTTP {{ dispatcharr_plugin_installs.results
+                | selectattr('status', 'defined')
                 | rejectattr('status', 'in', [200, 201])
                 | map(attribute='status') | join(', ') }}).
       Run `docker logs dispatcharr` for the exact reason (checksum, version or
@@ -404,6 +407,24 @@
   loop: "{{ dispatcharr_plugins_manifest.plugins | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
+  no_log: true
+
+- name: "DispatcharrPlugins | Validate the epg_janitor settings"
+  tags: [dispatcharr]
+  when: "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ dispatcharr_plugin_api_keys.epg_janitor | default('epg-janitor') }}/run/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      action: validate_settings
+      params: {}
+    validate_certs: true
+    status_code: [200]
+    timeout: 120
+  register: dispatcharr_epg_validate
+  changed_when: false
   no_log: true
 
 - name: "DispatcharrPlugins | Report the applied plugin settings"

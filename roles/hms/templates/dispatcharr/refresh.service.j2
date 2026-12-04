@@ -1,12 +1,13 @@
 [Unit]
-Description=Refresh the managed IPTV provider data and reconcile Dispatcharr
+Description=Dispatcharr M3U refresh and channel policy
 After=docker.service
 Requires=docker.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=0
+ExecStart=/usr/bin/docker exec dispatcharr python3 /data/import/scripts/dispatcharr_refresh_apply.py
 {% if epg_enabled | default(false) | bool %}
-ExecStartPre=/usr/local/bin/epg-guide-dedupe.py
+ExecStart=/usr/local/sbin/dispatcharr-epg-sync.py --api-url {{ dispatcharr_api_url }} --channels-xml {{ default_app_config_root }}/epg/channels.xml
 {% endif %}
-ExecStart=/bin/sh -c 'for p in {{ dispatcharr_refresh_names | join(" ") }}; do /usr/bin/docker exec dispatcharr python /data/refresh/scripts/dispatcharr_refresh.py --config /data/refresh/config --out-dir /data/refresh/generated --provider "$p" --api-url http://127.0.0.1:9191 --api-key-file /data/refresh/api.key --max-streams {{ dispatcharr_failover_max_streams }} || exit 1; done'
+TimeoutStartSec=3600
+Nice=10

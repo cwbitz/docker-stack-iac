@@ -1,0 +1,152 @@
+---
+- name: "DispatcharrImport | Drop the retired staging directory"
+  tags: [dispatcharr]
+  ansible.builtin.file:
+    path: /tmp/dispatcharr-refresh
+    state: absent
+
+- name: "DispatcharrImport | Stage the import files on the host"
+  tags: [dispatcharr]
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ dispatcharr_import_stage }}/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - src: "{{ playbook_dir }}/../scripts/assign_stream_profiles.py"
+      dest: scripts/assign_stream_profiles.py
+    - src: "{{ playbook_dir }}/../scripts/streamlink_headers.py"
+      dest: scripts/streamlink_headers.py
+    - src: "{{ playbook_dir }}/../scripts/build_profile_channels.py"
+      dest: scripts/build_profile_channels.py
+    - src: "{{ playbook_dir }}/../scripts/apply_channel_names.py"
+      dest: scripts/apply_channel_names.py
+    - src: "{{ playbook_dir }}/../scripts/dispatcharr_refresh_apply.py"
+      dest: scripts/dispatcharr_refresh_apply.py
+    - src: "{{ dispatcharr_sources_config }}"
+      dest: config/config.yml
+    - src: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml"
+      dest: config/nginx-iptv/referers.yml
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: "DispatcharrImport | Render the stream profiles"
+  tags: [dispatcharr]
+  ansible.builtin.template:
+    src: dispatcharr/stream-profiles.yml.j2
+    dest: "{{ dispatcharr_import_stage }}/config/stream-profiles.yml"
+    mode: "0644"
+
+- name: "DispatcharrImport | Drop the retired runtime directory"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - rm
+      - -rf
+      - /data/refresh
+  changed_when: false
+
+- name: "DispatcharrImport | Copy the staged files into the panel volume"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "{{ dispatcharr_import_stage }}/{{ item }}/."
+      - "dispatcharr:/data/import/{{ item }}/"
+  loop:
+    - scripts
+    - config
+  changed_when: false
+
+- name: "DispatcharrImport | Write the API key"
+  tags: [dispatcharr]
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; printf '%s' "$DISPATCHARR_KEY" |
+      docker exec -i dispatcharr sh -c 'cat > /data/import/api.key && chmod 600 /data/import/api.key'
+    executable: /bin/bash
+  environment:
+    DISPATCHARR_KEY: "{{ vault_dispatcharr_api_key }}"
+  no_log: true
+  changed_when: false
+
+- name: "DispatcharrImport | Assign the stream profiles"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - python3
+      - /data/import/scripts/assign_stream_profiles.py
+      - --api-url
+      - http://127.0.0.1:9191
+      - --api-key-file
+      - /data/import/api.key
+      - --m3u-url
+      - "{{ item.url }}"
+      - --profiles
+      - /data/import/config/stream-profiles.yml
+      - --config
+      - /data/import/config/config.yml
+      - --headers-map
+      - /data/import/config/stream-headers.json
+      - --referers
+      - /data/import/config/nginx-iptv/referers.yml
+  loop: "{{ dispatcharr_providers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: dispatcharr_import_profiles
+  changed_when: "((item.stdout | from_json).changed | default(0) | int) > 0"
+
+- name: "DispatcharrImport | Apply the custom channel profiles"
+  tags: [dispatcharr]
+  when: dispatcharr_channel_profiles | length > 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - python3
+      - /data/import/scripts/build_profile_channels.py
+      - --api-url
+      - http://127.0.0.1:9191
+      - --api-key-file
+      - /data/import/api.key
+      - --config
+      - /data/import/config/config.yml
+  register: dispatcharr_import_channel_profiles
+  changed_when: "((dispatcharr_import_channel_profiles.stdout | from_json).changed | default(0) | int) > 0"
+
+- name: "DispatcharrImport | Apply the channel names"
+  tags: [dispatcharr]
+  when: dispatcharr_channel_names | length > 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - python3
+      - /data/import/scripts/apply_channel_names.py
+      - --api-url
+      - http://127.0.0.1:9191
+      - --api-key-file
+      - /data/import/api.key
+      - --config
+      - /data/import/config/config.yml
+  register: dispatcharr_import_channel_names
+  changed_when: "((dispatcharr_import_channel_names.stdout | from_json).changed | default(0) | int) > 0"
+
+- name: "DispatcharrImport | Report the import"
+  tags: [dispatcharr]
+  ansible.builtin.debug:
+    msg: >-
+      Stream profiles: {{ dispatcharr_import_profiles.results | default([])
+      | selectattr('stdout', 'defined') | rejectattr('stdout', 'equalto', '')
+      | map(attribute='stdout') | map('from_json')
+      | map(attribute='changed') | map('int') | sum }} channels updated;
+      channel profiles: {{ ((dispatcharr_import_channel_profiles | default({})).stdout | default('{}', true) | from_json).changed | default(0) }};
+      names: {{ ((dispatcharr_import_channel_names | default({})).stdout | default('{}', true) | from_json).changed | default(0) }}.

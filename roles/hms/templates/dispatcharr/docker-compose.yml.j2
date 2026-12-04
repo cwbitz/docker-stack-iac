@@ -3,7 +3,6 @@ services:
     image: {{ ('ghcr.io/dispatcharr/dispatcharr:' ~ dispatcharr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: dispatcharr
     restart: unless-stopped
-    entrypoint: ["/opt/dispatcharr-patch/entrypoint.py"]
 {% if dispatcharr_hwaccel_backend == 'nvidia' %}
     runtime: nvidia
 {% endif %}
@@ -17,11 +16,6 @@ services:
       DISPATCHARR_TRUSTED_PROXIES: 172.20.0.0/16
       UWSGI_WORKERS: "{{ dispatcharr_uwsgi_workers }}"
       CELERY_MAX_WORKERS: "{{ dispatcharr_celery_max_workers }}"
-      IPTV_RESOLVER_SORTING_EXCLUDES: "{{ dispatcharr_resolver_sorting_excludes }}"
-      IPTV_RESOLVER_TRANSCODE: "{{ '1' if dispatcharr_resolver_transcode | bool else '0' }}"
-      IPTV_RESOLVER_TRANSCODE_BITRATE: "{{ dispatcharr_resolver_transcode_bitrate }}"
-      IPTV_RESOLVER_TRANSCODE_MAXRATE: "{{ dispatcharr_resolver_transcode_maxrate }}"
-      IPTV_RESOLVER_TRANSCODE_BUFSIZE: "{{ dispatcharr_resolver_transcode_bufsize }}"
 {% if dispatcharr_hwaccel_backend == 'nvidia' %}
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
@@ -43,7 +37,6 @@ services:
     volumes:
       - dispatcharr_data:/data
       - dispatcharr_media:/app/media
-      - ./output-ids:/opt/dispatcharr-patch:ro
     networks:
       - hms_net
       - ingress_net

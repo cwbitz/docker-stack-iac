@@ -1,16 +1,47 @@
 ---
-- name: "DispatcharrSlate | Check the slate image"
+- name: "DispatcharrSlate | Resolve the slate settings"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_slate_text: "{{ dispatcharr_slate.text | default('Channel temporarily unavailable') }}"
+    dispatcharr_slate_font_size: "{{ dispatcharr_slate.font_size | default(64) | int }}"
+    dispatcharr_slate_background: "{{ dispatcharr_slate.background | default('0x000000') }}"
+    dispatcharr_slate_foreground: "{{ dispatcharr_slate.foreground | default('0xFFFFFF') }}"
+    dispatcharr_slate_signature: >-
+      {{ ((dispatcharr_slate | default({})
+           | combine({'width': 1920, 'height': 1080, 'version': 3}))
+          | to_json) | hash('sha1') }}
+
+- name: "DispatcharrSlate | Read the slate signature"
   tags: [dispatcharr]
   ansible.builtin.command:
-    argv: [docker, exec, dispatcharr, test, -s, /data/could-not-dispatch.png]
-  register: dispatcharr_slate_image
+    argv: [docker, exec, dispatcharr, sh, -c, "cat /data/.could-not-dispatch.slate 2>/dev/null || true"]
+  register: dispatcharr_slate_signature_current
   changed_when: false
-  failed_when: false
   check_mode: false
+
+- name: "DispatcharrSlate | Write the slate caption"
+  tags: [dispatcharr]
+  ansible.builtin.copy:
+    content: "{{ dispatcharr_slate_text }}\n"
+    dest: "{{ dispatcharr_import_stage }}/slate.txt"
+    mode: "0644"
+  changed_when: false
+
+- name: "DispatcharrSlate | Copy the slate caption into the panel"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv: [docker, cp, "{{ dispatcharr_import_stage }}/slate.txt", "dispatcharr:/data/.could-not-dispatch.txt"]
+  changed_when: false
 
 - name: "DispatcharrSlate | Render the slate image"
   tags: [dispatcharr]
-  when: dispatcharr_slate_image.rc | default(1) != 0
+  when: (dispatcharr_slate_signature_current.stdout | trim) != dispatcharr_slate_signature
+  vars:
+    dispatcharr_slate_drawtext: >-
+      {{ 'drawtext=textfile=/data/.could-not-dispatch.txt'
+         ~ ':fontcolor=' ~ dispatcharr_slate_foreground
+         ~ ':fontsize=' ~ (dispatcharr_slate_font_size | string)
+         ~ ':x=(w-text_w)/2:y=(h-text_h)/2' }}
   ansible.builtin.command:
     argv:
       - docker
@@ -21,13 +52,21 @@
       - -f
       - lavfi
       - -i
-      - "color=c=0x101418:s=1920x1080:d=1"
+      - "color=c={{ dispatcharr_slate_background }}:s=1920x1080:d=1"
       - -vf
-      - "drawtext=text='Channel temporarily unavailable':fontcolor=0xB0B4B8:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2"
+      - "{{ dispatcharr_slate_drawtext }}"
       - -frames:v
       - "1"
       - /data/could-not-dispatch.png
+  register: dispatcharr_slate_render
   changed_when: true
+
+- name: "DispatcharrSlate | Record the slate signature"
+  tags: [dispatcharr]
+  when: (dispatcharr_slate_signature_current.stdout | trim) != dispatcharr_slate_signature
+  ansible.builtin.command:
+    argv: [docker, exec, dispatcharr, sh, -c, "printf '%s' '{{ dispatcharr_slate_signature }}' > /data/.could-not-dispatch.slate"]
+  changed_when: false
 
 - name: "DispatcharrSlate | Read the plugin settings"
   tags: [dispatcharr]
@@ -68,6 +107,29 @@
   changed_when: true
   no_log: true
 
+- name: "DispatcharrSlate | Restart the fallback for a new slate"  # noqa: no-handler
+  tags: [dispatcharr]
+  when: dispatcharr_slate_render.changed | default(false)
+  vars:
+    dispatcharr_slate_key: >-
+      {{ (((dispatcharr_slate_plugin.json.plugins
+            | selectattr('key', 'equalto', 'could-not-dispatch') | list)
+           or (dispatcharr_slate_plugin.json.plugins
+               | selectattr('key', 'equalto', 'could_not_dispatch') | list))
+          | first).key }}
+  ansible.builtin.uri:
+    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ dispatcharr_slate_key }}/run/"
+    method: POST
+    headers: "{{ dispatcharr_api_headers }}"
+    body_format: json
+    body:
+      action: remove
+      params: {}
+    validate_certs: true
+    status_code: [200]
+  changed_when: false
+  no_log: true
+
 - name: "DispatcharrSlate | Apply the plugin settings"
   tags: [dispatcharr]
   vars:
@@ -89,6 +151,25 @@
   register: dispatcharr_slate_apply
   failed_when: false
   no_log: true
+
+- name: "DispatcharrSlate | Use the proxy profile for the fallback streams"
+  tags: [dispatcharr]
+  community.docker.docker_container_exec:
+    container: dispatcharr
+    chdir: /app
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - >-
+        from apps.channels.models import Stream;
+        from core.models import StreamProfile;
+        p = StreamProfile.objects.filter(name='Proxy').first()
+        or StreamProfile.objects.filter(name='FFmpeg').first();
+        print(Stream.objects.filter(name='Could Not Dispatch')
+              .update(stream_profile=p))
+  changed_when: false
 
 - name: "DispatcharrSlate | Report the slate"
   tags: [dispatcharr]

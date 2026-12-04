@@ -209,18 +209,13 @@ apps:
     dispatcharr:
       enabled: false
       mem_limit: ""
+      refresh_on_calendar: ""
       uwsgi_workers: 4
       celery_max_workers: 6
       hwaccel_backend: ""
       stream_startup_timeout: 40
       connection_timeout: 20
       buffering_timeout: 20
-      resolver_max_height: 1080
-      resolver_transcode:
-        enabled: false
-        bitrate: "4M"
-        maxrate: "6M"
-        bufsize: "8M"
       install_plugins: []
       plugins_required: false
     epg:

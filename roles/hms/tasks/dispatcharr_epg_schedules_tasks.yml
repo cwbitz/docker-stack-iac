@@ -21,9 +21,6 @@
                       .filter(key__in=("epg_janitor", "epg-janitor"))
                       .values_list("key", flat=True).first() or "epg_janitor")
         actions = {
-            "watchdog": ("epg_janitor_watchdog_check",
-                         "_dispatcharr_plugin_epg_janitor.plugin.epg_janitor_watchdog_check",
-                         None),
             "scan_missing": ("epg_janitor_scan_missing",
                              "apps.plugins.tasks.run_plugin_action_task",
                              {"key": plugin_key, "action_id": "scan_missing_epg", "params": {}}),

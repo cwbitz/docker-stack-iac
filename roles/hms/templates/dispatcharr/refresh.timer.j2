@@ -1,9 +1,10 @@
 [Unit]
-Description=Periodic Dispatcharr refresh
+Description=Periodic Dispatcharr M3U refresh and channel policy
 
 [Timer]
 OnCalendar={{ dispatcharr_refresh_on_calendar }}
 Persistent=true
+Unit=dispatcharr-refresh.service
 
 [Install]
 WantedBy=timers.target

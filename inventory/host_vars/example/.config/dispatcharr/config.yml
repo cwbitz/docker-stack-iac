@@ -1,0 +1,85 @@
+# Dispatcharr operator configuration: M3U providers, XC users, plugin
+# settings, custom channel profiles, channel groups and the channel-name
+# policy. `providers`/`xc_users` are consumed by the deploy and the import,
+# `plugins` by the plugin task, `channel_profiles` by
+# scripts/build_profile_channels.py, `channel_groups`/`channel_names` by the
+# source rewrite and scripts/apply_channel_names.py.
+providers:
+- name: iptv-org
+  url: https://iptv-org.github.io/iptv/index.m3u
+  profile: iptv-org
+  auto_sync: true
+xc_users: []
+stream_profile_overrides: {}
+plugins:
+  epg_janitor:
+    schedules:
+      watchdog: 0 */6 * * *
+      scan_missing: 0 7 * * *
+      remove_bad_epg: ''
+      heal_dry_run: ''
+    settings:
+      selected_groups: ''
+      ignore_groups: ''
+      enable_db_AU: true
+      enable_db_BR: true
+      enable_db_CA: true
+      enable_db_DE: true
+      enable_db_ES: true
+      enable_db_FR: true
+      enable_db_IN: true
+      enable_db_MX: true
+      enable_db_NL: true
+      enable_db_NO: true
+      enable_db_UK: true
+      enable_db_US: true
+      epg_sources_to_match: epg
+      check_hours: 12
+      automatch_confidence_threshold: 95
+      heal_confidence_threshold: 95
+      allow_epg_without_programs: false
+      remove_epg_with_suffix: false
+      ignore_quality_tags: true
+      ignore_regional_tags: true
+      ignore_geographic_tags: false
+      ignore_misc_tags: true
+      watchdog_enabled: true
+      watchdog_check_interval_hours: 6
+      watchdog_horizon_threshold_hours: 12
+      channel_profile_name: iptv-org
+  could_not_dispatch:
+    enabled: true
+    slate:
+      text: Channel temporarily unavailable
+      font_size: 64
+      background: '0x000000'
+      foreground: '0xFFFFFF'
+    settings:
+      show_in_use: true
+      port: 9721
+      exclude_groups: ''
+      auto_reapply: true
+channel_profiles:
+  iptv-org.kids:
+    categories:
+    - animation
+    - education
+    - family
+    - kids
+    countries:
+    - US
+    - CA
+    - UK
+    - AU
+    - NZ
+    - IE
+    - SG
+    exclude_names:
+    - south ?park
+channel_groups:
+  single_category: true
+  sort_by_name: true
+  prefer: []
+channel_names:
+  format: '[{cc}] {name}'
+  overrides: {}

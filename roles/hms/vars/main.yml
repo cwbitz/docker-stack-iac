@@ -42,10 +42,10 @@ sonarr_version: "4.0.20.3014-ls329"
 dispatcharr_version: "0.34.1"
 
 # Exact releases of the Dispatcharr plugins the project installs. The operator
-# plugins.yml selects settings and schedules; the release pin lives here.
+# config.yml selects settings and schedules; the release pin lives here.
 dispatcharr_plugin_versions:
   could_not_dispatch: "0.8.0"
-  epg_janitor: "1.26.3262133"
+  epg_janitor: "1.26.3322055"
 
 # renovate: datasource=docker depName=ghcr.io/linuxserver/lidarr
 lidarr_version: "3.1.0.4875-ls45"
@@ -104,4 +104,3 @@ epg_guide_min_coverage: 0.75
 
 downloader_isolation_script: "/usr/local/sbin/downloader-isolation.sh"
 downloader_isolation_unit: "downloader-isolation.service"
-dispatcharr_failover_max_streams: 3

@@ -14,71 +14,209 @@
     dispatcharr_sources_manifest: >-
       {{ lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
          | default({}, true) }}
-    dispatcharr_playlist_accounts: >-
+    dispatcharr_providers: >-
       {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).providers | default([], true) }}
     dispatcharr_xc_users: >-
       {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
           | default({}, true)).xc_users | default([], true) }}
+    dispatcharr_channel_profiles: >-
+      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+          | default({}, true)).channel_profiles | default({}, true) }}
+    dispatcharr_channel_names: >-
+      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+          | default({}, true)).channel_names | default({}, true) }}
+    dispatcharr_channel_groups: >-
+      {{ (lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+          | default({}, true)).channel_groups | default({}, true) }}
+    dispatcharr_stream_profile_overrides: >-
+      {{ ((lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+          | default({}, true)).stream_profile_overrides | default({}, true)) }}
+    dispatcharr_slate: >-
+      {{ ((((lookup('ansible.builtin.file', dispatcharr_sources_config) | from_yaml
+             | default({}, true)).get('plugins', {}) or {}).get('could_not_dispatch', {})
+           or {}).get('slate', {})) }}
 
-- name: "DispatcharrSources | Fail when the manifest still uses accounts"
+- name: "DispatcharrSources | Validate the top-level manifest keys"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
-      - dispatcharr_sources_manifest.accounts is not defined
+      - dispatcharr_sources_manifest.keys()
+        | difference(['providers', 'xc_users', 'plugins', 'stream_profile_overrides',
+                       'channel_profiles', 'channel_names', 'channel_groups'])
+        | length == 0
     fail_msg: >-
-      `accounts` in {{ dispatcharr_sources_config }} is now `providers`;
-      rename the key.
+      {{ dispatcharr_sources_config }} declares unknown key(s):
+      {{ dispatcharr_sources_manifest.keys()
+         | difference(['providers', 'xc_users', 'plugins', 'stream_profile_overrides',
+                       'channel_profiles', 'channel_names', 'channel_groups'])
+         | join(', ') }}.
 
 - name: "DispatcharrSources | Validate the source manifest"
   tags: [dispatcharr]
   when: dispatcharr_sources_config_stat.stat.exists
   ansible.builtin.assert:
     that:
-      - dispatcharr_playlist_accounts is iterable
-      - dispatcharr_playlist_accounts | length > 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('profile', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('profile', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('playlist', 'defined')
-        | selectattr('url', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('playlist', 'defined')
-        | rejectattr('url', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('playlist', 'defined')
-        | rejectattr('playlist', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('url', 'defined')
+      - dispatcharr_providers is iterable
+      - dispatcharr_providers | length > 0
+      - dispatcharr_providers | rejectattr('name', 'defined') | list | length == 0
+      - dispatcharr_providers | rejectattr('name', 'string') | list | length == 0
+      - dispatcharr_providers | rejectattr('profile', 'defined') | list | length == 0
+      - dispatcharr_providers | rejectattr('profile', 'string') | list | length == 0
+      - dispatcharr_providers | rejectattr('url', 'defined') | list | length == 0
+      - dispatcharr_providers | selectattr('url', 'defined')
         | rejectattr('url', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
-        | rejectattr('playlist', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
-        | selectattr('url', 'defined') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
-        | rejectattr('m3u', 'string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('m3u', 'defined')
-        | map(attribute='m3u') | select('match', '^/') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
-        | rejectattr('metadata', 'mapping') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
-        | map(attribute='metadata') | selectattr('name_source', 'defined')
-        | map(attribute='name_source') | reject('in', ['auto', 'display', 'tvg-name'])
-        | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
-        | map(attribute='metadata') | selectattr('api_base', 'defined')
-        | map(attribute='api_base') | reject('string') | list | length == 0
-      - dispatcharr_playlist_accounts | selectattr('metadata', 'defined')
-        | map(attribute='metadata') | selectattr('adapter', 'defined')
-        | map(attribute='adapter') | reject('in', ['auto', 'iptv-org', 'm3u'])
-        | list | length == 0
-      - dispatcharr_playlist_accounts | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
-      - dispatcharr_playlist_accounts | map(attribute='name') | select('search', '\.') | list | length == 0
-      - dispatcharr_playlist_accounts | map(attribute='name') | unique | list | length
-        == dispatcharr_playlist_accounts | length
+      - dispatcharr_providers | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
+      - dispatcharr_providers | map(attribute='name') | select('search', '\.') | list | length == 0
+      - dispatcharr_providers | map(attribute='name') | unique | list | length
+        == dispatcharr_providers | length
+      - dispatcharr_providers | map(attribute='profile') | unique | list | length
+        == dispatcharr_providers | length
+      - dispatcharr_channel_profiles is mapping
+      - dispatcharr_channel_profiles | dict2items
+        | rejectattr('value', 'mapping') | list | length == 0
+      - dispatcharr_channel_names is mapping
+      - dispatcharr_channel_groups is mapping
     fail_msg: >-
-      {{ dispatcharr_sources_config }} must be a mapping with a non-empty
-      `providers` list; every entry needs a unique `name`, a `profile`, and
-      exactly one of `playlist` (a local file the deploy renders) or `url`
-      (a remote M3U source). `playlist` may add `m3u` (an M3U catalog the deploy
-      converts to metadata.yml) and `metadata` (country/group/language/EPG
-      defaults); `url` never takes either.
+      {{ dispatcharr_sources_config }} must declare a non-empty `providers` list
+      where every provider has a name, a unique `profile` and a remote `url`.
+      `channel_profiles` must map a profile name to an intersection,
+      `channel_names` and `channel_groups` must be mappings.
+
+- name: "DispatcharrSources | Reject unknown provider fields"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_providers is iterable
+  ansible.builtin.assert:
+    that:
+      - item.keys() | difference(['name', 'url', 'profile', 'auto_sync']) | length == 0
+    fail_msg: >-
+      Provider '{{ item.name | default('?') }}' declares unknown field(s):
+      {{ item.keys() | difference(['name', 'url', 'profile', 'auto_sync']) | join(', ') }}.
+  loop: "{{ dispatcharr_providers }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: "DispatcharrSources | Reject unknown XC user fields"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_xc_users is iterable
+  ansible.builtin.assert:
+    that:
+      - item.keys() | difference(['name', 'profiles', 'stream_limit']) | length == 0
+    fail_msg: >-
+      XC user '{{ item.name | default('?') }}' declares unknown field(s):
+      {{ item.keys() | difference(['name', 'profiles', 'stream_limit']) | join(', ') }}.
+  loop: "{{ dispatcharr_xc_users }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: "DispatcharrSources | Reject unknown channel-name fields"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_channel_names is mapping
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_channel_names.keys() | difference(['format', 'overrides']) | length == 0
+      - (dispatcharr_channel_names.format | default('')) is string
+      - (dispatcharr_channel_names.overrides | default({})) is mapping
+    fail_msg: >-
+      `channel_names` may only carry `format` (string) and `overrides`
+      (mapping); got
+      {{ dispatcharr_channel_names.keys() | difference(['format', 'overrides'])
+         | join(', ') }}.
+
+- name: "DispatcharrSources | Reject unknown channel-group fields"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_channel_groups is mapping
+    - dispatcharr_channel_groups | length > 0
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_channel_groups.keys()
+        | difference(['single_category', 'sort_by_name', 'prefer']) | length == 0
+      - (dispatcharr_channel_groups.single_category | default(true)) is boolean
+      - (dispatcharr_channel_groups.sort_by_name | default(true)) is boolean
+      - (dispatcharr_channel_groups.prefer | default([])) is sequence
+      - (dispatcharr_channel_groups.prefer | default([])) is not string
+    fail_msg: >-
+      `channel_groups` may only carry `single_category` (boolean),
+      `sort_by_name` (boolean) and `prefer` (list); got
+      {{ dispatcharr_channel_groups.keys()
+         | difference(['single_category', 'sort_by_name', 'prefer']) | join(', ') }}.
+
+- name: "DispatcharrSources | Validate the stream-profile overrides"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_stream_profile_overrides | length > 0
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_stream_profile_overrides is mapping
+      - dispatcharr_stream_profile_overrides | dict2items
+        | rejectattr('value', 'string') | list | length == 0
+    fail_msg: >-
+      `stream_profile_overrides` must map a channel tvg_id to a stream profile
+      name.
+
+- name: "DispatcharrSources | Validate the slate settings"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_slate | length > 0
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_slate.keys()
+        | difference(['text', 'font_size', 'background', 'foreground']) | length == 0
+      - dispatcharr_slate.text is string
+      - (dispatcharr_slate.text | trim | length) > 0
+      - (dispatcharr_slate.font_size | default(64) | int) >= 8
+      - (dispatcharr_slate.font_size | default(64) | int) <= 300
+      - (dispatcharr_slate.background | default('0x000000'))
+        is match('^0[xX][0-9A-Fa-f]{6}$')
+      - (dispatcharr_slate.foreground | default('0xFFFFFF'))
+        is match('^0[xX][0-9A-Fa-f]{6}$')
+    fail_msg: >-
+      `plugins.could_not_dispatch.slate` may only carry `text` (non-empty
+      string), `font_size` (8-300), `background` and `foreground`
+      (`0xRRGGBB`); got {{ dispatcharr_slate.keys() | join(', ') }}.
+
+- name: "DispatcharrSources | Validate the custom channel profiles"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_channel_profiles | length > 0
+  ansible.builtin.assert:
+    that:
+      - dispatcharr_channel_profiles | dict2items
+        | rejectattr('key', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
+      - (dispatcharr_channel_profiles.keys() | list)
+        | intersect(dispatcharr_providers | map(attribute='profile') | list) | length == 0
+      - item.value.keys()
+        | difference(['categories', 'languages', 'countries',
+                      'exclude_categories', 'exclude_names']) | length == 0
+      - ((item.value.categories | default([])) is sequence)
+        and not ((item.value.categories | default([])) is string)
+      - ((item.value.languages | default([])) is sequence)
+        and not ((item.value.languages | default([])) is string)
+      - ((item.value.countries | default([])) is sequence)
+        and not ((item.value.countries | default([])) is string)
+      - ((item.value.exclude_categories | default([])) is sequence)
+        and not ((item.value.exclude_categories | default([])) is string)
+      - ((item.value.exclude_names | default([])) is sequence)
+        and not ((item.value.exclude_names | default([])) is string)
+      - ((item.value.categories | default([]) | length)
+         + (item.value.languages | default([]) | length)
+         + (item.value.countries | default([]) | length)) > 0
+    fail_msg: >-
+      `channel_profiles` entries must map a profile name (not a provider
+      profile) to at least one of `categories`, `languages` or `countries`;
+      unknown fields are rejected.
+  loop: "{{ dispatcharr_channel_profiles | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

@@ -4,7 +4,7 @@
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ epg_generated_config_dir }}/channels.yml"
+    path: "{{ epg_channels_config }}"
   register: dispatcharr_epg_match_guide_stat
 
 - name: "DispatcharrEPGMatch | Load the declared guide ids"

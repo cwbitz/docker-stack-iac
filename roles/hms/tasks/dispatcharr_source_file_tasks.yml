@@ -1,0 +1,67 @@
+---
+- name: "DispatcharrSourceFile | Resolve the group policy"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_group_single: >-
+      {{ (dispatcharr_channel_groups.single_category | default(true)) | bool }}
+    dispatcharr_group_sort: >-
+      {{ (dispatcharr_channel_groups.sort_by_name | default(true)) | bool }}
+    dispatcharr_group_prefer: >-
+      {{ (dispatcharr_channel_groups.prefer | default([])) | join(',') }}
+    dispatcharr_name_format: >-
+      {{ (dispatcharr_channel_names.format | default('[{cc}] {name}')) | string }}
+
+- name: "DispatcharrSourceFile | Fetch the provider playlist"
+  tags: [dispatcharr]
+  when: dispatcharr_group_single | bool or dispatcharr_group_sort | bool
+  check_mode: false
+  ansible.builtin.get_url:
+    url: "{{ dispatcharr_provider.url }}"
+    dest: "{{ dispatcharr_import_stage }}/{{ dispatcharr_provider.name }}.source.m3u"
+    mode: "0644"
+    timeout: 120
+    force: true
+
+- name: "DispatcharrSourceFile | Rewrite the provider playlist"
+  tags: [dispatcharr]
+  when: dispatcharr_group_single | bool or dispatcharr_group_sort | bool
+  check_mode: false
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3',
+          dispatcharr_import_stage ~ '/scripts/rewrite_m3u_groups.py',
+          '--input', dispatcharr_import_stage ~ '/' ~ dispatcharr_provider.name ~ '.source.m3u',
+          '--out', dispatcharr_import_stage ~ '/' ~ dispatcharr_provider.name ~ '.m3u',
+          '--prefer', dispatcharr_group_prefer,
+          '--name-format', dispatcharr_name_format]
+         + (['--sort-by-name'] if (dispatcharr_group_sort | bool) else [])
+         + ([] if (dispatcharr_group_single | bool) else ['--no-single-category']) }}
+  changed_when: false
+
+- name: "DispatcharrSourceFile | Read the rewritten checksum"
+  tags: [dispatcharr]
+  when: dispatcharr_group_single | bool or dispatcharr_group_sort | bool
+  ansible.builtin.stat:
+    path: "{{ dispatcharr_import_stage }}/{{ dispatcharr_provider.name }}.m3u"
+    checksum_algorithm: sha256
+  register: dispatcharr_source_file_stat
+
+- name: "DispatcharrSourceFile | Copy the rewritten playlist into the panel volume"
+  tags: [dispatcharr]
+  when: dispatcharr_group_single | bool or dispatcharr_group_sort | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "{{ dispatcharr_import_stage }}/{{ dispatcharr_provider.name }}.m3u"
+      - "dispatcharr:/data/import/config/{{ dispatcharr_provider.name }}.m3u"
+  changed_when: false
+
+- name: "DispatcharrSourceFile | Record the local playlist"
+  tags: [dispatcharr]
+  when: dispatcharr_group_single | bool or dispatcharr_group_sort | bool
+  ansible.builtin.set_fact:
+    dispatcharr_local_playlists: >-
+      {{ dispatcharr_local_playlists | combine({dispatcharr_provider.name: {
+           'path': '/data/import/config/' ~ dispatcharr_provider.name ~ '.m3u',
+           'sha256': dispatcharr_source_file_stat.stat.checksum}}) }}

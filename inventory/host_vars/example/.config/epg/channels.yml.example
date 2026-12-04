@@ -1,0 +1,13 @@
+# Optional per-channel grab list. When this file exists the deploy renders it to
+# channels.xml and stops passing `SITES`; otherwise `apps.hms.epg.sites` drives the
+# grab. Copy it to channels.yml to use it.
+- site: france.tv
+  site_id: france-2
+  lang: fr
+  xmltv_id: France2.fr
+  name: France 2
+- site: france.tv
+  site_id: france-3
+  lang: fr
+  xmltv_id: France3.fr
+  name: France 3

@@ -225,15 +225,24 @@ this step is UI-only.
 | Panel | Field | Value |
 |---|---|---|
 | Tuner Devices | Tuner Type | M3U Tuner |
-| Tuner Devices | File or URL | `http://dispatcharr:9191/output/m3u/<profile>` |
+| Tuner Devices | File or URL | `http://dispatcharr:9191/output/m3u/<profile>?tvg_id_source=tvg_id` |
 | TV Guide Data Providers | Type | XMLTV |
-| TV Guide Data Providers | File or URL | `http://dispatcharr:9191/output/epg/<profile>` |
+| TV Guide Data Providers | File or URL | `http://dispatcharr:9191/output/epg/<profile>?tvg_id_source=tvg_id` |
+
+Keep `?tvg_id_source=tvg_id` on **both** URLs. Jellyfin pairs the tuner and the
+guide by id; the default numeric ids shift whenever the deploy renumbers the
+channels into `[CC]`-name order, and a cached guide then puts another channel's
+programmes under a number (e.g. `[BE] ACTV` showing `[TG] AC TV`). The parameter
+makes both sides use the stable `tvg_id` (`ACTV.be@SD`), so a renumber cannot
+mismatch them. A client that cannot send the parameter must reload **both** the
+playlist and the guide after a renumber.
 
 Use the profile names the deploy creates: `iptv-org` for the full base set, or a
-lineup such as `iptv-org.US.News`. Add one tuner + one guide per profile you want to
-watch. Jellyfin merges every tuner into a single guide, so mounting a profile
-together with the base (or with its parent) duplicates the same channels; mount the
-leaf profiles you need, not both.
+custom profile from `.config/dispatcharr/config.yml` such as `iptv-org.kids`.
+Add one tuner + one guide per profile you want to watch. Jellyfin merges every
+tuner into a single guide, so mounting a profile together with the base (or with
+its parent) duplicates the same channels; mount the leaf profiles you need, not
+both.
 
 The URLs point at the `hms_net` service name, so leave them unencoded (the profile
 name contains dots only). Dispatcharr's `/hdhr` endpoint is the HDHomeRun
@@ -245,7 +254,7 @@ its in-memory options on shutdown, so an edit made while it runs is lost.
 
 Clients that speak Xtream Codes (most iOS/tvOS/Android IPTV apps) bypass Jellyfin:
 point them at `https://<dispatcharr host>` with an `xc_users` account declared in
-`.config/dispatcharr/sources.yml` (username = Dispatcharr user, password =
+`.config/dispatcharr/config.yml` (username = Dispatcharr user, password =
 `vault_dispatcharr_xc_password[<name>]`). Its profiles limit which channels the
 client can list and play; the category list is the channel groups (content type).
 

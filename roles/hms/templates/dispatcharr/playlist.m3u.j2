@@ -1,5 +1,0 @@
-#EXTM3U
-{% for channel in dispatcharr_account_channels %}
-#EXTINF:-1 tvg-id="{{ channel.tvg_id | replace('"', "'") }}"{% if channel.chno is defined %} tvg-chno="{{ channel.chno }}"{% endif %}{% if channel.logo is defined and (channel.logo | string | length) > 0 %} tvg-logo="{{ channel.logo | replace('"', "'") }}"{% endif %} group-title="{{ channel.group | default('Undefined') | replace('"', "'") }}",{{ channel.name | replace('\n', ' ') }}
-{{ channel.url }}
-{% endfor %}

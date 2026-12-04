@@ -26,7 +26,7 @@
   ansible.builtin.set_fact:
     dispatcharr_cleanup_stale_names: >-
       {%- set ns = namespace(items=[]) -%}
-      {%- set declared = dispatcharr_playlist_accounts | map(attribute='name') | list -%}
+      {%- set declared = dispatcharr_providers | map(attribute='name') | list -%}
       {%- for account in (dispatcharr_cleanup_accounts.json.results
                           | default(dispatcharr_cleanup_accounts.json)) -%}
       {%-   set props = account.custom_properties if (account.custom_properties is mapping) else {} -%}
@@ -53,7 +53,7 @@
       {{ ns.items }}
     dispatcharr_cleanup_stale_accounts: >-
       {%- set ns = namespace(items=[]) -%}
-      {%- set declared = dispatcharr_playlist_accounts | map(attribute='name') | list -%}
+      {%- set declared = dispatcharr_providers | map(attribute='name') | list -%}
       {%- for account in (dispatcharr_cleanup_accounts.json.results
                           | default(dispatcharr_cleanup_accounts.json)) -%}
       {%-   set props = account.custom_properties if (account.custom_properties is mapping) else {} -%}

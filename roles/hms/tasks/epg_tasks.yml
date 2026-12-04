@@ -4,7 +4,7 @@
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
-    path: "{{ epg_generated_config_dir }}/channels.yml"
+    path: "{{ epg_channels_config }}"
   register: epg_channels_file
 
 - name: "EPG | Load the per-host channel list"
@@ -14,15 +14,23 @@
       {{ (lookup('ansible.builtin.file', epg_channels_file.stat.path) | from_yaml | default([], true))
          if epg_channels_file.stat.exists else [] }}
 
+- name: "EPG | Check the rendered channel list"
+  tags: [epg]
+  ansible.builtin.stat:
+    path: "{{ default_app_config_root }}/epg/channels.xml"
+  register: epg_channels_xml
+
 - name: "EPG | Fail when no grab source is configured"
   tags: [epg]
   ansible.builtin.assert:
     that:
-      - (epg_sites | default('', true) | string | trim | length) > 0 or (epg_channels_resolved | length) > 0
+      - (epg_sites | default('', true) | string | trim | length) > 0
+        or (epg_channels_resolved | length) > 0
+        or (epg_channels_xml.stat.exists | default(false))
     fail_msg: >-
       Set apps.hms.epg.sites to one or more iptv-org/epg site names (see
       SITES.md), or declare an explicit list in
-      {{ epg_generated_config_dir }}/channels.yml; otherwise the grab has no source.
+      {{ epg_channels_config }}; otherwise the grab has no source.
 
 - name: "EPG | Resolve the declared grab sites"
   tags: [epg]
@@ -35,7 +43,9 @@
 
 - name: "EPG | Seed the per-host channel list"
   tags: [epg]
-  when: (epg_channels_resolved | length) > 0
+  when:
+    - (epg_channels_resolved | length) > 0
+    - not (epg_channels_xml.stat.exists | default(false))
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
@@ -49,6 +59,22 @@
     seed_config_dest: "{{ default_app_config_root }}/epg/channels.xml"
     seed_config_file_mode: "0644"
     seed_config_restart_container: "epg"
+
+- name: "EPG | Read the rendered channel list"
+  tags: [epg]
+  when:
+    - (epg_channels_resolved | length) > 0 or (epg_channels_xml.stat.exists | default(false))
+  ansible.builtin.slurp:
+    src: "{{ default_app_config_root }}/epg/channels.xml"
+  register: epg_channels_xml_content
+
+- name: "EPG | Resolve the expected channel count"
+  tags: [epg]
+  ansible.builtin.set_fact:
+    epg_channels_expected: >-
+      {{ ((epg_channels_xml_content.content | b64decode | regex_findall('<channel ') | length)
+          if (epg_channels_xml_content.content is defined)
+          else (epg_channels_resolved | length)) }}
 
 - name: "EPG | Deploy the iptv-org EPG guide generator"
   tags: [epg]
@@ -88,7 +114,7 @@
       The EPG channel list names site(s) the running ghcr.io/iptv-org/epg image
       does not provide:
       {{ epg_declared_sites | difference(epg_supported_sites.stdout_lines | default([], true)) | join(', ') }}.
-      Remove or remap those entries in {{ epg_generated_config_dir }}/channels.yml, or
+      Remove or remap those entries in {{ epg_channels_config }}, or
       update the epg image.
 
 - name: "EPG | Inspect the generated guide"
@@ -142,14 +168,15 @@
             and (epg_guide_age | int) <= (epg_guide_max_age_hours | int) * 3600)
       - (epg_guide_grab_running | bool)
         or (epg_guide_missing | bool)
-        or (epg_channels_resolved | length) == 0
-        or (epg_guide_channels | int) >= ((epg_channels_resolved | length) * (epg_guide_min_coverage | float)) | int
+        or (epg_channels_expected | default(epg_channels_resolved | length)) == 0
+        or (epg_guide_channels | int) >= ((epg_channels_expected | default(epg_channels_resolved | length))
+                                          * (epg_guide_min_coverage | float)) | int
     fail_msg: >-
       The EPG guide /epg/public/guide.xml is stale or incomplete
       ({{ epg_guide_channels }} channels, {{ (epg_guide_age | int / 3600) | round(1) }}h old;
-      {{ epg_channels_resolved | length }} declared) and no grab is running.
+      {{ epg_channels_expected | default(epg_channels_resolved | length) }} declared) and no grab is running.
       Check `docker logs epg` for a failed grab, and the channel list at
-      {{ epg_generated_config_dir }}/channels.yml for an unsupported site.
+      {{ epg_channels_config }} for an unsupported site.
 
 - name: "EPG | Report the guide state"
   tags: [epg]

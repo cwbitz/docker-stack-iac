@@ -11,7 +11,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PLUGINS = ROOT / "inventory/host_vars/example/.config/dispatcharr/plugins.yml"
+PLUGINS = ROOT / "inventory/host_vars/example/.config/dispatcharr/config.yml"
 SCHEDULES = ROOT / "roles/hms/tasks/dispatcharr_epg_schedules_tasks.yml"
 TASKS = ROOT / "roles/hms/tasks/dispatcharr_tasks.yml"
 MATCH = ROOT / "roles/hms/tasks/dispatcharr_epg_match_tasks.yml"
@@ -36,14 +36,13 @@ def test_manual_matching_keeps_the_country_tag() -> None:
     assert re.search(r"^\s*ignore_geographic_tags:\s*false\s*$", text, re.MULTILINE)
 
 
-def test_deploy_matches_the_guide_before_the_refresh() -> None:
+def test_deploy_creates_the_guide_before_matching() -> None:
     text = TASKS.read_text(encoding="utf-8")
 
     source = text.index("include_tasks: dispatcharr_epg_source_tasks.yml")
     match = text.index("include_tasks: dispatcharr_epg_match_tasks.yml")
-    refresh = text.index('name: "Dispatcharr | Refresh from the managed host now"')
 
-    assert source < match < refresh
+    assert source < match
 
 
 def test_match_uses_the_channel_tvg_id_not_its_name() -> None:

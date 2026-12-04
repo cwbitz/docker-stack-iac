@@ -10,7 +10,7 @@ services:
       NODE_OPTIONS: "{{ epg_node_options }}"
       CRON_SCHEDULE: "{{ epg_cron }}"
       RUN_AT_STARTUP: "true"
-{% if epg_channels_resolved | length == 0 %}
+{% if (epg_channels_resolved | length == 0) and not (epg_channels_xml.stat.exists | default(false)) %}
       SITES: "{{ epg_sites }}"
 {% endif %}
 {% if epg_lang | length > 0 %}
@@ -27,7 +27,7 @@ services:
     volumes:
       - epg_public:/epg/public
       - ./fix-guide-entities.sh:/etc/periodic/hourly/fix-guide-entities:ro
-{% if epg_channels_resolved | length > 0 %}
+{% if (epg_channels_resolved | length > 0) or (epg_channels_xml.stat.exists | default(false)) %}
       - ./channels.xml:/epg/public/channels.xml:ro
 {% endif %}
     networks:

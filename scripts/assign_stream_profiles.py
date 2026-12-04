@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Assign Dispatcharr stream profiles and radio flags from the imported M3U.
+
+Runs inside the Dispatcharr container after an M3U sync. It reads the source
+M3U for the per-channel ``#EXTVLCOPT`` Referer/User-Agent, writes the header
+map consumed by ``streamlink_headers.py``, ensures the ``Streamlink (headers)``
+and ``yt-dlp`` profiles, and assigns one profile per channel:
+
+- YouTube hosts -> yt-dlp
+- a channel with Referer/User-Agent -> Streamlink (headers)
+- HLS/DASH -> Streamlink
+- every other URL -> FFmpeg
+- ``radio="true"``/``radio`` in the name -> set the channel's ``is_radio`` flag
+
+The referer map is optional. With it, URLs covered by a ``proxy: true`` or
+``sni: false`` mapping are rewritten to the nginx-iptv edge, which owns the
+SNI-off and certificate rules the panel cannot express.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+import yaml
+
+HEADERS_PROFILE = "Streamlink (headers)"
+YTDLP_PROFILE = "yt-dlp"
+YTDLP_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+ATTR = re.compile(r'([A-Za-z0-9_-]+)=("[^"]*"|[^,\s]*)')
+
+
+def attrs(line: str) -> dict[str, str]:
+    return {key.lower(): value.strip('"') for key, value in ATTR.findall(line)}
+
+
+def manifest_entries(text: str):
+    """Yield (tvg_id, name, url, headers, is_radio) for every M3U entry."""
+    current = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("#EXTINF"):
+            if current and current.get("url"):
+                yield current
+            parsed = attrs(line)
+            current = {
+                "tvg_id": parsed.get("tvg-id", ""),
+                "name": line.rsplit(",", 1)[-1].strip(),
+                "url": "",
+                "headers": {},
+                "is_radio": str(parsed.get("radio", "")).lower() in ("1", "true")
+                           or parsed.get("stream_type", "").lower() == "radio_streams",
+            }
+            for key, target in (("http-referrer", "referer"),
+                                ("http-user-agent", "user_agent")):
+                if parsed.get(key):
+                    current["headers"][target] = parsed[key]
+        elif line.startswith("#EXTVLCOPT") and current is not None:
+            option = line.split(":", 1)[1] if ":" in line else ""
+            for key, target in (("http-referrer=", "referer"),
+                                ("http-user-agent=", "user_agent")):
+                if option.startswith(key):
+                    current["headers"][target] = option[len(key):].strip()
+        elif line and not line.startswith("#") and current is not None and not current["url"]:
+            current["url"] = line
+    if current and current.get("url"):
+        yield current
+
+
+def load_referers(path: str) -> dict:
+    if not path or not os.path.isfile(path):
+        return {}
+    payload = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    mappings = {}
+    for row in payload.get("mappings") or []:
+        if row.get("id") and row.get("host"):
+            row = dict(row)
+            row.setdefault("prefix",
+                           f"{row.get('scheme') or 'https'}://{row['host']}"
+                           f"{row.get('path') or '/'}")
+            mappings[row["id"]] = row
+    proxy = {mid for mid, row in mappings.items()
+             if row.get("proxy") or row.get("sni") is False}
+    for row in mappings.values():
+        targets = {redirect.get("to") for redirect in row.get("redirects") or []
+                   if redirect.get("to")}
+        if targets & proxy:
+            proxy.add(row.get("id"))
+    base = str(payload.get("proxy_base") or "http://nginx-iptv").rstrip("/")
+    return {"base": base, "mappings": [row for row in mappings.values()
+                                       if row.get("id") in proxy]}
+
+
+def rewrite(url: str, referers: dict) -> str:
+    for row in referers.get("mappings") or []:
+        prefix = str(row.get("prefix") or "")
+        if prefix and url.startswith(prefix):
+            rest = url[len(prefix):].lstrip("/")
+            return f"{referers['base']}/{row['id']}/{rest}"
+    return url
+
+
+class Api:
+    def __init__(self, base: str, key: str):
+        self.base = base.rstrip("/")
+        self.key = key
+
+    def call(self, method: str, path: str, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(
+            self.base + path, data=data, method=method,
+            headers={"X-API-Key": self.key, "Accept": "application/json",
+                     "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return json.loads(response.read() or b"{}")
+
+    def rows(self, path: str):
+        out = []
+        while path:
+            payload = self.call("GET", path)
+            out.extend(payload.get("results", []) if isinstance(payload, dict) else payload)
+            nxt = payload.get("next") if isinstance(payload, dict) else None
+            path = nxt[len(self.base):] if nxt and nxt.startswith(self.base) else None
+        return out
+
+
+def ensure_profile(api: Api, name: str, command: str, parameters: str) -> int:
+    rows = api.rows("/api/core/streamprofiles/")
+    row = next((item for item in rows if item.get("name") == name), None)
+    body = {"name": name, "command": command, "parameters": parameters,
+            "is_active": True}
+    if row:
+        if row.get("command") != command or (row.get("parameters") or "") != parameters:
+            api.call("PATCH", f"/api/core/streamprofiles/{row['id']}/", body)
+        return row["id"]
+    created = api.call("POST", "/api/core/streamprofiles/", body)
+    return created["id"]
+
+
+def stream_profile_id(rows, name: str) -> int:
+    return next(row["id"] for row in rows if row.get("name") == name)
+
+
+def is_hls(url: str) -> bool:
+    value = url.lower()
+    return ".m3u8" in value or ".mpd" in value
+
+
+def is_youtube(url: str) -> bool:
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return any(host == value or host.endswith("." + value) for value in YTDLP_HOSTS)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api-url", required=True)
+    parser.add_argument("--api-key-file", required=True)
+    parser.add_argument("--m3u-url", required=True)
+    parser.add_argument("--headers-map", default="/data/import/config/stream-headers.json")
+    parser.add_argument("--profiles", default="/data/import/config/stream-profiles.yml")
+    parser.add_argument("--config", default="/data/import/config/config.yml")
+    parser.add_argument("--referers", default="")
+    args = parser.parse_args(argv)
+
+    key = open(args.api_key_file, encoding="utf-8").read().strip()
+    api = Api(args.api_url, key)
+    with urllib.request.urlopen(args.m3u_url, timeout=120) as response:
+        text = response.read().decode("utf-8", "replace")
+    referers = load_referers(args.referers)
+    entries = list(manifest_entries(text))
+    headers = {}
+    if os.path.isfile(args.headers_map):
+        try:
+            headers = json.load(open(args.headers_map, encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            headers = {}
+    for entry in entries:
+        rewritten = rewrite(entry["url"], referers)
+        if entry["headers"] or rewritten != entry["url"]:
+            record = dict(entry["headers"])
+            if rewritten != entry["url"]:
+                record["url"] = rewritten
+            headers[entry["url"]] = record
+    radio_ids = {entry["tvg_id"] for entry in entries if entry["is_radio"] and entry["tvg_id"]}
+
+    os.makedirs(os.path.dirname(args.headers_map), exist_ok=True)
+    with open(args.headers_map, "w", encoding="utf-8") as handle:
+        json.dump(headers, handle, ensure_ascii=False, indent=1)
+
+    definitions = (yaml.safe_load(open(args.profiles, encoding="utf-8")) or {}).get("profiles") or []
+    if not definitions:
+        sys.exit(f"{args.profiles}: `profiles` must be a non-empty list")
+    ids = {}
+    for definition in definitions:
+        name = str(definition.get("name") or "").strip()
+        if not name or not definition.get("command"):
+            sys.exit(f"{args.profiles}: every profile needs a name and a command")
+        ids[name] = ensure_profile(api, name, definition["command"],
+                                   str(definition.get("parameters") or ""))
+    headers_id = ids.get(HEADERS_PROFILE)
+    ytdlp_id = ids.get(YTDLP_PROFILE)
+    if headers_id is None or ytdlp_id is None:
+        sys.exit(f"{args.profiles}: define {HEADERS_PROFILE!r} and {YTDLP_PROFILE!r}")
+    overrides = {}
+    if args.config and os.path.isfile(args.config):
+        payload = yaml.safe_load(open(args.config, encoding="utf-8")) or {}
+        overrides = payload.get("stream_profile_overrides") or {}
+        if not isinstance(overrides, dict):
+            sys.exit(f"{args.config}: `stream_profile_overrides` must be a mapping")
+        unknown = sorted({str(v) for v in overrides.values()} - set(ids))
+        if unknown:
+            sys.exit(f"{args.config}: unknown stream profile(s) {', '.join(unknown)}")
+    profiles = api.rows("/api/core/streamprofiles/")
+    streamlink_id = stream_profile_id(profiles, "Streamlink")
+    ffmpeg_id = stream_profile_id(profiles, "FFmpeg")
+
+    stream_urls = {row["id"]: row.get("url") or ""
+                   for row in api.rows("/api/channels/streams/?page_size=10000")}
+    channels = api.rows(f"/api/channels/channels/?page_size=10000&visibility_filter=all")
+    counts = {"headers": 0, "ytdlp": 0, "streamlink": 0, "ffmpeg": 0,
+              "override": 0, "radio": 0}
+
+    def assign(channel):
+        chain = [stream_urls.get(stream_id, "") for stream_id in channel.get("streams") or []]
+        url = next((value for value in chain if value), "")
+        tvg_id = str(channel.get("tvg_id") or "").strip()
+        body = {}
+        kind = ""
+        if url:
+            override = overrides.get(tvg_id)
+            if override:
+                target = ids[str(override)]
+                kind = "override"
+            elif is_youtube(url):
+                target = ytdlp_id
+                kind = "ytdlp"
+            elif url in headers:
+                target = headers_id
+                kind = "headers"
+            elif is_hls(url):
+                target = streamlink_id
+                kind = "streamlink"
+            else:
+                target = ffmpeg_id
+                kind = "ffmpeg"
+            if channel.get("stream_profile_id") != target:
+                body["stream_profile_id"] = target
+        radio = tvg_id in radio_ids or "radio" in str(channel.get("name") or "").lower()
+        radio_changed = bool(radio and not channel.get("is_radio"))
+        if radio_changed:
+            body["is_radio"] = True
+        if body:
+            api.call("PATCH", f"/api/channels/channels/{channel['id']}/", body)
+        return {"patched": bool(body), "kind": kind, "radio": radio_changed}
+
+    changed = 0
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        futures = [pool.submit(assign, channel) for channel in channels]
+        for index, future in enumerate(as_completed(futures), 1):
+            outcome = future.result()
+            if outcome["kind"]:
+                counts[outcome["kind"]] += 1
+            counts["radio"] += 1 if outcome["radio"] else 0
+            changed += 1 if outcome["patched"] else 0
+            if index % 1000 == 0:
+                print(f"{index}/{len(channels)} changed={changed}", file=sys.stderr, flush=True)
+    print(json.dumps({"channels": len(channels), "changed": changed,
+                      "headers_map": len(headers), **counts}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

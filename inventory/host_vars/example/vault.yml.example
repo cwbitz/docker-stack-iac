@@ -89,7 +89,7 @@ vault_sso_password: ""
 vault_dispatcharr_admin_password: ""
 vault_dispatcharr_api_key: ""
 
-# XC client passwords keyed by xc user name (sources.yml `xc_users`). Missing
+# XC client passwords keyed by xc user name (config.yml `xc_users`). Missing
 # entries are generated into this mapping on deploy; add an entry to pin one.
 vault_dispatcharr_xc_password: {}
 

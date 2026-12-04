@@ -1,5 +1,5 @@
 # Hosts and host suffixes that always take the shared routing group, whatever
-# the channels' countries say (`scripts/apps/iptv.sh routing`; the group is
+# the channels' countries say (`the operator's build_iptv_routing.py`; the group is
 # `SHARED_GROUP`, default IPTV). One entry per line: an exact host, or `*.suffix`
 # for a whole host family. Comments start with `#`.
 #

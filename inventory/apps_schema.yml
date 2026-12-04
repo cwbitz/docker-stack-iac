@@ -91,6 +91,9 @@ apps_knob_schema:
   hms.dispatcharr.hwaccel_backend:
     var: dispatcharr_hwaccel_backend
     check: "(v | string | trim) == '' or (v | string) in ['nvidia', 'intel', 'amd']"
+  hms.dispatcharr.refresh_on_calendar:
+    var: dispatcharr_refresh_on_calendar
+    check: "(v | string | trim) == '' or ((v | string | trim | length) > 0)"
   hms.dispatcharr.stream_startup_timeout:
     var: dispatcharr_stream_startup_timeout
     check: "(v | string | trim) == '' or ((v | int) >= 1 and (v | int) <= 120)"
@@ -100,18 +103,6 @@ apps_knob_schema:
   hms.dispatcharr.buffering_timeout:
     var: dispatcharr_buffering_timeout
     check: "(v | string | trim) == '' or ((v | int) >= 0 and (v | int) <= 300)"
-  hms.dispatcharr.resolver_max_height:
-    var: dispatcharr_resolver_max_height
-    check: "(v | string | trim) == '' or ((v | string) is match('^(0|[0-9]+)$') and ((v | int) == 0 or ((v | int) >= 480 and (v | int) <= 4320)))"
-  hms.dispatcharr.resolver_transcode:
-    var: dispatcharr_resolver_transcode_config
-    check: >-
-      (v | string | trim) == '' or
-      (v is mapping
-       and (v.enabled is not defined or (v.enabled is boolean))
-       and (v.bitrate is not defined or ((v.bitrate | string) is match('^[0-9]+[kKmM]?$')))
-       and (v.maxrate is not defined or ((v.maxrate | string) is match('^[0-9]+[kKmM]?$')))
-       and (v.bufsize is not defined or ((v.bufsize | string) is match('^[0-9]+[kKmM]?$'))))
   hms.epg.sites:
     var: epg_sites
     check: "(v | string | trim) == '' or (v is string)"

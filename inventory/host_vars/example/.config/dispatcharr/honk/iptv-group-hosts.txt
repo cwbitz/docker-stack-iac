@@ -1,5 +1,5 @@
 # Hosts and host suffixes pinned to an explicit routing group, overriding the
-# group the catalog derives (`scripts/apps/iptv.sh routing`). One entry per
+# group the catalog derives (`the operator's build_iptv_routing.py`). One entry per
 # line: `<host|*.suffix> <GROUP>`, where GROUP is a `googledns_<group>` upstream
 # declared by the router or `direct`. Comments start with `#`.
 #

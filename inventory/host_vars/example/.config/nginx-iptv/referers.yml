@@ -8,7 +8,7 @@
 # `path` must be empty or start and end with `/`. `id` must be unique and match
 # [a-z0-9-]+. `channels` is informational; it lists the catalog ids this entry
 # serves. Optional `user_agent` and `cookie` fields add those request headers.
-# `proxy: true` (or `sni: false`) keeps the wrapper's fetches behind nginx; set
+# `proxy: true` (or `sni: false`) keeps nginx-iptv's fetches behind nginx; set
 # it for an edge that needs SNI-off or a certificate override.
 # `sni: false` connects without a TLS SNI name (an edge that drops the handshake
 # on its own name but serves the property from the default certificate);
