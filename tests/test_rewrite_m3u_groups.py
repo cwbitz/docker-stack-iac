@@ -76,6 +76,6 @@ def test_no_single_category_keeps_the_source_group(tmp_path):
 
 def test_non_group_lines_are_untouched(tmp_path):
     text = ("#EXTM3U\n"
-            + ENTRY.format(tvg="e.us@SD", group="Movies", name="E"))
-    text = text.replace("http://example.com/e.us@SD.m3u8", "http://example.com/e;f.m3u8")
+            + ENTRY.format(tvg="e.zz", group="Movies", name="E"))
+    text = text.replace("http://example.com/e.zz.m3u8", "http://example.com/e;f.m3u8")
     assert "e;f.m3u8" in _run(tmp_path, text)
