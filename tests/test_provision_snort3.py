@@ -123,6 +123,44 @@ def test_refresh_interval_below_five_seconds_is_rejected(monkeypatch):
         snort3.main()
 
 
+def vega_specs(monkeypatch):
+    specs = []
+    monkeypatch.setattr(p, "vega_vis",
+                        lambda osd, vid, title, spec: specs.append(spec))
+    p.FIELDS = {"msg"}
+    p.vega_terms_bar(None, "bar", "Country counts", "msg")
+    p.vega_stacked_timeline(None, "timeline", "Alert priority", "msg")
+    p.vega_map(None, "map", "Sources", "src_geo_location")
+    return specs
+
+
+def signal_update(spec, name):
+    return next(signal["update"] for signal in spec["signals"]
+                if signal["name"] == name)
+
+
+def test_vega_value_scales_stay_finite_without_data(monkeypatch):
+    bar, timeline, geo = vega_specs(monkeypatch)
+    empty_guard = "[0, length(data('table')) ?"
+
+    for spec in (bar, timeline, geo):
+        stats = next(dataset for dataset in spec["data"] if dataset["name"] == "stats")
+        assert stats["source"] == "table"
+
+    assert bar["scales"][1]["domain"] == {"signal": "yDomain"}
+    assert signal_update(bar, "yDomain").startswith(empty_guard)
+
+    assert timeline["scales"][0]["domain"] == {"signal": "timeDomain"}
+    assert timeline["scales"][1]["domain"] == {"signal": "yDomain"}
+    assert signal_update(timeline, "yDomain").startswith(empty_guard)
+    assert signal_update(timeline, "timeDomain").startswith(
+        "length(data('table')) ? [data('stats')[0].time_min")
+    assert "now()" in signal_update(timeline, "timeDomain")
+
+    assert geo["scales"][0]["domain"] == {"signal": "sizeDomain"}
+    assert signal_update(geo, "sizeDomain").startswith(empty_guard)
+
+
 def test_stacked_timeline_legend_hover_is_a_real_mark(monkeypatch):
     specs = []
     monkeypatch.setattr(p, "vega_vis",
