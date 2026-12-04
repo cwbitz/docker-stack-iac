@@ -18,10 +18,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from iptv_names import country as country_code
 
 DEFAULT_BASE = "https://iptv-org.github.io/iptv"
 TVG_ID = re.compile(r'tvg-id="([^"]+)"')
@@ -175,11 +180,9 @@ def main(argv=None):
             matched = in_groups
         allowed_countries = {value.upper() for value in slugs(entry.get("countries"))}
         if allowed_countries:
-            def tvg_country(row):
-                match = re.search(r"\.([A-Za-z]{2})(?:@|$)", str(row.get("tvg_id") or ""))
-                return match.group(1).upper() if match else ""
             in_countries = [row for row in matched
-                            if tvg_country(row) in allowed_countries]
+                            if country_code(row.get("tvg_id"),
+                                            row.get("effective_name")) in allowed_countries]
             if len(in_countries) != len(matched):
                 print(f"{name}: country filter removed {len(matched) - len(in_countries)} channels",
                       file=sys.stderr)
