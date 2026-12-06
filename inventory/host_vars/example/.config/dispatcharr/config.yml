@@ -4,10 +4,14 @@
 # `plugins` by the plugin task, `channel_profiles` by
 # scripts/build_profile_channels.py, `channel_groups`/`channel_names` by the
 # source rewrite and scripts/apply_channel_names.py, `stream_guard` by the
-# guarded stream profiles.
+# guarded stream profiles, and a provider's `backup_streams` by the API import
+# that attaches the alternate URLs to each channel.
 providers:
 - name: iptv-org
   url: https://iptv-org.github.io/iptv/index.m3u
+  backup_streams:
+  - https://iptv-org.github.io/api/streams.json
+  - https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_cctv.m3u8
   profile: iptv-org
   auto_sync: true
 xc_users: []

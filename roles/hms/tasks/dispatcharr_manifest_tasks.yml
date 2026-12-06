@@ -106,10 +106,43 @@
     - dispatcharr_providers is iterable
   ansible.builtin.assert:
     that:
-      - item.keys() | difference(['name', 'url', 'profile', 'auto_sync']) | length == 0
+      - item.keys()
+        | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams'])
+        | length == 0
     fail_msg: >-
       Provider '{{ item.name | default('?') }}' declares unknown field(s):
-      {{ item.keys() | difference(['name', 'url', 'profile', 'auto_sync']) | join(', ') }}.
+      {{ item.keys()
+         | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams'])
+         | join(', ') }}.
+  loop: "{{ dispatcharr_providers }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: "DispatcharrSources | Validate the backup source URLs"
+  tags: [dispatcharr]
+  when:
+    - dispatcharr_sources_config_stat.stat.exists
+    - dispatcharr_providers is iterable
+  vars:
+    dispatcharr_provider_backup_sources: >-
+      {{ ([item.backup_streams]
+          if (item.backup_streams is defined and item.backup_streams is string)
+          else (item.backup_streams | default([], true))) }}
+  ansible.builtin.assert:
+    that:
+      - item.backup_streams is undefined
+        or item.backup_streams is string
+        or (item.backup_streams is sequence and item.backup_streams is not string)
+      - dispatcharr_provider_backup_sources is sequence
+      - dispatcharr_provider_backup_sources is not string
+      - dispatcharr_provider_backup_sources | select('string') | list | length
+        == dispatcharr_provider_backup_sources | length
+      - dispatcharr_provider_backup_sources | reject('match', '^https?://') | list
+        | length == 0
+    fail_msg: >-
+      Provider '{{ item.name | default('?') }}' must declare `backup_streams`
+      as an HTTP(S) URL or a list of HTTP(S) URLs; got
+      {{ item.backup_streams | default('(unset)') }}.
   loop: "{{ dispatcharr_providers }}"
   loop_control:
     label: "{{ item.name | default('?') }}"

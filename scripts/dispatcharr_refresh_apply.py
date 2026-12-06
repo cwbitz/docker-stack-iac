@@ -78,7 +78,8 @@ def rewrite(provider: dict, config: dict, scripts: str) -> tuple[str, bool]:
     groups = config.get("channel_groups") or {}
     single = bool(groups.get("single_category", True))
     sort = bool(groups.get("sort_by_name", True))
-    if not (single or sort):
+    backup_streams = str(provider.get("backup_streams") or "").strip()
+    if not (single or sort or backup_streams):
         return "", False
     out = os.path.join("/data/import/config", f"{provider['name']}.m3u")
     argv = [sys.executable, os.path.join(scripts, "rewrite_m3u_groups.py"),
@@ -116,9 +117,11 @@ def main(argv=None) -> int:
         key = open(args.api_key_file, encoding="utf-8").read().strip()
         accounts = rows(args.api_url, key, "/api/m3u/accounts/")
         summary = {"providers": [], "changed": 0}
+        local_playlists = {}
 
         for provider in providers:
             local, rewritten = rewrite(provider, config, args.scripts_dir)
+            local_playlists[provider["name"]] = local or provider["url"]
             account = next((a for a in accounts if a.get("name") == provider["name"]), None)
             if account is None:
                 log(f"account {provider['name']!r} not found")
@@ -158,11 +161,20 @@ def main(argv=None) -> int:
                 removed.append(os.path.basename(path))
         summary["removed_playlists"] = removed
 
+        run(args.scripts_dir, "attach_backup_streams.py", [
+            "--api-url", args.api_url,
+            "--api-key-file", args.api_key_file,
+            "--config", args.config,
+            "--playlist-dir", "/data/import/config",
+            "--headers-map", "/data/import/config/stream-headers.json",
+            "--referers", "/data/import/config/nginx-iptv/referers.yml",
+        ])
+
         for provider in providers:
             run(args.scripts_dir, "assign_stream_profiles.py", [
                 "--api-url", args.api_url,
                 "--api-key-file", args.api_key_file,
-                "--m3u-url", provider["url"],
+                "--m3u-url", local_playlists[provider["name"]],
                 "--profiles", "/data/import/config/stream-profiles.yml",
                 "--config", "/data/import/config/config.yml",
                 "--headers-map", "/data/import/config/stream-headers.json",

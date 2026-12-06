@@ -14,6 +14,10 @@
   loop:
     - src: "{{ playbook_dir }}/../scripts/assign_stream_profiles.py"
       dest: scripts/assign_stream_profiles.py
+    - src: "{{ playbook_dir }}/../scripts/attach_backup_streams.py"
+      dest: scripts/attach_backup_streams.py
+    - src: "{{ playbook_dir }}/../scripts/iptv_backup_sources.py"
+      dest: scripts/iptv_backup_sources.py
     - src: "{{ playbook_dir }}/../scripts/streamlink_headers.py"
       dest: scripts/streamlink_headers.py
     - src: "{{ playbook_dir }}/../scripts/build_profile_channels.py"
@@ -75,6 +79,33 @@
   no_log: true
   changed_when: false
 
+- name: "DispatcharrImport | Attach the API backup streams"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - dispatcharr
+      - python3
+      - /data/import/scripts/attach_backup_streams.py
+      - --api-url
+      - http://127.0.0.1:9191
+      - --api-key-file
+      - /data/import/api.key
+      - --config
+      - /data/import/config/config.yml
+      - --playlist-dir
+      - /data/import/config
+      - --headers-map
+      - /data/import/config/stream-headers.json
+      - --referers
+      - /data/import/config/nginx-iptv/referers.yml
+  register: dispatcharr_import_backups
+  changed_when: >-
+    {{ (((dispatcharr_import_backups.stdout | from_json).created | default(0) | int)
+        + ((dispatcharr_import_backups.stdout | from_json).attached | default(0) | int)
+        + ((dispatcharr_import_backups.stdout | from_json).removed | default(0) | int)) > 0 }}
+
 - name: "DispatcharrImport | Assign the stream profiles"
   tags: [dispatcharr]
   ansible.builtin.command:
@@ -89,7 +120,7 @@
       - --api-key-file
       - /data/import/api.key
       - --m3u-url
-      - "{{ item.url }}"
+      - "{{ (dispatcharr_local_playlists | default({})).get(item.name, {}).get('path', item.url) }}"
       - --profiles
       - /data/import/config/stream-profiles.yml
       - --config
