@@ -55,6 +55,18 @@ def test_m3u_maps_by_exact_tvg_id_and_normalized_name(tmp_path):
     assert "CCTV1.cn@SD" not in groups
 
 
+def test_m3u_name_mapping_supports_channels_without_tvg_id(tmp_path):
+    source = tmp_path / "backup.m3u"
+    source.write_text(
+        "#EXTM3U\n"
+        '#EXTINF:-1 group-title="XXX",Miami TV\n'
+        "http://example.com/miami.m3u8\n",
+        encoding="utf-8")
+    groups = MODULE.m3u_groups(source.read_text(encoding="utf-8"),
+                              {"id:16816"}, {"miamitv": ["id:16816"]})
+    assert list(groups) == ["id:16816"]
+
+
 def test_m3u_reads_referer_and_user_agent(tmp_path):
     source = tmp_path / "backup.m3u"
     source.write_text(
@@ -90,3 +102,4 @@ def test_name_normalization_matches_cctv_aliases():
     assert MODULE.normalize_name("CCTV10") == "cctv10"
     assert MODULE.normalize_name("[CN] CCTV-5+") == "cctv5+"
     assert MODULE.normalize_name("CCTV5+") == "cctv5+"
+    assert MODULE.normalize_name("Miami Tv México") == "miamitvmexico"

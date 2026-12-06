@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import urllib.request
 
 from iptv_names import base_name
@@ -44,6 +45,8 @@ def source_urls(value) -> list[str]:
 
 def normalize_name(value: str) -> str:
     text = base_name(value or "").casefold().replace("＋", "+")
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(char for char in text if not unicodedata.combining(char))
     return NAME_STRIP.sub("", text)
 
 

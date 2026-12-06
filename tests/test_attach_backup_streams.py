@@ -33,8 +33,8 @@ def test_manifest_entries_parse_each_entry(tmp_path):
         "http://example.com/two.m3u8\n",
         encoding="utf-8")
     assert list(MODULE.manifest_entries(source.read_text(encoding="utf-8"))) == [
-        ("a.us@SD", "http://example.com/one.m3u8"),
-        ("a.us@SD", "http://example.com/two.m3u8"),
+        ("a.us@SD", "Alpha", "http://example.com/one.m3u8"),
+        ("a.us@SD", "Alpha", "http://example.com/two.m3u8"),
     ]
 
 
@@ -43,7 +43,9 @@ def test_stream_ids_separate_the_slate():
         1: {"url": "http://example.com/a.m3u8", "name": "Alpha"},
         2: {"url": "http://127.0.0.1:9721/slate.ts?channel=x",
             "name": "Could Not Dispatch"},
+        3: {"url": "http://127.0.0.1:9721/slate.ts?channel=x",
+            "name": "Could Not Dispatch"},
     }
-    regular, slate = MODULE.stream_ids({"streams": [1, 2]}, streams)
+    regular, slate = MODULE.stream_ids({"streams": [1, 2, 3]}, streams)
     assert regular == [1]
     assert slate == [2]
