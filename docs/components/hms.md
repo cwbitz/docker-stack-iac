@@ -120,8 +120,14 @@ provider's base profile name.
 each name with the channel's country code and strips an existing prefix plus
 `(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes;
 `channel_names.overrides` maps a `tvg_id` to a verbatim name. The code comes
-from the `tvg_id` country suffix (`TCM.us@East` → `US`), otherwise an existing
-`[CC]` prefix. `scripts/apply_channel_names.py` writes the name through the
+from a country named in the channel title first (`Pluto TV Cult Films (Germany)`
+with `.de@GB` → DE), then from the `tvg_id` feed
+(`ThePetCollective.us@Australia` → AU), then from the `tvg_id` country suffix
+(`TCM.us@East` → US), then an existing `[CC]` prefix. A title that names more
+than one country (`AXN Black (United States) Hungary`) is ambiguous and falls
+through to the feed. A single title country therefore wins over a contradicting
+feed; use an override when a title names a country as content rather than as its
+origin. `scripts/apply_channel_names.py` writes the name through the
 panel's native channel override for auto-created channels (`ChannelOverride`), so
 it survives the next M3U sync, and patches the row name for the rest. Only a
 channel whose effective name differs is written, so a converged host reports no
@@ -166,20 +172,30 @@ to the shared `IPTV` group for brands whose real CDN host appears after a
 redirect, e.g. `jmp2.uk` → `ipv4.pluto.tv` → `*.plutotv.net`) and
 `iptv-group-hosts.txt` (`<host|*.suffix> <GROUP>` overrides). The scripts in
 `.config/dispatcharr/tools/` are operator tools; the deploy does not run them.
-`build_iptv_routing.py` turns an iptv-org metadata snapshot into a dae fragment
+`build_iptv_routing.py` reads the provider M3U (`--m3u`, the current input) or a
+metadata snapshot (`--metadata`) and writes the dae fragments
 (`20/21/22-iptv-major-routing.dae` plus `40-iptv-minor-routing.dae`);
 `report_iptv_routing_gaps.py` cross-checks a snapshot's hosts against the routes
 (a host used by one country but routed to the shared group, another country, or
 not routed reaches the wrong egress).
 
 One rule decides every stream host. A host used by channels of **one** country
-takes that country's group; `CN` has no proxy group, so its channels resolve
-through `alidns` and route `direct` — and a host that **any** CN channel uses
-stays `direct` even when other countries share it. A country the router declares
-no group for keeps the fragment's HK fallback and is never named. A host used by
-channels of **more than one** country takes one shared group (`--shared-group`,
-default `IPTV`): the router only sees the destination host, not the URL path, so
-such a host cannot be split per channel. That group is a `policy: select` group
+takes that country's group, or its `IPTV-<CC>` sibling when the generator runs
+with `--iptv-siblings`; the sibling has the same node filter and
+`final: IPTV`, so a country with no healthy node falls back to the manually
+selected IPTV group. Its qname still resolves through the plain
+`googledns_<cc>` upstream, because both groups select from the same country
+nodes. Regenerate with `--iptv-siblings` when the router declares the siblings;
+without it the generator targets the plain groups and the next run reverts the
+sibling routing. Every target group must be declared in `subscription.dae`: honk rejects a
+configuration that routes to an unknown group. `CN` has no proxy group, so its
+channels resolve through `alidns` and route `direct` — and a host that **any**
+CN channel uses stays `direct` even when other countries share it. A country the
+router declares no group for takes the shared group (there is no HK fallback for
+an unnamed country). A host used by channels of **more than one** country takes
+one shared group (`--shared-group`, default `IPTV`): the router only sees the
+destination host, not the URL path, so such a host cannot be split per channel.
+That group is a `policy: select` group
 in the router's `subscription.dae`; pick a node there and both the stream and its
 DoH query leave through it. Guide sites are routed by `iptv-guide-hosts.txt`
 (`<host> <GROUP>`), not by the shared group, so the unattended grab does not
@@ -388,7 +404,7 @@ on deploy and in the daily refresh: `Streamlink (guarded)`,
 `yt-dlp (guarded)`. `scripts/stream_guard.py` starts the matching command,
 forwards its MPEG-TS unchanged, and exits non-zero when the relayed transport
 stream has not carried any audio or video elementary stream within
-`stream_guard.grace` seconds (default 15). A source that is genuinely video-only
+`stream_guard.grace` seconds (default 8). A source that is genuinely video-only
 or audio-only is relayed unchanged.
 Dispatcharr then advances the chain, so a source that accepts the
 connection but never produces decodable media reaches the slate instead of

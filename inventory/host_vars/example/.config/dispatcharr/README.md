@@ -165,9 +165,15 @@ channel_names:
 ```
 
 `format` prefixes the country code and strips an existing `[CC]` prefix plus
-`(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes. The code comes from
-the `tvg_id` country suffix (`TCM.us@East` → `US`), otherwise an existing `[CC]`
-prefix. `overrides` maps a `tvg_id` to a verbatim name:
+`(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes. The code comes from a
+country named in the channel title (`Pluto TV Cult Films (Germany)` with
+`.de@GB` → DE), then from the `tvg_id` feed (`ThePetCollective.us@Australia` →
+AU), then from the `tvg_id` country suffix (`TCM.us@East` → US), then an
+existing `[CC]` prefix. A title that names more than one country (`AXN Black
+(United States) Hungary`) is ambiguous and falls through to the feed. A single
+title country wins over a contradicting feed; use an override when a title names
+a country as content rather than as its origin. `overrides` maps a `tvg_id` to a
+verbatim name:
 
 ```yaml
 channel_names:
