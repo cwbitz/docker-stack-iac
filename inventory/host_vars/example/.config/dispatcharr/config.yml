@@ -15,7 +15,7 @@ stream_profile_overrides: {}
 # Seconds a guarded stream profile waits for audio (and video, when the source
 # declares it) before Dispatcharr fails over to the could_not_dispatch slate.
 stream_guard:
-  grace: 15
+  grace: 8
 plugins:
   epg_janitor:
     schedules:

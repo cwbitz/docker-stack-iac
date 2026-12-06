@@ -48,7 +48,7 @@
     dispatcharr_stream_guard_grace: >-
       {{ (dispatcharr_sources_manifest.get('stream_guard', {})
           if dispatcharr_sources_manifest.get('stream_guard', {}) is mapping
-          else {}).get('grace', 15) | float }}
+          else {}).get('grace', 8) | float }}
 
 - name: "DispatcharrSources | Validate the top-level manifest keys"
   tags: [dispatcharr]
@@ -172,8 +172,8 @@
     that:
       - dispatcharr_sources_manifest.get('stream_guard', {}) is mapping
       - dispatcharr_stream_guard.keys() | difference(['grace']) | length == 0
-      - (dispatcharr_stream_guard.grace | default(15)) | float >= 1
-      - (dispatcharr_stream_guard.grace | default(15)) | float <= 120
+      - (dispatcharr_stream_guard.grace | default(8)) | float >= 1
+      - (dispatcharr_stream_guard.grace | default(8)) | float <= 120
     fail_msg: >-
       `stream_guard` may only carry `grace` (seconds, 1-120); got
       {{ dispatcharr_stream_guard.keys() | difference(['grace']) | join(', ') }}.
