@@ -8,6 +8,9 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_available
+  until: (dispatcharr_available.json.plugins | default([]) | length) > 0
+  retries: 30
+  delay: 2
   check_mode: false
   no_log: true
 
@@ -396,12 +399,10 @@
     body_format: json
     body:
       enabled: "{{ item.value.enabled | bool }}"
-      acknowledge_capabilities:
-        - network_listener
-        - outbound_network
-        - persistent_service
-        - proxy_internals
-        - subprocess
+      acknowledge_capabilities: >-
+        {{ ((dispatcharr_plugins_installed.json.plugins
+             | selectattr('key', 'equalto', dispatcharr_plugin_api_keys[item.key] | default(item.key))
+             | first).capabilities | default([]) | map(attribute='id') | list) }}
     validate_certs: true
     status_code: [200]
   loop: "{{ dispatcharr_plugins_manifest.plugins | dict2items }}"
