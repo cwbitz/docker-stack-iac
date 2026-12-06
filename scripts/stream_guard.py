@@ -16,6 +16,7 @@ is the one stream that has to work for every channel profile.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import select
 import shutil
@@ -247,6 +248,34 @@ def relay(url: str) -> int:
         return 1
 
 
+def header_entry(path: str, url: str) -> dict:
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle) or {}
+        if isinstance(payload, dict):
+            return payload.get(url) or {}
+    except (OSError, ValueError):
+        return {}
+    return {}
+
+
+def ffmpeg(args, url: str, headers: bool) -> list[str]:
+    entry = header_entry(args.map, url) if headers else {}
+    target = entry.get("url") or url
+    user_agent = entry.get("user_agent") or args.user_agent
+    base = ["ffmpeg", "-v", "error", "-fflags", "+genpts+discardcorrupt"]
+    if user_agent:
+        base += ["-user_agent", user_agent]
+    if headers and entry.get("referer"):
+        base += ["-headers", f"Referer: {entry['referer']}\r\n"]
+    return base + ["-i", target, "-map", "0", "-max_interleave_delta", "100K",
+                   "-c", "copy", "-mpegts_flags",
+                   "+pat_pmt_at_frames+resend_headers+initial_discontinuity",
+                   "-f", "mpegts", "pipe:1"]
+
+
 def command(args, url: str) -> list[str]:
     python = sys.executable or "python3"
     if args.delegate == "streamlink":
@@ -267,19 +296,14 @@ def command(args, url: str) -> list[str]:
         return ["yt-dlp", "--hls-use-mpegts",
                 "-f", "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b",
                 "-o", "-", url]
-    base = ["ffmpeg", "-v", "error", "-fflags", "+genpts+discardcorrupt"]
-    if args.user_agent:
-        base += ["-user_agent", args.user_agent]
-    return base + ["-i", url, "-map", "0", "-max_interleave_delta", "100K",
-                   "-c", "copy", "-mpegts_flags",
-                   "+pat_pmt_at_frames+resend_headers+initial_discontinuity",
-                   "-f", "mpegts", "pipe:1"]
+    return ffmpeg(args, url, args.delegate == "ffmpeg-headers")
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--delegate",
-                        choices=("streamlink", "headers", "ffmpeg", "ytdlp"),
+                        choices=("streamlink", "headers", "ffmpeg",
+                                 "ffmpeg-headers", "ytdlp"),
                         default="streamlink")
     parser.add_argument("--user-agent", default=UA)
     parser.add_argument("--map", default="/data/import/config/stream-headers.json")

@@ -118,6 +118,24 @@ def test_delegates_match_the_panel_profiles():
     assert command[-3:] == ["-f", "mpegts", "pipe:1"]
 
 
+def test_ffmpeg_headers_reads_the_map(tmp_path):
+    headers = tmp_path / "headers.json"
+    headers.write_text(
+        '{"https://example.com/live.ts": '
+        '{"url": "http://nginx-iptv/example/live.ts", '
+        '"referer": "https://example.com/", "user_agent": "Agent/1"}}',
+        encoding="utf-8")
+    args = MODULE.argparse.Namespace(delegate="ffmpeg-headers", insecure=False,
+                                     user_agent="UA", map=str(headers))
+    command = MODULE.command(args, "https://example.com/live.ts")
+    assert command[0] == "ffmpeg"
+    assert "http://nginx-iptv/example/live.ts" in command
+    assert "-headers" in command
+    assert "Referer: https://example.com/\r\n" in command
+    index = command.index("-user_agent")
+    assert command[index + 1] == "Agent/1"
+
+
 def box(kind: bytes, payload: bytes) -> bytes:
     return (len(payload) + 8).to_bytes(4, "big") + kind + payload
 

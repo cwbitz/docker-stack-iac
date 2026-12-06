@@ -31,12 +31,15 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import yaml
 
 HEADERS_PROFILE = "Streamlink (headers)"
+FFMPEG_HEADERS_PROFILE = "FFmpeg (headers)"
 YTDLP_PROFILE = "yt-dlp"
+SLATE_NAME = "Could Not Dispatch"
 YTDLP_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
 GUARDED = {
     "Streamlink": "Streamlink (guarded)",
     "FFmpeg": "FFmpeg (guarded)",
     "Streamlink (headers)": "Streamlink (headers, guarded)",
+    "FFmpeg (headers)": "FFmpeg (headers, guarded)",
     "Streamlink (insecure)": "Streamlink (insecure, guarded)",
     "Streamlink (headers, insecure)": "Streamlink (headers, insecure, guarded)",
     "yt-dlp": "yt-dlp (guarded)",
@@ -165,6 +168,52 @@ def is_youtube(url: str) -> bool:
     return any(host == value or host.endswith("." + value) for value in YTDLP_HOSTS)
 
 
+def is_slate(url: str) -> bool:
+    return urllib.parse.urlsplit(url).path.endswith("/slate.ts")
+
+
+def read_source(source: str) -> str:
+    if source.startswith(("http://", "https://")):
+        with urllib.request.urlopen(source, timeout=120) as response:
+            return response.read().decode("utf-8", "replace")
+    with open(source, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def profile_for(url: str, headers: dict) -> tuple[str, str]:
+    """Pick the profile that can play one stream URL."""
+    if is_youtube(url):
+        return YTDLP_PROFILE, "ytdlp"
+    if url in headers:
+        return HEADERS_PROFILE, "headers"
+    if is_hls(url):
+        return "Streamlink", "streamlink"
+    return "FFmpeg", "ffmpeg"
+
+
+def channel_profile(urls: list[str], headers: dict) -> tuple[str, str]:
+    """Pick one profile for the whole channel stream chain.
+
+    Dispatcharr currently applies the channel profile to every stream in the
+    chain, so the chosen command must handle the widest stream class present:
+    a non-HLS URL forces FFmpeg, and any per-stream header forces the header
+    wrapper. YouTube URLs are excluded when another stream exists, because
+    yt-dlp cannot play a plain HLS/TS alternate.
+    """
+    if urls and all(is_youtube(url) for url in urls):
+        return YTDLP_PROFILE, "ytdlp"
+    non_youtube = [url for url in urls if not is_youtube(url)]
+    chain = non_youtube or urls
+    has_headers = any(url in headers for url in chain)
+    if any(not is_hls(url) for url in chain):
+        if has_headers:
+            return FFMPEG_HEADERS_PROFILE, "ffmpeg-headers"
+        return "FFmpeg", "ffmpeg"
+    if has_headers:
+        return HEADERS_PROFILE, "headers"
+    return "Streamlink", "streamlink"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--api-url", required=True)
@@ -178,14 +227,14 @@ def main(argv=None):
 
     key = open(args.api_key_file, encoding="utf-8").read().strip()
     api = Api(args.api_url, key)
-    with urllib.request.urlopen(args.m3u_url, timeout=120) as response:
-        text = response.read().decode("utf-8", "replace")
+    text = read_source(args.m3u_url)
     referers = load_referers(args.referers)
     entries = list(manifest_entries(text))
     headers = {}
     if os.path.isfile(args.headers_map):
         try:
-            headers = json.load(open(args.headers_map, encoding="utf-8")) or {}
+            payload = json.load(open(args.headers_map, encoding="utf-8")) or {}
+            headers = {url: record for url, record in payload.items() if record}
         except (OSError, ValueError):
             headers = {}
     for entry in entries:
@@ -228,44 +277,41 @@ def main(argv=None):
     streamlink_id = stream_profile_id(profiles, "Streamlink")
     ffmpeg_id = stream_profile_id(profiles, "FFmpeg")
 
-    stream_urls = {row["id"]: row.get("url") or ""
+    stream_rows = {row["id"]: row
                    for row in api.rows("/api/channels/streams/?page_size=10000")}
     channels = api.rows(f"/api/channels/channels/?page_size=10000&visibility_filter=all")
     counts = {"headers": 0, "ytdlp": 0, "streamlink": 0, "ffmpeg": 0,
-              "override": 0, "radio": 0,
+              "ffmpeg-headers": 0, "override": 0, "radio": 0,
               "streamlink+guarded": 0, "ffmpeg+guarded": 0,
-              "headers+guarded": 0, "ytdlp+guarded": 0,
-              "override+guarded": 0}
+              "ffmpeg-headers+guarded": 0, "headers+guarded": 0,
+              "ytdlp+guarded": 0, "override+guarded": 0}
 
     def assign(channel):
-        chain = [stream_urls.get(stream_id, "") for stream_id in channel.get("streams") or []]
-        url = next((value for value in chain if value), "")
+        chain = []
+        for stream_id in channel.get("streams") or []:
+            row = stream_rows.get(stream_id) or {}
+            url = str(row.get("url") or "")
+            if not url or str(row.get("name") or "") == SLATE_NAME or is_slate(url):
+                continue
+            chain.append(url)
         tvg_id = str(channel.get("tvg_id") or "").strip()
         body = {}
         kind = ""
-        if url:
+        if chain:
             override = overrides.get(tvg_id)
             if override:
                 name = str(override)
                 kind = "override"
-            elif is_youtube(url):
-                name = YTDLP_PROFILE
-                kind = "ytdlp"
-            elif url in headers:
-                name = HEADERS_PROFILE
-                kind = "headers"
-            elif is_hls(url):
-                name = "Streamlink"
-                kind = "streamlink"
             else:
-                name = "FFmpeg"
-                kind = "ffmpeg"
+                name, kind = channel_profile(chain, headers)
             guarded = GUARDED.get(name)
             if guarded and guarded in ids:
                 name = guarded
                 kind = f"{kind}+guarded"
             target = ids.get(name) or {"Streamlink": streamlink_id,
-                                       "FFmpeg": ffmpeg_id}[name]
+                                       "FFmpeg": ffmpeg_id,
+                                       HEADERS_PROFILE: headers_id,
+                                       FFMPEG_HEADERS_PROFILE: ffmpeg_id}[name]
             if channel.get("stream_profile_id") != target:
                 body["stream_profile_id"] = target
         radio = tvg_id in radio_ids or "radio" in str(channel.get("name") or "").lower()
