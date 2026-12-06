@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import glob
 import hashlib
 import json
 import os
@@ -148,6 +149,14 @@ def main(argv=None) -> int:
                     record["refreshed"] = True
                     summary["changed"] += 1
             summary["providers"].append(record)
+
+        keep = {f"{provider['name']}.m3u" for provider in providers}
+        removed = []
+        for path in glob.glob("/data/import/config/*.m3u"):
+            if os.path.basename(path) not in keep:
+                os.remove(path)
+                removed.append(os.path.basename(path))
+        summary["removed_playlists"] = removed
 
         for provider in providers:
             run(args.scripts_dir, "assign_stream_profiles.py", [
