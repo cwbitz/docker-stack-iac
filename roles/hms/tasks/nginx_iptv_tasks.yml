@@ -67,7 +67,7 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "nginx-iptv"
-    infra_stack_tag: "nginx_iptv"
+    infra_stack_tag: "nginx_iptv,dispatcharr"
     infra_stack_subdirs:
       - conf.d
     infra_stack_files:
@@ -96,4 +96,4 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "nginx-iptv"
-    infra_stack_tag: "nginx_iptv"
+    infra_stack_tag: "nginx_iptv,dispatcharr"
