@@ -51,6 +51,45 @@ FEED_NAMES = {
 }
 FEED_QUALITY = {"SD", "HD", "FHD", "UHD", "4K", "HEVC", "H264", "H265"}
 FEED_CODES = {"GB": "UK"}
+NAME_COUNTRY = re.compile(
+    r"\b(" + "|".join(sorted((re.escape(name) for name in FEED_NAMES),
+                             key=len, reverse=True)) + r")\b",
+    re.I,
+)
+COUNTRY_CODES = set(FEED_NAMES.values()) | set(FEED_CODES) | set(FEED_CODES.values())
+
+
+def name_countries(name: str) -> set[str]:
+    """Every country the title names, including parenthetical/trailing codes.
+
+    A title that names more than one country is ambiguous (``AXN Black (United
+    States) Hungary``), so the caller ignores it and falls through to the feed.
+    """
+    title = base_name(name)
+    codes = {FEED_NAMES[match.group(1).upper()]
+             for match in NAME_COUNTRY.finditer(title)}
+    for match in re.finditer(r"\(([A-Za-z]{2})\)", title):
+        code = match.group(1).upper()
+        if code in COUNTRY_CODES:
+            codes.add(FEED_CODES.get(code, code))
+    match = re.search(r"\b([A-Za-z]{2})\s*(?:\([^)]*\))?\s*$", title)
+    if match:
+        code = match.group(1).upper()
+        if code in COUNTRY_CODES:
+            codes.add(FEED_CODES.get(code, code))
+    return codes
+
+
+def name_country(name: str) -> str:
+    """The country a channel title names, when it names exactly one.
+
+    The title is what the viewer reads, so a single title country wins over the
+    tvg-id feed and suffix (``Pluto TV Cult Films (Germany)`` with a ``.de@GB``
+    id is a German channel). A title without a country, or with more than one,
+    falls through to the feed.
+    """
+    codes = name_countries(name)
+    return next(iter(codes)) if len(codes) == 1 else ""
 
 
 def feed_country(tvg_id: str) -> str:
@@ -66,6 +105,9 @@ def feed_country(tvg_id: str) -> str:
 
 
 def country(tvg_id: str, name: str) -> str:
+    title = name_country(name)
+    if title:
+        return title
     feed = feed_country(tvg_id)
     if feed:
         return feed
