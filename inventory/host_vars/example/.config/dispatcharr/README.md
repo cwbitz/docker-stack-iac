@@ -13,16 +13,35 @@ A provider is a remote M3U URL:
 providers:
   - name: iptv-org
     url: https://iptv-org.github.io/iptv/index.m3u
+    backup_streams:
+    - https://iptv-org.github.io/api/streams.json
+    - https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_cctv.m3u8
     profile: iptv-org
     auto_sync: true
 ```
 
 - `name` is the M3U account name; `url` is the upstream playlist the deploy
   fetches.
-- With `channel_groups.single_category` (the default) the deploy imports a
-  rewritten local copy with one category per channel (see **Channel groups**);
-  the account reads `/data/import/config/<name>.m3u` from the panel volume.
-  With the switch off, the account imports the URL as-is.
+- `backup_streams` is an optional HTTP(S) URL or list of URLs. Two source shapes
+  are supported: an iptv-org API `streams.json` list, grouped by
+  `channel`/`feed`; and an M3U playlist, mapped by exact `tvg-id` or by the
+  normalized channel name. The index playlist carries exactly one URL per
+  `channel@feed`; the backup sources list the alternates. Dispatcharr creates
+  one channel per playlist entry, so the deploy does not append the alternates
+  to the M3U (that would create duplicate channels). Instead, after the import
+  it creates a managed custom stream for each extra URL and patches the
+  matching channel's stream list: primary first, alternates next, slate last.
+  Managed backups carry a `[backup]` suffix so the script can prune a URL that
+  disappears from the sources. An M3U source is attached as-is; the source's
+  `referrer`/`user_agent` enters the same header map the guarded profiles read.
+  Only a channel that the main provider already imported receives backups; a
+  channel present only in a backup source is ignored. Leave it empty to import
+  only the playlist's own URLs.
+- With `channel_groups.single_category` (the default) or a `backup_streams`
+  URL, the deploy imports a rewritten local copy with one category per channel
+  (see **Channel groups**); the account reads
+  `/data/import/config/<name>.m3u` from the panel volume. With both switches
+  off, the account imports the URL as-is.
 - `profile` is the channel profile that receives the account's channels. The
   deploy creates it empty, assigns every account group to it with provider
   numbering, enables auto channel sync and refreshes the account.
@@ -193,10 +212,18 @@ Every imported channel is assigned a guarded stream profile by
 `scripts/assign_stream_profiles.py`:
 
 - `yt-dlp (guarded)` for YouTube live pages;
-- `Streamlink (headers, guarded)` when the source M3U entry carries a `Referer`
-  or `User-Agent` (the profile wrapper reads the header map);
-- `Streamlink (guarded)` for HLS/DASH;
-- `FFmpeg (guarded)` for every other URL.
+- `FFmpeg (headers, guarded)` when any stream in the channel chain is non-HLS
+  and at least one carries a `Referer` or `User-Agent`;
+- `FFmpeg (guarded)` when any stream in the chain is non-HLS;
+- `Streamlink (headers, guarded)` when every stream is HLS/DASH and at least
+  one carries a `Referer` or `User-Agent`;
+- `Streamlink (guarded)` for the remaining HLS/DASH channels.
+
+The profile is chosen for the whole channel chain, not the first URL: a
+non-HLS alternate forces FFmpeg, and a header on any alternate forces the
+header wrapper, because Dispatcharr currently applies one channel profile to
+every stream. A YouTube URL is ignored for that choice when another stream
+exists, since yt-dlp cannot play the HLS/TS alternate.
 
 The guarded profiles are rendered from
 `roles/hms/templates/dispatcharr/stream-profiles.yml.j2`; each wraps the real

@@ -80,8 +80,10 @@ disappears when Dispatcharr prunes stale groups (`stale_stream_days` retention);
 
 `channel_groups.sort_by_name: true` (default) additionally orders the imported
 entries by the effective display name (`[CC] Name`, the same normalization
-`channel_names` uses) and writes a sequential `tvg-chno`. Dispatcharr's Provider
-numbering uses `tvg-chno` as-is, so the channel list is globally alphabetical.
+`channel_names` uses) and writes a sequential `tvg-chno`. The sort is natural,
+so a numbered series runs `CCTV-1`, `CCTV-2`, ... `CCTV-10`, ... rather than
+`CCTV-1`, `CCTV-10`, `CCTV-11`, `CCTV-2`. Dispatcharr's Provider numbering uses
+`tvg-chno` as-is, so the channel list follows that order.
 The panel's auto-sync groups keep Provider numbering and park their unused
 fallback number above the range, so the group editor shows no range warning:
 the fallback never collides with a real channel, and the source number is always
@@ -135,14 +137,33 @@ change.
 
 **Stream profiles.** The panel's built-in `Streamlink` profile pulls HLS/DASH
 at its best rendition and is the global default (Settings → Stream Settings →
-Default Stream Profile); `FFmpeg` handles raw MPEG-TS/FLV endpoints. A channel
-whose M3U entry carries a `Referer` or `User-Agent` takes the project's
-`Streamlink (headers)` profile, whose wrapper reads the header map written by
-`scripts/assign_stream_profiles.py`. A YouTube live page takes the bundled
-`yt-dlp` profile. The assignment script runs after every import, writes one
-profile per channel and sets the panel's `is_radio` flag for channels marked
-radio or named "radio", so players use their audio pipeline. Only a channel
-whose profile or radio flag differs is patched.
+Default Stream Profile); `FFmpeg` handles raw MPEG-TS/FLV endpoints. A
+provider's optional `backup_streams` is a URL or list of URLs. The adapter
+accepts the iptv-org API `streams.json` and M3U playlists; an M3U entry is
+matched by exact `tvg-id` or by its normalized display name (for example
+`CCTV-13` to `CCTV13.cn`). The index playlist carries exactly one URL per feed,
+and Dispatcharr creates one channel per playlist entry, so appending the
+alternates to the M3U would create duplicate channels.
+`scripts/attach_backup_streams.py` instead creates a managed custom stream for each
+extra URL and patches the matching channel's stream list: primary first,
+alternates next, slate last. Managed backups carry a `[backup]` suffix so the
+script can prune a URL that disappears from the sources. An M3U source is
+attached as-is, preserving its entry order. A dead primary then fails over to
+a live alternate instead of reaching the slate.
+
+Because Dispatcharr applies one stream profile to the whole channel chain, the
+assignment script picks the profile from every stream, not the first URL:
+`yt-dlp (guarded)` for a YouTube-only channel, `FFmpeg (headers, guarded)` when
+a non-HLS stream exists and any stream has a `Referer`/`User-Agent`,
+`FFmpeg (guarded)` for the remaining non-HLS chains, `Streamlink (headers,
+guarded)` when every stream is HLS/DASH and any has headers, and
+`Streamlink (guarded)` otherwise. The header map written by
+`scripts/assign_stream_profiles.py` covers the primary and every backup entry.
+A YouTube URL is ignored for the chain choice when another stream exists,
+because yt-dlp cannot play the HLS/TS alternate. The script also sets the
+panel's `is_radio` flag for channels marked radio or named "radio", so players
+use their audio pipeline. Only a channel whose profile or radio flag differs is
+patched.
 
 A mapping flagged `proxy: true` (or `sni: false`) in `referers.yml` stays
 behind `nginx-iptv`, which owns the SNI-off / certificate rules the panel cannot
@@ -278,8 +299,9 @@ committed setting is `false` so a name match stays country-aware.
 `OnCalendar` expression, empty by default; the reference host sets
 `*-*-* 09:30:00`) installs `dispatcharr-refresh.timer`. The service runs
 `scripts/dispatcharr_refresh_apply.py` inside the panel: it fetches every
-provider URL, rewrites the group/name policy, refreshes the M3U account when the
-local copy's checksum changed, then runs `assign_stream_profiles.py`,
+provider URL, rewrites the group/name policy, refreshes the M3U account when
+the local copy's checksum changed, attaches the provider's `backup_streams`
+entries to their channels, then runs `assign_stream_profiles.py`,
 `build_profile_channels.py` and `apply_channel_names.py`. It then runs
 `scripts/sync_epg_channels.py` on the host, which regenerates the epg channel
 list from the panel and `guides.json`; the epg container's 10:00 grab consumes
@@ -400,16 +422,18 @@ group stay operator-owned and are preserved):
 Every channel is assigned a guarded profile by `scripts/assign_stream_profiles.py`
 on deploy and in the daily refresh: `Streamlink (guarded)`,
 `Streamlink (headers, guarded)`, `Streamlink (insecure, guarded)`,
-`Streamlink (headers, insecure, guarded)`, `FFmpeg (guarded)` and
-`yt-dlp (guarded)`. `scripts/stream_guard.py` starts the matching command,
+`Streamlink (headers, insecure, guarded)`, `FFmpeg (guarded)`,
+`FFmpeg (headers, guarded)` and `yt-dlp (guarded)`. `scripts/stream_guard.py` starts the matching command,
 forwards its MPEG-TS unchanged, and exits non-zero when the relayed transport
 stream has not carried any audio or video elementary stream within
-`stream_guard.grace` seconds (default 8). A source that is genuinely video-only
-or audio-only is relayed unchanged.
-Dispatcharr then advances the chain, so a source that accepts the
-connection but never produces decodable media reaches the slate instead of
-buffering indefinitely. Each channel uses one upstream connection: the guard
-inspects the output of the real command rather than probing the URL separately.
+`stream_guard.grace` seconds (default 8). A payload whose first bytes are
+`ARCVIDEO-PROTECTED` is rejected immediately instead of being relayed as
+undecodable data. A source that is genuinely video-only or audio-only is
+relayed unchanged. Dispatcharr then advances the chain, so a source that
+accepts the connection but never produces decodable media reaches the slate
+instead of buffering indefinitely. Each channel uses one upstream connection:
+the guard inspects the output of the real command rather than probing the URL
+separately.
 
 The slate URL is relayed as-is by the guard. Dispatcharr applies the channel
 profile to the fallback stream too, so the slate has to play under every
