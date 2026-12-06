@@ -7,8 +7,8 @@ Two transforms, both native to Dispatcharr's provider numbering:
   so the panel gets single-category groups;
 * with ``--sort-by-name`` the entries are ordered by the effective display name
   (``[CC] Name``, the same normalization ``apply_channel_names.py`` applies) and
-  carry a sequential ``tvg-chno``, so Provider numbering yields a globally
-  alphabetical channel order.
+  carry a sequential ``tvg-chno`` per channel, so Provider numbering yields a
+  globally alphabetical channel order.
 
 A single-value group (a country, a hand-curated list) is left untouched.
 """
@@ -23,7 +23,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from iptv_names import display_name  # noqa: E402
+from iptv_names import display_name, natural_key  # noqa: E402
 
 GROUP = re.compile(r'\bgroup-title="([^"]*)"')
 CHNO = re.compile(r'\btvg-chno="[^"]*"')
@@ -126,12 +126,17 @@ def main(argv=None):
         records.append((key, head, name, entry[1:]))
 
     if args.sort_by_name:
-        records.sort(key=lambda item: (item[0].casefold(), item[0]))
+        records.sort(key=lambda item: (natural_key(item[0]), item[0].casefold()))
 
     out_lines = list(prefix)
-    for number, (_, head, name, tail) in enumerate(records, 1):
+    numbers: dict[str, int] = {}
+    for _, head, name, tail in records:
         if args.sort_by_name:
-            head = set_attr(head, "tvg-chno", str(number))
+            tvg_id = attr(head, "tvg-id")
+            key = tvg_id or f"__{len(numbers)}"
+            if key not in numbers:
+                numbers[key] = len(numbers) + 1
+            head = set_attr(head, "tvg-chno", str(numbers[key]))
         out_lines.append(f"{head},{name}")
         out_lines.extend(tail)
     with open(args.out, "w", encoding="utf-8") as handle:

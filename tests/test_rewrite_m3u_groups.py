@@ -67,6 +67,15 @@ def test_sort_uses_the_country_prefix(tmp_path):
     assert out.index("Zulu") < out.index("Alpha")
 
 
+def test_sort_by_name_orders_a_numbered_series_naturally(tmp_path):
+    text = ("#EXTM3U\n"
+            + ENTRY.format(tvg="CCTV10.cn@SD", group="News", name="[CN] CCTV-10")
+            + ENTRY.format(tvg="CCTV17.cn@SD", group="News", name="[CN] CCTV-17")
+            + ENTRY.format(tvg="CCTV7.cn@SD", group="News", name="[CN] CCTV-7"))
+    out = _run(tmp_path, text, extra=["--sort-by-name"])
+    assert out.index("CCTV-7") < out.index("CCTV-10") < out.index("CCTV-17")
+
+
 def test_no_single_category_keeps_the_source_group(tmp_path):
     text = "#EXTM3U\n" + ENTRY.format(tvg="d.us@SD", group="Animation;Kids", name="D")
     out = _run(tmp_path, text, extra=["--no-single-category", "--sort-by-name"])

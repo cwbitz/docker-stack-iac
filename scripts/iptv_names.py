@@ -12,6 +12,7 @@ QUALITY = re.compile(r"\s*\(\d+[pi]\)\s*$")
 GEO = re.compile(r"\s*\[Geo-blocked\]\s*$", re.I)
 NOT24 = re.compile(r"\s*[\[(]Not 24/7[\])]\s*$", re.I)
 COUNTRY = re.compile(r"\.([A-Za-z]{2})(?:@|$)")
+DIGITS = re.compile(r"(\d+)")
 
 # The tvg-id feed is a broadcast area; when it names a country, that country is
 # what the channel is for (``ThePetCollective.us@Australia`` -> AU).
@@ -133,3 +134,13 @@ def display_name(tvg_id: str, name: str, template: str = "[{cc}] {name}") -> str
     cc = country(tvg_id, name)
     normalized = base_name(name)
     return template.format(cc=cc, name=normalized) if cc else normalized
+
+
+def natural_key(value: str) -> tuple:
+    """Sort ``CCTV-7`` before ``CCTV-10`` instead of after it."""
+    parts = []
+    for part in DIGITS.split(value or ""):
+        if not part:
+            continue
+        parts.append((0, int(part)) if part.isdigit() else (1, part.casefold()))
+    return tuple(parts)
