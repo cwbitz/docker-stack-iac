@@ -138,12 +138,16 @@ change.
 **Stream profiles.** The panel's built-in `Streamlink` profile pulls HLS/DASH
 at its best rendition and is the global default (Settings → Stream Settings →
 Default Stream Profile); `FFmpeg` handles raw MPEG-TS/FLV endpoints. A
-provider's optional `backup_streams` is a URL or list of URLs. The adapter
-accepts the iptv-org API `streams.json` and M3U playlists; an M3U entry is
-matched by exact `tvg-id` or by its normalized display name (for example
-`CCTV-13` to `CCTV13.cn`). The index playlist carries exactly one URL per feed,
-and Dispatcharr creates one channel per playlist entry, so appending the
-alternates to the M3U would create duplicate channels.
+provider's optional `include` keeps only entries whose display name matches a
+regex, so a second provider can import a small subset of a larger playlist.
+Its optional `backup_streams` is a URL or list of URLs. The adapter accepts the
+iptv-org API `streams.json` and M3U playlists; an M3U entry is matched by exact
+`tvg-id` or by its normalized display name (for example `CCTV-13` to
+`CCTV13.cn`). Several providers may share one `profile`; each still creates its
+own channels, so overlapping playlists would duplicate channels. The index
+playlist carries exactly one URL per feed, and Dispatcharr creates one channel
+per playlist entry, so appending the alternates to the M3U would create
+duplicate channels.
 `scripts/attach_backup_streams.py` instead creates a managed custom stream for each
 extra URL and patches the matching channel's stream list: primary first,
 alternates next, slate last. Managed backups carry a `[backup]` suffix so the

@@ -78,8 +78,9 @@ def rewrite(provider: dict, config: dict, scripts: str) -> tuple[str, bool]:
     groups = config.get("channel_groups") or {}
     single = bool(groups.get("single_category", True))
     sort = bool(groups.get("sort_by_name", True))
-    backup_streams = str(provider.get("backup_streams") or "").strip()
-    if not (single or sort or backup_streams):
+    backup_streams = provider.get("backup_streams")
+    include = str(provider.get("include") or "").strip()
+    if not (single or sort or backup_streams or include):
         return "", False
     out = os.path.join("/data/import/config", f"{provider['name']}.m3u")
     argv = [sys.executable, os.path.join(scripts, "rewrite_m3u_groups.py"),
@@ -91,6 +92,8 @@ def rewrite(provider: dict, config: dict, scripts: str) -> tuple[str, bool]:
         argv.append("--sort-by-name")
     if not single:
         argv.append("--no-single-category")
+    if include:
+        argv += ["--include", include]
     log(f"rewrite {provider['name']}")
     subprocess.run(argv, check=True, stdout=subprocess.DEVNULL)
     return out, True

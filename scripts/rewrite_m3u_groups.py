@@ -23,7 +23,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from iptv_names import display_name, natural_key  # noqa: E402
+from iptv_names import base_name, display_name, natural_key  # noqa: E402
 
 GROUP = re.compile(r'\bgroup-title="([^"]*)"')
 CHNO = re.compile(r'\btvg-chno="[^"]*"')
@@ -110,15 +110,23 @@ def main(argv=None):
                         help="order entries by the effective display name and set tvg-chno")
     parser.add_argument("--name-format", default="[{cc}] {name}",
                         help="display-name template used for the sort key")
+    parser.add_argument("--include", default="",
+                        help="keep only entries whose display name matches this regex")
     args = parser.parse_args(argv)
 
     prefer = [part.strip() for part in args.prefer.split(",") if part.strip()]
+    try:
+        include = re.compile(args.include, re.I) if args.include else None
+    except re.error as error:
+        sys.exit(f"--include is not a valid regex: {error}")
     prefix, entries = split_blocks(read(args.input))
     seen: set[str] = set()
     rewritten = 0
     records = []
     for entry in entries:
         head, name = split_entry(entry[0])
+        if include and not include.search(base_name(name)):
+            continue
         head, changed = (rewrite_groups(head, prefer, seen)
                          if args.single_category else (head, False))
         rewritten += 1 if changed else 0
@@ -141,7 +149,8 @@ def main(argv=None):
         out_lines.extend(tail)
     with open(args.out, "w", encoding="utf-8") as handle:
         handle.write("\n".join(out_lines).rstrip("\n") + "\n")
-    print(json.dumps({"entries": len(entries),
+    print(json.dumps({"entries": len(records),
+                      "entries_seen": len(entries),
                       "entries_rewritten": rewritten,
                       "groups": len(seen),
                       "sorted": bool(args.sort_by_name)}, indent=1))

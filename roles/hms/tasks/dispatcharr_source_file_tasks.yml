@@ -10,10 +10,13 @@
       {{ (dispatcharr_channel_groups.prefer | default([])) | join(',') }}
     dispatcharr_name_format: >-
       {{ (dispatcharr_channel_names.format | default('[{cc}] {name}')) | string }}
+    dispatcharr_provider_include: >-
+      {{ (dispatcharr_provider.include | default('', true)) | string }}
     dispatcharr_source_rewrite: >-
       {{ ((dispatcharr_channel_groups.single_category | default(true)) | bool)
          or ((dispatcharr_channel_groups.sort_by_name | default(true)) | bool)
-         or ((dispatcharr_provider.backup_streams | default('', true)) | length > 0) }}
+         or ((dispatcharr_provider.backup_streams | default('', true)) | length > 0)
+         or (dispatcharr_provider_include | length > 0) }}
 
 - name: "DispatcharrSourceFile | Fetch the provider playlist"
   tags: [dispatcharr]
@@ -39,7 +42,9 @@
           '--prefer', dispatcharr_group_prefer,
           '--name-format', dispatcharr_name_format]
          + (['--sort-by-name'] if (dispatcharr_group_sort | bool) else [])
-         + ([] if (dispatcharr_group_single | bool) else ['--no-single-category']) }}
+         + ([] if (dispatcharr_group_single | bool) else ['--no-single-category'])
+         + (['--include', dispatcharr_provider_include]
+            if (dispatcharr_provider_include | length > 0) else []) }}
   changed_when: false
 
 - name: "DispatcharrSourceFile | Read the rewritten checksum"

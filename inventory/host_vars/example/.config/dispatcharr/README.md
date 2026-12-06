@@ -22,6 +22,8 @@ providers:
 
 - `name` is the M3U account name; `url` is the upstream playlist the deploy
   fetches.
+- `include` optionally keeps only entries whose display name matches a regex.
+  This lets a second provider import a small subset of a large playlist.
 - `backup_streams` is an optional HTTP(S) URL or list of URLs. Two source shapes
   are supported: an iptv-org API `streams.json` list, grouped by
   `channel`/`feed`; and an M3U playlist, mapped by exact `tvg-id` or by the
@@ -37,6 +39,9 @@ providers:
   Only a channel that the main provider already imported receives backups; a
   channel present only in a backup source is ignored. Leave it empty to import
   only the playlist's own URLs.
+- Several providers may share one `profile`; each provider still creates its
+  own channels. Avoid overlapping playlists, because channels are not deduped
+  across accounts.
 - With `channel_groups.single_category` (the default) or a `backup_streams`
   URL, the deploy imports a rewritten local copy with one category per channel
   (see **Channel groups**); the account reads
@@ -47,7 +52,8 @@ providers:
   numbering, enables auto channel sync and refreshes the account.
 - `auto_sync` (default true) enables and assigns the account groups. Set it to
   false to import the streams without adding them to the base profile.
-- Names must be unique and match `[A-Za-z0-9._-]+`; profiles must be unique.
+- Names must be unique and match `[A-Za-z0-9._-]+`; profiles may be shared by
+  several providers.
 - The account is a plain M3U account (`Account Type: STD`), never XC: a static
   playlist has no `player_api.php`.
 

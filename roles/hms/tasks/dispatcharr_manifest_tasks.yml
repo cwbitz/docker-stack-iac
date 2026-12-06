@@ -82,11 +82,11 @@
       - dispatcharr_providers | rejectattr('url', 'defined') | list | length == 0
       - dispatcharr_providers | selectattr('url', 'defined')
         | rejectattr('url', 'string') | list | length == 0
+      - dispatcharr_providers | selectattr('include', 'defined')
+        | rejectattr('include', 'string') | list | length == 0
       - dispatcharr_providers | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
       - dispatcharr_providers | map(attribute='name') | select('search', '\.') | list | length == 0
       - dispatcharr_providers | map(attribute='name') | unique | list | length
-        == dispatcharr_providers | length
-      - dispatcharr_providers | map(attribute='profile') | unique | list | length
         == dispatcharr_providers | length
       - dispatcharr_channel_profiles is mapping
       - dispatcharr_channel_profiles | dict2items
@@ -95,8 +95,9 @@
       - dispatcharr_channel_groups is mapping
     fail_msg: >-
       {{ dispatcharr_sources_config }} must declare a non-empty `providers` list
-      where every provider has a name, a unique `profile` and a remote `url`.
-      `channel_profiles` must map a profile name to an intersection,
+      where every provider has a name, a `profile` and a remote `url`.
+      Several providers may share a profile; they still create their own
+      channels. `channel_profiles` must map a profile name to an intersection,
       `channel_names` and `channel_groups` must be mappings.
 
 - name: "DispatcharrSources | Reject unknown provider fields"
@@ -107,12 +108,14 @@
   ansible.builtin.assert:
     that:
       - item.keys()
-        | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams'])
+        | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams',
+                      'include'])
         | length == 0
     fail_msg: >-
       Provider '{{ item.name | default('?') }}' declares unknown field(s):
       {{ item.keys()
-         | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams'])
+         | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams',
+                       'include'])
          | join(', ') }}.
   loop: "{{ dispatcharr_providers }}"
   loop_control:

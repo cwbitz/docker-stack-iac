@@ -83,6 +83,15 @@ def test_no_single_category_keeps_the_source_group(tmp_path):
     assert 'tvg-chno="1"' in out
 
 
+def test_include_keeps_only_matching_display_names(tmp_path):
+    text = ("#EXTM3U\n"
+            + ENTRY.format(tvg="MiamiTV.us@SD", group="XXX", name="Miami TV")
+            + ENTRY.format(tvg="Other.us@SD", group="News", name="Other"))
+    out = _run(tmp_path, text, extra=["--include", r"^Miami TV$"])
+    assert "Miami TV" in out
+    assert "Other" not in out
+
+
 def test_non_group_lines_are_untouched(tmp_path):
     text = ("#EXTM3U\n"
             + ENTRY.format(tvg="e.zz", group="Movies", name="E"))

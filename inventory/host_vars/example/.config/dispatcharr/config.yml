@@ -14,6 +14,13 @@ providers:
   - https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_cctv.m3u8
   profile: iptv-org
   auto_sync: true
+# A second provider can import only the entries whose display name matches
+# `include`, and several providers may share one channel profile:
+# - name: filtered
+#   url: https://example.com/full-playlist.m3u
+#   include: '^Channel One$|^Channel Two$'
+#   profile: filtered
+#   auto_sync: true
 xc_users: []
 stream_profile_overrides: {}
 # Seconds a guarded stream profile waits for audio (and video, when the source
