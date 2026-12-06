@@ -92,6 +92,33 @@
   changed_when: true
   no_log: true
 
+- name: "DispatcharrCleanup | Remove empty stale channel groups"
+  tags: [dispatcharr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -w
+      - /app
+      - dispatcharr
+      - python
+      - manage.py
+      - shell
+      - -c
+      - >-
+        import json;
+        from apps.channels.models import ChannelGroup;
+        from django.db.models import Count;
+        groups = ChannelGroup.objects.annotate(n=Count('channels')).filter(n=0);
+        ids = [group.id for group in groups
+               if all(link.is_stale for link in group.m3u_accounts.all())];
+        deleted, _ = ChannelGroup.objects.filter(id__in=ids).delete();
+        print(json.dumps({'deleted': deleted}))
+  register: dispatcharr_cleanup_groups
+  changed_when: >-
+    {{ ((dispatcharr_cleanup_groups.stdout_lines | default([]) | last
+         | default('{}', true) | from_json).deleted | default(0) | int) > 0 }}
+
 - name: "DispatcharrCleanup | Report the removed providers"
   tags: [dispatcharr]
   when: (dispatcharr_cleanup_stale_names | length) > 0
@@ -99,4 +126,5 @@
     msg: >-
       Removed stale managed provider(s): {{ dispatcharr_cleanup_stale_names | join(', ') }}.
       Their managed profiles and M3U account are deleted; channels they owned may
-      remain as unmanaged rows until the next sync.
+      remain as unmanaged rows until the next sync. Empty groups whose account
+      links are stale are removed as well.
