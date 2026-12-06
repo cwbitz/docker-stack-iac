@@ -100,7 +100,8 @@ that user's `xc_password` (its "API & XC" tab), not the UI login password.
 
 ```yaml
 xc_users:
-  - name: xc-full                    # no profiles => every channel
+  - name: xc-full
+    profiles: [iptv-org]
   - name: xc-kids
     profiles: [iptv-org.kids]
     stream_limit: 2
@@ -111,8 +112,9 @@ UI password), generates a password in the `vault_dispatcharr_xc_password` mappin
 (keyed by user name), sets it as the account's `xc_password`, and assigns the
 listed profiles. A Standard user only sees channels enabled in its profiles — the
 XC live list, categories, EPG and the stream URLs are all scoped to them.
-Upserts are idempotent: an existing account is updated in place, a missing one is
-created.
+**An omitted `profiles` list means every profile, including optional adult
+profiles; list the intended profiles explicitly.** Upserts are idempotent: an
+existing account is updated in place, a missing one is created.
 
 Point the player at `https://<dispatcharr host>` (the XC API lives at
 `/player_api.php`; M3U at `/get.php`, EPG at `/xmltv.php`). The client's category

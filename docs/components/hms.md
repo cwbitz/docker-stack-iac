@@ -233,7 +233,9 @@ a password only when neither the vault nor the panel account has one: an account
 that already carries an `xc_password` is adopted into the vault, so a rewritten
 vault never invalidates players that are already configured. Only changing the
 value in the vault rotates the credential; the deploy then reports the affected
-users, and every player must be updated. Dispatcharr throttles failed credential
+users, and every player must be updated. An omitted `profiles` list means every
+profile, including an optional adult profile; list the intended profiles
+explicitly. Dispatcharr throttles failed credential
 attempts per client IP (10 per minute on the pinned image) into a one-minute
 lockout and a single HIGH inbox notice; the offending IP is listed under
 **Stats → System Events** (`login_failed`, reason `XC auth rate limited`).
