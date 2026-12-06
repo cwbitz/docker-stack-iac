@@ -17,7 +17,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import urllib.request
 from xml.sax.saxutils import escape, quoteattr
 
@@ -111,29 +110,24 @@ def main(argv=None) -> int:
     directory = os.path.dirname(target) or "."
     if not args.dry_run:
         os.makedirs(directory, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=directory,
-                                     prefix=".channels.", suffix=".tmp",
-                                     delete=False) as handle:
-        handle.write(payload)
-        temp = handle.name
-    try:
-        if os.path.isfile(target):
-            with open(target, encoding="utf-8") as current:
-                if current.read() == payload:
-                    print(f"{target} unchanged")
-                    return 0
-        if args.dry_run:
-            print(f"would write {target}")
-            return 0
-        os.replace(temp, target)
-        print(f"wrote {target}")
-        if args.restart:
-            run(["docker", "restart", args.epg_container])
-            print(f"restarted {args.epg_container}")
+    if os.path.isfile(target):
+        with open(target, encoding="utf-8") as current:
+            if current.read() == payload:
+                print(f"{target} unchanged")
+                return 0
+    if args.dry_run:
+        print(f"would write {target}")
         return 0
-    finally:
-        if os.path.exists(temp):
-            os.unlink(temp)
+    # The epg container bind-mounts this file. Replacing it with os.replace()
+    # would create a new inode and leave the container reading the old one, so
+    # write in place and keep the inode stable.
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(payload)
+    print(f"wrote {target}")
+    if args.restart:
+        run(["docker", "restart", args.epg_container])
+        print(f"restarted {args.epg_container}")
+    return 0
 
 
 if __name__ == "__main__":

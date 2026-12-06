@@ -143,6 +143,21 @@
   tags: [dispatcharr]
   when: dispatcharr_enabled
 
+- name: "HMS | Refresh the EPG list from the imported panel"
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/dispatcharr-epg-sync.py
+      - --api-url
+      - "{{ dispatcharr_api_url }}"
+      - --channels-xml
+      - "{{ default_app_config_root }}/epg/channels.xml"
+      - --restart
+  tags: [dispatcharr, epg]
+  when:
+    - epg_enabled
+    - not ansible_check_mode
+  changed_when: false
+
 - name: "HMS | Deploy the IPTV referer proxy"
   ansible.builtin.include_tasks: nginx_iptv_tasks.yml
   tags: [dispatcharr, nginx_iptv]
