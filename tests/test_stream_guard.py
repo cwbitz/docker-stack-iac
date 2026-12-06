@@ -105,6 +105,21 @@ def test_slate_urls_bypass_the_gate():
     assert not MODULE.is_slate("https://example.com/live.m3u8")
 
 
+def test_arcvideo_protected_is_rejected():
+    watch = MODULE.MediaWatch()
+    watch.feed(b"ARCVIDEO-PROTECTED0\xbc\x00\x06\x84\x80")
+    assert watch.invalid
+    assert not watch.ready
+
+
+def test_arcvideo_signature_split_across_chunks_is_detected():
+    watch = MODULE.MediaWatch()
+    watch.feed(b"ARCVID")
+    assert not watch.invalid
+    watch.feed(b"EO-PROTECTED0\xbc")
+    assert watch.invalid
+
+
 def test_delegates_match_the_panel_profiles():
     args = MODULE.argparse.Namespace(delegate="streamlink", insecure=False,
                                      user_agent="UA", map="")

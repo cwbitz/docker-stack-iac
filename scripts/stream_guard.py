@@ -7,8 +7,10 @@ proxy buffering forever, so the channel never reaches its fallback. This wrapper
 runs the real profile command, forwards its output unchanged, and inspects the
 MPEG-TS as it passes: at least one elementary stream must carry data within the
 grace period, otherwise the process exits non-zero and Dispatcharr advances to
-the next stream (the slate). A source that is genuinely video-only or audio-only
-is relayed as-is.
+the next stream (the slate). A DRM-protected payload is rejected immediately,
+and a source that keeps sending non-media bytes past the grace period is
+stopped instead of being relayed forever. A source that is genuinely video-only
+or audio-only is relayed as-is.
 
 The slate URL itself is relayed as-is: the fallback must never be gated, and it
 is the one stream that has to work for every channel profile.
@@ -33,6 +35,9 @@ SYNC = 0x47
 VIDEO_TYPES = {0x01, 0x02, 0x10, 0x1B, 0x1F, 0x20, 0x24, 0x33, 0x42, 0xEA}
 AUDIO_TYPES = {0x03, 0x04, 0x0F, 0x11, 0x1C, 0x81, 0x82, 0x87, 0x8A}
 PRIVATE_AUDIO = {0x6A, 0x7A, 0x7B, 0x7C, 0x81, 0x82, 0x85, 0x86}
+INVALID_SIGNATURES = {
+    b"ARCVIDEO-PROTECTED": "DRM-protected stream (ARCVIDEO-PROTECTED)",
+}
 DEFAULT_GRACE = 15.0
 UA = "Mozilla/5.0"
 
@@ -50,6 +55,7 @@ class MediaWatch:
         self.video = False
         self.audio = False
         self.payload = False
+        self.invalid = ""
         self.pmt_pids: set[int] = set()
         self.video_pids: set[int] = set()
         self.audio_pids: set[int] = set()
@@ -57,10 +63,15 @@ class MediaWatch:
     @property
     def ready(self) -> bool:
         # A source may legitimately carry video only or audio only.
-        return (self.video or self.audio) and self.payload
+        return not self.invalid and (self.video or self.audio) and self.payload
 
     def feed(self, data: bytes) -> None:
         self.buffer += data
+        for signature, reason in INVALID_SIGNATURES.items():
+            if self.buffer.startswith(signature):
+                self.invalid = reason
+                self.buffer = b""
+                return
         if not self.format and not self._sniff():
             return
         if self.format == "mp4":
@@ -334,6 +345,12 @@ def main(argv=None) -> int:
 
     try:
         while True:
+            if deadline and not watch.ready and time.monotonic() >= deadline:
+                print("stream_guard: no audio/video within "
+                      f"{args.grace:.0f}s", file=sys.stderr)
+                child.kill()
+                child.wait(timeout=5)
+                return 1
             timeout = None
             if deadline:
                 timeout = max(0.0, deadline - time.monotonic())
@@ -347,12 +364,17 @@ def main(argv=None) -> int:
             chunk = os.read(child.stdout.fileno(), 65536)
             if not chunk:
                 break
-            sys.stdout.buffer.write(chunk)
-            sys.stdout.buffer.flush()
             if not watch.ready:
                 watch.feed(chunk)
+                if watch.invalid:
+                    print(f"stream_guard: {watch.invalid}", file=sys.stderr)
+                    child.kill()
+                    child.wait(timeout=5)
+                    return 1
                 if watch.ready:
                     deadline = 0
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
     except BrokenPipeError:
         child.kill()
         return 0
