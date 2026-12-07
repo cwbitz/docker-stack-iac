@@ -64,12 +64,3 @@ __pycache__/
 
 # pytest cache (make test)
 .pytest_cache/
-
-# bench/ run artifacts: the results table is committed, raw runs are not.
-bench/results/*.json
-
-# Local map assets: the PMTiles extract and the vendored renderer are downloaded,
-# not committed.
-bench/map/*.pmtiles
-bench/map/*.js
-bench/map/*.css
