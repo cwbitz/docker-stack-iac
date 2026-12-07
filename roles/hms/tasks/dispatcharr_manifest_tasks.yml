@@ -84,6 +84,8 @@
         | rejectattr('url', 'string') | list | length == 0
       - dispatcharr_providers | selectattr('include', 'defined')
         | rejectattr('include', 'string') | list | length == 0
+      - dispatcharr_providers | selectattr('stream_profile', 'defined')
+        | rejectattr('stream_profile', 'string') | list | length == 0
       - dispatcharr_providers | rejectattr('name', 'match', '^[A-Za-z0-9._-]+$') | list | length == 0
       - dispatcharr_providers | map(attribute='name') | select('search', '\.') | list | length == 0
       - dispatcharr_providers | map(attribute='name') | unique | list | length
@@ -109,13 +111,13 @@
     that:
       - item.keys()
         | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams',
-                      'include'])
+                      'include', 'stream_profile'])
         | length == 0
     fail_msg: >-
       Provider '{{ item.name | default('?') }}' declares unknown field(s):
       {{ item.keys()
          | difference(['name', 'url', 'profile', 'auto_sync', 'backup_streams',
-                       'include'])
+                       'include', 'stream_profile'])
          | join(', ') }}.
   loop: "{{ dispatcharr_providers }}"
   loop_control:

@@ -145,7 +145,10 @@ at its best rendition and is the global default (Settings â†’ Stream Settings â†
 Default Stream Profile); `FFmpeg` handles raw MPEG-TS/FLV endpoints. A
 provider's optional `include` keeps only entries whose display name matches a
 regex, so a second provider can import a small subset of a larger playlist.
-Its optional `backup_streams` is a URL or list of URLs. The adapter accepts the
+Its optional `stream_profile` pins every channel from that provider to one
+stream profile; `FFmpeg (loop, guarded)` replays a finite VOD playlist and is
+not a substitute for a live source. Its optional `backup_streams` is a URL or
+list of URLs. The adapter accepts the
 iptv-org API `streams.json` and M3U playlists; an M3U entry is matched by exact
 `tvg-id` or by its normalized display name (for example `CCTV-13` to
 `CCTV13.cn`). Several providers may share one `profile`; each still creates its

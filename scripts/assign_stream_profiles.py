@@ -40,6 +40,7 @@ GUARDED = {
     "FFmpeg": "FFmpeg (guarded)",
     "Streamlink (headers)": "Streamlink (headers, guarded)",
     "FFmpeg (headers)": "FFmpeg (headers, guarded)",
+    "FFmpeg (loop)": "FFmpeg (loop, guarded)",
     "Streamlink (insecure)": "Streamlink (insecure, guarded)",
     "Streamlink (headers, insecure)": "Streamlink (headers, insecure, guarded)",
     "yt-dlp": "yt-dlp (guarded)",
@@ -265,12 +266,18 @@ def main(argv=None):
     if headers_id is None or ytdlp_id is None:
         sys.exit(f"{args.profiles}: define {HEADERS_PROFILE!r} and {YTDLP_PROFILE!r}")
     overrides = {}
+    provider_profiles = {}
     if args.config and os.path.isfile(args.config):
         payload = yaml.safe_load(open(args.config, encoding="utf-8")) or {}
         overrides = payload.get("stream_profile_overrides") or {}
         if not isinstance(overrides, dict):
             sys.exit(f"{args.config}: `stream_profile_overrides` must be a mapping")
-        unknown = sorted({str(v) for v in overrides.values()} - set(ids))
+        for provider in payload.get("providers") or []:
+            stream_profile = str(provider.get("stream_profile") or "").strip()
+            if stream_profile:
+                provider_profiles[str(provider.get("name") or "")] = stream_profile
+        unknown = sorted(({str(v) for v in overrides.values()}
+                          | set(provider_profiles.values())) - set(ids))
         if unknown:
             sys.exit(f"{args.config}: unknown stream profile(s) {', '.join(unknown)}")
     profiles = api.rows("/api/core/streamprofiles/")
@@ -279,21 +286,28 @@ def main(argv=None):
 
     stream_rows = {row["id"]: row
                    for row in api.rows("/api/channels/streams/?page_size=10000")}
+    accounts = {row["id"]: str(row.get("name") or "")
+                for row in api.rows("/api/m3u/accounts/")}
     channels = api.rows(f"/api/channels/channels/?page_size=10000&visibility_filter=all")
     counts = {"headers": 0, "ytdlp": 0, "streamlink": 0, "ffmpeg": 0,
-              "ffmpeg-headers": 0, "override": 0, "radio": 0,
+              "ffmpeg-headers": 0, "provider": 0, "override": 0, "radio": 0,
               "streamlink+guarded": 0, "ffmpeg+guarded": 0,
-              "ffmpeg-headers+guarded": 0, "headers+guarded": 0,
-              "ytdlp+guarded": 0, "override+guarded": 0}
+              "ffmpeg-headers+guarded": 0, "provider+guarded": 0,
+              "headers+guarded": 0, "ytdlp+guarded": 0,
+              "override+guarded": 0}
 
     def assign(channel):
         chain = []
+        provider_profile = ""
         for stream_id in channel.get("streams") or []:
             row = stream_rows.get(stream_id) or {}
             url = str(row.get("url") or "")
             if not url or str(row.get("name") or "") == SLATE_NAME or is_slate(url):
                 continue
             chain.append(url)
+            account = accounts.get(row.get("m3u_account"))
+            if not provider_profile and account in provider_profiles:
+                provider_profile = provider_profiles[account]
         tvg_id = str(channel.get("tvg_id") or "").strip()
         body = {}
         kind = ""
@@ -302,6 +316,9 @@ def main(argv=None):
             if override:
                 name = str(override)
                 kind = "override"
+            elif provider_profile:
+                name = provider_profile
+                kind = "provider"
             else:
                 name, kind = channel_profile(chain, headers)
             guarded = GUARDED.get(name)

@@ -24,6 +24,9 @@ providers:
   fetches.
 - `include` optionally keeps only entries whose display name matches a regex.
   This lets a second provider import a small subset of a large playlist.
+- `stream_profile` optionally pins every channel from this provider to one
+  stream profile, overriding the per-chain choice. Use
+  `FFmpeg (loop, guarded)` for a VOD playlist that should replay as a channel.
 - `backup_streams` is an optional HTTP(S) URL or list of URLs. Two source shapes
   are supported: an iptv-org API `streams.json` list, grouped by
   `channel`/`feed`; and an M3U playlist, mapped by exact `tvg-id` or by the

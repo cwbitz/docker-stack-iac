@@ -15,10 +15,12 @@ providers:
   profile: iptv-org
   auto_sync: true
 # A second provider can import only the entries whose display name matches
-# `include`, and several providers may share one channel profile:
+# `include`, pin a stream profile for a VOD playlist, and share a channel
+# profile with another provider:
 # - name: filtered
 #   url: https://example.com/full-playlist.m3u
 #   include: '^Channel One$|^Channel Two$'
+#   stream_profile: FFmpeg (loop, guarded)
 #   profile: filtered
 #   auto_sync: true
 xc_users: []
