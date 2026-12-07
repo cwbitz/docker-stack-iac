@@ -3,30 +3,19 @@ function normalize(tag, timestamp, record)
         return -1, timestamp, record
     end
 
-    local job = "snort3"
-    local src = record["src_addr"]
-    local dst = record["dst_addr"]
-
-    if record["event_type"] ~= nil then
-        job = "suricata"
-        record["eve_time"] = record["timestamp"]
-        src = record["src_ip"]
-        dst = record["dest_ip"]
+    local seconds = tonumber(record["seconds"])
+    if seconds ~= nil then
+        local whole = math.floor(seconds)
+        local micros = math.floor((seconds - whole) * 1000000)
+        record["alert_time"] = os.date("!%Y-%m-%dT%H:%M:%S", whole)
+            .. string.format(".%06dZ", micros)
     else
-        local seconds = tonumber(record["seconds"])
-        if seconds ~= nil then
-            local whole = math.floor(seconds)
-            local micros = math.floor((seconds - whole) * 1000000)
-            record["alert_time"] = os.date("!%Y-%m-%dT%H:%M:%S", whole)
-                .. string.format(".%06dZ", micros)
-        else
-            record["alert_time"] = os.date("!%Y-%m-%dT%H:%M:%SZ")
-        end
+        record["alert_time"] = os.date("!%Y-%m-%dT%H:%M:%SZ")
     end
 
-    record["job"] = job
-    record["_src"] = src
-    record["_dst"] = dst
+    record["job"] = "snort3"
+    record["_src"] = record["src_addr"]
+    record["_dst"] = record["dst_addr"]
     record["timestamp"] = os.date("!%Y-%m-%dT%H:%M:%SZ")
     return 1, timestamp, record
 end

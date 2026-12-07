@@ -189,8 +189,8 @@ groups:
               refId: C
               type: threshold
 
-      - uid: user-example-ids-forward-stalled
-        title: "IDS: EVE forwarder stalled"
+      - uid: user-example-ids-snort3-forward-stalled
+        title: "IDS: Snort3 forwarder stalled"
         condition: C
         for: 15m
         noDataState: OK
@@ -198,7 +198,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "The EVE forwarder is not delivering on {{ $labels.instance }}; records stay in the RAM-backed log"
+          summary: "The Snort3 forwarder is not delivering on {{ $labels.instance }}; records stay in the RAM-backed log"
         data:
           - refId: A
             relativeTimeRange:
@@ -207,7 +207,7 @@ groups:
             datasourceUid: prometheus
             model:
               editorMode: code
-              expr: 'suricata_forward_up{engine="suricata"}'
+              expr: 'snort3_forward_up{engine="snort3"}'
               instant: false
               intervalMs: 1000
               maxDataPoints: 43200

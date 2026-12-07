@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Provision the Snort3 dashboard and alerting next to the Suricata profile.
+"""Provision the Snort3 dashboard, alerting and anomaly detection.
 
-Reuses the builders in provision_ids_dashboard.py: the profile overrides the index pattern,
-field catalog and saved-object ids, then rebuilds the same dashboard layout with
-Snort3's alert_json field names. Run after provision_suricata.py; the two profiles own
-separate index patterns and saved objects.
+Reuses the builders in provision_ids_dashboard.py: the profile overrides the index
+pattern, field catalog and saved-object ids, then rebuilds the dashboard with
+Snort3's alert_json field names.
 """
 
 import argparse

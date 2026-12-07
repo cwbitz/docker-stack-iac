@@ -43,10 +43,6 @@ pipeline:
 
     - name: rewrite_tag
       match: ids
-      rule: $job ^suricata$ suricata false
-
-    - name: rewrite_tag
-      match: ids
       rule: $job ^snort3$ snort3 false
 
   outputs:
@@ -55,16 +51,6 @@ pipeline:
       host: opensearch
       port: 9200
       index: {{ opensearch_snort3_index_prefix }}-%Y.%m.%d
-      suppress_type_name: on
-      logstash_format: off
-      retry_limit: 10
-      net.io_timeout: 10
-
-    - name: opensearch
-      match: suricata
-      host: opensearch
-      port: 9200
-      index: {{ opensearch_suricata_index_prefix }}-%Y.%m.%d
       suppress_type_name: on
       logstash_format: off
       retry_limit: 10

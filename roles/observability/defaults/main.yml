@@ -69,16 +69,11 @@ opensearch_dashboards_refresh_interval_seconds: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
 ids_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('ids_receiver', {}).get('mem_limit', '') }}"
 
-opensearch_ntfy_topic_suricata: >-
-  {{ ((lookup('ansible.builtin.file', opensearch_user_config_dir ~ '/alerting.yml',
-             errors='ignore') | default('', true) | from_yaml | default({}, true)).get('ntfy_topic_suricata', 'suricata_alerts')) }}
 opensearch_ntfy_topic_snort3: >-
   {{ ((lookup('ansible.builtin.file', opensearch_user_config_dir ~ '/alerting.yml',
              errors='ignore') | default('', true) | from_yaml | default({}, true)).get('ntfy_topic_snort3', 'snort_alerts')) }}
 
-opensearch_suricata_index_prefix: "suricata"
 opensearch_snort3_index_prefix: "snort3"
-opensearch_ntfy_url_suricata: "http://ntfy:80/{{ opensearch_ntfy_topic_suricata }}"
 opensearch_ntfy_url_snort3: "http://ntfy:80/{{ opensearch_ntfy_topic_snort3 }}"
 opensearch_dbip_url: "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-city-ipv4.mmdb"
 opensearch_dbip_min_bytes: 50000000

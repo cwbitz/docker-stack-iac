@@ -123,7 +123,7 @@ This file holds the project-wide rules, commands and gotchas. Per-component inte
 | [docs/components/infra.md](docs/components/infra.md) | infra: edge/security/auth, homarr, dockhand, arcane, netbird, remnawave |
 | [docs/components/authentik.md](docs/components/authentik.md) | Authentik SSO/OIDC provisioning |
 | [docs/components/db.md](docs/components/db.md) | Shared Postgres + Valkey |
-| [docs/components/observability.md](docs/components/observability.md) | Grafana/Prometheus/Loki/Tempo/Pyroscope/Alloy + the OpenSearch/Suricata log stack |
+| [docs/components/observability.md](docs/components/observability.md) | Grafana/Prometheus/Loki/Tempo/Pyroscope/Alloy + the OpenSearch/Snort3 log stack |
 | [docs/components/productivity.md](docs/components/productivity.md) | vaultwarden/n8n/searxng/nextcloud/obsidian/ntfy/apprise/... |
 | [docs/components/dev.md](docs/components/dev.md) | netbox/gitlab/infisical |
 | [docs/components/hms.md](docs/components/hms.md) | media stack, Whisparr notes, bindery instances |

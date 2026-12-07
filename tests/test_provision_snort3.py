@@ -56,7 +56,6 @@ def test_snort3_provisioner_builds_a_separate_profile(monkeypatch, capsys):
     assert "Snort3: alert rate spike" in text
     assert "Snort3: anomaly detected" in text
     assert "snort3-alert-volume" in text
-    assert "suricata-*" not in text
     assert "SUMMARY changed=" in capsys.readouterr().out
 
 

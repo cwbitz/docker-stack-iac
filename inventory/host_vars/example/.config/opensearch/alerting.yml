@@ -1,6 +1,3 @@
-# ntfy topics the OpenSearch alerting monitors deliver to. Keep each engine on
-# its own channel (and distinct from Grafana's topic in
-# .config/grafana/alerting/contact-points.yml) so a subscriber can pick the IDS
-# stream it wants. Both destinations are created by the provisioners.
-ntfy_topic_suricata: "suricata_alerts"
+# ntfy topic the OpenSearch alerting monitors deliver to (distinct from
+# Grafana's topic in .config/grafana/alerting/contact-points.yml).
 ntfy_topic_snort3: "snort_alerts"
