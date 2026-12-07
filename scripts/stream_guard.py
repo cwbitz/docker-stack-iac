@@ -314,7 +314,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--delegate",
                         choices=("streamlink", "headers", "ffmpeg",
-                                 "ffmpeg-headers", "ytdlp"),
+                                 "ffmpeg-headers", "ffmpeg-loop", "ytdlp"),
                         default="streamlink")
     parser.add_argument("--user-agent", default=UA)
     parser.add_argument("--map", default="/data/import/config/stream-headers.json")
@@ -331,61 +331,63 @@ def main(argv=None) -> int:
         print(f"stream_guard: {executable} not found", file=sys.stderr)
         return 1
 
-    child = subprocess.Popen(command(args, args.url), stdout=subprocess.PIPE)
-    watch = MediaWatch()
-    deadline = time.monotonic() + args.grace
+    loop = args.delegate == "ffmpeg-loop"
+    while True:
+        child = subprocess.Popen(command(args, args.url), stdout=subprocess.PIPE)
+        watch = MediaWatch()
+        deadline = time.monotonic() + args.grace
 
-    def stop(*_):
-        if child.poll() is None:
-            child.kill()
-        sys.exit(0)
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
-
-    try:
-        while True:
-            if deadline and not watch.ready and time.monotonic() >= deadline:
-                print("stream_guard: no audio/video within "
-                      f"{args.grace:.0f}s", file=sys.stderr)
+        def stop(*_):
+            if child.poll() is None:
                 child.kill()
-                child.wait(timeout=5)
-                return 1
-            timeout = None
-            if deadline:
-                timeout = max(0.0, deadline - time.monotonic())
-            readable, _, _ = select.select([child.stdout], [], [], timeout)
-            if not readable:
-                print("stream_guard: no audio/video within "
-                      f"{args.grace:.0f}s", file=sys.stderr)
-                child.kill()
-                child.wait(timeout=5)
-                return 1
-            chunk = os.read(child.stdout.fileno(), 65536)
-            if not chunk:
-                break
-            if not watch.ready:
-                watch.feed(chunk)
-                if watch.invalid:
-                    print(f"stream_guard: {watch.invalid}", file=sys.stderr)
+            sys.exit(0)
+
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+
+        try:
+            while True:
+                if deadline and not watch.ready and time.monotonic() >= deadline:
+                    print("stream_guard: no audio/video within "
+                          f"{args.grace:.0f}s", file=sys.stderr)
                     child.kill()
                     child.wait(timeout=5)
                     return 1
-                if watch.ready:
-                    deadline = 0
-            sys.stdout.buffer.write(chunk)
-            sys.stdout.buffer.flush()
-    except BrokenPipeError:
-        child.kill()
-        return 0
-    finally:
-        if child.poll() is None:
+                timeout = None
+                if deadline:
+                    timeout = max(0.0, deadline - time.monotonic())
+                readable, _, _ = select.select([child.stdout], [], [], timeout)
+                if not readable:
+                    print("stream_guard: no audio/video within "
+                          f"{args.grace:.0f}s", file=sys.stderr)
+                    child.kill()
+                    child.wait(timeout=5)
+                    return 1
+                chunk = os.read(child.stdout.fileno(), 65536)
+                if not chunk:
+                    break
+                if not watch.ready:
+                    watch.feed(chunk)
+                    if watch.invalid:
+                        print(f"stream_guard: {watch.invalid}", file=sys.stderr)
+                        child.kill()
+                        child.wait(timeout=5)
+                        return 1
+                    if watch.ready:
+                        deadline = 0
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+        except BrokenPipeError:
             child.kill()
+            child.wait()
+            return 0
 
-    code = child.wait()
-    if code == 0 and not watch.ready:
-        return 1
-    return code
+        code = child.wait()
+        if code == 0 and not watch.ready:
+            return 1
+        if loop and code == 0 and watch.ready:
+            continue
+        return code
 
 
 if __name__ == "__main__":

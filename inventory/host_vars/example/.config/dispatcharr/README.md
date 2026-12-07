@@ -231,6 +231,9 @@ Every imported channel is assigned a guarded stream profile by
 - `FFmpeg (headers, guarded)` when any stream in the channel chain is non-HLS
   and at least one carries a `Referer` or `User-Agent`;
 - `FFmpeg (guarded)` when any stream in the chain is non-HLS;
+- `FFmpeg (loop, guarded)` only when a provider pins it with
+  `stream_profile`; it loops a finite VOD HLS source and is not a substitute
+  for a live source;
 - `Streamlink (headers, guarded)` when every stream is HLS/DASH and at least
   one carries a `Referer` or `User-Agent`;
 - `Streamlink (guarded)` for the remaining HLS/DASH channels.

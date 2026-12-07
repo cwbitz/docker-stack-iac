@@ -131,6 +131,11 @@ def test_delegates_match_the_panel_profiles():
     command = MODULE.command(args, "https://example.com/live.ts")
     assert command[0] == "ffmpeg"
     assert command[-3:] == ["-f", "mpegts", "pipe:1"]
+    args = MODULE.argparse.Namespace(delegate="ffmpeg-loop", insecure=False,
+                                     user_agent="UA", map="")
+    command = MODULE.command(args, "https://example.com/vod.m3u8")
+    assert command[0] == "ffmpeg"
+    assert "-stream_loop" not in command
 
 
 def test_ffmpeg_headers_reads_the_map(tmp_path):

@@ -437,7 +437,8 @@ Every channel is assigned a guarded profile by `scripts/assign_stream_profiles.p
 on deploy and in the daily refresh: `Streamlink (guarded)`,
 `Streamlink (headers, guarded)`, `Streamlink (insecure, guarded)`,
 `Streamlink (headers, insecure, guarded)`, `FFmpeg (guarded)`,
-`FFmpeg (headers, guarded)` and `yt-dlp (guarded)`. `scripts/stream_guard.py` starts the matching command,
+`FFmpeg (headers, guarded)`, `FFmpeg (loop, guarded)` and `yt-dlp (guarded)`.
+`scripts/stream_guard.py` starts the matching command,
 forwards its MPEG-TS unchanged, and exits non-zero when the relayed transport
 stream has not carried any audio or video elementary stream within
 `stream_guard.grace` seconds (default 8). A payload whose first bytes are

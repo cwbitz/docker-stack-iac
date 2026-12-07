@@ -17,6 +17,9 @@ profiles:
   - name: "FFmpeg (headers, guarded)"
     command: python3
     parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate ffmpeg-headers --map /data/import/config/stream-headers.json --user-agent {userAgent} {streamUrl}"
+  - name: "FFmpeg (loop, guarded)"
+    command: python3
+    parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate ffmpeg-loop --user-agent {userAgent} {streamUrl}"
   - name: "Streamlink (headers, guarded)"
     command: python3
     parameters: "/data/import/scripts/stream_guard.py --grace {{ dispatcharr_stream_guard_grace }} --delegate headers --map /data/import/config/stream-headers.json --user-agent {userAgent} {streamUrl}"
