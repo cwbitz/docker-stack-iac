@@ -75,6 +75,30 @@ services:
       options: { max-size: "10m", max-file: "2" }
 {% endif %}
 
+{% if flow_collector_enabled %}
+  flow-collector:
+    image: {{ ('elastiflow/flow-collector:' ~ flow_collector_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: flow-collector
+    restart: unless-stopped
+    environment:
+      - EF_LICENSE_ACCEPTED=true
+      - EF_OUTPUT_OPENSEARCH_ENABLE=true
+      - EF_OUTPUT_OPENSEARCH_ADDRESSES=opensearch:9200
+      - EF_OUTPUT_OPENSEARCH_INDEX_TEMPLATE_REPLICAS=0
+      - EF_OUTPUT_OPENSEARCH_INDEX_TEMPLATE_SHARDS=1
+      - EF_OUTPUT_OPENSEARCH_ALLOWED_RECORD_TYPES=flow
+      - EF_FLOW_SERVER_UDP_PORT=2055
+    ports:
+      - "{{ ansible_host }}:2055:2055/udp"
+    networks: [backend_net, ingress_net]
+{% if flow_collector_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ flow_collector_mem_limit }}"
+{% endif %}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+{% endif %}
+
 volumes:
   opensearch_data:
     name: opensearch_data

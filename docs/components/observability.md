@@ -24,15 +24,16 @@ adding another host with a different budget is a copy of that rule with its
 
 ## OpenSearch / IDS log stack
 
-A second compose project in the same role: `opensearch_tasks.yml` (templates under `templates/opensearch/`, assets under `files/opensearch/`). It is independent of `observability_enabled` — its own project, its own teardown — and is removed by `teardown_compose_stack` when the host disables it. Three independently switchable containers, each its own `apps.observability.*` entry:
+A second compose project in the same role: `opensearch_tasks.yml` (templates under `templates/opensearch/`, assets under `files/opensearch/`). It is independent of `observability_enabled` — its own project, its own teardown — and is removed by `teardown_compose_stack` when the host disables it. Four independently switchable containers, each its own `apps.observability.*` entry:
 
 | Entry | Container / service | Role |
 |---|---|---|
 | `opensearch` | `opensearch` | Single-node cluster (security plugin off, `backend_net` only) that stores the daily `snort3-<date>` index; `heap_size` sets the JVM heap and `mem_limit` caps the container. |
 | `opensearch_dashboards` | `opensearch-dashboards` | OpenSearch Dashboards at `osd.<domain>` behind `chain-private@file` + `auth-authentik@file`; its Authentik forward-auth application rides `opensearch_dashboards_enabled`, so disabling the container also removes its route and SSO application. `refresh_interval_seconds` sets the provisioned dashboard's auto-refresh interval (default `300`, minimum `5`). |
+| `flow_collector` | `flow-collector` | Optional ElastiFlow community flow collector: IPFIX/NetFlow/sFlow on UDP 2055, enriched and written to OpenSearch (`elastiflow-*`). `mem_limit` caps it. |
 | `ids_receiver` | `fluent-bit` | The Fluent Bit receiver: NDJSON over HTTP on `opensearch.<domain>`, Lua-normalised and GeoIP-enriched from the DB-IP database, one document per `alert_json` record and one `snort3-*` index per day. `mem_limit` caps it. |
 
-`opensearch_dashboards` and `ids_receiver` require `opensearch.enabled` (no cluster, no clients) and default to `true`; the cluster itself defaults to `false` because the stack is heavy. The stack directory, both containers and the volume live under the `opensearch` names.
+`opensearch_dashboards`, `ids_receiver` and `flow_collector` require `opensearch.enabled` (no cluster, no clients); the first two default to `true` and the flow collector to `false`. The cluster itself defaults to `false` because the stack is heavy. The stack directory, the containers and the volume live under the `opensearch` names.
 
 **Memory sizing.** `heap_size` (default `1g`) is the JVM `-Xms`/`-Xmx`; the process keeps roughly another 1 GiB of anonymous memory off-heap (metaspace, code cache, Netty direct buffers and the plugin thread stacks, which scale with the host's core count). `mem_limit` (default `3g`) has to cover the heap *plus* that off-heap footprint plus reclaim headroom: a cap sized close to the heap alone leaves the container pinned at its ceiling and trips the `infra-container-memory` alert even though the heap itself has spare room. Raise `mem_limit` together with `heap_size`, and keep the heap at or below 31g (the JVM cannot use a larger compressed-oops heap).
 

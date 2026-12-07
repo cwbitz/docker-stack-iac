@@ -157,6 +157,8 @@ DERIVED = {
     "opensearch_mem_limit",
     "opensearch_ntfy_topic_snort3",
     "ids_receiver_enabled",
+    "flow_collector_enabled",
+    "flow_collector_mem_limit",
     "ids_receiver_mem_limit",
     "immich_enabled",
     "immich_hwaccel_backend",

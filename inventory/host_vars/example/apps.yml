@@ -71,6 +71,8 @@ apps:
       refresh_interval_seconds: 300
     ids_receiver:
       enabled: true
+    flow_collector:
+      enabled: false
     cadvisor:
       enabled: false
       mem_limit: ""

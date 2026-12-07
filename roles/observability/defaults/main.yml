@@ -68,6 +68,10 @@ opensearch_dashboards_mem_limit: >-
 opensearch_dashboards_refresh_interval_seconds: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
 ids_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('ids_receiver', {}).get('mem_limit', '') }}"
+flow_collector_enabled: >-
+  {{ opensearch_enabled | bool
+     and (apps | default({})).get('observability', {}).get('flow_collector', {}).get('enabled', false) | bool }}
+flow_collector_mem_limit: "{{ (apps | default({})).get('observability', {}).get('flow_collector', {}).get('mem_limit', '') }}"
 
 opensearch_ntfy_topic_snort3: >-
   {{ ((lookup('ansible.builtin.file', opensearch_user_config_dir ~ '/alerting.yml',
