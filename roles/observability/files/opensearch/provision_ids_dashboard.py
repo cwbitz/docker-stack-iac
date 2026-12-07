@@ -792,11 +792,6 @@ def vega_map(osd, vid, title, geo_field, country_field,
                 {"type": "geoshape", "projection": "projection"},
             ],
         }, {
-            "name": "highlight",
-            "source": "world",
-            "transform": [{"type": "filter",
-                           "expr": "datum.iso2 === hoveredCountry"}],
-        }, {
             "name": "table",
             "url": {
                 "index": INDEX_PATTERN,
@@ -830,6 +825,9 @@ def vega_map(osd, vid, title, geo_field, country_field,
             {"name": "alertShade", "type": "linear",
              "domain": [0, {"signal": "countryMax"}],
              "range": ["#FCA5A5", "#DC2626", "#991B1B", "#7F1D1D"]},
+            {"name": "hoverShade", "type": "linear",
+             "domain": [0, {"signal": "countryMax"}],
+             "range": ["#D68C8C", "#BB2020", "#821717", "#6C1919"]},
         ],
         "signals": [
             {"name": "hoveredCountry", "value": None, "on": [
@@ -848,21 +846,16 @@ def vega_map(osd, vid, title, geo_field, country_field,
              "encode": {"update": {
                  "shape": {"field": "shape"},
                  "fill": [
+                     {"test": "datum.iso2 === hoveredCountry && datum.doc_count > 0",
+                      "scale": "hoverShade", "field": "doc_count"},
                      {"test": "datum.doc_count > 0",
                       "scale": "alertShade", "field": "doc_count"},
+                     {"test": "datum.iso2 === hoveredCountry", "value": "#C1C4C9"},
                      {"value": "#E3E7EC"}],
-                 "stroke": {"value": "#9AA4B0"},
-                 "strokeWidth": {"value": 0.4},
+                 "stroke": {"value": "#FFFFFF"},
+                 "strokeWidth": {"value": 0.5},
                  "tooltip": {"signal":
                              "{'Country': datum.name, 'Alerts': datum.doc_count}"},
-             }}},
-            {"name": "countryHighlight", "type": "shape",
-             "from": {"data": "highlight"},
-             "clip": True, "interactive": False,
-             "encode": {"update": {
-                 "shape": {"field": "shape"},
-                 "fill": {"value": "#FFFFFF"},
-                 "fillOpacity": {"value": 0.4},
              }}},
             {"name": "pulseRingDark", "type": "symbol",
              "from": {"data": "table"}, "interactive": False,

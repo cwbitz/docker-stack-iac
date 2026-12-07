@@ -209,18 +209,18 @@ def test_vega_map_shades_countries_and_pulses_its_markers(monkeypatch):
                for entry in country["encode"]["update"]["fill"])
 
     assert "opacity" not in country["encode"]["update"]
+    assert country["encode"]["update"]["stroke"] == {"value": "#FFFFFF"}
+    assert country["encode"]["update"]["strokeWidth"] == {"value": 0.5}
     names = [mark.get("name") for mark in geo["marks"]]
-    assert names == ["country", "countryHighlight", "pulseRingDark",
-                     "pulseRingLight", "gridMarker"]
+    assert names == ["country", "pulseRingDark", "pulseRingLight", "gridMarker"]
 
-    highlight = geo["marks"][1]
-    assert highlight["from"] == {"data": "highlight"}
-    assert highlight["encode"]["update"]["fillOpacity"] == {"value": 0.4}
-    highlight_data = next(dataset for dataset in geo["data"]
-                          if dataset["name"] == "highlight")
-    assert highlight_data["source"] == "world"
-    assert highlight_data["transform"] == [
-        {"type": "filter", "expr": "datum.iso2 === hoveredCountry"}]
+    fill = country["encode"]["update"]["fill"]
+    assert fill[0] == {"test": "datum.iso2 === hoveredCountry && datum.doc_count > 0",
+                       "scale": "hoverShade", "field": "doc_count"}
+    assert fill[2] == {"test": "datum.iso2 === hoveredCountry", "value": "#C1C4C9"}
+    hover = next(scale for scale in geo["scales"] if scale["name"] == "hoverShade")
+    assert hover["range"] == ["#D68C8C", "#BB2020", "#821717", "#6C1919"]
+    assert all(scale["name"] != "highlight" for scale in geo["scales"])
     marker = geo["marks"][-1]
     assert marker["encode"]["update"]["size"] == {"value": 20}
     assert marker["encode"]["update"]["fill"] == {"value": "#DC2626"}
