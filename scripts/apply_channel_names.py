@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Apply a channel-name policy to Dispatcharr.
 
-The default policy is ``[CC] <name>``: CC comes from the channel's tvg-id
-country suffix (``TCM.us@East`` -> US), and the base name drops an existing
-prefix plus quality/geo suffixes. A per-tvg_id override wins verbatim. The API
-upserts a ``ChannelOverride`` for auto-created channels, so the name survives
-the next M3U sync.
+The default policy is ``[CC] <name>``: CC comes from the channel title and the
+tvg-id feed (``AXNBlack.us@CzechRepublic`` -> CZ), and the base name drops an
+existing prefix plus quality/geo suffixes. A per-tvg_id override wins verbatim.
+
+The name is recomputed from the row's freshly synced ``name`` on every run, so
+an upstream rename or feed change reaches the panel on the next M3U sync. The
+write lands in ``ChannelOverride`` for auto-created channels, which keeps the
+name stable until then.
 """
 from __future__ import annotations
 
@@ -17,14 +20,24 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-import yaml
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from iptv_names import base_name, country
+from iptv_names import display_name
+
+
+def target_name(channel: dict, overrides: dict, template: str) -> str:
+    """The policy name for a channel, from its freshly synced row."""
+    tvg_id = str(channel.get("tvg_id") or "").strip()
+    source = str(channel.get("name") or channel.get("effective_name") or "")
+    target = overrides.get(tvg_id)
+    if target is None:
+        target = display_name(tvg_id, source, template)
+    return str(target).strip()
 
 
 def main(argv=None):
+    import yaml
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--api-key-file", required=True)
@@ -60,14 +73,8 @@ def main(argv=None):
     channels = rows("/api/channels/channels/?page_size=10000&visibility_filter=all")
 
     def apply(channel):
-        tvg_id = str(channel.get("tvg_id") or "").strip()
         current = str(channel.get("effective_name") or channel.get("name") or "")
-        target = overrides.get(tvg_id)
-        if target is None:
-            cc = country(tvg_id, current)
-            name = base_name(current)
-            target = template.format(cc=cc, name=name) if cc else name
-        target = str(target).strip()
+        target = target_name(channel, overrides, template)
         if not target or target == current:
             return None
         if not args.dry_run:

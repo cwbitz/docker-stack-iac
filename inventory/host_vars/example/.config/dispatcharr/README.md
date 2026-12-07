@@ -219,8 +219,11 @@ channel_names:
 
 `scripts/apply_channel_names.py` writes the name through the panel's native
 channel override for auto-created channels, so it survives the next M3U sync,
-and patches the row name for the rest. A channel whose effective name already
-matches is not written, so a converged host reports no change.
+and patches the row name for the rest. Each run recomputes the name from the
+row's freshly synced name, so an upstream rename or feed change reaches the
+override on the next sync; until then the override keeps the name stable. A
+channel whose effective name already matches is not written, so a converged host
+reports no change.
 
 ## Stream profiles
 

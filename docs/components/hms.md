@@ -136,9 +136,11 @@ really is a country code, so a region or language token (`ABCTV.au@SA`,
 `CuriosityNOW.de@EN`) and a title code the feed does not repeat (`Funny AF`) fall
 through. `scripts/apply_channel_names.py` writes the name through the
 panel's native channel override for auto-created channels (`ChannelOverride`), so
-it survives the next M3U sync, and patches the row name for the rest. Only a
-channel whose effective name differs is written, so a converged host reports no
-change.
+it survives the next M3U sync, and patches the row name for the rest. Each run
+recomputes the name from the row's freshly synced name, so an upstream rename or
+feed change reaches the override on the next sync; until then the override keeps
+the name stable. Only a channel whose effective name differs is written, so a
+converged host reports no change.
 
 **Stream profiles.** The panel's built-in `Streamlink` profile pulls HLS/DASH
 at its best rendition and is the global default (Settings → Stream Settings →
