@@ -21,7 +21,6 @@ TIME_FIELD = "alert_time"
 
 FIELD_TYPES = {
     "alert_time": "date",
-    "eve_time": "date",
     "timestamp": "keyword",
     "seconds": "double",
     "job": "keyword",
