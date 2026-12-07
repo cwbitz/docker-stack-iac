@@ -9,14 +9,14 @@ x-logging: &logging
 services:
   generator:
     image: python:3.13-alpine
-    entrypoint: ["python3", "/gen/gen_eve.py"]
-    command: ["--output", "/data/eve.json", "--syslog-output", "/data/syslog.json",
-              "--summary", "/out/generated.json", "--rate", "${BENCH_EPS:-200}",
-              "--seed", "${BENCH_SEED:-14893}", "--duration", "0"]
+    entrypoint: ["python3", "/gen/gen_alerts.py"]
+    command: ["--output", "/data/alerts.json", "--summary", "/out/generated.json",
+              "--rate", "${BENCH_EPS:-200}", "--seed", "${BENCH_SEED:-14893}",
+              "--duration", "0"]
     volumes:
       - ./gen:/gen:ro
       - ./results:/out
-      - eve:/data
+      - alerts:/data
     mem_limit: 256m
     logging: *logging
 
@@ -52,7 +52,7 @@ services:
     command: ["--config", "/etc/vector/vector.toml"]
     depends_on: [opensearch]
     volumes:
-      - eve:/data:ro
+      - alerts:/data:ro
       - ./ingest/vector-opensearch.toml:/etc/vector/vector.toml:ro
     mem_limit: 512m
     logging: *logging
@@ -96,6 +96,6 @@ services:
     logging: *logging
 
 volumes:
-  eve:
+  alerts:
   os_data:
   prometheus_data:

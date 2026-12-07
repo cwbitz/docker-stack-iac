@@ -5,7 +5,7 @@
     {
       "name": "count_total",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "track_total_hits": true,
@@ -18,13 +18,13 @@
     {
       "name": "count_15m",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "track_total_hits": true,
         "query": {
           "range": {
-            "eve_time": {
+            "alert_time": {
               "gte": "now-15m"
             }
           }
@@ -35,12 +35,12 @@
     {
       "name": "top_signature",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "query": {
           "range": {
-            "eve_time": {
+            "alert_time": {
               "gte": "now-15m"
             }
           }
@@ -48,7 +48,7 @@
         "aggs": {
           "top": {
             "terms": {
-              "field": "alert.signature.keyword",
+              "field": "msg",
               "size": 10
             }
           }
@@ -59,12 +59,12 @@
     {
       "name": "top_src",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "query": {
           "range": {
-            "eve_time": {
+            "alert_time": {
               "gte": "now-15m"
             }
           }
@@ -72,7 +72,7 @@
         "aggs": {
           "top": {
             "terms": {
-              "field": "src_ip.keyword",
+              "field": "src_addr",
               "size": 10
             }
           }
@@ -81,9 +81,9 @@
       "count": "aggregations.top.buckets.0.doc_count"
     },
     {
-      "name": "severity",
+      "name": "priority",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "query": {
@@ -91,14 +91,14 @@
             "filter": [
               {
                 "range": {
-                  "eve_time": {
+                  "alert_time": {
                     "gte": "now-15m"
                   }
                 }
               },
               {
                 "exists": {
-                  "field": "alert.severity"
+                  "field": "priority"
                 }
               }
             ]
@@ -107,7 +107,7 @@
         "aggs": {
           "top": {
             "terms": {
-              "field": "alert.severity",
+              "field": "priority",
               "size": 10
             }
           }
@@ -118,7 +118,7 @@
     {
       "name": "ioc_text",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "track_total_hits": true,
@@ -133,7 +133,7 @@
     {
       "name": "ioc_correlation",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "track_total_hits": true,
@@ -148,12 +148,12 @@
     {
       "name": "dest_port_24h",
       "method": "POST",
-      "path": "/suricata-*/_search",
+      "path": "/snort3-*/_search",
       "body": {
         "size": 0,
         "query": {
           "range": {
-            "eve_time": {
+            "alert_time": {
               "gte": "now-24h"
             }
           }
@@ -161,7 +161,7 @@
         "aggs": {
           "top": {
             "terms": {
-              "field": "dest_port",
+              "field": "dst_port",
               "size": 10
             }
           }

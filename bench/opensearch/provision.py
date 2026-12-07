@@ -15,7 +15,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-INDEX_PATTERN_ID = "ids-evE"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import schema  # noqa: E402 - sibling module
+
+INDEX_PATTERN = "snort3-*"
+TIME_FIELD = "alert_time"
+INDEX_PATTERN_ID = "ids-snort3"
 WORLD_ATLAS = json.loads((Path(__file__).resolve().parent / "world-atlas.json").read_text())
 SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
                             "filter": [], "index": INDEX_PATTERN_ID})
@@ -60,7 +65,7 @@ def terms(field, size=10, schema="segment", order_by="1"):
                        "otherBucket": False, "missingBucket": False}}
 
 
-def date_histogram(field="eve_time", schema="segment"):
+def date_histogram(field=TIME_FIELD, schema="segment"):
     return {"id": "3", "enabled": True, "type": "date_histogram", "schema": schema,
             "params": {"field": field, "interval": "auto", "min_doc_count": True,
                        "customInterval": "2h", "drop_partials": False}}
@@ -132,7 +137,7 @@ def metric(osd, vid, title, field=None, size=1, query=""):
         aggs, query=query)
 
 
-def line(osd, vid, title, query="event_type:alert"):
+def line(osd, vid, title, query="*"):
     viz(osd, vid, title, "histogram",
         {"type": "histogram", "grid": {"categoryLines": False},
          "categoryAxes": [{"id": "CategoryAxis-1", "type": "category",
@@ -151,7 +156,7 @@ def line(osd, vid, title, query="event_type:alert"):
                            "showCircles": True, "interpolate": "linear"}],
          "addTooltip": True, "addLegend": True, "legendPosition": "right",
          "timeseries": True, "addTimeMarker": False, "mode": "stacked"},
-        [COUNT, date_histogram(), terms("alert.severity", 5, "group")], query=query)
+        [COUNT, date_histogram(), terms("priority", 5, "group")], query=query)
 
 
 def heatmap(osd, vid, title):
@@ -173,8 +178,8 @@ def heatmap(osd, vid, title):
                            "showCircles": True, "interpolate": "linear"}],
          "addTooltip": True, "addLegend": True, "legendPosition": "right",
          "timeseries": True, "addTimeMarker": False, "mode": "stacked"},
-        [COUNT, date_histogram(), terms("alert.signature.keyword", 15, "group")],
-        query="event_type:alert")
+        [COUNT, date_histogram(), terms("msg", 15, "group")],
+        query="*")
 
 
 def bar(osd, vid, title, field, size=10, stack=False):
@@ -212,14 +217,14 @@ def main():
     parser.add_argument("--osd", default="http://127.0.0.1:5601")
     args = parser.parse_args()
 
+    schema.apply(args.os)
+
     # Index pattern
-    pattern = {"attributes": {"title": "suricata-*", "timeFieldName": "eve_time",
-                              "fields": "[]", "fieldFormatMap": "{}"},
-               "references": []}
-    delete_quiet(f"{args.osd}/api/saved_objects/index-pattern/ids-evE")
-    call("POST", f"{args.osd}/api/saved_objects/index-pattern/ids-evE?overwrite=true",
-         {"attributes": {"title": "suricata-*", "timeFieldName": "eve_time"}})
-    print("index pattern suricata-*")
+    delete_quiet(f"{args.osd}/api/saved_objects/index-pattern/{INDEX_PATTERN_ID}")
+    call("POST",
+         f"{args.osd}/api/saved_objects/index-pattern/{INDEX_PATTERN_ID}?overwrite=true",
+         {"attributes": {"title": INDEX_PATTERN, "timeFieldName": TIME_FIELD}})
+    print(f"index pattern {INDEX_PATTERN}")
 
     panels = []
     order = []
@@ -241,8 +246,8 @@ def main():
                 {"data": {"values": WORLD_ATLAS,
                           "format": {"type": "topojson", "feature": "countries"}},
                  "mark": {"type": "geoshape", "fill": "#1b2430", "stroke": "#2f3d4a"}},
-                {"data": {"url": {"%context%": True, "%timefield%": "eve_time",
-                                  "index": "suricata-*",
+                {"data": {"url": {"%context%": True, "%timefield%": TIME_FIELD,
+                                  "index": INDEX_PATTERN,
                                   "body": {"size": 3000, "_source": [lat, lon]}},
                           "format": {"property": "hits.hits"}},
                  "transform": [{"flatten": ["_source"]}],
@@ -255,45 +260,45 @@ def main():
         })
         add(vid, title, 24, 10)
 
-    top_table(args.osd, "ids-top-signature", "Top signature", "alert.signature.keyword")
+    top_table(args.osd, "ids-top-signature", "Top signature", "msg")
     add("ids-top-signature", "Top signature", 6, 4)
-    top_table(args.osd, "ids-top-category", "Top category", "alert.category.keyword")
+    top_table(args.osd, "ids-top-category", "Top category", "class")
     add("ids-top-category", "Top category", 6, 4)
-    top_table(args.osd, "ids-top-source", "Top source IP", "src_ip.keyword")
+    top_table(args.osd, "ids-top-source", "Top source IP", "src_addr")
     add("ids-top-source", "Top source IP", 6, 4)
-    top_table(args.osd, "ids-top-country", "Top country", "src_geo_country.keyword")
+    top_table(args.osd, "ids-top-country", "Top country", "src_geo_country")
     add("ids-top-country", "Top country", 6, 4)
-    metric(args.osd, "ids-events", "Events")
-    add("ids-events", "Events", 6, 5)
-    metric(args.osd, "ids-alerts", "Alerts", query="event_type:alert")
-    add("ids-alerts", "Alerts", 6, 5)
-    donut(args.osd, "ids-signatures", "Alert signatures", "alert.signature.keyword", 10)
+    metric(args.osd, "ids-events", "Alerts")
+    add("ids-events", "Alerts", 6, 5)
+    metric(args.osd, "ids-alerts", "Priority 1 alerts", query="priority:1")
+    add("ids-alerts", "Priority 1 alerts", 6, 5)
+    donut(args.osd, "ids-signatures", "Alert signatures", "msg", 10)
     add("ids-signatures", "Alert signatures", 12, 8)
-    donut(args.osd, "ids-category", "Alert category", "alert.category.keyword", 10)
+    donut(args.osd, "ids-category", "Alert category", "class", 10)
     add("ids-category", "Alert category", 12, 8)
-    donut(args.osd, "ids-severity", "Severity", "alert.severity", 5)
+    donut(args.osd, "ids-severity", "Priority", "priority", 5)
     add("ids-severity", "Severity", 8, 8)
-    donut(args.osd, "ids-proto", "Protocol", "proto.keyword", 10)
+    donut(args.osd, "ids-proto", "Protocol", "proto", 10)
     add("ids-proto", "Protocol", 8, 8)
-    donut(args.osd, "ids-ports", "Destination ports", "dest_port", 10)
+    donut(args.osd, "ids-ports", "Destination ports", "dst_port", 10)
     add("ids-ports", "Destination ports", 8, 8)
-    donut(args.osd, "ids-sources", "Top sources", "src_ip.keyword", 10)
+    donut(args.osd, "ids-sources", "Top sources", "src_addr", 10)
     add("ids-sources", "Top sources", 8, 8)
-    donut(args.osd, "ids-countries", "Source countries", "src_geo_country.keyword", 10)
+    donut(args.osd, "ids-countries", "Source countries", "src_geo_country", 10)
     add("ids-countries", "Source countries", 8, 8)
-    donut(args.osd, "ids-types", "Type rules", "event_type.keyword", 10)
+    donut(args.osd, "ids-types", "Action", "action", 10)
     add("ids-types", "Type rules", 8, 8)
-    donut(args.osd, "ids-sigid", "Signature ID", "alert.signature_id", 10)
+    donut(args.osd, "ids-sigid", "Signature ID", "sid", 10)
     add("ids-sigid", "Signature ID", 8, 8)
     for n in (1, 2, 3):
-        vega_viz(args.osd, f"ids-sev{n}", f"Alert severity {n}", {
+        vega_viz(args.osd, f"ids-sev{n}", f"Alert priority {n}", {
             "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
             "data": {
-                "url": {"index": "suricata-*",
+                "url": {"index": INDEX_PATTERN,
                         "body": {"size": 0,
-                                 "query": {"query_string": {"query": f"event_type:alert AND alert.severity:{n}"}},
+                                 "query": {"query_string": {"query": f"priority:{n}"}},
                                  "aggs": {"t": {"date_histogram": {
-                                     "field": "eve_time", "fixed_interval": "5m",
+                                     "field": TIME_FIELD, "fixed_interval": "5m",
                                      "min_doc_count": 0}}}}},
                 "format": {"property": "aggregations.t.buckets"},
             },
@@ -303,18 +308,18 @@ def main():
                 "y": {"field": "doc_count", "type": "quantitative", "title": "Count"},
             },
         })
-        add(f"ids-sev{n}", f"Alert severity {n}", 16, 8)
+        add(f"ids-sev{n}", f"Alert priority {n}", 16, 8)
     vega_viz(args.osd, "ids-heatmap", "Signature heatmap", {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
         "data": {
-            "url": {"index": "suricata-*",
+            "url": {"index": INDEX_PATTERN,
                     "body": {"size": 0,
-                             "query": {"query_string": {"query": "event_type:alert"}},
+                             "query": {"query_string": {"query": "*"}},
                              "aggs": {"t": {"date_histogram": {
-                                 "field": "eve_time", "fixed_interval": "5m",
+                                 "field": TIME_FIELD, "fixed_interval": "5m",
                                  "min_doc_count": 0},
                                  "aggs": {"sig": {"terms": {
-                                     "field": "alert.signature.keyword", "size": 12}}}}}}},
+                                     "field": "msg", "size": 12}}}}}}},
             "format": {"property": "aggregations.t.buckets"},
         },
         "transform": [{"flatten": ["sig.buckets"]},
@@ -330,11 +335,11 @@ def main():
     vega_viz(args.osd, "ids-ips-time", "Source IPs over time", {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
         "data": {
-            "url": {"%context%": True, "%timefield%": "eve_time", "index": "suricata-*",
+            "url": {"%context%": True, "%timefield%": TIME_FIELD, "index": INDEX_PATTERN,
                     "body": {"size": 0, "aggs": {
-                        "t": {"date_histogram": {"field": "eve_time", "fixed_interval": "5m",
+                        "t": {"date_histogram": {"field": TIME_FIELD, "fixed_interval": "5m",
                                                  "min_doc_count": 0},
-                              "aggs": {"ips": {"terms": {"field": "src_ip.keyword", "size": 8}}}}}}},
+                              "aggs": {"ips": {"terms": {"field": "src_addr", "size": 8}}}}}}},
             "format": {"property": "aggregations.t.buckets"},
         },
         "transform": [{"flatten": ["ips.buckets"]},
@@ -343,12 +348,12 @@ def main():
         "encoding": {
             "x": {"field": "key_as_string", "type": "temporal", "title": None},
             "y": {"field": "doc_count", "type": "quantitative", "title": "Events"},
-            "color": {"field": "ip", "type": "nominal", "title": "src_ip"},
+            "color": {"field": "ip", "type": "nominal", "title": "src_addr"},
         },
     })
     add("ids-ips-time", "Source IPs over time", 32, 8)
-    table(args.osd, "ids-raw", "Raw events", ["event_type.keyword", "alert.signature.keyword",
-                                              "src_ip.keyword", "dest_ip.keyword", "dest_port"])
+    table(args.osd, "ids-raw", "Raw events", ["msg", "action", "src_addr", "dst_addr",
+                                              "dst_port"])
     add("ids-raw", "Raw events", 24, 9)
 
     # Explicit 24-column layout: every row fills the canvas, panels aligned.
@@ -387,7 +392,7 @@ def main():
 
     dashboard = {
         "attributes": {
-            "title": "Suricata IDS (OpenSearch)",
+            "title": "Snort3 IDS (OpenSearch)",
             "hits": 0,
             "description": "IDS overview: stats, distributions, timelines, heatmap and raw events",
             "panelsJSON": json.dumps(layout),
@@ -405,7 +410,7 @@ def main():
     }
     delete_quiet(f"{args.osd}/api/saved_objects/dashboard/ids-overview")
     call("POST", f"{args.osd}/api/saved_objects/dashboard/ids-overview?overwrite=true", dashboard)
-    print("dashboard Suricata IDS (OpenSearch)")
+    print("dashboard Snort3 IDS (OpenSearch)")
 
     # ---------------------------------------------------------------- alerting
     def monitor(name, must, threshold, minutes, mode="gt"):
@@ -418,11 +423,11 @@ def main():
             "name": name,
             "enabled": True,
             "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
-            "inputs": [{"search": {"indices": ["suricata-*"], "query": {
+            "inputs": [{"search": {"indices": [INDEX_PATTERN], "query": {
                 "size": 0,
                 "query": {"bool": {"must": [
                     {"query_string": {"query": must}},
-                    {"range": {"eve_time": {"gte": f"now-{minutes}m"}}},
+                    {"range": {TIME_FIELD: {"gte": f"now-{minutes}m"}}},
                 ]}},
                 "aggregations": {"count": {"value_count": {"field": "_id"}}}}}}],
             "triggers": [{"name": "threshold", "severity": "1",
@@ -439,24 +444,24 @@ def main():
         call("POST", f"{args.os}/_plugins/_alerting/monitors", body)
         print(f"monitor {name}")
 
-    monitor("IDS: alert rate spike", "event_type:alert", 200, 5)
+    monitor("IDS: alert rate spike", "*", 200, 5)
     monitor("IDS: engine silent (no events)", "*", 0, 10, mode="eq")
 
     # ------------------------------------------------------- anomaly detection
     detector = {
         "name": "ids-alert-volume",
         "description": "Alert volume per signature (1-minute buckets)",
-        "time_field": "eve_time",
-        "indices": ["suricata-*"],
+        "time_field": TIME_FIELD,
+        "indices": [INDEX_PATTERN],
         "feature_attributes": [{
             "feature_name": "alert_count",
             "feature_enabled": True,
             "aggregation_query": {"alert_count": {"value_count": {"field": "_id"}}},
         }],
-        "filter_query": {"query_string": {"query": "event_type:alert"}},
+        "filter_query": {"query_string": {"query": "*"}},
         "detection_interval": {"period": {"interval": 1, "unit": "Minutes"}},
         "window_delay": {"period": {"interval": 1, "unit": "Minutes"}},
-        "category_field": ["alert.signature.keyword"],
+        "category_field": ["msg"],
         "shingle_size": 8,
     }
     existing = search_quiet(f"{args.os}/_plugins/_anomaly_detection/detectors/_search",

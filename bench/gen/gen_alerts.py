@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
-"""Generate a synthetic Suricata EVE JSON stream for the backend benchmark.
+"""Generate a synthetic Snort3 alert_json stream for the backend benchmark.
 
-The corpus keeps EVE's shape (one JSON object per line, `event_type`
-discriminated, `alert.*` nested) and adds the two fields a collector-side GeoIP
-stage would produce (`src_geo_country`, `src_geo_latitude`, `src_geo_longitude`)
-so every backend can render the same country panel without an enrichment step
-in the harness.
+The corpus keeps Snort 3's ``alert_json`` shape (one flat JSON object per line,
+``seconds`` plus the alert fields) and adds the collector-side GeoIP output
+(``src_geo_country`` / flat ``src_geo_latitude``/``src_geo_longitude`` and the
+destination equivalents) so every backend can render the same country panels
+without an enrichment step in the harness.
 
-Addresses come from the documentation ranges (TEST-NET-1/2/3 and 192.0.2.0/24),
-so a committed corpus never carries a real host.
-
-It also emits a device syslog stream (`--syslog-output`) shaped like the lines
-openwrt-iac forwards from logd (dnsmasq, honk, CrowdSec), so the correlation
-query has a second source on the same timeline.
+Addresses come from the documentation ranges (TEST-NET-1/2/3), so a committed
+corpus never carries a real host.
 
 Usage:
-  gen_eve.py --output /data/eve.json --syslog-output /data/syslog.json \
-             --summary /out/generated.json --rate 200 --duration 1800 --seed 14893
+  gen_alerts.py --output /data/alerts.json --summary /out/generated.json \
+                --rate 200 --duration 1800 --seed 14893
 """
 
 import argparse
@@ -26,21 +22,22 @@ import signal
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 SIGNATURES = [
-    # (signature_id, signature, category, severity)
-    (2000001, "ET SCAN zq7marker Nmap Scripting Engine User-Agent", "Attempted Information Leak", 2),
-    (2000002, "ET SCAN Potential SSH Scan", "Attempted Information Leak", 2),
-    (2000003, "ET MALWARE Possible Cobalt Strike Beacon", "A Network Trojan was detected", 1),
-    (2000004, "ET POLICY Outbound DNS Query to Known Sinkhole", "Potential Corporate Privacy Violation", 3),
-    (2000005, "ET EXPLOIT Apache Log4j RCE Attempt", "Attempted Administrator Privilege Gain", 1),
-    (2000006, "ET WEB_SERVER SQL Injection Attempt", "Web Application Attack", 1),
-    (2000007, "ET DOS Possible SYN Flood", "Attempted Denial of Service", 2),
-    (2000008, "ET ADWARE_PUP Suspicious Installer Download", "Potentially Unwanted Software", 3),
-    (2000009, "ET TROJAN Generic CnC Checkin", "A Network Trojan was detected", 1),
-    (2000010, "ET INFO TLS Handshake to Rare SNI", "Misc activity", 3),
+    # (sid, msg, class, priority)
+    (2000001, "ET SCAN zq7marker Nmap Scripting Engine User-Agent", "attempted-recon", 2),
+    (2000002, "ET SCAN Potential SSH Scan", "attempted-recon", 2),
+    (2000003, "ET MALWARE Possible Cobalt Strike Beacon", "trojan-activity", 1),
+    (2000004, "ET POLICY Outbound DNS Query to Known Sinkhole", "policy-violation", 3),
+    (2000005, "ET EXPLOIT Apache Log4j RCE Attempt", "attempted-admin", 1),
+    (2000006, "ET WEB_SERVER SQL Injection Attempt", "web-application-attack", 1),
+    (2000007, "ET DOS Possible SYN Flood", "attempted-dos", 2),
+    (2000008, "ET ADWARE_PUP Suspicious Installer Download",
+     "potentially-unwanted-program", 3),
+    (2000009, "ET TROJAN Generic CnC Checkin", "trojan-activity", 1),
+    (2000010, "ET INFO TLS Handshake to Rare SNI", "misc-activity", 3),
 ]
 
 # Land-based city anchors: jittering around a country centroid produced visible
@@ -67,89 +64,55 @@ def public_ip(rng):
     return "%s.%d" % (rng.choice(PUBLIC_NETS), rng.randint(1, 254))
 
 
-def community_id(rng):
-    return "1:%032x" % rng.getrandbits(128)
-
-
-def event(rng, now):
-    kind = rng.choices(
-        ["alert", "dns", "tls", "http", "flow"], weights=[15, 25, 20, 15, 25]
-    )[0]
-    src = MARKER_IP if rng.random() < 0.001 else public_ip(rng)
-    dest = rng.choice(LAN_HOSTS)
-    base = {
-        "timestamp": now.strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z",
-        "flow_id": rng.getrandbits(63),
-        "in_iface": "br-lan",
-        "event_type": kind,
-        "src_ip": src,
-        "src_port": rng.randint(1024, 65535),
-        "dest_ip": dest,
-        "dest_port": rng.choice(PORTS),
-        "proto": rng.choice(["TCP", "UDP"]),
-        "community_id": community_id(rng),
-    }
+def geo(rng):
     country, lat, lon = rng.choice(COUNTRIES)
-    base["src_geo_country"] = country
-    base["src_geo_latitude"] = round(lat + rng.uniform(-2, 2), 4)
-    base["src_geo_longitude"] = round(lon + rng.uniform(-2, 2), 4)
-    dest_country, dest_lat, dest_lon = rng.choice(COUNTRIES)
-    base["dest_geo_country"] = dest_country
-    base["dest_geo_latitude"] = round(dest_lat + rng.uniform(-2, 2), 4)
-    base["dest_geo_longitude"] = round(dest_lon + rng.uniform(-2, 2), 4)
+    return {
+        "country": country,
+        "latitude": round(lat + rng.uniform(-0.1, 0.1), 4),
+        "longitude": round(lon + rng.uniform(-0.1, 0.1), 4),
+    }
 
-    if kind == "alert":
-        sid, signature, category, severity = rng.choice(SIGNATURES)
-        if src == MARKER_IP:
-            signature = SIGNATURES[0][1]
-        base["alert"] = {
-            "action": "allowed",
-            "gid": 1,
-            "signature_id": sid,
-            "rev": 3,
-            "signature": signature,
-            "category": category,
-            "severity": severity,
-            "source": {"ip": src, "port": base["src_port"]},
-            "target": {"ip": dest, "port": base["dest_port"]},
-        }
-    elif kind == "dns":
-        base["dns"] = {
-            "version": 2,
-            "type": rng.choice(["query", "answer"]),
-            "rrname": rng.choice(
-                ["example.com", "telemetry.example.net", "update.example.org"]
-            ),
-            "rcode": "NOERROR",
-        }
-    elif kind == "tls":
-        base["tls"] = {
-            "sni": rng.choice(["example.com", "cdn.example.net"]),
-            "version": "TLS 1.3",
-            "ja3": {"hash": "%032x" % rng.getrandbits(128)},
-        }
-    elif kind == "http":
-        base["http"] = {
-            "hostname": "example.com",
-            "url": "/" + rng.choice(["index.html", "api/v1/health", "login"]),
-            "http_method": rng.choice(["GET", "POST"]),
-            "status": rng.choice([200, 200, 301, 404, 500]),
-        }
-    else:
-        base["flow"] = {
-            "pkts_toserver": rng.randint(1, 40),
-            "pkts_toclient": rng.randint(1, 40),
-            "bytes_toserver": rng.randint(60, 9000),
-            "bytes_toclient": rng.randint(60, 9000),
-            "start": (now - timedelta(seconds=rng.randint(1, 30))).isoformat(),
-        }
-    return base
+
+def alert(rng, now, pkt_num):
+    sid, msg, alert_class, priority = rng.choice(SIGNATURES)
+    src = MARKER_IP if rng.random() < 0.001 else public_ip(rng)
+    if src == MARKER_IP:
+        msg = SIGNATURES[0][1]
+    dst = rng.choice(LAN_HOSTS)
+    src_geo = geo(rng)
+    dst_geo = geo(rng)
+    return {
+        "timestamp": now.strftime("%Y-%m-%dT%H:%M:%S.%f") + "+0000",
+        "seconds": round(now.timestamp(), 6),
+        "alert_time": now.strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z",
+        "action": "blocked" if rng.random() < 0.15 else "allowed",
+        "gid": 1,
+        "sid": sid,
+        "rev": 3,
+        "msg": msg,
+        "class": alert_class,
+        "priority": priority,
+        "proto": rng.choice(["TCP", "TCP", "UDP", "ICMP"]),
+        "src_addr": src,
+        "src_port": rng.randint(1024, 65535),
+        "dst_addr": dst,
+        "dst_port": rng.choice(PORTS),
+        "dir": rng.choice(["C2S", "S2C"]),
+        "device": "br-lan",
+        "iface": "br-lan",
+        "pkt_num": pkt_num,
+        "src_geo_country": src_geo["country"],
+        "src_geo_latitude": src_geo["latitude"],
+        "src_geo_longitude": src_geo["longitude"],
+        "dest_geo_country": dst_geo["country"],
+        "dest_geo_latitude": dst_geo["latitude"],
+        "dest_geo_longitude": dst_geo["longitude"],
+    }
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
-    parser.add_argument("--syslog-output", default="")
     parser.add_argument("--summary", required=True)
     parser.add_argument("--rate", type=int, default=200)
     parser.add_argument("--duration", type=int, default=0, help="0 = until SIGTERM")
@@ -162,7 +125,10 @@ def main():
     summary_path = Path(args.summary)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
 
-    counts = Counter()
+    by_priority = Counter()
+    by_action = Counter()
+    by_class = Counter()
+    marker = 0
     started = time.time()
     stop = {"now": False}
 
@@ -173,44 +139,23 @@ def main():
     signal.signal(signal.SIGINT, on_term)
 
     written = 0
-    syslog_written = 0
+    pkt_num = 0
     deadline = started + args.duration if args.duration else None
     window = time.time()
     in_window = 0
-    syslog_handle = None
-    if args.syslog_output:
-        syslog_path = Path(args.syslog_output)
-        syslog_path.parent.mkdir(parents=True, exist_ok=True)
-        syslog_handle = syslog_path.open("a", buffering=1)
 
     with out.open("a", buffering=1) as handle:
         while not stop["now"] and (deadline is None or time.time() < deadline):
             now = datetime.now(timezone.utc)
-            rec = event(rng, now)
+            rec = alert(rng, now, pkt_num)
+            pkt_num += 1
             handle.write(json.dumps(rec, separators=(",", ":")) + "\n")
-            counts[rec["event_type"]] += 1
-            if MARKER_TEXT in json.dumps(rec.get("alert", {})):
-                counts["marker"] += 1
+            by_priority[rec["priority"]] += 1
+            by_action[rec["action"]] += 1
+            by_class[rec["class"]] += 1
+            if MARKER_TEXT in rec["msg"]:
+                marker += 1
             written += 1
-            if syslog_handle and written % 10 == 0:
-                app = rng.choice(["dnsmasq", "honk", "crowdsec"])
-                if rec["event_type"] == "alert":
-                    app = "crowdsec"
-                message = "%s: %s %s -> %s:%s" % (
-                    app, rec["event_type"], rec["src_ip"], rec["dest_ip"], rec["dest_port"]
-                )
-                if rng.random() < 0.05:
-                    message = "crowdsec: decision ban %s (zq7marker)" % MARKER_IP
-                syslog_handle.write(json.dumps({
-                    "timestamp": rec["timestamp"],
-                    "app": app,
-                    "host": "bench-router",
-                    "facility": "daemon",
-                    "message": message,
-                    "src_ip": rec["src_ip"],
-                }, separators=(",", ":")) + "\n")
-                syslog_written += 1
-                counts["syslog"] += 1
             in_window += 1
             # Fixed-rate pacing with drift compensation.
             elapsed = time.time() - window
@@ -220,16 +165,15 @@ def main():
             elif elapsed > 2 * target and in_window > args.rate:
                 window, in_window = time.time(), 0
 
-    if syslog_handle:
-        syslog_handle.close()
-
     summary = {
         "started_epoch": int(started),
         "events": written,
-        "syslog_events": syslog_written,
         "seconds": round(time.time() - started, 1),
         "eps": round(written / max(time.time() - started, 1e-6), 1),
-        "by_event_type": dict(counts),
+        "by_priority": dict(sorted(by_priority.items())),
+        "by_action": dict(sorted(by_action.items())),
+        "by_class": dict(sorted(by_class.items())),
+        "marker_events": marker,
         "seed": args.seed,
         "rate": args.rate,
     }

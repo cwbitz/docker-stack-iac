@@ -20,7 +20,7 @@ running=$(docker ps -aq --filter label=com.docker.compose.project=idssoc || true
 if [ -n "$running" ]; then
   docker rm -f $running >/dev/null 2>&1 || true
 fi
-docker volume rm -f idssoc_eve idssoc_os_data >/dev/null 2>&1 || true
+docker volume rm -f idssoc_alerts idssoc_os_data >/dev/null 2>&1 || true
 
 docker compose up -d
 
@@ -36,6 +36,9 @@ ready() {
 
 ready "http://127.0.0.1:9200/_cluster/health"
 ready "http://127.0.0.1:5601/api/status"
+
+echo "== applying the Snort3 index templates"
+python3 opensearch/schema.py --os http://127.0.0.1:9200
 
 echo "== ingesting ${minutes}m at ${BENCH_EPS} eps"
 docker compose up -d generator

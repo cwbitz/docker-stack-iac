@@ -9,7 +9,7 @@ datasources:
     jsonData:
       flavor: opensearch
       version: "3.10.0"
-      timeField: eve_time
+      timeField: alert_time
       pplEnabled: true
   - name: Prometheus
     uid: prom-ids

@@ -1,4 +1,4 @@
-# Suricata IDS stack: OpenSearch + OpenSearch Dashboards
+# Snort3 IDS stack: OpenSearch + OpenSearch Dashboards
 
 The chosen IDS monitoring stack. One engine, one UI, one alerting path:
 
@@ -7,7 +7,7 @@ The chosen IDS monitoring stack. One engine, one UI, one alerting path:
 | storage/search | **OpenSearch 3** (`127.0.0.1:9200`) |
 | UI | **OpenSearch Dashboards 3** (`127.0.0.1:5601`) |
 | shipping | **Vector** (`ingest/vector-opensearch.toml`) |
-| corpus (test) | `gen/gen_eve.py` (EVE + device syslog) |
+| corpus (test) | `gen/gen_alerts.py` (Snort3 `alert_json` + collector GeoIP) |
 
 Grafana, Loki, Elasticsearch, VictoriaLogs, Quickwit, Graylog and OpenObserve
 were removed from this stack; their evaluation results stay under `results/`.
@@ -16,12 +16,12 @@ were removed from this stack; their evaluation results stay under `results/`.
 
 | Variant | Bring up | UI | Panels |
 |---|---|---|---|
-| **A — pure OS + OSD** | `docker compose up -d` | OSD `http://127.0.0.1:5601` → *Suricata IDS (OpenSearch)* | 21 (no maps; top values as single-row tables) |
-| **B — OS + OSD + Grafana** | `docker compose --profile metrics up -d` | Grafana `http://127.0.0.1:33000` (admin/idsbench-admin) → *Suricata IDS (OpenSearch + Prometheus)* | 19 including both geomaps and the metrics row |
+| **A — pure OS + OSD** | `docker compose up -d` | OSD `http://127.0.0.1:5601` → *Snort3 IDS (OpenSearch)* | 23 (with both maps) |
+| **B — OS + OSD + Grafana** | `docker compose --profile metrics up -d` | Grafana `http://127.0.0.1:33000` (admin/idsbench-admin) → *Snort3 IDS (OpenSearch + Prometheus)* | 19 including both geomaps and the metrics row |
 
-Variant B adds Prometheus, a mock `ids_*` exporter (`metrics/ids_metrics.py`,
-standing in for the router's node exporter) and Grafana provisioned with the
-OpenSearch and Prometheus datasources. Metrics stay pull-based; events stay
+Variant B adds Prometheus, a mock `snort3_*` exporter (`metrics/ids_metrics.py`,
+standing in for the router's `engine-metrics.py`) and Grafana provisioned with
+the OpenSearch and Prometheus datasources. Metrics stay pull-based; events stay
 pushed by Vector.
 
 ```sh
@@ -29,26 +29,38 @@ pushed by Vector.
 ./view.sh         # start the stack without re-ingesting
 ```
 
-`run.sh` calls `opensearch/provision.py`, which creates (idempotently):
+`run.sh` applies the Snort3 index templates from `opensearch/schema.py` before
+the generator starts (the mapping is the role's `FIELD_TYPES`, so the bench
+measures the same field types as the deployed stack). A manual
+`docker compose up -d` starts the generator too, so run
+`python3 opensearch/schema.py` first or the first index is created with dynamic
+mappings. `run.sh` then calls `opensearch/provision.py`, which creates
+(idempotently):
 
-- index pattern `suricata-*` (time field `eve_time`),
-- 17 visualizations and the **Suricata IDS (OpenSearch)** dashboard,
+- index pattern `snort3-*` (time field `alert_time`),
+- 23 visualizations and the **Snort3 IDS (OpenSearch)** dashboard,
 - alerting monitors `IDS: alert rate spike` and `IDS: engine silent`,
 - the anomaly detector `ids-alert-volume` (per-signature alert volume,
   1-minute buckets, started automatically).
 
+The corpus is Snort3 `alert_json`: flat records with `seconds`/`alert_time`,
+`sid`/`gid`/`rev`, `msg`, `class`, `priority`, the address/port pair, and the
+collector's GeoIP output (`src_geo_country`, `src_geo_latitude`/`_longitude`
+and the destination equivalents, the harness's projection of the stack's
+`*_geo_location`). The bench ingests only this stream; the router's syslog
+stays in Loki in the real stack.
+
 ## Panels
 
-`Suricata IDS (OpenSearch)` carries: Events, Alerts, Alert signatures, Alert
-category, Severity, Protocol, Destination ports, Top sources, Source countries,
-Type rules, Signature ID, Alert severity 1/2/3 timelines, Signature heatmap,
-Source IPs over time (stacked) and Raw events.
+`Snort3 IDS (OpenSearch)` carries: Alerts, Priority 1 alerts, Alert signatures,
+Alert category, Priority, Protocol, Destination ports, Top sources, Source
+countries, Action, Signature ID, Alert priority 1/2/3 timelines, Signature
+heatmap, Source IPs over time (stacked), both maps and Raw events.
 
 OpenSearch Dashboards supports every panel type used here (metric, pie/donut,
-bar, line, heatmap, table). The two **map** panels from the reference design are
-not included: OSD Maps needs a base-map/tile provider configured per deployment
-(`map.opensearch.org` is not reachable from every network), so a map panel
-would render empty. Add it in the UI once a tile source is chosen.
+bar, line, heatmap, table, Vega). The two **map** panels render a bundled
+country atlas instead of an OSD tiles provider, so they work on a LAN-only
+deployment.
 
 ## Alerting best practice for this data set
 
@@ -57,8 +69,8 @@ would render empty. Add it in the UI once a tile source is chosen.
 | alert rate spike | monitor `IDS: alert rate spike` | > 200 alerts in 5 min |
 | sensor silent | monitor `IDS: engine silent` | 0 events in 10 min |
 | per-signature volume anomaly | detector `ids-alert-volume` | AD grade > 0.7, 1-min buckets |
-| new signature first seen | add a monitor on `alert.signature.keyword` with a 24h baseline | > 0 in the last 15 min |
-| drops/asymmetry | not in the log stream: scrape the device's `ids_*` metrics (Prometheus) | — |
+| new signature first seen | add a monitor on `msg` with a 24h baseline | > 0 in the last 15 min |
+| drops/asymmetry | not in the log stream: scrape the device's `snort3_*` metrics (Prometheus) | — |
 
 The monitors ship with **no actions** (`actions: []`) so they cannot page anyone
 until an operator attaches a destination. Add a webhook/Slack/email action in
@@ -71,19 +83,18 @@ the grade into an index and alert on it.
 
 ## Device side (openwrt-iac)
 
-The router ships EVE with `suricata.forward`; point it at this collector:
+The router ships Snort3 `alert_json` with `snort3.forward`; point it at this
+collector:
 
 ```yaml
-suricata:
+snort3:
   forward:
     enabled: true
     url: "https://<collector>/ingest/..."   # Vector source endpoint
     format: ndjson
 ```
 
-`snort3` writes `alert_json.txt`; the same shipper concept applies (a Vector
-source per format). The device-side `suricata.forward` already supports NDJSON
-and Loki payloads; for this stack use NDJSON into Vector.
+The device-side forwarder posts NDJSON; use it unchanged for this stack.
 
 ## Limitations
 
@@ -91,5 +102,6 @@ and Loki payloads; for this stack use NDJSON into Vector.
   production capacity numbers.
 - The dashboards were provisioned through the saved-objects API and verified to
   exist; visual layout should be eyeballed once in the browser.
-- Maps and anomaly-detector actions need operator configuration as described
-  above.
+- Maps use flat `*_geo_latitude`/`*_geo_longitude` projections of the collector's
+  GeoIP output; the deployed stack stores the same points as `*_geo_location`.
+- Anomaly-detector actions need operator configuration as described above.

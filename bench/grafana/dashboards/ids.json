@@ -1,6 +1,6 @@
 {
   "uid": "ids-combined",
-  "title": "Suricata IDS (OpenSearch + Prometheus)",
+  "title": "Snort3 IDS (OpenSearch + Prometheus)",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
@@ -12,7 +12,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Events",
+      "title": "Alerts",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -32,7 +32,7 @@
           },
           "query": "",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -43,7 +43,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -64,7 +64,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Alerts",
+      "title": "Priority 1 alerts",
       "gridPos": {
         "x": 6,
         "y": 0,
@@ -82,9 +82,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "priority:1",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -95,7 +95,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -134,7 +134,7 @@
             "type": "prometheus",
             "uid": "prom-ids"
           },
-          "expr": "rate(ids_alerts_total[5m])",
+          "expr": "rate(snort3_alerts_total[5m])",
           "legendFormat": "alerts/s"
         }
       ],
@@ -168,7 +168,7 @@
             "type": "prometheus",
             "uid": "prom-ids"
           },
-          "expr": "rate(ids_drops_total[5m])",
+          "expr": "rate(snort3_drops_total[5m])",
           "legendFormat": "drops/s"
         }
       ],
@@ -202,9 +202,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -215,7 +215,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "alert.signature.keyword",
+              "field": "msg",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -259,9 +259,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -272,7 +272,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "alert.category.keyword",
+              "field": "class",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -316,9 +316,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -329,7 +329,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "alert.severity",
+              "field": "priority",
               "settings": {
                 "size": "5",
                 "order": "desc",
@@ -373,9 +373,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -386,7 +386,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "proto.keyword",
+              "field": "proto",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -430,9 +430,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -443,7 +443,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "dest_port",
+              "field": "dst_port",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -487,9 +487,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -500,7 +500,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "src_geo_country.keyword",
+              "field": "src_geo_country",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -546,7 +546,7 @@
           },
           "query": "",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -557,7 +557,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "src_ip.keyword",
+              "field": "src_addr",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -594,9 +594,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert AND alert.severity:1",
+          "query": "priority:1",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -607,7 +607,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -644,9 +644,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert AND alert.severity:2",
+          "query": "priority:2",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -657,7 +657,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -694,9 +694,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert AND alert.severity:3",
+          "query": "priority:3",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -707,7 +707,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -744,9 +744,9 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "event_type:alert",
+          "query": "*",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -757,7 +757,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "alert.signature.keyword",
+              "field": "msg",
               "settings": {
                 "size": "20",
                 "order": "desc",
@@ -768,7 +768,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -804,7 +804,7 @@
           },
           "query": "",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",
@@ -815,7 +815,7 @@
             {
               "id": "3",
               "type": "terms",
-              "field": "src_ip.keyword",
+              "field": "src_addr",
               "settings": {
                 "size": "10",
                 "order": "desc",
@@ -826,7 +826,7 @@
             {
               "id": "2",
               "type": "date_histogram",
-              "field": "eve_time",
+              "field": "alert_time",
               "settings": {
                 "interval": "auto",
                 "min_doc_count": "0"
@@ -860,7 +860,7 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "source=suricata-* | where isnotnull(src_geo_latitude) | eval latitude = src_geo_latitude, longitude = src_geo_longitude | stats count() as count by latitude, longitude",
+          "query": "source=snort3-* | where isnotnull(src_geo_latitude) | eval latitude = src_geo_latitude, longitude = src_geo_longitude | stats count() as count by latitude, longitude",
           "queryType": "PPL",
           "format": "table"
         }
@@ -925,7 +925,7 @@
             "type": "grafana-opensearch-datasource",
             "uid": "os-ids"
           },
-          "query": "source=suricata-* | where isnotnull(dest_geo_latitude) | eval latitude = dest_geo_latitude, longitude = dest_geo_longitude | stats count() as count by latitude, longitude",
+          "query": "source=snort3-* | where isnotnull(dest_geo_latitude) | eval latitude = dest_geo_latitude, longitude = dest_geo_longitude | stats count() as count by latitude, longitude",
           "queryType": "PPL",
           "format": "table"
         }
@@ -992,7 +992,7 @@
           },
           "query": "",
           "queryType": "lucene",
-          "timeField": "eve_time",
+          "timeField": "alert_time",
           "metrics": [
             {
               "id": "1",

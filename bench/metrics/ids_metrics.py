@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Expose the IDS metric family the router publishes through its node exporter.
+"""Expose the Snort3 metric family the router publishes through its node exporter.
 
-The real device runs `ids-metrics.py` behind `prometheus-node-exporter-lua`; this
-mock serves the same `ids_*` series (plus a few node series) so the bench can run
-the Prometheus side of the comparison without a router.
+The real device runs `engine-metrics.py` behind
+`prometheus-node-exporter-lua`; this mock serves the same `snort3_*` series
+(plus a few node series) so the bench can run the Prometheus side of the
+comparison without a router.
 """
 
 import random
@@ -11,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 START = time.time()
-STATE = {"alerts": 0, "drops": 0, "packets": 0, "flows": 0}
+STATE = {"alerts": 0, "drops": 0, "packets": 0, "sessions": 0}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,22 +26,29 @@ class Handler(BaseHTTPRequestHandler):
         STATE["alerts"] = int(elapsed * 2.5) + random.randint(0, 3)
         STATE["drops"] = int(elapsed * 0.05)
         STATE["packets"] = int(elapsed * 1200)
-        STATE["flows"] = int(elapsed * 40)
+        STATE["sessions"] = int(elapsed * 40)
         lines = [
-            "# HELP ids_up 1 when the engine is running",
-            "# TYPE ids_up gauge",
-            'ids_up{engine="suricata"} 1',
-            "# TYPE ids_alerts_total counter",
-            f'ids_alerts_total{{engine="suricata"}} {STATE["alerts"]}',
-            "# TYPE ids_drops_total counter",
-            f'ids_drops_total{{engine="suricata"}} {STATE["drops"]}',
-            "# TYPE ids_packets_total counter",
-            f'ids_packets_total{{engine="suricata"}} {STATE["packets"]}',
-            "# TYPE ids_flows_total counter",
-            f'ids_flows_total{{engine="suricata"}} {STATE["flows"]}',
-            "# TYPE ids_rules_files gauge",
-            'ids_rules_info{engine="suricata",tier="1"} 1',
-            'ids_rules_files{engine="suricata",tier="1"} 5',
+            "# HELP snort3_engine_up 1 when the engine is running",
+            "# TYPE snort3_engine_up gauge",
+            'snort3_engine_up{engine="snort3"} 1',
+            "# TYPE snort3_alerts_total counter",
+            f'snort3_alerts_total{{engine="snort3"}} {STATE["alerts"]}',
+            "# TYPE snort3_drops_total counter",
+            f'snort3_drops_total{{engine="snort3"}} {STATE["drops"]}',
+            "# TYPE snort3_packets_total counter",
+            f'snort3_packets_total{{engine="snort3"}} {STATE["packets"]}',
+            "# TYPE snort3_sessions_total counter",
+            f'snort3_sessions_total{{engine="snort3"}} {STATE["sessions"]}',
+            "# TYPE snort3_rules_info gauge",
+            'snort3_rules_info{engine="snort3",source="vrt"} 1',
+            'snort3_rules_files{engine="snort3",source="vrt"} 5',
+            'snort3_rules_count{engine="snort3",source="vrt"} 30000',
+            'snort3_rules_update_success{engine="snort3"} 1',
+            'snort3_rules_update_http_status{engine="snort3"} 200',
+            f'snort3_rules_age_seconds{{engine="snort3"}} {int(elapsed) % 3600}',
+            'snort3_forward_up{engine="snort3"} 1',
+            f'snort3_forward_events_total{{engine="snort3"}} {STATE["alerts"]}',
+            'snort3_forward_dropped_total{engine="snort3"} 0',
             "# TYPE node_load1 gauge",
             "node_load1 0.42",
             "# TYPE node_memory_MemAvailable_bytes gauge",

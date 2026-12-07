@@ -184,7 +184,7 @@ def wait_drain(url, method, payload, auth, timeout, count_path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--backend", required=True)
-    parser.add_argument("--generated", required=True, help="summary JSON written by gen_eve.py")
+    parser.add_argument("--generated", required=True, help="summary JSON written by gen_alerts.py")
     parser.add_argument("--results", default=str(HERE / "results"))
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--timeout", type=float, default=60)
@@ -263,7 +263,7 @@ def main():
     rss = sum(item["mem_bytes"] for item in stats.values())
     disk = sum(volumes.values())
     seconds = max(generated.get("seconds", 1), 1)
-    expected = int(generated.get("events", 0)) + int(generated.get("syslog_events", 0))
+    expected = int(generated.get("events", 0))
     per_10k = round(disk / (expected / 10000)) if expected else 0
     record = {
         "backend": args.backend,
@@ -295,7 +295,7 @@ def main():
     row = "| {backend} | {eps} | {events} | {indexed} | {completeness:.2%} | {drain}s | {p50} / {p95} ms | {rss:.0f} MiB | {disk:.1f} MiB | {per10k:.1f} MiB |".format(
         backend=record["backend"],
         eps=generated.get("eps", "?"),
-        events=int(generated.get("events", 0)) + int(generated.get("syslog_events", 0)),
+        events=int(generated.get("events", 0)),
         indexed=int(record["indexed_total"] or 0),
         completeness=record["completeness"],
         drain=record["drain_seconds"],
