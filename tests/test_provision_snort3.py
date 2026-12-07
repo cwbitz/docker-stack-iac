@@ -186,9 +186,10 @@ def test_vega_map_shades_countries_and_pulses_its_markers(monkeypatch):
 
     counts = next(dataset for dataset in geo["data"] if dataset["name"] == "counts")
     assert counts["format"] == {"property": "aggregations.byCountry.buckets"}
+    assert counts["url"]["body"]["aggs"]["byCountry"]["terms"]["missing"] == "UNKNOWN"
 
     shade = next(scale for scale in geo["scales"] if scale["name"] == "alertShade")
-    assert shade["type"] == "linear"
+    assert shade["type"] == "quantize"
     assert shade["domain"] == [0, {"signal": "countryMax"}]
     assert shade["range"] == ["#FCA5A5", "#DC2626", "#991B1B", "#7F1D1D"]
 
@@ -217,9 +218,10 @@ def test_vega_map_shades_countries_and_pulses_its_markers(monkeypatch):
     fill = country["encode"]["update"]["fill"]
     assert fill[0] == {"test": "datum.iso2 === hoveredCountry && datum.doc_count > 0",
                        "scale": "hoverShade", "field": "doc_count"}
-    assert fill[2] == {"test": "datum.iso2 === hoveredCountry", "value": "#C1C4C9"}
+    assert fill[2] == {"test": "datum.iso2 === hoveredCountry", "value": "#C3C4C8"}
     hover = next(scale for scale in geo["scales"] if scale["name"] == "hoverShade")
     assert hover["range"] == ["#D68C8C", "#BB2020", "#821717", "#6C1919"]
+    assert hover["type"] == "quantize"
     assert all(scale["name"] != "highlight" for scale in geo["scales"])
     marker = geo["marks"][-1]
     assert marker["encode"]["update"]["size"] == {"value": 20}
