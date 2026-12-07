@@ -30,6 +30,46 @@ def test_a_multi_country_title_falls_through_to_the_feed():
         "ComedyCentral.us@CA", "Comedy Central (United States) CA") == "CA"
     assert MODULE.country(
         "AuctionHunters.de@GB", "Auction Hunters (Germany) GB") == "UK"
+    assert MODULE.country(
+        "AXNBlack.us@CzechRepublic",
+        "AXN Black (United States) Czech Republic") == "CZ"
+    assert MODULE.country(
+        "AXNWhite.us@CzechRepublic",
+        "AXN White (United States) CzechRepublic") == "CZ"
+
+
+def test_a_camel_cased_feed_names_its_country():
+    assert MODULE.country("FOXCentral.mx@CostaRica", "FOX Central (1080p)") == "CR"
+    assert MODULE.country(
+        "TNTSportsPremium.cl@ArgentinaHD",
+        "TNT Sports Premium ArgentinaHD (1080p)") == "AR"
+
+
+def test_a_two_letter_feed_that_is_not_a_country_falls_through():
+    assert MODULE.country("CuriosityNOW.de@EN", "Curiosity NOW EN") == "DE"
+    assert MODULE.country("ABCTV.au@NT", "ABC TV NT (720p)") == "AU"
+    assert MODULE.country("ABCTV.au@WA", "ABC TV WA (720p)") == "AU"
+    assert MODULE.country("ABCTV.au@SA", "ABC TV SA (720p)") == "AU"
+
+
+def test_country_spellings_the_catalog_uses_are_recognised():
+    assert MODULE.country("AMCEurope.uk@Bulgary", "AMC Europe Bulgary") == "BG"
+    assert MODULE.country("BBCEarth.uk@Czechia", "BBC Earth Czechia") == "CZ"
+    assert MODULE.country("BBCEarth.uk@Turkiye", "BBC Earth Turkiye") == "TR"
+    assert MODULE.country(
+        "CanalPlusActionEurope.nl@Magyar",
+        "Canal+ Action Europe Magyar") == "HU"
+    assert MODULE.country(
+        "BBCOne.uk@NorthernIreland",
+        "BBC One Northern Ireland (720p) [Geo-blocked]") == "UK"
+
+
+def test_a_trailing_title_code_counts_only_when_the_feed_repeats_it():
+    assert MODULE.country("FUELTV.pt@AU", "FUEL TV AU (1080p)") == "AU"
+    assert MODULE.country("DatingNakedUK.se@SE", "Dating Naked UK") == "SE"
+    assert MODULE.country("FunnyAF.us@SD", "Funny AF") == "US"
+    assert MODULE.country("PlutoTVSciFi.us@US", "Pluto TV Sci-Fi") == "US"
+    assert MODULE.country("ZeeDilSe.in@HD", "Zee Dil Se (1080p)") == "IN"
 
 
 def test_feed_country_wins_without_a_title_country():

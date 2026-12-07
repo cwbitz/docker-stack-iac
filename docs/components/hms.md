@@ -129,7 +129,12 @@ with `.de@GB` → DE), then from the `tvg_id` feed
 than one country (`AXN Black (United States) Hungary`) is ambiguous and falls
 through to the feed. A single title country therefore wins over a contradicting
 feed; use an override when a title names a country as content rather than as its
-origin. `scripts/apply_channel_names.py` writes the name through the
+origin. Country names are also recognised in the spellings and spacing iptv-org
+uses (`Czechia`, `Turkiye`, `Magyar`, `CzechRepublic`) and with a leading or
+trailing quality tag (`ArgentinaHD`). A two-letter token counts only when it
+really is a country code, so a region or language token (`ABCTV.au@SA`,
+`CuriosityNOW.de@EN`) and a title code the feed does not repeat (`Funny AF`) fall
+through. `scripts/apply_channel_names.py` writes the name through the
 panel's native channel override for auto-created channels (`ChannelOverride`), so
 it survives the next M3U sync, and patches the row name for the rest. Only a
 channel whose effective name differs is written, so a converged host reports no

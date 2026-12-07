@@ -50,31 +50,52 @@ FEED_NAMES = {
     "CUBA": "CU", "JAMAICA": "JM", "TRINIDAD": "TT", "ECUADOR": "EC",
     "BOLIVIA": "BO", "PARAGUAY": "PY", "URUGUAY": "UY",
 }
+# Other country spellings iptv-org uses as feed ids and titles: endonyms, its
+# own spellings (``Bulgary``, ``Pamana``) and Northern Ireland.
+FEED_ALIASES = {
+    "AUSTRIA": "AT", "BULGARY": "BG", "CZECHIA": "CZ", "MAGYAR": "HU",
+    "NEDERLAND": "NL", "NORTHERN IRELAND": "UK", "PAMANA": "PA",
+    "POLSKA": "PL", "SCHWEIZ": "CH", "SWITZERLAND": "CH", "TURKIYE": "TR",
+    "USA": "US",
+}
 FEED_QUALITY = {"SD", "HD", "FHD", "UHD", "4K", "HEVC", "H264", "H265"}
 FEED_CODES = {"GB": "UK"}
+QUALITY_PREFIX = re.compile(r"^(?:4K|UHD|FHD|HD)")
+QUALITY_SUFFIX = re.compile(r"(?:HD|FHD|SD|UHD|4K|HDR|HEVC|H264|H265)$")
+CODE_TAIL = re.compile(r"\b([A-Z]{2})$")
+
+# Feeds that name a domestic region of the channel's own country, so
+# ``ABCTV.au@SA`` is South Australia rather than Saudi Arabia.
+REGION_CODES = {"AU": {"ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"}}
+
+COUNTRIES = {**FEED_NAMES, **FEED_ALIASES}
+
+
+def country_key(value: str) -> str:
+    """A country name or feed id without spacing or punctuation."""
+    return re.sub(r"[^A-Za-z]", "", value).upper()
+
+
+NAME_INDEX = {country_key(name): code for name, code in COUNTRIES.items()}
 NAME_COUNTRY = re.compile(
-    r"\b(" + "|".join(sorted((re.escape(name) for name in FEED_NAMES),
+    r"\b(" + "|".join(sorted((r"\s*".join(re.escape(word) for word in name.split())
+                              for name in COUNTRIES),
                              key=len, reverse=True)) + r")\b",
     re.I,
 )
-COUNTRY_CODES = set(FEED_NAMES.values()) | set(FEED_CODES) | set(FEED_CODES.values())
+COUNTRY_CODES = set(COUNTRIES.values()) | set(FEED_CODES) | set(FEED_CODES.values())
 
 
 def name_countries(name: str) -> set[str]:
-    """Every country the title names, including parenthetical/trailing codes.
+    """Every country the title names, including parenthetical codes.
 
     A title that names more than one country is ambiguous (``AXN Black (United
     States) Hungary``), so the caller ignores it and falls through to the feed.
     """
     title = base_name(name)
-    codes = {FEED_NAMES[match.group(1).upper()]
+    codes = {NAME_INDEX[country_key(match.group(1))]
              for match in NAME_COUNTRY.finditer(title)}
     for match in re.finditer(r"\(([A-Za-z]{2})\)", title):
-        code = match.group(1).upper()
-        if code in COUNTRY_CODES:
-            codes.add(FEED_CODES.get(code, code))
-    match = re.search(r"\b([A-Za-z]{2})\s*(?:\([^)]*\))?\s*$", title)
-    if match:
         code = match.group(1).upper()
         if code in COUNTRY_CODES:
             codes.add(FEED_CODES.get(code, code))
@@ -93,23 +114,57 @@ def name_country(name: str) -> str:
     return next(iter(codes)) if len(codes) == 1 else ""
 
 
+def feed_token(feed: str) -> str:
+    """A feed id without its quality tag (``ArgentinaHD`` -> ``ARGENTINA``)."""
+    token = re.sub(r"[^A-Za-z0-9]", "", feed).upper()
+    if token in FEED_QUALITY:
+        return ""
+    while True:
+        trimmed = QUALITY_SUFFIX.sub("", QUALITY_PREFIX.sub("", token))
+        if trimmed == token:
+            return token
+        token = trimmed
+
+
 def feed_country(tvg_id: str) -> str:
+    """The country a feed id names, when it really names one."""
     value = str(tvg_id or "")
     if "@" not in value:
         return ""
-    feed = value.split("@", 1)[1].strip()
-    if not feed or feed.upper() in FEED_QUALITY:
+    token = feed_token(value.split("@", 1)[1].strip())
+    if not token:
         return ""
-    if len(feed) == 2 and feed.isalpha():
-        return FEED_CODES.get(feed.upper(), feed.upper())
-    return FEED_NAMES.get(feed.upper(), "")
+    suffix = COUNTRY.search(value)
+    if suffix and token in REGION_CODES.get(suffix.group(1).upper(), ()):
+        return ""
+    if len(token) == 2 and token.isalpha():
+        return FEED_CODES.get(token, token) if token in COUNTRY_CODES else ""
+    return NAME_INDEX.get(token, "")
+
+
+def title_code(name: str) -> str:
+    """The trailing country code a feed id confirms (``FUEL TV AU``)."""
+    match = CODE_TAIL.search(base_name(name))
+    if not match:
+        return ""
+    code = match.group(1)
+    return FEED_CODES.get(code, code) if code in COUNTRY_CODES else ""
 
 
 def country(tvg_id: str, name: str) -> str:
-    title = name_country(name)
-    if title:
-        return title
+    """The country a channel is for: a single title country, then the feed.
+
+    A country the title names wins over the feed (``Pluto TV Cult Films
+    (Germany)`` with a ``.de@GB`` id is German); a title code that repeats the
+    feed counts as a title country, and the id suffix is the fallback.
+    """
     feed = feed_country(tvg_id)
+    codes = name_countries(name)
+    code = title_code(name)
+    if code and code == feed:
+        codes.add(code)
+    if len(codes) == 1:
+        return next(iter(codes))
     if feed:
         return feed
     match = COUNTRY.search(str(tvg_id or ""))

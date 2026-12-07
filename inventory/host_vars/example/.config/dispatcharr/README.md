@@ -199,7 +199,12 @@ AU), then from the `tvg_id` country suffix (`TCM.us@East` → US), then an
 existing `[CC]` prefix. A title that names more than one country (`AXN Black
 (United States) Hungary`) is ambiguous and falls through to the feed. A single
 title country wins over a contradicting feed; use an override when a title names
-a country as content rather than as its origin. `overrides` maps a `tvg_id` to a
+a country as content rather than as its origin. Country names are also recognised
+in the spellings and spacing iptv-org uses (`Czechia`, `Turkiye`, `Magyar`,
+`CzechRepublic`) and with a leading or trailing quality tag (`ArgentinaHD`). A
+two-letter token counts only when it really is a country code, so a region or
+language token (`ABCTV.au@SA`, `CuriosityNOW.de@EN`) and a title code the feed
+does not repeat (`Funny AF`) fall through. `overrides` maps a `tvg_id` to a
 verbatim name:
 
 ```yaml
