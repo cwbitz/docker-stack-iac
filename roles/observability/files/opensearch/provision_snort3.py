@@ -127,9 +127,9 @@ def main():
                                  "fields": json.dumps(fields)}})
 
     p.vega_map(args.osd, "snort3-map-sources", "Sources IPs", "src_geo_location",
-               color="#4EA1FF")
+               p.kw("src_geo_country"))
     p.vega_map(args.osd, "snort3-map-dest", "Destinations IPs", "dest_geo_location",
-               color="#FFB020")
+               p.kw("dest_geo_country"))
 
     p.top_metric(args.osd, "snort3-top-msg", "Top alert signature", "msg")
     p.top_metric(args.osd, "snort3-top-class", "Top alert class", "class")
@@ -201,7 +201,7 @@ def main():
                                        "hidePanelTitles": False}),
             "version": 1,
             "timeRestore": True,
-            "timeFrom": "now-24h",
+            "timeFrom": p.TIME_RANGE,
             "timeTo": "now",
             "refreshInterval": {"pause": False,
                                 "value": args.refresh_interval_seconds * 1000},

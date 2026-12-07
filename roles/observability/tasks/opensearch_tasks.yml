@@ -156,6 +156,15 @@
     - provision_snort3.py
   when: opensearch_dashboards_enabled | bool
 
+- name: "OpenSearch | Install the bundled world map countries"
+  ansible.builtin.copy:
+    src: "opensearch/world-countries.geojson"
+    dest: "{{ opensearch_stack_root }}/world-countries.geojson"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+  when: opensearch_dashboards_enabled | bool
+
 - name: "OpenSearch | Provision the dashboards, alerting and anomaly detection"
   ansible.builtin.command:
     argv:
@@ -180,6 +189,8 @@
       - "{{ opensearch_stack_root }}/provision_ids_dashboard.py:/provision_ids_dashboard.py:ro"
       - -v
       - "{{ opensearch_stack_root }}/provision_snort3.py:/provision_snort3.py:ro"
+      - -v
+      - "{{ opensearch_stack_root }}/world-countries.geojson:/world-countries.geojson:ro"
       - python:3.13-alpine
       - python
       - /provision_snort3.py

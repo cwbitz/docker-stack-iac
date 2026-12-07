@@ -114,6 +114,19 @@ def test_dashboard_refresh_interval_defaults_to_five_minutes(monkeypatch):
         "pause": False, "value": 300000}
 
 
+def test_dashboard_opens_on_the_last_week(monkeypatch):
+    bodies = fake_calls(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["provision_snort3.py", "--os", "http://os",
+                                      "--osd", "http://osd"])
+
+    snort3.main()
+
+    attributes = dashboard_body(bodies)["attributes"]
+    assert attributes["timeRestore"] is True
+    assert attributes["timeFrom"] == "now-7d"
+    assert attributes["timeTo"] == "now"
+
+
 def test_refresh_interval_below_five_seconds_is_rejected(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["provision_snort3.py",
                                       "--refresh-interval-seconds", "0"])
@@ -129,7 +142,7 @@ def vega_specs(monkeypatch):
     p.FIELDS = {"msg"}
     p.vega_terms_bar(None, "bar", "Country counts", "msg")
     p.vega_stacked_timeline(None, "timeline", "Alert priority", "msg")
-    p.vega_map(None, "map", "Sources", "src_geo_location")
+    p.vega_map(None, "map", "Sources", "src_geo_location", "src_geo_country")
     return specs
 
 
@@ -142,9 +155,10 @@ def test_vega_value_scales_stay_finite_without_data(monkeypatch):
     bar, timeline, geo = vega_specs(monkeypatch)
     empty_guard = "[0, length(data('table')) ?"
 
-    for spec in (bar, timeline, geo):
+    for spec in (bar, timeline):
         stats = next(dataset for dataset in spec["data"] if dataset["name"] == "stats")
         assert stats["source"] == "table"
+    assert geo["data"][0]["name"] == "counts"
 
     assert bar["scales"][1]["domain"] == {"signal": "yDomain"}
     assert signal_update(bar, "yDomain").startswith(empty_guard)
@@ -156,8 +170,85 @@ def test_vega_value_scales_stay_finite_without_data(monkeypatch):
         "length(data('table')) ? [data('stats')[0].time_min")
     assert "now()" in signal_update(timeline, "timeDomain")
 
-    assert geo["scales"][0]["domain"] == {"signal": "sizeDomain"}
-    assert signal_update(geo, "sizeDomain").startswith(empty_guard)
+
+def test_vega_map_shades_countries_and_pulses_its_markers(monkeypatch):
+    bar, timeline, geo = vega_specs(monkeypatch)
+    assert geo["config"]["kibana"]["mapStyle"] is False
+
+    world = next(dataset for dataset in geo["data"] if dataset["name"] == "world")
+    assert world["values"]
+    assert any(feature.get("iso2") for feature in world["values"])
+    lookup = world["transform"][0]
+    assert lookup["type"] == "lookup"
+    assert lookup["from"] == "counts"
+    assert lookup["fields"] == ["iso2"]
+    assert world["transform"][1] == {"type": "geoshape", "projection": "projection"}
+
+    counts = next(dataset for dataset in geo["data"] if dataset["name"] == "counts")
+    assert counts["format"] == {"property": "aggregations.byCountry.buckets"}
+
+    shade = next(scale for scale in geo["scales"] if scale["name"] == "alertShade")
+    assert shade["type"] == "linear"
+    assert shade["domain"] == [0, {"signal": "countryMax"}]
+    assert shade["range"] == ["#FCA5A5", "#DC2626", "#991B1B", "#7F1D1D"]
+
+    signals = {signal["name"]: signal for signal in geo["signals"]}
+    assert signals["hoveredCountry"]["on"][0]["events"] == "@country:mouseover"
+    assert signals["pulse"]["on"][0]["events"] == "timer{60}"
+
+    table = next(dataset for dataset in geo["data"] if dataset["name"] == "table")
+    assert any(transform["type"] == "formula" and transform["as"] == "phase"
+               for transform in table["transform"])
+
+    country = next(mark for mark in geo["marks"] if mark["name"] == "country")
+    assert country["type"] == "shape"
+    assert country["from"] == {"data": "world"}
+    assert country["encode"]["update"]["shape"] == {"field": "shape"}
+    assert any(entry.get("scale") == "alertShade"
+               and entry.get("field") == "doc_count"
+               for entry in country["encode"]["update"]["fill"])
+
+    assert "opacity" not in country["encode"]["update"]
+    names = [mark.get("name") for mark in geo["marks"]]
+    assert names == ["country", "countryHighlight", "pulseRingDark",
+                     "pulseRingLight", "gridMarker"]
+
+    highlight = geo["marks"][1]
+    assert highlight["from"] == {"data": "highlight"}
+    assert highlight["encode"]["update"]["fillOpacity"] == {"value": 0.4}
+    highlight_data = next(dataset for dataset in geo["data"]
+                          if dataset["name"] == "highlight")
+    assert highlight_data["source"] == "world"
+    assert highlight_data["transform"] == [
+        {"type": "filter", "expr": "datum.iso2 === hoveredCountry"}]
+    marker = geo["marks"][-1]
+    assert marker["encode"]["update"]["size"] == {"value": 20}
+    assert marker["encode"]["update"]["fill"] == {"value": "#DC2626"}
+    assert marker["encode"]["update"]["stroke"] == {"value": "#FFFFFF"}
+
+
+
+def test_heatmap_time_range_matches_the_dashboard_default():
+    histogram = p.date_histogram()
+    assert histogram["params"]["timeRange"] == {"from": p.TIME_RANGE, "to": "now"}
+    assert p.TIME_RANGE == "now-7d"
+
+
+def test_world_countries_use_the_winding_d3_expects():
+    features = p.world_countries()
+    assert len(features) > 100
+
+    def signed_area(ring):
+        return sum(x1 * y2 - x2 * y1
+                   for (x1, y1), (x2, y2) in zip(ring, ring[1:])) / 2
+
+    for feature in features:
+        assert feature["iso2"]
+        for polygon in feature["geometry"]["coordinates"]:
+            for index, ring in enumerate(polygon):
+                area = signed_area(ring)
+                assert (area < 0) if index == 0 else (area > 0), (
+                    f"{feature['iso2']} ring {index} is wound the wrong way")
 
 
 def test_stacked_timeline_legend_hover_is_a_real_mark(monkeypatch):

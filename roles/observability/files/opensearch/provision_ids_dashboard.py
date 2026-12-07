@@ -18,6 +18,9 @@ INDEX_PATTERN_ID = ""
 INDEX_PATTERN = ""
 DASHBOARD_ID = ""
 TIME_FIELD = "eve_time"
+TIME_RANGE = "now-7d"
+WORLD_COUNTRIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "world-countries.geojson")
 COUNT = {"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {}}
 FIELDS = set()
 CHANGED = 0
@@ -184,8 +187,8 @@ def date_histogram(field=None, schema="segment"):
     field = field or TIME_FIELD
     return {"id": "3", "enabled": True, "type": "date_histogram", "schema": schema,
             "params": {"field": field, "interval": "auto", "min_doc_count": 1,
-                       "drop_partials": False, "timeRange": {"from": "now-24h",
-                                                            "to": "now"},
+                       "drop_partials": False, "timeRange": {"from": TIME_RANGE,
+                                                              "to": "now"},
                        "useNormalizedOpenSearchInterval": True,
                        "scaleMetricValues": False, "extended_bounds": {}}}
 
@@ -741,16 +744,59 @@ def vega_vis(osd, vid, title, spec):
     put_object(osd, "visualization", vid, body)
 
 
-def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
+def world_countries():
+    """The bundled Natural Earth countries, keyed by their ISO 3166-1 alpha-2 code."""
+    with open(WORLD_COUNTRIES_FILE, encoding="utf-8") as handle:
+        return json.load(handle)["features"]
+
+
+def vega_map(osd, vid, title, geo_field, country_field,
              latitude=20, longitude=0, zoom=2):
-    """Geo map with a count label per grid point, rendered by the Vega map engine."""
+    """Country choropleth with pulsing per-grid-point markers, in the Vega map engine.
+
+    The basemap and the country shapes are the bundled Natural Earth outlines,
+    not the OpenSearch maps tile service: that service is not reachable from
+    every host, and when its lookup fails Dashboards hands Leaflet an undefined
+    tile URL for the default basemap, so the whole panel errors instead of
+    drawing. Countries shade by the alert count in that country, a hovered
+    country highlights, and each grid point is a small red dot with a staggered
+    pulse ring; the count lives in the hover tooltip only. That reproduces the
+    CrowdSec web UI's world map behaviour with Vega's own geo transforms.
+    """
     spec = {
         "$schema": "https://vega.github.io/schema/vega/v5.json",
         "config": {"kibana": {
             "type": "map", "latitude": latitude, "longitude": longitude,
             "zoom": zoom, "zoomControl": True, "scrollWheelZoom": False,
+            "mapStyle": False,
         }},
         "data": [{
+            "name": "counts",
+            "url": {
+                "index": INDEX_PATTERN,
+                "%context%": True,
+                "%timefield%": TIME_FIELD,
+                "body": {
+                    "size": 0,
+                    "aggs": {"byCountry": {"terms": {
+                        "field": country_field, "size": 250}}},
+                },
+            },
+            "format": {"property": "aggregations.byCountry.buckets"},
+        }, {
+            "name": "world",
+            "values": world_countries(),
+            "transform": [
+                {"type": "lookup", "from": "counts", "key": "key",
+                 "fields": ["iso2"], "values": ["doc_count"], "default": 0},
+                {"type": "geoshape", "projection": "projection"},
+            ],
+        }, {
+            "name": "highlight",
+            "source": "world",
+            "transform": [{"type": "filter",
+                           "expr": "datum.iso2 === hoveredCountry"}],
+        }, {
             "name": "table",
             "url": {
                 "index": INDEX_PATTERN,
@@ -766,67 +812,93 @@ def vega_map(osd, vid, title, geo_field, color="#4EA1FF",
                 },
             },
             "format": {"property": "aggregations.gridSplit.buckets"},
-            "transform": [{"type": "geopoint", "projection": "projection",
-                           "fields": ["gridCentroid.location.lon",
-                                      "gridCentroid.location.lat"]}],
+            "transform": [
+                {"type": "geopoint", "projection": "projection",
+                 "fields": ["gridCentroid.location.lon",
+                            "gridCentroid.location.lat"]},
+                {"type": "formula", "as": "phase",
+                 "expr": "abs((datum.gridCentroid.location.lon * 7"
+                         " + datum.gridCentroid.location.lat * 13) % 360) / 360"},
+            ],
         }, {
-            "name": "stats",
-            "source": "table",
+            "name": "countryStats",
+            "source": "counts",
             "transform": [{"type": "aggregate", "fields": ["doc_count"],
                            "ops": ["max"], "as": ["max_count"]}],
         }],
-        "scales": [{"name": "gridSize", "type": "linear",
-                    "domain": {"signal": "sizeDomain"},
-                    "range": [60, 900]}],
-        "signals": [{"name": "hovered", "value": None, "on": [
-            {"events": "@gridMarker:mouseover",
-             "update": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon"},
-            {"events": "@gridMarker:mouseout", "update": "null"},
-        ]},
-            {"name": "sizeDomain",
-             "update": "[0, length(data('table')) ? data('stats')[0].max_count : 1]"},
+        "scales": [
+            {"name": "alertShade", "type": "linear",
+             "domain": [0, {"signal": "countryMax"}],
+             "range": ["#FCA5A5", "#DC2626", "#991B1B", "#7F1D1D"]},
+        ],
+        "signals": [
+            {"name": "hoveredCountry", "value": None, "on": [
+                {"events": "@country:mouseover", "update": "datum.iso2"},
+                {"events": "@country:mouseout", "update": "null"},
+            ]},
+            {"name": "pulse", "value": 0, "on": [
+                {"events": "timer{60}", "update": "(pulse + 0.03) % 1"},
+            ]},
+            {"name": "countryMax",
+             "update": "length(data('counts')) ? data('countryStats')[0].max_count : 1"},
         ],
         "marks": [
+            {"name": "country", "type": "shape", "from": {"data": "world"},
+             "clip": True, "interactive": True,
+             "encode": {"update": {
+                 "shape": {"field": "shape"},
+                 "fill": [
+                     {"test": "datum.doc_count > 0",
+                      "scale": "alertShade", "field": "doc_count"},
+                     {"value": "#E3E7EC"}],
+                 "stroke": {"value": "#9AA4B0"},
+                 "strokeWidth": {"value": 0.4},
+                 "tooltip": {"signal":
+                             "{'Country': datum.name, 'Alerts': datum.doc_count}"},
+             }}},
+            {"name": "countryHighlight", "type": "shape",
+             "from": {"data": "highlight"},
+             "clip": True, "interactive": False,
+             "encode": {"update": {
+                 "shape": {"field": "shape"},
+                 "fill": {"value": "#FFFFFF"},
+                 "fillOpacity": {"value": 0.4},
+             }}},
+            {"name": "pulseRingDark", "type": "symbol",
+             "from": {"data": "table"}, "interactive": False,
+             "encode": {"update": {
+                 "size": {"signal": "28 + 150 * ((pulse + datum.phase) % 1)"},
+                 "fill": {"value": "transparent"},
+                 "stroke": {"value": "#7F1D1D"},
+                 "strokeWidth": {"value": 2.5},
+                 "strokeOpacity": {"signal":
+                                   "0.65 * (1 - ((pulse + datum.phase) % 1))"},
+                 "xc": {"signal": "datum.x"}, "yc": {"signal": "datum.y"},
+             }}},
+            {"name": "pulseRingLight", "type": "symbol",
+             "from": {"data": "table"}, "interactive": False,
+             "encode": {"update": {
+                 "size": {"signal": "28 + 150 * ((pulse + datum.phase) % 1)"},
+                 "fill": {"value": "transparent"},
+                 "stroke": {"value": "#FFFFFF"},
+                 "strokeWidth": {"value": 1},
+                 "strokeOpacity": {"signal":
+                                   "0.65 * (1 - ((pulse + datum.phase) % 1))"},
+                 "xc": {"signal": "datum.x"}, "yc": {"signal": "datum.y"},
+             }}},
             {"name": "gridMarker", "type": "symbol", "from": {"data": "table"},
              "interactive": True,
              "encode": {"update": {
-                 "size": [
-                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
-                      "signal": "scale('gridSize', datum.doc_count) * 2"},
-                     {"scale": "gridSize", "field": "doc_count"}],
-                 "fill": [
-                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
-                      "value": "#FFD166"},
-                     {"value": color}],
-                 "fillOpacity": [
-                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered", "value": 1},
-                     {"value": 0.6}],
-                 "stroke": [
-                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
-                      "value": "#FFFFFF"},
-                     {"value": color}],
-                 "strokeWidth": [
-                     {"test": "datum.gridCentroid.location.lat + '|' + datum.gridCentroid.location.lon === hovered",
-                      "value": 3},
-                     {"value": 1}],
+                 "size": {"value": 20},
+                 "fill": {"value": "#DC2626"},
+                 "stroke": {"value": "#FFFFFF"},
+                 "strokeWidth": {"value": 0.75},
                  "xc": {"signal": "datum.x"}, "yc": {"signal": "datum.y"},
                  "tooltip": {"signal":
                              "{'Events': datum.doc_count, "
                              "'Longitude': datum.gridCentroid.location.lon, "
                              "'Latitude': datum.gridCentroid.location.lat}"},
              }}},
-            {"name": "gridLabel", "type": "text", "from": {"data": "table"},
-             "interactive": False,
-             "encode": {
-                 "enter": {"fill": {"value": "#FFFFFF"},
-                           "text": {"signal": "datum.doc_count"}},
-                 "update": {"x": {"signal": "datum.x"},
-                            "y": {"signal": "datum.y"},
-                            "dx": {"value": 0}, "dy": {"value": 4},
-                            "fontSize": {"value": 12},
-                            "fontWeight": {"value": "bold"},
-                            "align": {"value": "center"}},
-             }},
         ],
     }
     vega_vis(osd, vid, title, spec)
