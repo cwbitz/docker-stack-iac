@@ -185,7 +185,11 @@ epg_sites: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('sites', '
 epg_lang: ""
 epg_days: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('days', 7) | int }}"
 epg_max_connections: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('max_connections', 2) | int }}"
-epg_node_options: "--max-old-space-size=6144"
+epg_mem_limit: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('mem_limit', '') }}"
+epg_heap_size: "{{ (apps | default({})).get('hms', {}).get('epg', {}).get('heap_size') or '4g' }}"
+# Node takes the heap ceiling in MiB; the grab holds every collected programme
+# in memory until the guide is written, so the heap scales with channels x days.
+epg_node_options: "--max-old-space-size={{ (epg_heap_size | string | regex_replace('[gG]$', '') | int) * 1024 }}"
 
 # Fail the play when the Dispatcharr plugin repositories cannot be reached.
 # Default false: the stack and the remaining applications converge, and the run

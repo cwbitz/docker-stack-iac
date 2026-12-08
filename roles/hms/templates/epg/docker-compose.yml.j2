@@ -34,6 +34,9 @@ services:
       - hms_net
       - egress_net
       - ingress_net
+{% if epg_mem_limit | default('', true) | string | trim | length > 0 %}
+    mem_limit: "{{ epg_mem_limit }}"
+{% endif %}
 
 volumes:
   epg_public:

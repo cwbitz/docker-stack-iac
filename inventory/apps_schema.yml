@@ -118,6 +118,9 @@ apps_knob_schema:
   hms.epg.max_connections:
     var: epg_max_connections
     check: "(v | string | trim) == '' or (v | int) >= 1"
+  hms.epg.heap_size:
+    var: epg_heap_size
+    check: "(v | string | trim) == '' or (v | string) is match('^[1-9][0-9]*[gG]$')"
   dev.netbox.admin_username:
     var: netbox_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
