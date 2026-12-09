@@ -142,7 +142,7 @@
   changed_when: true
   when:
     - opensearch_dashboards_enabled | bool
-    - (opensearch_dashboards_settings.stdout | from_json).settings.metaFields.userValue | default([]) != ['_source']
+    - (opensearch_dashboards_settings.stdout | default('{}', true) | from_json).get('settings', {}).get('metaFields', {}).get('userValue', []) != ['_source']
 
 - name: "OpenSearch | Install the provisioning assets"
   ansible.builtin.copy:
