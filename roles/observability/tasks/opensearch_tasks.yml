@@ -192,8 +192,9 @@
       - -v
       - "{{ opensearch_stack_root }}/world-countries.geojson:/world-countries.geojson:ro"
       - python:3.13-alpine
-      - python
-      - /provision_snort3.py
+      - sh
+      - -c
+      - python /provision_snort3.py
   register: opensearch_provision
   changed_when: >-
     (opensearch_provision.stdout | regex_findall('SUMMARY changed=([0-9]+)')
