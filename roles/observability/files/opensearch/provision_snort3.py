@@ -48,7 +48,7 @@ FIELD_TYPES = {
 }
 
 SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
-                            "filter": [], "index": INDEX_PATTERN_ID})
+                            "filter": [], "highlightAll": True, "version": True})
 
 
 def configure():

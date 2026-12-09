@@ -195,7 +195,8 @@ def date_histogram(field=None, schema="segment"):
 
 def viz(osd, vid, title, vis_type, params, aggs, query=""):
     search_source = json.dumps({"query": {"query": query, "language": "lucene"},
-                                "filter": [], "index": INDEX_PATTERN_ID})
+                                "filter": [],
+                                "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index"})
     body = {
         "attributes": {
             "title": title,
