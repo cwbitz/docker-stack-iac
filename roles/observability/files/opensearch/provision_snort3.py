@@ -191,7 +191,7 @@ def main():
 
     dashboard = {
         "attributes": {
-            "title": "Snort3 IDS (OpenSearch)",
+            "title": "Snort3 IDS",
             "hits": 0,
             "description": "Snort3 overview: top offenders, geo maps, distributions, "
                            "priority timelines and raw alerts",
