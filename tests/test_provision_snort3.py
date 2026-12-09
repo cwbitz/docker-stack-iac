@@ -87,7 +87,7 @@ def fake_calls(monkeypatch):
 
 def dashboard_body(bodies):
     return next(body for body in bodies
-                if body.get("attributes", {}).get("title") == "Snort3 IDS (OpenSearch)")
+                if body.get("attributes", {}).get("title") == "Snort3 IDS")
 
 
 def test_dashboard_refresh_interval_follows_the_argument(monkeypatch):
@@ -125,6 +125,20 @@ def test_dashboard_opens_on_the_last_week(monkeypatch):
     assert attributes["timeRestore"] is True
     assert attributes["timeFrom"] == "now-7d"
     assert attributes["timeTo"] == "now"
+
+
+def test_dashboard_search_source_highlights_and_versions(monkeypatch):
+    bodies = fake_calls(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["provision_snort3.py", "--os", "http://os",
+                                      "--osd", "http://osd"])
+
+    snort3.main()
+
+    source = json.loads(
+        dashboard_body(bodies)["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"])
+    assert source["highlightAll"] is True
+    assert source["version"] is True
+    assert "index" not in source
 
 
 def test_refresh_interval_below_five_seconds_is_rejected(monkeypatch):
