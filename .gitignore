@@ -29,7 +29,7 @@ inventory/host_vars/**/vault.yml
 inventory/host_vars/**/vault_*.yml
 
 # Local vault backups written by a rebuild; never commit.
-backup/
+/backup/
 
 # Real per-host inventory is local-only: each real host has its own
 # inventory/host_vars/<hostname>/ directory. Only the example/ template folder
