@@ -54,8 +54,8 @@ scrape_configs:
   - files:
     - /etc/prometheus/targets.d/zfs-*.yml
 - job_name: netbird-exporter
-  scrape_interval: 60s
-  scrape_timeout: 45s
+  scrape_interval: 120s
+  scrape_timeout: 90s
   static_configs:
   - targets:
     - netbird-exporter:8080
