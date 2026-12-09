@@ -32,9 +32,6 @@ opensearch_dashboards_version: "3.10.0"
 # renovate: datasource=docker depName=fluent/fluent-bit
 fluent_bit_version: "5.0.8"
 
-# renovate: datasource=docker depName=elastiflow/flow-collector
-flow_collector_version: "7.27.4"
-
 # Every Prometheus job scrapes at this cadence, the Grafana Prometheus datasource
 # declares it as `timeInterval` (Grafana derives `$__rate_interval` from it), and
 # the remote Alloy agents scrape their exporters at the same cadence: a series

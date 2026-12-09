@@ -71,8 +71,6 @@ apps:
       refresh_interval_seconds: 300
     fluent_bit:
       enabled: true
-    flow_collector:
-      enabled: false
     cadvisor:
       enabled: false
       mem_limit: ""
