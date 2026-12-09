@@ -30,7 +30,7 @@ opensearch_version: "3.10.0"
 opensearch_dashboards_version: "3.10.0"
 
 # renovate: datasource=docker depName=fluent/fluent-bit
-ids_receiver_version: "5.0.8"
+fluent_bit_version: "5.0.8"
 
 # renovate: datasource=docker depName=elastiflow/flow-collector
 flow_collector_version: "7.27.4"

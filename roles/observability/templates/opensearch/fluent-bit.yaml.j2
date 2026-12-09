@@ -15,7 +15,7 @@ pipeline:
   filters:
     - name: lua
       match: ids
-      script: /fluent-bit/etc/ids-receiver.lua
+      script: /fluent-bit/etc/fluent-bit.lua
       call: normalize
 
     - name: geoip2
@@ -38,7 +38,7 @@ pipeline:
 
     - name: lua
       match: ids
-      script: /fluent-bit/etc/ids-receiver.lua
+      script: /fluent-bit/etc/fluent-bit.lua
       call: finalize
 
     - name: rewrite_tag

@@ -7,7 +7,7 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop: >-
-    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if ids_receiver_enabled | bool else []) }}
+    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if fluent_bit_receiver_enabled | bool else []) }}
 
 - name: "OpenSearch | Download the DB-IP city database"
   ansible.builtin.get_url:
@@ -19,7 +19,7 @@
     timeout: 120
     force: false
   when:
-    - ids_receiver_enabled | bool
+    - fluent_bit_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Assert the GeoIP database is not truncated"
@@ -27,7 +27,7 @@
     path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
   register: opensearch_dbip_stat
   when:
-    - ids_receiver_enabled | bool
+    - fluent_bit_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Fail when the GeoIP database is too small"
@@ -39,7 +39,7 @@
       the DB-IP city archive should be >= {{ opensearch_dbip_min_bytes }}. Delete the file
       and re-run to download it again.
   when:
-    - ids_receiver_enabled | bool
+    - fluent_bit_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Converge the IDS receiver configuration"
@@ -47,25 +47,25 @@
     name: helpers
     tasks_from: seed_config
   vars:
-    seed_config_tag: "ids-receiver"
+    seed_config_tag: "fluent-bit"
     seed_config_mode: "converge"
     seed_config_format: "text"
-    seed_config_template: "opensearch/ids-receiver.yaml.j2"
+    seed_config_template: "opensearch/fluent-bit.yaml.j2"
     seed_config_fragments_glob: "{{ opensearch_user_config_dir }}/*.yaml"
-    seed_config_dest: "{{ opensearch_stack_root }}/ids-receiver.yaml"
+    seed_config_dest: "{{ opensearch_stack_root }}/fluent-bit.yaml"
     seed_config_file_mode: "0644"
     seed_config_restart_container: "fluent-bit"
-  when: ids_receiver_enabled | bool
+  when: fluent_bit_receiver_enabled | bool
 
 - name: "OpenSearch | Install the IDS receiver Lua script"
   ansible.builtin.copy:
-    src: "opensearch/ids-receiver.lua"
-    dest: "{{ opensearch_stack_root }}/ids-receiver.lua"
+    src: "opensearch/fluent-bit.lua"
+    dest: "{{ opensearch_stack_root }}/fluent-bit.lua"
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
   notify: "Observability | Restart the IDS receiver"
-  when: ids_receiver_enabled | bool
+  when: fluent_bit_receiver_enabled | bool
 
 - name: "OpenSearch | Deploy the stack"
   ansible.builtin.include_role:

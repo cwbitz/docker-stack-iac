@@ -58,16 +58,16 @@ opensearch_enabled: "{{ (apps | default({})).get('observability', {}).get('opens
 opensearch_dashboards_enabled: >-
   {{ opensearch_enabled | bool
      and (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('enabled', true) | bool }}
-ids_receiver_enabled: >-
+fluent_bit_receiver_enabled: >-
   {{ opensearch_enabled | bool
-     and (apps | default({})).get('observability', {}).get('ids_receiver', {}).get('enabled', true) | bool }}
+     and (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('enabled', true) | bool }}
 opensearch_mem_limit: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('mem_limit', '3g') }}"
 opensearch_heap_size: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('heap_size', '1g') }}"
 opensearch_dashboards_mem_limit: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('mem_limit', '1g') }}
 opensearch_dashboards_refresh_interval_seconds: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
-ids_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('ids_receiver', {}).get('mem_limit', '') }}"
+fluent_bit_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('mem_limit', '') }}"
 flow_collector_enabled: >-
   {{ opensearch_enabled | bool
      and (apps | default({})).get('observability', {}).get('flow_collector', {}).get('enabled', false) | bool }}

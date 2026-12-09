@@ -49,15 +49,15 @@ services:
       options: { max-size: "10m", max-file: "2" }
 {% endif %}
 
-{% if ids_receiver_enabled %}
+{% if fluent_bit_receiver_enabled %}
   fluent-bit:
-    image: {{ ('fluent/fluent-bit:' ~ ids_receiver_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('fluent/fluent-bit:' ~ fluent_bit_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: fluent-bit
     restart: unless-stopped
-    command: ["-c", "/fluent-bit/etc/ids-receiver.yaml"]
+    command: ["-c", "/fluent-bit/etc/fluent-bit.yaml"]
     volumes:
-      - ./ids-receiver.yaml:/fluent-bit/etc/ids-receiver.yaml:ro
-      - ./ids-receiver.lua:/fluent-bit/etc/ids-receiver.lua:ro
+      - ./fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - ./fluent-bit.lua:/fluent-bit/etc/fluent-bit.lua:ro
       - {{ opensearch_geoip_dir }}:/fluent-bit/etc/geoip:ro
     networks: [backend_net, ingress_net]
     labels:
@@ -67,8 +67,8 @@ services:
       - "traefik.http.routers.opensearch-ingest.tls=true"
       - "traefik.http.routers.opensearch-ingest.middlewares=chain-private@file"
       - "traefik.http.services.opensearch-ingest.loadbalancer.server.port=8080"
-{% if ids_receiver_mem_limit | string | trim | length > 0 %}
-    mem_limit: "{{ ids_receiver_mem_limit }}"
+{% if fluent_bit_receiver_mem_limit | string | trim | length > 0 %}
+    mem_limit: "{{ fluent_bit_receiver_mem_limit }}"
 {% endif %}
     logging:
       driver: json-file
