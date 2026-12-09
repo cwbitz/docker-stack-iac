@@ -126,6 +126,13 @@ job's own `up` only says the prober answered, so a probe is judged by
 `probe_success` and the reference set watches it (`Probe failing`) next to `up`
 (`Target down`).
 
+A dependency-backed exporter (one that builds its `/metrics` from a live upstream
+API call) reports `up=0` when that upstream is unreachable, which `Target down`
+would page as a dead host. Such a job is excluded from `Target down`, carries its
+own `Exporter cannot scrape its upstream` rule (warning, 15m) and leaves the
+upstream outage to the probe of that upstream; `netbird-exporter` is the
+reference case (its upstream is the `netbird-api` probe).
+
 Two kinds of target are probed:
 
 - `netbird-api` calls the management API over the edge's public name, expecting
