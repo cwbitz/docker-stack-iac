@@ -15,7 +15,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_obsidian_couchdb_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/obsidian/.bootstrap_password"
 
 - name: "Obsidian | Set CouchDB admin password fact"
   tags: [obsidian]

@@ -18,7 +18,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_qbittorrent_admin_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/qbittorrent/.admin_password"
 
 - name: "QBittorrent | Derive the WebUI password hash"
   tags: [qbittorrent]

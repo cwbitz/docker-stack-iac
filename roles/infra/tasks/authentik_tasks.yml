@@ -65,7 +65,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_authentik_admin_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.bootstrap_password"
 
 - name: "Authentik | Set the akadmin password fact"
   tags: [authentik]
@@ -804,7 +803,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_sso_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/authentik/.sso_user_password"
   when: authentik_sso_username | length > 0
 
 - name: "Authentik | Look up the SSO normal user groups"

@@ -25,7 +25,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_ntfy_admin_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/ntfy/.bootstrap_password"
 
 - name: "Ntfy | Ensure stack directory exists"
   tags: [ntfy]

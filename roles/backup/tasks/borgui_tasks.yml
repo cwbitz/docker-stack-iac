@@ -22,7 +22,6 @@
     tasks_from: ensure_admin_secret
   vars:
     admin_secret_var: "vault_borgui_admin_password"
-    admin_secret_legacy_path: "{{ default_app_config_root }}/borgui/.bootstrap_password"
 
 - name: "BorgUI | Ensure the local repository root exists"
   tags: [borgui]
