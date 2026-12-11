@@ -36,8 +36,8 @@ services:
       - CONFIG_AUTH_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/crowdsec_web_ui/
       - CONFIG_AUTH_OIDC_SCOPE=openid profile email
       - CONFIG_AUTH_OIDC_GROUPS_CLAIM=groups
-      - 'CONFIG_AUTH_OIDC_ADMIN_GROUPS=["app-users"]'
-      - CONFIG_AUTH_OIDC_UNMATCHED_ROLE=deny
+      - 'CONFIG_AUTH_OIDC_ADMIN_GROUPS=[]'
+      - CONFIG_AUTH_OIDC_UNMATCHED_ROLE=viewer
 {% endif %}
       - TZ={{ timezone }}
     volumes:

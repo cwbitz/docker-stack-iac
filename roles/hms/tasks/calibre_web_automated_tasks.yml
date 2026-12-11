@@ -18,3 +18,101 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "calibre_web_automated"
+
+- name: "Calibre-Web-Automated | Read the current OIDC provider row"
+  tags: [calibre_web_automated]
+  when: calibre_web_automated_oidc_enabled | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "calibre_web_automated_config:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "-json"
+      - "/config/app.db"
+      - >-
+        select oauth_client_id, oauth_base_url, metadata_url, login_button, active,
+        oauth_admin_group,
+        (select config_login_type from settings) as login_type
+        from oauthProvider where provider_name='generic';
+  register: calibre_oauth_current
+  changed_when: false
+
+- name: "Calibre-Web-Automated | Decide whether the OIDC settings need an update"
+  tags: [calibre_web_automated]
+  when: calibre_web_automated_oidc_enabled | bool
+  ansible.builtin.set_fact:
+    calibre_oauth_row: "{{ (calibre_oauth_current.stdout | from_json | first) | default({}) }}"
+    calibre_oauth_changed: >-
+      {{ ((calibre_oauth_current.stdout | from_json | first) | default({})).get('oauth_client_id', '')
+           != vault_calibre_web_automated_oidc_client_id
+         or ((calibre_oauth_current.stdout | from_json | first) | default({})).get('oauth_base_url', '')
+           != 'https://auth.' ~ domain_name ~ '/application/o/calibre-web-automated/'
+         or ((calibre_oauth_current.stdout | from_json | first) | default({})).get('active', 0) | int != 1
+         or ((calibre_oauth_current.stdout | from_json | first) | default({})).get('oauth_admin_group', '') != ''
+         or ((calibre_oauth_current.stdout | from_json | first) | default({})).get('login_type', 0) | int != 2 }}
+
+- name: "Calibre-Web-Automated | Stop the container before the OIDC DB update"
+  tags: [calibre_web_automated]
+  when:
+    - calibre_web_automated_oidc_enabled | bool
+    - calibre_oauth_changed | bool
+  ansible.builtin.command:
+    argv: [docker, stop, calibre_web_automated]
+  changed_when: false
+  failed_when: false
+
+- name: "Calibre-Web-Automated | Enable the generic Authentik OIDC provider"
+  tags: [calibre_web_automated]
+  when:
+    - calibre_web_automated_oidc_enabled | bool
+    - calibre_oauth_changed | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "calibre_web_automated_config:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/app.db"
+      - >-
+        update oauthProvider set
+        oauth_client_id='{{ vault_calibre_web_automated_oidc_client_id }}',
+        oauth_client_secret='{{ vault_calibre_web_automated_oidc_client_secret }}',
+        oauth_base_url='https://auth.{{ domain_name }}/application/o/calibre-web-automated/',
+        oauth_authorize_url='https://auth.{{ domain_name }}/application/o/authorize/',
+        oauth_token_url='https://auth.{{ domain_name }}/application/o/token/',
+        oauth_userinfo_url='https://auth.{{ domain_name }}/application/o/userinfo/',
+        oauth_admin_group='',
+        metadata_url='https://auth.{{ domain_name }}/application/o/calibre-web-automated/.well-known/openid-configuration',
+        scope='openid profile email',
+        username_mapper='preferred_username',
+        email_mapper='email',
+        login_button='Sign in with Authentik',
+        active=1
+        where provider_name='generic';
+      - >-
+        update settings set
+        config_login_type=2,
+        config_oauth_redirect_host='https://calibre-web-automated.{{ domain_name }}',
+        config_disable_standard_login=0;
+  changed_when: true
+  no_log: true
+
+- name: "Calibre-Web-Automated | Restart to apply the OIDC settings"
+  tags: [calibre_web_automated]
+  when:
+    - calibre_web_automated_oidc_enabled | bool
+    - calibre_oauth_changed | bool
+  ansible.builtin.command:
+    argv: [docker, restart, calibre_web_automated]
+  changed_when: true

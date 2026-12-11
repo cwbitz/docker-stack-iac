@@ -38,3 +38,63 @@
   vars:
     infra_stack_name: "bindery-abs"
     infra_stack_tag: "bindery_abs"
+
+- name: "BinderyABS | Read the API key"
+  tags: [bindery_abs]
+  when: bindery_abs_oidc_enabled | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "{{ bindery_instances['abs'].config_volume }}:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/bindery.db"
+      - "select value from settings where key='auth.api_key';"
+  register: bindery_abs_api_key
+  changed_when: false
+  no_log: true
+
+- name: "BinderyABS | Read the OIDC providers"
+  tags: [bindery_abs]
+  when: bindery_abs_oidc_enabled | bool
+  ansible.builtin.uri:
+    url: "https://bindery-abs.{{ domain_name }}/api/v1/auth/oidc/providers"
+    headers:
+      X-Api-Key: "{{ bindery_abs_api_key.stdout | trim }}"
+    status_code: 200
+  register: bindery_abs_providers
+  until: bindery_abs_providers.status | default(0) == 200
+  retries: 20
+  delay: 3
+  no_log: true
+
+- name: "BinderyABS | Configure the Authentik OIDC provider"
+  tags: [bindery_abs]
+  when:
+    - bindery_abs_oidc_enabled | bool
+    - (bindery_abs_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | length) == 0
+      or ((bindery_abs_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('issuer', '')
+          != 'https://auth.' ~ domain_name ~ '/application/o/bindery_abs/')
+      or ((bindery_abs_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('client_id', '')
+          != vault_bindery_abs_oidc_client_id)
+  ansible.builtin.uri:
+    url: "https://bindery-abs.{{ domain_name }}/api/v1/auth/oidc/providers"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ bindery_abs_api_key.stdout | trim }}"
+    body_format: json
+    body:
+      - id: "authentik"
+        name: "Authentik"
+        issuer: "https://auth.{{ domain_name }}/application/o/bindery_abs/"
+        client_id: "{{ vault_bindery_abs_oidc_client_id }}"
+        client_secret: "{{ vault_bindery_abs_oidc_client_secret }}"
+        scopes: ["openid", "email", "profile"]
+        allowed_groups: "{{ (sso_identity | default({})).groups | default(['app-users']) }}"
+    status_code: [200, 201]
+  no_log: true

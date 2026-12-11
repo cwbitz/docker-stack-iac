@@ -39,6 +39,7 @@ apps:
     # Homarr v2: UI/DB-configured dashboard (Postgres-backed).
     homarr:
       enabled: false
+      oidc_enabled: false
     arcane:
       enabled: false
       oidc_enabled: false
@@ -170,6 +171,7 @@ apps:
       enabled: false
     radarr:
       enabled: false
+      oidc_enabled: false
     sonarr_4k:
       enabled: false
     radarr_4k:
@@ -196,14 +198,19 @@ apps:
       enabled: false
     komga:
       enabled: false
+      oidc_enabled: false
     audiobookshelf:
       enabled: false
+      oidc_enabled: false
     calibre_web_automated:
       enabled: false
+      oidc_enabled: false
     bindery_cwa:
       enabled: false
+      oidc_enabled: false
     bindery_abs:
       enabled: false
+      oidc_enabled: false
     subgen:
       enabled: false
       hwaccel_backend: ""
@@ -230,6 +237,7 @@ apps:
       heap_size: "4g"
     immich:
       enabled: false
+      oidc_enabled: false
       machine_learning_enabled: false
       hwaccel_backend: ""
       hwaccel_device: ""

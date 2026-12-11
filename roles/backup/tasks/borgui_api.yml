@@ -300,3 +300,50 @@
       borg-ui: repository '{{ borgui_api_repo_name }}' (id {{ borgui_api_repo_id }})
       -> {{ borgui_api_repo_path }}, plan '{{ borgui_api_plan_name }}'
       (id {{ borgui_api_plan_id }}){% if borgui_api_run_after_configure | bool %}, run triggered{% endif %}.
+
+- name: "BorgUI-API | Read the current system settings"
+  tags: [borgui]
+  when: borgui_oidc_enabled | bool
+  ansible.builtin.uri:
+    url: "{{ borgui_api_base_url }}/api/settings/system"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ borgui_api_token }}"
+    status_code: 200
+  register: borgui_system_settings
+  no_log: true
+
+- name: "BorgUI-API | Configure the Authentik OIDC provider"
+  tags: [borgui]
+  when:
+    - borgui_oidc_enabled | bool
+    - (borgui_system_settings.json.oidc_enabled | default(false) | bool) != true
+      or (borgui_system_settings.json.oidc_client_id | default('')) != vault_borgui_oidc_client_id
+      or (borgui_system_settings.json.oidc_discovery_url | default(''))
+         != 'https://auth.' ~ domain_name ~ '/application/o/borgui/.well-known/openid-configuration'
+  vars:
+    borgui_oidc_payload:
+      oidc_enabled: true
+      oidc_disable_local_auth: false
+      oidc_provider_name: "Authentik"
+      oidc_discovery_url: "https://auth.{{ domain_name }}/application/o/borgui/.well-known/openid-configuration"
+      oidc_client_id: "{{ vault_borgui_oidc_client_id }}"
+      oidc_client_secret: "{{ vault_borgui_oidc_client_secret }}"
+      oidc_token_auth_method: "client_secret_post"
+      oidc_scopes: "openid email profile"
+      oidc_redirect_uri_override: "https://{{ borgui_subdomain }}.{{ domain_name }}/api/auth/oidc/callback"
+      oidc_claim_username: "preferred_username"
+      oidc_claim_email: "email"
+      oidc_claim_full_name: "name"
+      oidc_group_claim: "groups"
+      oidc_admin_groups: ""
+      oidc_new_user_mode: "viewer"
+  ansible.builtin.uri:
+    url: "{{ borgui_api_base_url }}/api/settings/system"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ borgui_api_token }}"
+    body_format: json
+    body: "{{ borgui_system_settings.json | combine(borgui_oidc_payload) }}"
+    status_code: [200]
+  no_log: true

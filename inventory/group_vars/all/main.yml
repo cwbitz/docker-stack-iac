@@ -34,6 +34,14 @@ ssh_privkey_file: "{{ ssh_identity.privkey }}"
 ssh_become: "{{ ssh_identity.become }}"
 ssh_common_args: "-o PreferredAuthentications=publickey,password -o NumberOfPasswordPrompts=1"
 
+sso_identity:
+  username: "{{ sso_username | default('authentik', true) }}"
+  email: "{{ sso_email | default(app_admin_email | default('', true), true) }}"
+  groups:
+    - "app-users"
+  anchor: "preferred_username"
+  password: "{{ vault_sso_password | default('', true) }}"
+
 ansible_user: "{{ ssh_user }}"
 ansible_password: "{{ ssh_password }}"
 ansible_ssh_private_key_file: "{{ ssh_privkey_file }}"

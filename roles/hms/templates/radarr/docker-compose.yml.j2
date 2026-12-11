@@ -10,6 +10,7 @@ services:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.radarr.rule=Host(`radarr.{{ domain_name }}`)"

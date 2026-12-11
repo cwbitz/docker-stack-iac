@@ -56,6 +56,7 @@ operator_knob_schema:
     (app_admin_email | default('', true) | string | trim) == '' or (app_admin_email | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
   acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
   sso_username: "sso_username is not defined or sso_username is string"
+  sso_email: "sso_email is not defined or (sso_email is string and sso_email is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))"
   grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
 
 nested_knob_schema:

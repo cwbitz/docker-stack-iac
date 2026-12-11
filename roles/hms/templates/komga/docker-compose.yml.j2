@@ -11,6 +11,18 @@ services:
       TZ: "{{ timezone }}"
       KOMGA_DATABASE_CHECKLOCALFILESYSTEM: "false"
       KOMGA_TASKSDB_CHECKLOCALFILESYSTEM: "false"
+{% if komga_oidc_enabled | bool %}
+      KOMGA_OAUTH2ACCOUNTCREATION: "true"
+      KOMGA_OIDCEMAILVERIFICATION: "true"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_PROVIDER: "authentik"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_CLIENT_ID: "{{ vault_komga_oidc_client_id }}"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_CLIENT_SECRET: "{{ vault_komga_oidc_client_secret }}"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_SCOPE: "openid,email,profile"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_AUTHORIZATION_GRANT_TYPE: "authorization_code"
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_REDIRECT_URI: '{baseUrl}/login/oauth2/code/authentik'
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_AUTHENTIK_ISSUER_URI: "https://auth.{{ domain_name }}/application/o/komga/"
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_AUTHENTIK_USER_NAME_ATTRIBUTE: "preferred_username"
+{% endif %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.komga.rule=Host(`{{ komga_subdomain }}.{{ domain_name }}`)"

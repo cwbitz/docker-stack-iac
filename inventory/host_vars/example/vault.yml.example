@@ -61,11 +61,9 @@ vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 vault_authentik_secret_key: ""
 vault_authentik_bootstrap_token: ""
 
-# Arcane management panel: per-host encryption key + JWT secret, plus the OIDC
-# client pair Authentik provisions for its login. All empty = generated once
-# into these keys.
+# Arcane management panel: per-host encryption key, plus the OIDC client pair
+# Authentik provisions for its login. All empty = generated once into these keys.
 vault_arcane_encryption_key: ""
-vault_arcane_jwt_secret: ""
 vault_arcane_oidc_client_id: ""
 vault_arcane_oidc_client_secret: ""
 
@@ -154,6 +152,26 @@ vault_borgui_repo_passphrase: ""
 # once into these keys.
 vault_borgui_oidc_client_id: ""
 vault_borgui_oidc_client_secret: ""
+# OIDC clients for the apps that authenticate against Authentik (empty =
+# generated once into these keys by the authentik role).
+vault_homarr_oidc_client_id: ""
+vault_homarr_oidc_client_secret: ""
+vault_komga_oidc_client_id: ""
+vault_komga_oidc_client_secret: ""
+vault_netbox_oidc_client_id: ""
+vault_netbox_oidc_client_secret: ""
+vault_radarr_oidc_client_id: ""
+vault_radarr_oidc_client_secret: ""
+vault_audiobookshelf_oidc_client_id: ""
+vault_audiobookshelf_oidc_client_secret: ""
+vault_immich_oidc_client_id: ""
+vault_immich_oidc_client_secret: ""
+vault_bindery_abs_oidc_client_id: ""
+vault_bindery_abs_oidc_client_secret: ""
+vault_bindery_cwa_oidc_client_id: ""
+vault_bindery_cwa_oidc_client_secret: ""
+vault_calibre_web_automated_oidc_client_id: ""
+vault_calibre_web_automated_oidc_client_secret: ""
 
 # n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
 # the Assistant model (the sandbox stack still deploys).

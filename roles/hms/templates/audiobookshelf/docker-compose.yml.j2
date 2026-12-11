@@ -8,11 +8,14 @@ services:
       - no-new-privileges:true
     environment:
       TZ: "{{ timezone }}"
+      # Traefik serves the app at the root; the image defaults to /audiobookshelf,
+      # which makes the OIDC redirect URI and callback validation disagree.
+      ROUTER_BASE_PATH: "/"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.audiobookshelf.rule=Host(`audiobookshelf.{{ domain_name }}`)"
       - "traefik.http.routers.audiobookshelf.entrypoints=websecure"
-      - "traefik.http.routers.audiobookshelf.middlewares=chain-private@file"
+      - "traefik.http.routers.audiobookshelf.middlewares=chain-private@file,strip-audiobookshelf@file"
       - "traefik.http.services.audiobookshelf.loadbalancer.server.port=80"
     volumes:
       - audiobookshelf_config:/config

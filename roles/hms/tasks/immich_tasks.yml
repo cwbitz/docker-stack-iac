@@ -67,3 +67,87 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Immich | Read the current OAuth settings"
+  tags: [immich]
+  when: immich_oidc_enabled | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - immich_postgres
+      - psql
+      - -U
+      - immich
+      - -d
+      - immich
+      - -Atc
+      - "select coalesce(value::jsonb->'oauth', 'null') from system_metadata where key='system-config';"
+  register: immich_oauth_current
+  changed_when: false
+
+- name: "Immich | Decide whether the OAuth settings need an update"
+  tags: [immich]
+  when: immich_oidc_enabled | bool
+  ansible.builtin.set_fact:
+    immich_oauth_desired:
+      enabled: true
+      issuerUrl: "https://auth.{{ domain_name }}/application/o/immich/"
+      clientId: "{{ vault_immich_oidc_client_id }}"
+      clientSecret: "{{ vault_immich_oidc_client_secret }}"
+      scope: "openid email profile"
+      autoLaunch: false
+      autoRegister: true
+      buttonText: "Sign in with Authentik"
+      storageLabelClaim: ""
+      roleClaim: ""
+      storageQuotaClaim: ""
+      defaultStorageQuota: 0
+      prompt: "select_account"
+      signingAlgorithm: "RS256"
+      profileSigningAlgorithm: "RS256"
+      tokenEndpointAuthMethod: "client_secret_post"
+      mobileOverrideEnabled: false
+      mobileRedirectUri: ""
+      allowInsecureRequests: false
+      accountManagementUrl: ""
+    immich_oauth_changed: >-
+      {{ (immich_oauth_current.stdout | trim) in ['', 'null']
+         or ((immich_oauth_current.stdout | from_json).enabled | default(false) | bool) != true
+         or ((immich_oauth_current.stdout | from_json).issuerUrl | default(''))
+           != 'https://auth.' ~ domain_name ~ '/application/o/immich/'
+         or ((immich_oauth_current.stdout | from_json).clientId | default(''))
+           != vault_immich_oidc_client_id }}
+
+- name: "Immich | Enable Authentik OAuth (local login stays)"
+  tags: [immich]
+  when:
+    - immich_oidc_enabled | bool
+    - immich_oauth_changed | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - immich_postgres
+      - psql
+      - -U
+      - immich
+      - -d
+      - immich
+  args:
+    stdin: >-
+      update system_metadata
+      set value = jsonb_set(value, '{oauth}', '{{ immich_oauth_desired | to_json }}'::jsonb)
+      where key='system-config';
+  changed_when: true
+  no_log: true
+
+- name: "Immich | Restart to apply the OAuth settings"
+  tags: [immich]
+  when:
+    - immich_oidc_enabled | bool
+    - immich_oauth_changed | bool
+  ansible.builtin.command:
+    argv: [docker, restart, immich_server]
+  changed_when: true

@@ -46,7 +46,7 @@ traefik_tracing_endpoint: "alloy:4317"
 traefik_tracing_sample_rate: 1.0
 
 arcane_oidc_role_mappings:
-  - claimValue: "{{ (sso_identity | default({})).groups | default(['app-users']) | first }}"
+  - claimValue: "app-users"
     roleId: "role_viewer"
 
 traefik_acme_ca_servers:
@@ -76,14 +76,6 @@ traefik_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}
 traefik_api_username: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('api_username', 'admin') }}"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 crowdsec_metrics_listen_addr: "0.0.0.0"
-
-sso_identity:
-  username: "{{ sso_username | default('authentik', true) }}"
-  email: "{{ app_admin_email }}"
-  groups:
-    - "app-users"
-  anchor: "preferred_username"
-  password: "{{ vault_sso_password | default('', true) }}"
 
 authentik_sso_apps:
   - slug: "traefik"
@@ -147,10 +139,82 @@ authentik_oidc_catalog:
   borgui:
     name: "Borg UI"
     provider_name: "borgui"
-    oidc_enabled_var: "borgui_oidc_enabled"
+    oidc_enabled_var: "infra_borgui_oidc_enabled"
     client_id_var: "vault_borgui_oidc_client_id"
     client_secret_var: "vault_borgui_oidc_client_secret"
     redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
+  homarr:
+    name: "Homarr"
+    provider_name: "homarr"
+    oidc_enabled_var: "homarr_oidc_enabled"
+    client_id_var: "vault_homarr_oidc_client_id"
+    client_secret_var: "vault_homarr_oidc_client_secret"
+    redirect_uri: "https://homarr.{{ domain_name }}/api/auth/callback/oidc"
+    email_verified_mapping: true
+  komga:
+    name: "Komga"
+    provider_name: "komga"
+    oidc_enabled_var: "infra_komga_oidc_enabled"
+    client_id_var: "vault_komga_oidc_client_id"
+    client_secret_var: "vault_komga_oidc_client_secret"
+    redirect_uri: "https://komga.{{ domain_name }}/login/oauth2/code/authentik"
+    email_verified_mapping: true
+  netbox:
+    name: "NetBox"
+    provider_name: "netbox"
+    oidc_enabled_var: "infra_netbox_oidc_enabled"
+    client_id_var: "vault_netbox_oidc_client_id"
+    client_secret_var: "vault_netbox_oidc_client_secret"
+    redirect_uri: "https://netbox.{{ domain_name }}/oauth/complete/oidc/"
+    email_verified_mapping: true
+  radarr:
+    name: "Radarr"
+    provider_name: "radarr"
+    oidc_enabled_var: "infra_radarr_oidc_enabled"
+    client_id_var: "vault_radarr_oidc_client_id"
+    client_secret_var: "vault_radarr_oidc_client_secret"
+    redirect_uri: "https://radarr.{{ domain_name }}/signin-oidc"
+    email_verified_mapping: true
+  audiobookshelf:
+    name: "Audiobookshelf"
+    provider_name: "audiobookshelf"
+    oidc_enabled_var: "infra_audiobookshelf_oidc_enabled"
+    client_id_var: "vault_audiobookshelf_oidc_client_id"
+    client_secret_var: "vault_audiobookshelf_oidc_client_secret"
+    redirect_uri: "https://audiobookshelf.{{ domain_name }}/auth/openid/callback"
+    email_verified_mapping: true
+  immich:
+    name: "Immich"
+    provider_name: "immich"
+    oidc_enabled_var: "infra_immich_oidc_enabled"
+    client_id_var: "vault_immich_oidc_client_id"
+    client_secret_var: "vault_immich_oidc_client_secret"
+    redirect_uri: "https://immich.{{ domain_name }}/auth/login"
+    email_verified_mapping: true
+  bindery_abs:
+    name: "Bindery (Audiobookshelf)"
+    provider_name: "bindery-abs"
+    oidc_enabled_var: "infra_bindery_abs_oidc_enabled"
+    client_id_var: "vault_bindery_abs_oidc_client_id"
+    client_secret_var: "vault_bindery_abs_oidc_client_secret"
+    redirect_uri: "https://bindery-abs.{{ domain_name }}/api/v1/auth/oidc/authentik/callback"
+    email_verified_mapping: true
+  bindery_cwa:
+    name: "Bindery (Calibre-Web)"
+    provider_name: "bindery-cwa"
+    oidc_enabled_var: "infra_bindery_cwa_oidc_enabled"
+    client_id_var: "vault_bindery_cwa_oidc_client_id"
+    client_secret_var: "vault_bindery_cwa_oidc_client_secret"
+    redirect_uri: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/oidc/authentik/callback"
+    email_verified_mapping: true
+  calibre_web_automated:
+    name: "Calibre-Web Automated"
+    provider_name: "calibre-web-automated"
+    oidc_enabled_var: "infra_calibre_web_automated_oidc_enabled"
+    client_id_var: "vault_calibre_web_automated_oidc_client_id"
+    client_secret_var: "vault_calibre_web_automated_oidc_client_secret"
+    redirect_uri: "https://calibre-web-automated.{{ domain_name }}/login/generic/authorized"
+    email_verified_mapping: true
   vaultwarden:
     name: "Vaultwarden"
     provider_name: "vaultwarden"

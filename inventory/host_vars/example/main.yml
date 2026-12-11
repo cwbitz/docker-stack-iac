@@ -127,10 +127,12 @@ domain_name: "CHANGE_ME_DOMAIN"
 app_admin_email: "admin@example.com"
 acme_email: "acme@example.com"
 
-# Non-admin SSO identity for app logins: the username only; its email reuses
+# SSO identity for app logins: the username only; its email reuses
 # app_admin_email, the password stays in vault.yml, and the group/anchor shape
-# lives in roles/infra/defaults/main.yml.
+# lives in inventory/group_vars/all/main.yml. New app accounts get the app's
+# own default role; elevate individual users in the app or in Authentik.
 sso_username: "authentik"
+sso_email: "authentik@example.com"
 
 # Grafana provisioning mode: true = datasources, dashboards and alert rules are
 # file-provisioned (UI read-only); false = no provisioning files, everything

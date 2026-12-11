@@ -701,6 +701,8 @@
       - "--mapping-uid={{ (sso_identity | default({})).anchor | default('preferred_username') }}"
       - --mapping-email=email
       - --mapping-display-name=name
+      - --mapping-groups=groups
+      - --group-provisioning=1
     env:
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
   register: nextcloud_occ_oidc

@@ -56,6 +56,60 @@
       - var: "vault_crowdsec_web_ui_oidc_client_secret"
         type: "base64"
         length: 32
+      - var: "vault_homarr_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_homarr_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_komga_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_komga_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_netbox_oidc_client_id"
+        type: "hex"
+        length: 32
+      - var: "vault_netbox_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_radarr_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_radarr_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_audiobookshelf_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_audiobookshelf_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_immich_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_immich_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_bindery_abs_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_bindery_abs_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_bindery_cwa_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_bindery_cwa_oidc_client_secret"
+        type: "base64"
+        length: 32
+      - var: "vault_calibre_web_automated_oidc_client_id"
+        type: "base64"
+        length: 16
+      - var: "vault_calibre_web_automated_oidc_client_secret"
+        type: "base64"
+        length: 32
   no_log: true
 
 - name: "Authentik | Provide the initial akadmin password"
@@ -625,6 +679,14 @@
          | default([{'matching_mode': 'strict',
                      'url': authentik_oidc_catalog[item].redirect_uri,
                      'redirect_uri_type': 'authorization'}]) }}
+    authentik_oidc_client_id: >-
+      {{ authentik_oidc_catalog[item].client_id
+         if authentik_oidc_catalog[item].client_id is defined
+         else lookup('vars', authentik_oidc_catalog[item].client_id_var) }}
+    authentik_oidc_client_secret: >-
+      {{ authentik_oidc_catalog[item].client_secret
+         if authentik_oidc_catalog[item].client_secret is defined
+         else lookup('vars', authentik_oidc_catalog[item].client_secret_var) }}
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/oauth2/{{ authentik_oidc_provider.pk }}/"
     method: PATCH
@@ -632,15 +694,20 @@
       Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
     validate_certs: true
     body_format: json
-    body:
-      redirect_uris: "{{ authentik_oidc_redirect_uris }}"
+    body: >-
+      {{ {'redirect_uris': authentik_oidc_redirect_uris,
+          'client_id': authentik_oidc_client_id}
+         | combine({'client_secret': authentik_oidc_client_secret}
+                   if (authentik_oidc_catalog[item].client_type | default('confidential')) != 'public'
+                   else {}) }}
     status_code: [200]
   loop: "{{ authentik_oidc_active | default([]) }}"
   loop_control:
     label: "{{ item }}"
   when: >-
     (authentik_oidc_active | default([]) | length > 0)
-    and ((authentik_oidc_provider.redirect_uris | default([])) != authentik_oidc_redirect_uris)
+    and ((authentik_oidc_provider.redirect_uris | default([])) != authentik_oidc_redirect_uris
+         or (authentik_oidc_provider.client_id | default('')) != authentik_oidc_client_id)
   changed_when: true
   no_log: true
 
@@ -941,6 +1008,15 @@
     - authentik_sso_username | length > 0
     - (authentik_sso_user_lookup.json.results | default([]) | length) > 0
   no_log: true
+
+- name: "Authentik | Resolve the SSO user subject"
+  tags: [authentik]
+  ansible.builtin.set_fact:
+    authentik_sso_user_uid: >-
+      {{ (authentik_sso_user_lookup.json.results | default([])
+          | map(attribute='uid') | list | first)
+         | default((authentik_sso_user_created | default({})).get('json', {}).get('uid', ''), true) }}
+  when: authentik_sso_username | length > 0
 
 - name: "Authentik | Collect the SSO group ids"
   tags: [authentik]

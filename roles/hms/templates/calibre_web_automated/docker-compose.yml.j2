@@ -12,10 +12,11 @@ services:
       CWA_INGEST_DIR: /cwa-book-ingest
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.calibre_web_automated.rule=Host(`calibre-web-automated.{{ domain_name }}`)"
-      - "traefik.http.routers.calibre_web_automated.entrypoints=websecure"
-      - "traefik.http.routers.calibre_web_automated.middlewares=chain-private@file"
-      - "traefik.http.services.calibre_web_automated.loadbalancer.server.port=8083"
+      - "traefik.docker.network=ingress_net"
+      - "traefik.http.routers.calibre-web-automated.rule=Host(`calibre-web-automated.{{ domain_name }}`)"
+      - "traefik.http.routers.calibre-web-automated.entrypoints=websecure"
+      - "traefik.http.routers.calibre-web-automated.middlewares=chain-private@file"
+      - "traefik.http.services.calibre-web-automated.loadbalancer.server.port=8083"
     volumes:
       - calibre_web_automated_config:/config
       - "{{ media_storage_root }}/books:/calibre-library"

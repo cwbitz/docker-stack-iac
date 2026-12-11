@@ -37,7 +37,28 @@
         mode: "0600"
         secret: true
 
-- name: "Radarr | Require the Forms WebUI login"
+- name: "Radarr | Resolve the Authentik SSO subject when the fact is absent"
+  tags: [radarr]
+  when:
+    - radarr_oidc_enabled | bool
+    - (authentik_sso_user_uid | default('') | string | trim) | length == 0
+  ansible.builtin.uri:
+    url: "https://auth.{{ domain_name }}/api/v3/core/users/?username={{ (sso_identity | default({})).username | default('authentik') | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ vault_authentik_bootstrap_token }}"
+    status_code: 200
+  register: radarr_sso_user
+  no_log: true
+
+- name: "Radarr | Record the Authentik SSO subject"
+  tags: [radarr]
+  when:
+    - radarr_oidc_enabled | bool
+    - (authentik_sso_user_uid | default('') | string | trim) | length == 0
+  ansible.builtin.set_fact:
+    authentik_sso_user_uid: "{{ radarr_sso_user.json.results[0].uid }}"
+
+- name: "Radarr | Require the WebUI login"
   tags: [radarr]
   ansible.builtin.include_role:
     name: helpers
@@ -47,3 +68,8 @@
     servarr_api_url: "https://radarr.{{ domain_name }}"
     servarr_api_key: "{{ vault_radarr_api_key }}"
     servarr_tag: "radarr"
+    servarr_oidc_enabled: "{{ radarr_oidc_enabled }}"
+    servarr_oidc_authority: "https://auth.{{ domain_name }}/application/o/radarr/"
+    servarr_oidc_client_id: "{{ vault_radarr_oidc_client_id }}"
+    servarr_oidc_client_secret: "{{ vault_radarr_oidc_client_secret }}"
+    servarr_oidc_user_identifier: "{{ authentik_sso_user_uid | default('') }}"

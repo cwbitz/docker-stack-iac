@@ -76,6 +76,36 @@ apps_knob_schema:
   productivity.collabora.admin_username:
     var: collabora_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.homarr.oidc_enabled:
+    var: homarr_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.komga.oidc_enabled:
+    var: komga_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.radarr.oidc_enabled:
+    var: radarr_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  dev.netbox.oidc_enabled:
+    var: netbox_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.audiobookshelf.oidc_enabled:
+    var: audiobookshelf_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.immich.oidc_enabled:
+    var: immich_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.bindery_abs.oidc_enabled:
+    var: bindery_abs_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.bindery_cwa.oidc_enabled:
+    var: bindery_cwa_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.calibre_web_automated.oidc_enabled:
+    var: calibre_web_automated_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  backup.borgui.oidc_enabled:
+    var: borgui_oidc_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
   hms.qbittorrent.webui_username:
     var: qbittorrent_webui_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

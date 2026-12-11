@@ -43,11 +43,77 @@
       the setup in the Web UI — the Forms login is enforced on a later deploy.
   when: not (servarr_auth_configured | bool)
 
+- name: "Servarr | Require the OIDC identity when OIDC is enabled ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when: servarr_oidc_enabled | default(false) | bool
+  ansible.builtin.assert:
+    that:
+      - (servarr_oidc_authority | default('')) | length > 0
+      - (servarr_oidc_client_id | default('')) | length > 0
+      - (servarr_oidc_client_secret | default('')) | length > 0
+      - (servarr_oidc_user_identifier | default('')) | length > 0
+    fail_msg: >-
+      OIDC is enabled for {{ servarr_container }} but the Authentik provider or
+      the allowed SSO subject is missing. Run the authentik tag so the provider
+      and the SSO user exist, then redeploy.
+
+- name: "Servarr | Decide whether OIDC is already applied ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when:
+    - servarr_oidc_enabled | default(false) | bool
+    - servarr_auth_configured | bool
+  ansible.builtin.set_fact:
+    servarr_oidc_applied: >-
+      {{ ((servarr_auth_current.json.authenticationMethod | default('') | string) | lower) == 'oidc'
+         and ((servarr_auth_current.json.oidcAuthority | default('') | string) | trim) == servarr_oidc_authority
+         and ((servarr_auth_current.json.oidcClientId | default('') | string) | trim) == servarr_oidc_client_id
+         and ((servarr_auth_current.json.oidcUserIdentifier | default('') | string) | trim) == servarr_oidc_user_identifier
+         and ((servarr_auth_current.json.trustedNetworks | default('') | string) | trim)
+           == ((docker_networks | default({})).get('ingress', {}).get('subnet', '') | string) }}
+
+- name: "Servarr | Require OIDC login ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when:
+    - servarr_oidc_enabled | default(false) | bool
+    - servarr_auth_configured | bool
+    - not (servarr_oidc_applied | default(false) | bool)
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ servarr_api_key }}"
+    body_format: json
+    body: >-
+      {{ servarr_auth_current.json
+         | combine({'authenticationMethod': 'oidc',
+                    'authenticationRequired': 'enabled',
+                    'oidcAuthority': servarr_oidc_authority,
+                    'oidcClientId': servarr_oidc_client_id,
+                    'oidcClientSecret': servarr_oidc_client_secret,
+                    'oidcUserIdentifier': servarr_oidc_user_identifier,
+                    'oidcScopes': servarr_oidc_scopes | default('openid profile email'),
+                    'trustedNetworks': (docker_networks | default({})).get('ingress', {}).get('subnet', '')}) }}
+    validate_certs: true
+    status_code: [200, 202]
+  register: servarr_oidc_update
+  changed_when: true
+  no_log: true
+
+- name: "Servarr | Restart to apply OIDC and forwarded-header trust ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when:
+    - servarr_oidc_update is changed
+    - not ansible_check_mode
+  ansible.builtin.command:
+    argv: [docker, restart, "{{ servarr_container }}"]
+  changed_when: true
+
 - name: "Servarr | Require the Forms login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   when:
     - servarr_auth_configured | bool
     - not (servarr_auth_enforced | bool)
+    - not (servarr_oidc_enabled | default(false) | bool)
   ansible.builtin.uri:
     url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
     method: PUT

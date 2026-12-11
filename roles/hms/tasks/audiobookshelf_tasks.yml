@@ -32,3 +32,96 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "audiobookshelf"
+
+- name: "AudioBookShelf | Read the current OIDC settings"
+  tags: [audiobookshelf]
+  when: audiobookshelf_oidc_enabled | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "audiobookshelf_config:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/absdatabase.sqlite"
+      - "select value from settings where key='server-settings';"
+  register: audiobookshelf_settings
+  changed_when: false
+
+- name: "AudioBookShelf | Decide whether the OIDC settings need an update"
+  tags: [audiobookshelf]
+  when: audiobookshelf_oidc_enabled | bool
+  ansible.builtin.set_fact:
+    audiobookshelf_oidc_current: "{{ audiobookshelf_settings.stdout | from_json }}"
+    audiobookshelf_oidc_changed: >-
+      {{ ((audiobookshelf_settings.stdout | from_json).authActiveAuthMethods | default([]) | sort)
+           != (['local', 'openid'] | sort)
+         or ((audiobookshelf_settings.stdout | from_json).authOpenIDIssuerURL | default(''))
+           != 'https://auth.' ~ domain_name ~ '/application/o/audiobookshelf/'
+         or ((audiobookshelf_settings.stdout | from_json).authOpenIDClientID | default(''))
+           != vault_audiobookshelf_oidc_client_id
+         or ((audiobookshelf_settings.stdout | from_json).authOpenIDAutoRegister | default(false) | bool) != true
+         or ((audiobookshelf_settings.stdout | from_json).authOpenIDMatchExistingBy | default('')) != 'email'
+         or ((audiobookshelf_settings.stdout | from_json).authOpenIDGroupClaim | default('')) != ''
+         or (((audiobookshelf_settings.stdout | from_json).authOpenIDJwksURL | default('', true)) | length == 0)
+         or (((audiobookshelf_settings.stdout | from_json).authOpenIDSubfolderForRedirectURLs | default('missing', true)) != '') }}
+
+- name: "AudioBookShelf | Stop the container before the OIDC DB update"
+  tags: [audiobookshelf]
+  when:
+    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_changed | bool
+  ansible.builtin.command:
+    argv: [docker, stop, audiobookshelf]
+  changed_when: false
+  failed_when: false
+
+- name: "AudioBookShelf | Enable Authentik OIDC (local login stays)"
+  tags: [audiobookshelf]
+  when:
+    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_changed | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "audiobookshelf_config:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/absdatabase.sqlite"
+      - >-
+        update settings set value=json_set(value,
+        '$.authActiveAuthMethods', json('["local","openid"]'),
+        '$.authOpenIDIssuerURL', 'https://auth.{{ domain_name }}/application/o/audiobookshelf/',
+        '$.authOpenIDAuthorizationURL', 'https://auth.{{ domain_name }}/application/o/authorize/',
+        '$.authOpenIDTokenURL', 'https://auth.{{ domain_name }}/application/o/token/',
+        '$.authOpenIDUserInfoURL', 'https://auth.{{ domain_name }}/application/o/userinfo/',
+        '$.authOpenIDJwksURL', 'https://auth.{{ domain_name }}/application/o/audiobookshelf/jwks/',
+        '$.authOpenIDLogoutURL', 'https://auth.{{ domain_name }}/application/o/audiobookshelf/end-session/',
+        '$.authOpenIDSubfolderForRedirectURLs', '',
+        '$.authOpenIDClientID', '{{ vault_audiobookshelf_oidc_client_id }}',
+        '$.authOpenIDClientSecret', '{{ vault_audiobookshelf_oidc_client_secret }}',
+        '$.authOpenIDButtonText', 'Sign in with Authentik',
+        '$.authOpenIDAutoRegister', json('true'),
+        '$.authOpenIDMatchExistingBy', 'email',
+        '$.authOpenIDGroupClaim', '')
+        where key='server-settings';
+  changed_when: true
+  no_log: true
+
+- name: "AudioBookShelf | Restart to apply the OIDC settings"
+  tags: [audiobookshelf]
+  when:
+    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_changed | bool
+  ansible.builtin.command:
+    argv: [docker, restart, audiobookshelf]
+  changed_when: true

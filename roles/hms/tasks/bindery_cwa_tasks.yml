@@ -38,3 +38,63 @@
   vars:
     infra_stack_name: "bindery-cwa"
     infra_stack_tag: "bindery_cwa"
+
+- name: "BinderyCWA | Read the API key"
+  tags: [bindery_cwa]
+  when: bindery_cwa_oidc_enabled | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "{{ bindery_instances['cwa'].config_volume }}:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/bindery.db"
+      - "select value from settings where key='auth.api_key';"
+  register: bindery_cwa_api_key
+  changed_when: false
+  no_log: true
+
+- name: "BinderyCWA | Read the OIDC providers"
+  tags: [bindery_cwa]
+  when: bindery_cwa_oidc_enabled | bool
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/oidc/providers"
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    status_code: 200
+  register: bindery_cwa_providers
+  until: bindery_cwa_providers.status | default(0) == 200
+  retries: 20
+  delay: 3
+  no_log: true
+
+- name: "BinderyCWA | Configure the Authentik OIDC provider"
+  tags: [bindery_cwa]
+  when:
+    - bindery_cwa_oidc_enabled | bool
+    - (bindery_cwa_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | length) == 0
+      or ((bindery_cwa_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('issuer', '')
+          != 'https://auth.' ~ domain_name ~ '/application/o/bindery_cwa/')
+      or ((bindery_cwa_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('client_id', '')
+          != vault_bindery_cwa_oidc_client_id)
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/oidc/providers"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    body_format: json
+    body:
+      - id: "authentik"
+        name: "Authentik"
+        issuer: "https://auth.{{ domain_name }}/application/o/bindery_cwa/"
+        client_id: "{{ vault_bindery_cwa_oidc_client_id }}"
+        client_secret: "{{ vault_bindery_cwa_oidc_client_secret }}"
+        scopes: ["openid", "email", "profile"]
+        allowed_groups: "{{ (sso_identity | default({})).groups | default(['app-users']) }}"
+    status_code: [200, 201]
+  no_log: true
