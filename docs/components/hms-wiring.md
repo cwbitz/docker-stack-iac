@@ -328,9 +328,9 @@ extra servers.
 No wiring in the UI. The playbook renders `recyclarr.yml` with each enabled
 instance's URL and API key from the vault, and merges the operator fragments of
 `inventory/host_vars/<host>/.config/recyclarr/` (TRaSH guide profile per
-instance, naming, media management) over it. The container applies the config
-once a day (`CRON_SCHEDULE`); `docker exec recyclarr recyclarr sync` applies an
-edit immediately. Full key reference: [recyclarr.md](recyclarr.md).
+instance, naming, media management) over it. The server applies the rendered config on its built-in daily schedule
+(`settings.yml` → `server.schedule.cron`); `docker exec recyclarr recyclarr sync`
+applies an edit immediately. Full key reference: [recyclarr.md](recyclarr.md).
 
 ## 16. Cleanuparr
 

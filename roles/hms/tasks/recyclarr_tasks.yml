@@ -1,4 +1,17 @@
 ---
+- name: "Recyclarr | Provision the server API key in the encrypted vault"
+  tags: [recyclarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dispatch_secrets
+  vars:
+    secrets_component: "recyclarr"
+    secrets_vault_file: "vault.yml"
+    secrets_list:
+      - var: "vault_recyclarr_api_key"
+        type: "base64"
+        length: 32
+
 - name: "Recyclarr | Ensure the stack directory exists"
   tags: [recyclarr]
   ansible.builtin.file:
@@ -7,6 +20,20 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0755"
+
+- name: "Recyclarr | Render the server settings"
+  tags: [recyclarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "recyclarr"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "recyclarr/settings.yml.j2"
+    seed_config_fragments_glob: "{{ recyclarr_user_config_dir }}/settings/*.yml"
+    seed_config_dest: "{{ default_app_config_root }}/recyclarr/settings.yml"
+    seed_config_restart_container: "recyclarr"
 
 - name: "Recyclarr | Merge the configuration (startup minimum + user fragments)"
   tags: [recyclarr]
@@ -30,3 +57,8 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "recyclarr"
+    infra_stack_files:
+      - src: "recyclarr/.env.j2"
+        dest: ".env"
+        mode: "0600"
+        secret: true

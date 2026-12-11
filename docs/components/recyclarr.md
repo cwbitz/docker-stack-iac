@@ -1,9 +1,12 @@
 # Recyclarr
 
 Recyclarr keeps the Servarr instances' quality profiles, custom formats, quality
-sizes and naming in line with the TRaSH Guides. It is a batch tool, not a
-service: the container runs `recyclarr sync` once per day
-(`CRON_SCHEDULE="@daily"`) and exits, writing its state under `/config`.
+sizes and naming in line with the TRaSH Guides. It runs as a persistent server:
+the container starts `recyclarr-server`, syncs on the built-in schedule rendered
+into `settings.yml` (`server.schedule.cron`, daily at midnight) and serves its
+HTTP API on `:7982` (health probes and metrics on `:7983`). Sync state lives
+under `/config`. The server refuses to start without `RECYCLARR_API_KEY`; the
+deploy generates it into the vault.
 
 ## Workflow
 
@@ -21,7 +24,7 @@ service: the container runs `recyclarr sync` once per day
 4. **Record state** — the sync state under `/config/state` is what lets a
    profile be renamed or a custom format be deleted instead of duplicated.
 
-The daily run is the normal path; a manual run is
+The scheduled run is the normal path; a manual run is
 `docker exec recyclarr recyclarr sync`, and `--preview` prints the planned
 changes without applying them.
 
@@ -30,9 +33,12 @@ changes without applying them.
 | Path | Owner | Content |
 |---|---|---|
 | `roles/hms/templates/recyclarr/recyclarr.yml.j2` | role | startup minimum only: one instance per enabled arr with `base_url` and `api_key` |
+| `roles/hms/templates/recyclarr/settings.yml.j2` | role | server schedule (`server.schedule.cron`, daily at midnight) |
 | `inventory/host_vars/<host>/.config/recyclarr/*.yml` | operator | every sync setting, merged over the startup minimum |
+| `inventory/host_vars/<host>/.config/recyclarr/settings/*.yml` | operator | server settings (schedule, log janitor, notifications), merged over the role's `settings.yml` |
 | `/config/recyclarr.yml` | rendered | the merged result; overwritten on each deploy |
-| `/config/{state,resources,logs,settings.yml}` | container | sync state, guide cache, logs — regenerated, never backed up |
+| `/config/settings.yml` | rendered | server settings; overwritten on each deploy |
+| `/config/{state,resources,logs}` | container | sync state, guide cache, logs — regenerated, never backed up |
 
 Instance names are fixed by the role: `sonarr.series_hd`, `sonarr.series_4k`,
 `radarr.movies_hd`, `radarr.movies_4k`. `base_url` is the instance identity, so
