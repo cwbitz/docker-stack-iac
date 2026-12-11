@@ -6,6 +6,7 @@ The operator-owned file lives at
 native declarative import, so this helper performs the REST reconciliation:
 
 * create missing objects, update changed fields and add the ``iac-managed`` tag;
+* declare interface 802.1Q membership, MAC addresses, wireless LANs and cables;
 * delete ``iac-managed`` objects that are no longer declared (``--prune``);
 * ``--check`` reads only and prints the planned actions.
 
@@ -25,6 +26,7 @@ import argparse
 import ipaddress
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -50,11 +52,13 @@ ALLOWED_TOP_LEVEL = {
     "device_types",
     "cluster_types",
     "clusters",
+    "vlans",
+    "wireless_lans",
     "devices",
     "vms",
-    "vlans",
     "prefixes",
     "ip_addresses",
+    "cables",
     "services",
 }
 
@@ -82,7 +86,50 @@ STATUSES = {
     "vlans": {"active", "reserved", "deprecated"},
     "prefixes": {"container", "active", "reserved", "deprecated"},
     "ip_addresses": {"active", "reserved", "deprecated", "dhcp", "slaac"},
+    "wireless_lans": {"active", "reserved", "disabled", "deprecated"},
 }
+
+INTERFACE_MODES = {"access", "tagged", "tagged-all", "q-in-q"}
+INTERFACE_DUPLEX = {"half", "full", "auto"}
+CABLE_TYPES = {
+    "cat3",
+    "cat5",
+    "cat5e",
+    "cat6",
+    "cat6a",
+    "cat7",
+    "cat7a",
+    "cat8",
+    "mrj21-trunk",
+    "dac-active",
+    "dac-passive",
+    "coaxial",
+    "rg-6",
+    "rg-8",
+    "rg-11",
+    "rg-59",
+    "rg-62",
+    "rg-213",
+    "lmr-100",
+    "lmr-200",
+    "lmr-400",
+    "mmf",
+    "mmf-om1",
+    "mmf-om2",
+    "mmf-om3",
+    "mmf-om4",
+    "mmf-om5",
+    "smf",
+    "smf-os1",
+    "smf-os2",
+    "aoc",
+    "power",
+    "usb",
+}
+LINK_STATUSES = {"connected", "planned", "decommissioning"}
+WIRELESS_AUTH_TYPES = {"open", "wep", "wpa-personal", "wpa-enterprise"}
+WIRELESS_AUTH_CIPHERS = {"auto", "tkip", "aes"}
+MAC_PATTERN = re.compile(r"^[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}$")
 
 
 class TopologyError(Exception):
@@ -165,6 +212,73 @@ def _unique(items: list[dict[str, Any]], keyfn, where: str) -> None:
         seen[key] = index
 
 
+def _validate_interface(
+    iface: dict[str, Any],
+    where: str,
+    declared: set[str],
+    vlan_vids: set[int],
+    vlan_keys: set[tuple[str, int]],
+    site: str | None,
+    wireless_ssids: set[str],
+    kind: str,
+) -> str:
+    name = str(_require(iface, "name", where))
+    if kind == "vm" and "type" in iface:
+        raise TopologyError(
+            f"{where}: VM interfaces carry no 'type' in NetBox 4.7"
+        )
+    if iface.get("type") is not None and not isinstance(iface["type"], str):
+        raise TopologyError(f"{where}: 'type' must be a string")
+    if iface.get("mtu") is not None:
+        mtu = _as_int(iface["mtu"], where, "mtu")
+        if mtu < 68:
+            raise TopologyError(f"{where}: 'mtu' must be at least 68")
+    if iface.get("speed") is not None and _as_int(iface["speed"], where, "speed") < 0:
+        raise TopologyError(f"{where}: 'speed' must not be negative")
+    if iface.get("duplex") is not None and str(iface["duplex"]) not in INTERFACE_DUPLEX:
+        raise TopologyError(
+            f"{where}: invalid duplex {iface['duplex']!r} "
+            f"(allowed: {', '.join(sorted(INTERFACE_DUPLEX))})"
+        )
+    mode = iface.get("mode")
+    if mode is not None and str(mode) not in INTERFACE_MODES:
+        raise TopologyError(
+            f"{where}: invalid mode {mode!r} "
+            f"(allowed: {', '.join(sorted(INTERFACE_MODES))})"
+        )
+    if iface.get("untagged_vlan") is not None:
+        vid = _as_int(iface["untagged_vlan"], where, "untagged_vlan")
+        if vid not in vlan_vids:
+            raise TopologyError(f"{where}: unknown untagged VLAN {vid}")
+        if site and (site, vid) not in vlan_keys:
+            raise TopologyError(f"{where}: VLAN {vid} is not declared on site {site!r}")
+    tagged = iface.get("tagged_vlans", [])
+    if not isinstance(tagged, list):
+        raise TopologyError(f"{where}: 'tagged_vlans' must be a list")
+    for vid in tagged:
+        vlan = _as_int(vid, where, "tagged_vlans")
+        if vlan not in vlan_vids:
+            raise TopologyError(f"{where}: unknown tagged VLAN {vlan}")
+        if site and (site, vlan) not in vlan_keys:
+            raise TopologyError(f"{where}: VLAN {vlan} is not declared on site {site!r}")
+    for key in ("parent", "bridge"):
+        if iface.get(key):
+            reference = str(iface[key])
+            if reference == name:
+                raise TopologyError(f"{where}: '{key}' cannot reference itself")
+            if reference not in declared:
+                raise TopologyError(f"{where}: '{key}' references undeclared interface {reference!r}")
+    if iface.get("mac_address") and not MAC_PATTERN.fullmatch(str(iface["mac_address"]).upper()):
+        raise TopologyError(f"{where}: invalid MAC address {iface['mac_address']!r}")
+    wlans = iface.get("wireless_lans", [])
+    if not isinstance(wlans, list):
+        raise TopologyError(f"{where}: 'wireless_lans' must be a list")
+    for ssid in wlans:
+        if str(ssid) not in wireless_ssids:
+            raise TopologyError(f"{where}: unknown wireless LAN {ssid!r}")
+    return name
+
+
 def validate_topology(data: Any) -> None:
     """Validate the declared topology before any API call is made."""
     if not isinstance(data, dict):
@@ -183,8 +297,10 @@ def validate_topology(data: Any) -> None:
     devices = _as_list(data, "devices")
     vms = _as_list(data, "vms")
     vlans = _as_list(data, "vlans")
+    wireless_lans = _as_list(data, "wireless_lans")
     prefixes = _as_list(data, "prefixes")
     ip_addresses = _as_list(data, "ip_addresses")
+    cables = _as_list(data, "cables")
     services = _as_list(data, "services")
 
     _unique(sites, lambda item, where: _slug(item, where), "sites")
@@ -211,6 +327,12 @@ def validate_topology(data: Any) -> None:
         _slug(item, f"cluster_types[{index}]") for index, item in enumerate(cluster_types)
     }
     cluster_names = {_name(item, f"clusters[{index}]") for index, item in enumerate(clusters)}
+    cluster_sites = {
+        _name(item, f"clusters[{index}]"): (
+            str(item["site"]) if item.get("site") else None
+        )
+        for index, item in enumerate(clusters)
+    }
 
     for index, item in enumerate(device_types):
         where = f"device_types[{index}]"
@@ -237,56 +359,6 @@ def validate_topology(data: Any) -> None:
         if item.get("site") and str(item["site"]) not in site_slugs:
             raise TopologyError(f"{where}: unknown site {item['site']!r}")
 
-    interfaces: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for index, item in enumerate(devices):
-        where = f"devices[{index}]"
-        name = _name(item, where)
-        _check_status(item, where, "devices")
-        for key in ("site", "role", "device_type"):
-            value = str(_require(item, key, where))
-            allowed = {
-                "site": site_slugs,
-                "role": role_slugs,
-                "device_type": type_slugs,
-            }[key]
-            if value not in allowed:
-                raise TopologyError(f"{where}: unknown {key} {value!r}")
-        if item.get("platform") and str(item["platform"]) not in platform_slugs:
-            raise TopologyError(f"{where}: unknown platform {item['platform']!r}")
-        for iface_index, iface in enumerate(_as_list(item, "interfaces")):
-            if not isinstance(iface, dict):
-                raise TopologyError(f"{where}.interfaces[{iface_index}] must be a mapping")
-            iface_name = str(_require(iface, "name", f"{where}.interfaces[{iface_index}]"))
-            if iface_name in interfaces[("device", name)]:
-                raise TopologyError(f"{where}: duplicate interface {iface_name!r}")
-            interfaces[("device", name)].add(iface_name)
-
-    for index, item in enumerate(vms):
-        where = f"vms[{index}]"
-        name = _name(item, where)
-        _check_status(item, where, "vms")
-        cluster = str(_require(item, "cluster", where))
-        if cluster not in cluster_names:
-            raise TopologyError(f"{where}: unknown cluster {cluster!r}")
-        if item.get("role") and str(item["role"]) not in role_slugs:
-            raise TopologyError(f"{where}: unknown role {item['role']!r}")
-        if item.get("platform") and str(item["platform"]) not in platform_slugs:
-            raise TopologyError(f"{where}: unknown platform {item['platform']!r}")
-        for key in ("vcpus", "memory", "disk"):
-            if item.get(key) is not None:
-                _as_int(item[key], where, key)
-        for iface_index, iface in enumerate(_as_list(item, "interfaces")):
-            if not isinstance(iface, dict):
-                raise TopologyError(f"{where}.interfaces[{iface_index}] must be a mapping")
-            if "type" in iface:
-                raise TopologyError(
-                    f"{where}.interfaces[{iface_index}]: VM interfaces carry no 'type' in NetBox 4.7"
-                )
-            iface_name = str(_require(iface, "name", f"{where}.interfaces[{iface_index}]"))
-            if iface_name in interfaces[("vm", name)]:
-                raise TopologyError(f"{where}: duplicate interface {iface_name!r}")
-            interfaces[("vm", name)].add(iface_name)
-
     vlan_keys: set[tuple[str, int]] = set()
     vlan_vids: set[int] = set()
     for index, item in enumerate(vlans):
@@ -305,6 +377,118 @@ def validate_topology(data: Any) -> None:
                 raise TopologyError(f"{where}: duplicate VLAN {vid} on site {site!r}")
             vlan_keys.add((site, vid))
         vlan_vids.add(vid)
+
+    wireless_ssids: set[str] = set()
+    _unique(
+        wireless_lans,
+        lambda item, where: (
+            str(_require(item, "ssid", where)),
+            str(item.get("site") or ""),
+        ),
+        "wireless_lans",
+    )
+    for index, item in enumerate(wireless_lans):
+        where = f"wireless_lans[{index}]"
+        ssid = str(_require(item, "ssid", where))
+        _check_status(item, where, "wireless_lans")
+        site = item.get("site")
+        if site:
+            site = str(site)
+            if site not in site_slugs:
+                raise TopologyError(f"{where}: unknown site {site!r}")
+        vlan = _as_int(_require(item, "vlan", where), where, "vlan")
+        if vlan not in vlan_vids:
+            raise TopologyError(f"{where}: unknown VLAN {vlan}")
+        if site and (site, vlan) not in vlan_keys:
+            raise TopologyError(f"{where}: VLAN {vlan} is not declared on site {site!r}")
+        if item.get("auth_type") and str(item["auth_type"]) not in WIRELESS_AUTH_TYPES:
+            raise TopologyError(
+                f"{where}: invalid auth_type {item['auth_type']!r} "
+                f"(allowed: {', '.join(sorted(WIRELESS_AUTH_TYPES))})"
+            )
+        if item.get("auth_cipher") and str(item["auth_cipher"]) not in WIRELESS_AUTH_CIPHERS:
+            raise TopologyError(
+                f"{where}: invalid auth_cipher {item['auth_cipher']!r} "
+                f"(allowed: {', '.join(sorted(WIRELESS_AUTH_CIPHERS))})"
+            )
+        wireless_ssids.add(ssid)
+
+    interfaces: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for index, item in enumerate(devices):
+        where = f"devices[{index}]"
+        name = _name(item, where)
+        _check_status(item, where, "devices")
+        for key in ("site", "role", "device_type"):
+            value = str(_require(item, key, where))
+            allowed = {
+                "site": site_slugs,
+                "role": role_slugs,
+                "device_type": type_slugs,
+            }[key]
+            if value not in allowed:
+                raise TopologyError(f"{where}: unknown {key} {value!r}")
+        if item.get("platform") and str(item["platform"]) not in platform_slugs:
+            raise TopologyError(f"{where}: unknown platform {item['platform']!r}")
+        declared = {
+            str(iface.get("name"))
+            for iface in _as_list(item, "interfaces")
+            if isinstance(iface, dict) and iface.get("name")
+        }
+        for iface_index, iface in enumerate(_as_list(item, "interfaces")):
+            if not isinstance(iface, dict):
+                raise TopologyError(f"{where}.interfaces[{iface_index}] must be a mapping")
+            iface_where = f"{where}.interfaces[{iface_index}]"
+            iface_name = _validate_interface(
+                iface,
+                iface_where,
+                declared,
+                vlan_vids,
+                vlan_keys,
+                str(item["site"]),
+                wireless_ssids,
+                "device",
+            )
+            if iface_name in interfaces[("device", name)]:
+                raise TopologyError(f"{where}: duplicate interface {iface_name!r}")
+            interfaces[("device", name)].add(iface_name)
+
+    for index, item in enumerate(vms):
+        where = f"vms[{index}]"
+        name = _name(item, where)
+        _check_status(item, where, "vms")
+        cluster = str(_require(item, "cluster", where))
+        if cluster not in cluster_names:
+            raise TopologyError(f"{where}: unknown cluster {cluster!r}")
+        if item.get("role") and str(item["role"]) not in role_slugs:
+            raise TopologyError(f"{where}: unknown role {item['role']!r}")
+        if item.get("platform") and str(item["platform"]) not in platform_slugs:
+            raise TopologyError(f"{where}: unknown platform {item['platform']!r}")
+        for key in ("vcpus", "memory", "disk"):
+            if item.get(key) is not None:
+                _as_int(item[key], where, key)
+        declared = {
+            str(iface.get("name"))
+            for iface in _as_list(item, "interfaces")
+            if isinstance(iface, dict) and iface.get("name")
+        }
+        site = cluster_sites.get(cluster)
+        for iface_index, iface in enumerate(_as_list(item, "interfaces")):
+            if not isinstance(iface, dict):
+                raise TopologyError(f"{where}.interfaces[{iface_index}] must be a mapping")
+            iface_where = f"{where}.interfaces[{iface_index}]"
+            iface_name = _validate_interface(
+                iface,
+                iface_where,
+                declared,
+                vlan_vids,
+                vlan_keys,
+                site,
+                wireless_ssids,
+                "vm",
+            )
+            if iface_name in interfaces[("vm", name)]:
+                raise TopologyError(f"{where}: duplicate interface {iface_name!r}")
+            interfaces[("vm", name)].add(iface_name)
 
     for index, item in enumerate(prefixes):
         where = f"prefixes[{index}]"
@@ -346,6 +530,40 @@ def validate_topology(data: Any) -> None:
         iface = str(_require(item, "interface", where))
         if iface not in interfaces[(parent_kind, parent)]:
             raise TopologyError(f"{where}: {parent} has no declared interface {iface!r}")
+
+    _unique(cables, lambda item, where: str(_require(item, "label", where)), "cables")
+    for index, item in enumerate(cables):
+        where = f"cables[{index}]"
+        _require(item, "label", where)
+        if item.get("type") is not None and str(item["type"]) not in CABLE_TYPES:
+            raise TopologyError(
+                f"{where}: invalid cable type {item['type']!r} "
+                f"(allowed: {', '.join(sorted(CABLE_TYPES))})"
+            )
+        if item.get("status") is not None and str(item["status"]) not in LINK_STATUSES:
+            raise TopologyError(
+                f"{where}: invalid cable status {item['status']!r} "
+                f"(allowed: {', '.join(sorted(LINK_STATUSES))})"
+            )
+        endpoints = []
+        for key in ("a", "b"):
+            endpoint = item.get(key)
+            if not isinstance(endpoint, dict):
+                raise TopologyError(f"{where}: '{key}' must be a mapping")
+            device = str(_require(endpoint, "device", f"{where}.{key}"))
+            iface = str(_require(endpoint, "interface", f"{where}.{key}"))
+            if (device, iface) not in {
+                (device_name, interface_name)
+                for (kind, device_name), names in interfaces.items()
+                if kind == "device"
+                for interface_name in names
+            }:
+                raise TopologyError(
+                    f"{where}: {key} references undeclared device interface {device}:{iface}"
+                )
+            endpoints.append((device, iface))
+        if endpoints[0] == endpoints[1]:
+            raise TopologyError(f"{where}: a and b must be different interfaces")
 
     _unique(
         services,
@@ -427,6 +645,16 @@ class Api:
         self._request("DELETE", path)
 
 
+def _scalar(value: Any) -> Any:
+    """Reduce a NetBox relation object to the value a payload compares against."""
+    if isinstance(value, dict):
+        if "id" in value:
+            return value["id"]
+        if "value" in value:
+            return value["value"]
+    return value
+
+
 def _equal(current: Any, desired: Any) -> bool:
     """Compare a NetBox API value with a desired payload value."""
     if isinstance(desired, dict):
@@ -438,7 +666,9 @@ def _equal(current: Any, desired: Any) -> bool:
             return False
         if all(isinstance(item, dict) for item in desired):
             return all(any(_equal(candidate, item) for candidate in current) for item in desired)
-        return all(_equal(candidate, item) for candidate, item in zip(sorted(current, key=str), sorted(desired, key=str)))
+        current_values = [_scalar(value) for value in current]
+        desired_values = [_scalar(value) for value in desired]
+        return sorted(current_values, key=str) == sorted(desired_values, key=str)
     if isinstance(current, dict):
         if "value" in current:
             return _equal(current["value"], desired)
@@ -526,7 +756,9 @@ class Reconciler:
             if patch:
                 self._record("update", label, patch)
                 if not self.check:
-                    current = self.api.patch(f"{endpoint}{current['id']}/", patch)
+                    patched = self.api.patch(f"{endpoint}{current['id']}/", patch)
+                    if patched:
+                        current = patched
             self.cache[key] = [current]
             self.planned[key] = current["id"]
             self.desired[endpoint].add(current["id"])
@@ -601,6 +833,25 @@ class Reconciler:
     def _vm_id(self, name: str) -> int:
         return self.resolve(
             "/api/virtualization/virtual-machines/", {"name": name}, f"virtual machine {name!r}"
+        )
+
+    def _wireless_lan_id(self, ssid: str, site_slug: str | None) -> int:
+        query: dict[str, Any] = {"ssid": ssid}
+        if site_slug:
+            query["site_id"] = self._site_id(site_slug)
+        return self.resolve("/api/wireless/wireless-lans/", query, f"wireless LAN {ssid!r}")
+
+    def _interface_id(self, kind: str, parent: str, name: str) -> int:
+        if kind == "device":
+            return self.resolve(
+                "/api/dcim/interfaces/",
+                {"device_id": self._device_id(parent), "name": name},
+                f"interface {parent}:{name}",
+            )
+        return self.resolve(
+            "/api/virtualization/interfaces/",
+            {"virtual_machine_id": self._vm_id(parent), "name": name},
+            f"VM interface {parent}:{name}",
         )
 
     def reconcile(self, topology: dict[str, Any]) -> None:
@@ -703,43 +954,138 @@ class Reconciler:
                 payload["scope_id"] = self._site_id(str(item["site"]))
             self.upsert("/api/virtualization/clusters/", {"name": name}, payload, f"cluster {name}")
 
+        for index, item in enumerate(_as_list(topology, "vlans")):
+            where = f"vlans[{index}]"
+            vid = int(_require(item, "vid", where))
+            name = _name(item, where)
+            payload = {
+                "vid": vid,
+                "name": name,
+                "status": item.get("status", "active"),
+                "description": item.get("description", ""),
+                "tags": self._tags(),
+            }
+            query: dict[str, Any] = {"vid": vid}
+            if item.get("site"):
+                payload["site"] = self._site_id(str(item["site"]))
+                query["site_id"] = payload["site"]
+            self.upsert("/api/ipam/vlans/", query, payload, f"VLAN {vid} {name}")
+
+        for index, item in enumerate(_as_list(topology, "wireless_lans")):
+            where = f"wireless_lans[{index}]"
+            ssid = str(_require(item, "ssid", where))
+            payload = {
+                "ssid": ssid,
+                "vlan": self._vlan_id(
+                    int(_require(item, "vlan", where)),
+                    str(item["site"]) if item.get("site") else None,
+                ),
+                "status": item.get("status", "active"),
+                "description": item.get("description", ""),
+                "tags": self._tags(),
+            }
+            if item.get("site"):
+                payload["scope_type"] = "dcim.site"
+                payload["scope_id"] = self._site_id(str(item["site"]))
+            for key in ("auth_type", "auth_cipher"):
+                if item.get(key):
+                    payload[key] = str(item[key])
+            query = {"ssid": ssid}
+            if item.get("site"):
+                query["site_id"] = self._site_id(str(item["site"]))
+            self.upsert("/api/wireless/wireless-lans/", query, payload, f"wireless LAN {ssid}")
+
         for index, item in enumerate(_as_list(topology, "devices")):
             where = f"devices[{index}]"
             name = _name(item, where)
+            site = str(_require(item, "site", where))
             payload = {
                 "name": name,
-                "site": self._site_id(str(_require(item, "site", where))),
+                "site": self._site_id(site),
                 "device_type": self._device_type_id(str(_require(item, "device_type", where))),
                 "role": self._role_id(str(_require(item, "role", where))),
                 "status": item.get("status", "active"),
                 "serial": item.get("serial", ""),
+                "asset_tag": item.get("asset_tag", None),
                 "description": item.get("description", ""),
                 "tags": self._tags(),
             }
             if item.get("platform"):
                 payload["platform"] = self._platform_id(str(item["platform"]))
+            if payload["asset_tag"] is None:
+                del payload["asset_tag"]
             device = self.upsert("/api/dcim/devices/", {"name": name}, payload, f"device {name}")
             for iface_index, iface in enumerate(_as_list(item, "interfaces")):
                 iface_where = f"{where}.interfaces[{iface_index}]"
                 iface_name = str(_require(iface, "name", iface_where))
+                iface_payload = {
+                    "device": device["id"],
+                    "name": iface_name,
+                    "type": iface.get("type", "other"),
+                    "enabled": bool(iface.get("enabled", True)),
+                    "mgmt_only": bool(iface.get("mgmt_only", False)),
+                    "description": iface.get("description", ""),
+                    "tags": self._tags(),
+                }
+                for key in ("mtu", "speed", "duplex", "mode"):
+                    if iface.get(key) is not None:
+                        iface_payload[key] = iface[key]
+                if iface.get("untagged_vlan") is not None:
+                    iface_payload["untagged_vlan"] = self._vlan_id(int(iface["untagged_vlan"]), site)
+                if "tagged_vlans" in iface:
+                    iface_payload["tagged_vlans"] = [
+                        self._vlan_id(int(vid), site) for vid in iface["tagged_vlans"]
+                    ]
+                if "wireless_lans" in iface:
+                    iface_payload["wireless_lans"] = [
+                        self._wireless_lan_id(str(ssid), site) for ssid in iface["wireless_lans"]
+                    ]
                 self.upsert(
                     "/api/dcim/interfaces/",
                     {"device_id": device["id"], "name": iface_name},
-                    {
-                        "device": device["id"],
-                        "name": iface_name,
-                        "type": iface.get("type", "other"),
-                        "enabled": bool(iface.get("enabled", True)),
-                        "mgmt_only": bool(iface.get("mgmt_only", False)),
-                        "description": iface.get("description", ""),
-                        "tags": self._tags(),
-                    },
+                    iface_payload,
                     f"interface {name}:{iface_name}",
                 )
+            for iface_index, iface in enumerate(_as_list(item, "interfaces")):
+                iface_where = f"{where}.interfaces[{iface_index}]"
+                iface_name = str(_require(iface, "name", iface_where))
+                extra: dict[str, Any] = {}
+                if iface.get("parent"):
+                    extra["parent"] = self._interface_id("device", name, str(iface["parent"]))
+                if iface.get("bridge"):
+                    extra["bridge"] = self._interface_id("device", name, str(iface["bridge"]))
+                if iface.get("mac_address"):
+                    mac = self.upsert(
+                        "/api/dcim/mac-addresses/",
+                        {"mac_address": str(iface["mac_address"]).upper()},
+                        {
+                            "mac_address": str(iface["mac_address"]).upper(),
+                            "assigned_object_type": "dcim.interface",
+                            "assigned_object_id": self._interface_id("device", name, iface_name),
+                            "description": f"{name}:{iface_name}",
+                            "tags": self._tags(),
+                        },
+                        f"MAC {iface['mac_address']}",
+                    )
+                    extra["primary_mac_address"] = mac["id"]
+                if extra:
+                    self.upsert(
+                        "/api/dcim/interfaces/",
+                        {"device_id": device["id"], "name": iface_name},
+                        extra,
+                        f"interface {name}:{iface_name}",
+                    )
 
+        cluster_sites = {
+            _name(cluster, f"clusters[{index}]"): (
+                str(cluster["site"]) if cluster.get("site") else None
+            )
+            for index, cluster in enumerate(_as_list(topology, "clusters"))
+        }
         for index, item in enumerate(_as_list(topology, "vms")):
             where = f"vms[{index}]"
             name = _name(item, where)
+            vm_site = cluster_sites.get(str(item["cluster"]))
             payload = {
                 "name": name,
                 "cluster": self._cluster_id(str(_require(item, "cluster", where))),
@@ -760,35 +1106,59 @@ class Reconciler:
             for iface_index, iface in enumerate(_as_list(item, "interfaces")):
                 iface_where = f"{where}.interfaces[{iface_index}]"
                 iface_name = str(_require(iface, "name", iface_where))
+                iface_payload = {
+                    "virtual_machine": vm["id"],
+                    "name": iface_name,
+                    "enabled": bool(iface.get("enabled", True)),
+                    "description": iface.get("description", ""),
+                    "tags": self._tags(),
+                }
+                for key in ("mtu", "mode"):
+                    if iface.get(key) is not None:
+                        iface_payload[key] = iface[key]
+                if iface.get("untagged_vlan") is not None:
+                    iface_payload["untagged_vlan"] = self._vlan_id(
+                        int(iface["untagged_vlan"]), vm_site
+                    )
+                if "tagged_vlans" in iface:
+                    iface_payload["tagged_vlans"] = [
+                        self._vlan_id(int(vid), vm_site) for vid in iface["tagged_vlans"]
+                    ]
                 self.upsert(
                     "/api/virtualization/interfaces/",
                     {"virtual_machine_id": vm["id"], "name": iface_name},
-                    {
-                        "virtual_machine": vm["id"],
-                        "name": iface_name,
-                        "enabled": bool(iface.get("enabled", True)),
-                        "description": iface.get("description", ""),
-                        "tags": self._tags(),
-                    },
+                    iface_payload,
                     f"VM interface {name}:{iface_name}",
                 )
-
-        for index, item in enumerate(_as_list(topology, "vlans")):
-            where = f"vlans[{index}]"
-            vid = int(_require(item, "vid", where))
-            name = _name(item, where)
-            payload = {
-                "vid": vid,
-                "name": name,
-                "status": item.get("status", "active"),
-                "description": item.get("description", ""),
-                "tags": self._tags(),
-            }
-            query: dict[str, Any] = {"vid": vid}
-            if item.get("site"):
-                payload["site"] = self._site_id(str(item["site"]))
-                query["site_id"] = payload["site"]
-            self.upsert("/api/ipam/vlans/", query, payload, f"VLAN {vid} {name}")
+            for iface_index, iface in enumerate(_as_list(item, "interfaces")):
+                iface_where = f"{where}.interfaces[{iface_index}]"
+                iface_name = str(_require(iface, "name", iface_where))
+                extra = {}
+                if iface.get("parent"):
+                    extra["parent"] = self._interface_id("vm", name, str(iface["parent"]))
+                if iface.get("bridge"):
+                    extra["bridge"] = self._interface_id("vm", name, str(iface["bridge"]))
+                if iface.get("mac_address"):
+                    mac = self.upsert(
+                        "/api/dcim/mac-addresses/",
+                        {"mac_address": str(iface["mac_address"]).upper()},
+                        {
+                            "mac_address": str(iface["mac_address"]).upper(),
+                            "assigned_object_type": "virtualization.vminterface",
+                            "assigned_object_id": self._interface_id("vm", name, iface_name),
+                            "description": f"{name}:{iface_name}",
+                            "tags": self._tags(),
+                        },
+                        f"MAC {iface['mac_address']}",
+                    )
+                    extra["primary_mac_address"] = mac["id"]
+                if extra:
+                    self.upsert(
+                        "/api/virtualization/interfaces/",
+                        {"virtual_machine_id": vm["id"], "name": iface_name},
+                        extra,
+                        f"VM interface {name}:{iface_name}",
+                    )
 
         for index, item in enumerate(_as_list(topology, "prefixes")):
             where = f"prefixes[{index}]"
@@ -839,6 +1209,31 @@ class Reconciler:
                 payload["assigned_object_id"] = assigned_object_id
             self.upsert("/api/ipam/ip-addresses/", {"address": address}, payload, f"IP {address}")
 
+        for index, item in enumerate(_as_list(topology, "cables")):
+            where = f"cables[{index}]"
+            label = str(_require(item, "label", where))
+            terminations = []
+            for key in ("a", "b"):
+                endpoint = item[key]
+                terminations.append(
+                    {
+                        "object_type": "dcim.interface",
+                        "object_id": self._interface_id(
+                            "device", str(endpoint["device"]), str(endpoint["interface"])
+                        ),
+                    }
+                )
+            payload = {
+                "label": label,
+                "type": item.get("type", "cat6"),
+                "status": item.get("status", "connected"),
+                "description": item.get("description", ""),
+                "a_terminations": [terminations[0]],
+                "b_terminations": [terminations[1]],
+                "tags": self._tags(),
+            }
+            self.upsert("/api/dcim/cables/", {"label": label}, payload, f"cable {label}")
+
         for index, item in enumerate(_as_list(topology, "services")):
             where = f"services[{index}]"
             name = _name(item, where)
@@ -887,13 +1282,16 @@ KINDS = (
     ("/api/dcim/device-types/", "device type"),
     ("/api/virtualization/cluster-types/", "cluster type"),
     ("/api/virtualization/clusters/", "cluster"),
+    ("/api/ipam/vlans/", "VLAN"),
+    ("/api/wireless/wireless-lans/", "wireless LAN"),
     ("/api/dcim/devices/", "device"),
     ("/api/dcim/interfaces/", "interface"),
+    ("/api/dcim/mac-addresses/", "MAC address"),
     ("/api/virtualization/virtual-machines/", "virtual machine"),
     ("/api/virtualization/interfaces/", "VM interface"),
-    ("/api/ipam/vlans/", "VLAN"),
     ("/api/ipam/prefixes/", "prefix"),
     ("/api/ipam/ip-addresses/", "IP address"),
+    ("/api/dcim/cables/", "cable"),
     ("/api/ipam/services/", "service"),
 )
 

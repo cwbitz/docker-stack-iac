@@ -151,8 +151,138 @@ def test_prune_endpoints_are_unique_and_canonical():
     endpoints = [endpoint for endpoint, _ in MODULE.KINDS]
     assert len(endpoints) == len(set(endpoints))
     assert "/api/virtualization/cluster-types/" in endpoints
+    assert "/api/dcim/cables/" in endpoints
+    assert "/api/wireless/wireless-lans/" in endpoints
     for endpoint in endpoints:
         assert endpoint.startswith("/api/") and endpoint.endswith("/")
+
+
+def test_interface_membership_wireless_and_mac_are_reconciled():
+    data = minimal_topology(
+        wireless_lans=[
+            {"ssid": "Example", "site": "example-home", "vlan": 10, "auth_type": "wpa-personal"}
+        ],
+    )
+    data["devices"][0]["interfaces"] = [
+        {
+            "name": "br-lan",
+            "type": "bridge",
+            "mode": "tagged",
+            "untagged_vlan": 10,
+            "tagged_vlans": [],
+            "wireless_lans": ["Example"],
+        },
+        {
+            "name": "eth0",
+            "type": "1000base-t",
+            "bridge": "br-lan",
+            "mac_address": "aa:bb:cc:dd:ee:ff",
+        },
+    ]
+    reconciler = _reconcile(data)
+    posts = reconciler.api.posts
+    br_lan = next(
+        body for endpoint, body in posts
+        if endpoint == "/api/dcim/interfaces/" and body["name"] == "br-lan"
+    )
+    assert br_lan["mode"] == "tagged"
+    assert isinstance(br_lan["untagged_vlan"], int)
+    assert br_lan["wireless_lans"]
+    patches = [body for _path, body in reconciler.api.patches]
+    assert any("bridge" in body for body in patches)
+    assert any("primary_mac_address" in body for body in patches)
+    mac = next(body for endpoint, body in posts if endpoint == "/api/dcim/mac-addresses/")
+    assert mac["mac_address"] == "AA:BB:CC:DD:EE:FF"
+
+
+def test_cable_payload_uses_interface_terminations():
+    data = minimal_topology(
+        devices=[
+            {
+                "name": "router-1",
+                "site": "example-home",
+                "role": "router",
+                "device_type": "generic-router",
+                "interfaces": [{"name": "eth0"}],
+            },
+            {
+                "name": "switch-1",
+                "site": "example-home",
+                "role": "router",
+                "device_type": "generic-router",
+                "interfaces": [{"name": "port1"}],
+            },
+        ],
+        ip_addresses=[],
+        cables=[
+            {
+                "label": "router-1:eth0--switch-1:port1",
+                "a": {"device": "router-1", "interface": "eth0"},
+                "b": {"device": "switch-1", "interface": "port1"},
+                "type": "cat6",
+                "status": "connected",
+            }
+        ],
+    )
+    reconciler = _reconcile(data)
+    cable = next(
+        body for endpoint, body in reconciler.api.posts if endpoint == "/api/dcim/cables/"
+    )
+    assert cable["label"] == "router-1:eth0--switch-1:port1"
+    assert cable["type"] == "cat6"
+    assert cable["a_terminations"][0]["object_type"] == "dcim.interface"
+    assert cable["b_terminations"][0]["object_type"] == "dcim.interface"
+
+
+def test_cable_requires_declared_device_interfaces():
+    data = minimal_topology(
+        cables=[
+            {
+                "label": "bad-cable",
+                "a": {"device": "router-1", "interface": "missing"},
+                "b": {"device": "router-1", "interface": "br-lan"},
+            }
+        ]
+    )
+    with pytest.raises(MODULE.TopologyError, match="undeclared device interface"):
+        MODULE.validate_topology(data)
+
+
+def test_cable_label_is_unique():
+    cable = {
+        "label": "duplicate",
+        "a": {"device": "router-1", "interface": "br-lan"},
+        "b": {"device": "router-1", "interface": "br-lan"},
+    }
+    data = minimal_topology(cables=[cable, dict(cable)])
+    with pytest.raises(MODULE.TopologyError, match="duplicate"):
+        MODULE.validate_topology(data)
+
+
+def test_wireless_lan_requires_a_declared_vlan():
+    data = minimal_topology(
+        wireless_lans=[{"ssid": "Example", "site": "example-home", "vlan": 99}]
+    )
+    with pytest.raises(MODULE.TopologyError, match="unknown VLAN 99"):
+        MODULE.validate_topology(data)
+
+
+def test_interface_wireless_lan_must_be_declared():
+    data = minimal_topology()
+    data["devices"][0]["interfaces"][0]["wireless_lans"] = ["missing"]
+    with pytest.raises(MODULE.TopologyError, match="unknown wireless LAN"):
+        MODULE.validate_topology(data)
+
+
+def test_interface_mode_and_mac_are_validated():
+    data = minimal_topology()
+    data["devices"][0]["interfaces"][0]["mode"] = "trunk"
+    with pytest.raises(MODULE.TopologyError, match="invalid mode"):
+        MODULE.validate_topology(data)
+    data = minimal_topology()
+    data["devices"][0]["interfaces"][0]["mac_address"] = "not-a-mac"
+    with pytest.raises(MODULE.TopologyError, match="invalid MAC address"):
+        MODULE.validate_topology(data)
 
 
 def test_task_flags_exist_in_the_reconciler_cli():

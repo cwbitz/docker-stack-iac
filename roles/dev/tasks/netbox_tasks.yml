@@ -43,5 +43,5 @@
         secret: true
 
 - name: "NetBox | Reconcile the declared topology"
-  tags: [netbox]
+  tags: [netbox, netbox-topology]
   ansible.builtin.include_tasks: netbox_topology.yml

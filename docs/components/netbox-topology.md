@@ -1,5 +1,21 @@
 # NetBox topology
 
+NetBox Community has no built-in topology graph. The `netbox` stack runs the
+official `ghcr.io/netbox-community/netbox` image with no plugins; NetBox stays
+the source of truth and Shumoku serves the topology view from its REST API (see
+[shumoku.md](shumoku.md)). A NetBox upgrade is an image bump only.
+
+The API data is physical: NetBox has no virtual cable between a VM and its
+hypervisor, so VMs and VM interfaces stay in the Virtualization and IPAM views.
+Shumoku draws a VM beside its host when the VM names a device or when its cluster
+has exactly one member device. The reconciled data currently leaves
+`dcim.Device.cluster` unset (the reconciler does not model that field), so VMs
+appear as nodes without a host frame while their VM→cluster membership is still
+recorded in NetBox; assigning the hypervisor to its cluster is a data-model
+follow-up, not a visualization defect. Their VLAN membership, MAC address and IP
+addresses are still recorded. Racks and circuits remain out of scope until the
+real U positions, patch panels and provider circuit IDs are known.
+
 NetBox does not import a declarative file by itself: the `initializers` feature
 was removed from the netbox-docker image and now lives in the third-party
 `netbox-initializers` plugin, which only creates missing objects (it never
@@ -10,13 +26,17 @@ updates or deletes). This project therefore applies its own desired state:
   It is operator-owned, gitignored for real hosts, and yamllint-excluded.
 - **Applier**: `roles/dev/tasks/netbox_topology.yml` calls
   `scripts/netbox_topology.py` over the NetBox REST API after the stack is
-  deployed. No plugin, custom image or extra Ansible collection is used.
+  deployed. It only writes data; it requires no plugin and no image build.
+- **Image**: the stack runs the pinned upstream `netbox_version` image through
+  the registry mirror; the project builds no derived image. The stack directory
+  holds only `.env`, `.env.sha256` and `docker-compose.yml`.
 - **Tag**: every object the reconciler creates carries the `iac-managed` tag.
   Pruning deletes only `iac-managed` objects that the YAML no longer declares, so
   hand-created NetBox data and manually added tags are preserved.
 - **Order**: sites → manufacturers → platforms → device roles → device types →
-  cluster types → clusters → devices/interfaces → VMs/VM interfaces → VLANs →
-  prefixes → IP addresses → services. Pruning runs in reverse.
+  cluster types → clusters → VLANs → wireless LANs → devices/interfaces →
+  VMs/VM interfaces → prefixes → IP addresses → cables → services. Pruning runs
+  in reverse.
 - **Check mode**: `--check` still reads NetBox and reports the planned
   create/update/delete actions; it never writes. A new object receives a
   synthetic ID so its declared children can still be planned.
@@ -35,11 +55,13 @@ are validated before any API call):
 | `device_types` | device type (`manufacturer`, `model`, `slug`, `u_height`) |
 | `cluster_types` | cluster type (`name`, `slug`) |
 | `clusters` | cluster (`name`, `type`, optional `site`) |
+| `vlans` | VLAN (`vid`, `name`, optional `site`, `status`) |
+| `wireless_lans` | SSID (`ssid`, `vlan`, optional `site`, `auth_type`, `auth_cipher`, `status`) |
 | `devices` | device + nested `interfaces` |
 | `vms` | virtual machine + nested `interfaces` |
-| `vlans` | VLAN (`vid`, `name`, optional `site`) |
 | `prefixes` | prefix (`prefix`, optional `site`, optional `vlan`) |
 | `ip_addresses` | IP address, optionally assigned through `device`/`vm` + `interface` |
+| `cables` | cable (`label`, `a`, `b`, `type`, `status`, `description`) |
 | `services` | service (`name`, `protocol`, `ports`, one of `device`/`vm`) |
 
 Devices reference a site, role, device type and optional platform by their
@@ -50,9 +72,26 @@ the run before the first API call.
 An interface entry is `{name, type, enabled, mgmt_only, description}` for a
 device (`type` defaults to `other`) and `{name, enabled, description}` for a VM:
 NetBox 4.7 exposes no type on a virtual interface, so declaring one is rejected.
-An IP address entry is `{address, status, dns_name, description}` plus either
-`device`/`interface` or `vm`/`interface`; an address with neither is valid
-(e.g. a reserved address).
+An interface also accepts the physical/logical detail: `mac_address`, `mtu`,
+`speed` (Kbps), `duplex`, `mode` (`access`, `tagged`, `tagged-all`, `q-in-q`),
+`untagged_vlan`, `tagged_vlans`, `parent` and `bridge` (both name another
+interface on the same device/VM), and `wireless_lans` (device interfaces only,
+one or more declared SSIDs). An IP address entry is
+`{address, status, dns_name, description}` plus either `device`/`interface` or
+`vm`/`interface`; an address with neither is valid (e.g. a reserved address).
+
+A cable entry names two device interfaces:
+`a: {device: router-1, interface: eth0}`, `b: {device: sw-core-1, interface: port1}`.
+`label` is the stable key, `type` is a NetBox cable type (`cat6`, `cat6a`,
+`mmf`, ...), and `status` is `connected`, `planned` or `decommissioning`.
+Cables connect `dcim.Interface` objects only; VM interfaces cannot be cable
+endpoints.
+
+A wireless LAN entry declares one SSID and its VLAN. The reconciler never
+stores the pre-shared key (`auth_psk`); it records only `auth_type`
+(`open`, `wep`, `wpa-personal`, `wpa-enterprise`) and `auth_cipher`
+(`auto`, `tkip`, `aes`). Attach it to the AP's radio interfaces through
+`interfaces[].wireless_lans`.
 
 Every `status` is validated against the NetBox choice list of its object type
 before the first API call, so a value NetBox would reject fails the run up
@@ -76,6 +115,9 @@ provisioning call authenticates with it.
 
 ## Scope
 
-Racks and cables are intentionally absent: the file does not model them until
-the physical data (U positions and port-to-port mappings) is known. They are
-never inferred from the firewall or monitoring configuration.
+Racks, circuits, patch panels and power are intentionally absent: the file does
+not model them until the physical data (U positions, port-to-port mappings and
+provider circuit IDs) is known. They are never inferred from the firewall or
+monitoring configuration. The external switch and ONT are declared as generic
+devices so the router, AP, hypervisor and WAN path have real cable endpoints;
+their physical port numbers are a logical map and must be confirmed on site.

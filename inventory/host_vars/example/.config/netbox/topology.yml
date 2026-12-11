@@ -14,12 +14,14 @@ platforms:
 device_roles:
   - { name: Router, slug: router, color: "2196f3" }
   - { name: Access Point, slug: access-point, color: "03a9f4" }
+  - { name: Switch, slug: switch, color: "00bcd4" }
   - { name: Hypervisor, slug: hypervisor, color: "9c27b0" }
   - { name: Storage, slug: storage, color: "795548", vm_role: true }
 
 device_types:
   - { manufacturer: generic, model: Generic Router, slug: generic-router }
   - { manufacturer: generic, model: Generic Access Point, slug: generic-ap }
+  - { manufacturer: generic, model: Generic Switch, slug: generic-switch }
   - { manufacturer: generic, model: Generic Server, slug: generic-server }
 
 cluster_types:
@@ -31,6 +33,18 @@ clusters:
     site: example-home
     description: "Example Proxmox VE host"
 
+vlans:
+  - { vid: 10, name: LAN, site: example-home, description: "Trusted devices" }
+  - { vid: 20, name: GUEST, site: example-home, description: "Isolated guests" }
+
+wireless_lans:
+  - ssid: Example-WiFi
+    site: example-home
+    vlan: 10
+    auth_type: wpa-personal
+    auth_cipher: aes
+    description: "Trusted LAN SSID"
+
 devices:
   - name: router-1
     site: example-home
@@ -39,9 +53,12 @@ devices:
     platform: openwrt
     description: "Example main router"
     interfaces:
-      - { name: br-lan, type: bridge }
-      - { name: br-lan.10, type: virtual, description: "LAN" }
-      - { name: br-lan.20, type: virtual, description: "GUEST" }
+      - { name: eth0, type: 1000base-t, speed: 1000000, duplex: full, mode: tagged, untagged_vlan: 10, tagged_vlans: [20] }
+      - { name: eth1, type: 1000base-t, speed: 1000000, duplex: full }
+      - { name: br-lan, type: bridge, mode: tagged, untagged_vlan: 10, tagged_vlans: [20] }
+      - { name: br-lan.10, type: virtual, mode: access, untagged_vlan: 10, parent: br-lan, description: "LAN" }
+      - { name: br-lan.20, type: virtual, mode: access, untagged_vlan: 20, parent: br-lan, description: "GUEST" }
+      - { name: pppoe-wan, type: virtual, mtu: 1492 }
 
   - name: ap-1
     site: example-home
@@ -50,9 +67,21 @@ devices:
     platform: openwrt
     description: "Example access point"
     interfaces:
-      - { name: br-lan, type: bridge }
-      - { name: br-lan.10, type: virtual }
-      - { name: br-lan.20, type: virtual }
+      - { name: eth1, type: 1000base-t, mode: tagged, untagged_vlan: 10, tagged_vlans: [20] }
+      - { name: br-lan, type: bridge, mode: tagged, untagged_vlan: 10, tagged_vlans: [20] }
+      - { name: br-lan.10, type: virtual, mode: access, untagged_vlan: 10, parent: br-lan }
+      - { name: br-lan.20, type: virtual, mode: access, untagged_vlan: 20, parent: br-lan }
+      - { name: wlan-lan, type: ieee802.11ax, mode: access, untagged_vlan: 10, wireless_lans: [Example-WiFi] }
+
+  - name: switch-1
+    site: example-home
+    role: switch
+    device_type: generic-switch
+    description: "Example external L2 switch"
+    interfaces:
+      - { name: port1, type: 1000base-t, mode: tagged, untagged_vlan: 10, tagged_vlans: [20], description: "To router-1 eth0" }
+      - { name: port2, type: 1000base-t, mode: tagged, untagged_vlan: 10, tagged_vlans: [20], description: "To ap-1 eth1" }
+      - { name: port3, type: 1000base-t, mode: tagged, untagged_vlan: 10, tagged_vlans: [20], description: "To hypervisor-1 nic1" }
 
   - name: hypervisor-1
     site: example-home
@@ -61,7 +90,8 @@ devices:
     platform: debian
     description: "Example hypervisor"
     interfaces:
-      - { name: vmbr0, type: bridge }
+      - { name: nic1, type: 1000base-t, bridge: vmbr0 }
+      - { name: vmbr0, type: bridge, mode: tagged, untagged_vlan: 10, tagged_vlans: [20] }
 
 vms:
   - name: nas-1
@@ -73,7 +103,7 @@ vms:
     disk: 32
     description: "Example storage guest"
     interfaces:
-      - { name: eth0 }
+      - { name: eth0, mode: access, untagged_vlan: 20 }
 
   - name: app-1
     cluster: pve-1
@@ -84,11 +114,24 @@ vms:
     disk: 64
     description: "Example application guest"
     interfaces:
-      - { name: eth0 }
+      - { name: eth0, mode: access, untagged_vlan: 10 }
 
-vlans:
-  - { vid: 10, name: LAN, site: example-home, description: "Trusted devices" }
-  - { vid: 20, name: GUEST, site: example-home, description: "Isolated guests" }
+cables:
+  - label: router-1:eth0--switch-1:port1
+    a: { device: router-1, interface: eth0 }
+    b: { device: switch-1, interface: port1 }
+    type: cat6
+    status: connected
+  - label: ap-1:eth1--switch-1:port2
+    a: { device: ap-1, interface: eth1 }
+    b: { device: switch-1, interface: port2 }
+    type: cat6
+    status: connected
+  - label: hypervisor-1:nic1--switch-1:port3
+    a: { device: hypervisor-1, interface: nic1 }
+    b: { device: switch-1, interface: port3 }
+    type: cat6
+    status: connected
 
 prefixes:
   - { prefix: 192.0.2.0/24, site: example-home, vlan: 10 }
