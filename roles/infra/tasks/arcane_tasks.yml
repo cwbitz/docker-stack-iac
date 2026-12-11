@@ -11,9 +11,6 @@
       - var: "vault_arcane_encryption_key"
         type: "base64"
         length: 32
-      - var: "vault_arcane_jwt_secret"
-        type: "hex"
-        length: 32
 
 - name: "Arcane | Deploy Arcane management stack"
   tags: [arcane]

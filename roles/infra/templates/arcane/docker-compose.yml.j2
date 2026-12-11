@@ -11,20 +11,20 @@ services:
       - arcane_data:/app/data
     env_file: .env
     environment:
-      - APP_URL=https://arcane.{{ domain_name }}
+      - ARCANE_APP_URL=https://arcane.{{ domain_name }}
       - PUID={{ data_puid }}
       - PGID={{ data_pgid }}
       - TZ={{ timezone }}
 {% if arcane_oidc_enabled | bool %}
       # App-level SSO alongside the built-in login (route is chain-private@file).
-      - OIDC_ENABLED=true
-      - OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/
-      - OIDC_PROVIDER_NAME=authentik
-      - OIDC_SCOPES=openid email profile
+      - ARCANE_OIDC_ENABLED=true
+      - ARCANE_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/
+      - ARCANE_OIDC_PROVIDER_NAME=authentik
+      - ARCANE_OIDC_SCOPES=openid email profile
       # Group claim + role mappings (claimValue -> roleId) so SSO users get a
       # role on login (non-admin; blank panel without one). Managed here, not UI.
-      - OIDC_GROUPS_CLAIM=groups
-      - 'OIDC_ROLE_MAPPINGS={{ arcane_oidc_role_mappings | to_json }}'
+      - ARCANE_OIDC_GROUPS_CLAIM=groups
+      - 'ARCANE_OIDC_ROLE_MAPPINGS={{ arcane_oidc_role_mappings | to_json }}'
 {% endif %}
     networks:
       - ingress_net
