@@ -247,6 +247,9 @@ apps:
     netbox:
       enabled: false
       admin_username: "admin"
+      oidc_enabled: false
+    shumoku:
+      enabled: false
     infisical:
       enabled: false
     it_tools:

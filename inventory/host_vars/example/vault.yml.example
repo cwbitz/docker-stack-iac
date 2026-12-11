@@ -182,6 +182,15 @@ vault_netbox_api_token_pepper: ""
 # once from the superuser and stored here; delete it to rotate the token).
 vault_netbox_api_token: ""
 
+# Shumoku administrator password (one password, no username; empty = generated
+# once into this key). Shumoku stores a hash in its own database on first start,
+# so changing this later does not reset the login.
+vault_shumoku_admin_password: "CHANGE_ME_SHUMOKU_ADMIN_PASSWORD"
+
+# NetBox API token Shumoku reads its topology with (empty = provisioned once
+# from the superuser as a read-only token and stored here; delete it to rotate).
+vault_shumoku_netbox_api_token: ""
+
 # Nextcloud admin password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"

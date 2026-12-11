@@ -125,7 +125,8 @@ This file holds the project-wide rules, commands and gotchas. Per-component inte
 | [docs/components/db.md](docs/components/db.md) | Shared Postgres + Valkey |
 | [docs/components/observability.md](docs/components/observability.md) | Grafana/Prometheus/Loki/Tempo/Pyroscope/Alloy + the OpenSearch/Snort3 log stack |
 | [docs/components/productivity.md](docs/components/productivity.md) | vaultwarden/n8n/searxng/nextcloud/obsidian/ntfy/apprise/... |
-| [docs/components/dev.md](docs/components/dev.md) | netbox/gitlab/infisical |
+| [docs/components/dev.md](docs/components/dev.md) | netbox/gitlab/infisical/shumoku |
+| [docs/components/shumoku.md](docs/components/shumoku.md) | Shumoku: NetBox-backed topology visualization |
 | [docs/components/hms.md](docs/components/hms.md) | media stack, Whisparr notes, bindery instances |
 | [docs/components/recyclarr.md](docs/components/recyclarr.md) | TRaSH/Recyclarr config reference, sync workflow, instance layout |
 | [docs/components/backup.md](docs/components/backup.md) | borg-ui scheme |

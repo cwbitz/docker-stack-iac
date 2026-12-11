@@ -13,6 +13,20 @@
   tags: [netbox]
   when: not netbox_enabled
 
+- name: "Dev | Deploy Shumoku"
+  ansible.builtin.include_tasks: shumoku_tasks.yml
+  tags: [shumoku]
+  when: shumoku_enabled
+
+- name: "Dev | Remove Shumoku (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "shumoku"
+  tags: [shumoku]
+  when: not shumoku_enabled
+
 - name: "Dev | Deploy GitLab CE"
   ansible.builtin.include_tasks: gitlab_tasks.yml
   tags: [gitlab]

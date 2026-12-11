@@ -55,6 +55,7 @@ backup_named_volumes:
   - netbox_media
   - netbox_reports
   - netbox_scripts
+  - shumoku_data
   - infisical_redis_data
   - qbittorrent_config
   - sabnzbd_config

@@ -96,6 +96,7 @@ The project provisions **shared** Postgres and Valkey once (Phase 3, `backend_ne
 |---|---|---|---|
 | Authentik | Shared Postgres (`postgres`) | — (runs without Redis) | external (shared) |
 | NetBox | Shared Postgres | Shared Valkey (cache + RQ workers) | external (shared) |
+| Shumoku | Own SQLite (`shumoku_data` volume) | — | self-contained |
 | n8n | Shared Postgres | Shared Valkey | external (shared) |
 | Nextcloud | Shared Postgres | Shared Valkey (memcache + file locking) | external (shared) |
 | Seerr | Shared Postgres | — | external (shared) |
@@ -190,6 +191,7 @@ After the run, a user-overridable credential left empty is generated once and wr
 |---|---|
 | **GitLab** | Log in as `root` with the `vault.yml` value (or `vault_gitlab_root_password`); change it in the web UI. |
 | **NetBox** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
+| **Shumoku** | Sign in with the single administrator password from `vault.yml` (`vault_shumoku_admin_password`); change it in the web UI. |
 | **Nextcloud** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
 | **Obsidian** | Use the `vault.yml` value with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
 | **ntfy** | Log in as `admin` with the `vault.yml` value, then mint access tokens for senders. |

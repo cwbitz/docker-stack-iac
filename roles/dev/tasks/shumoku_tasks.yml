@@ -1,0 +1,378 @@
+---
+- name: "Shumoku | Provide the administrator password"
+  tags: [shumoku]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_shumoku_admin_password"
+    admin_secret_command: ["openssl", "rand", "-base64", "32"]
+
+- name: "Shumoku | Set the administrator password fact"
+  tags: [shumoku]
+  ansible.builtin.set_fact:
+    shumoku_admin_password: "{{ admin_secret | default('', true) }}"
+  no_log: true
+
+- name: "Shumoku | Read the stored NetBox read-only token"
+  tags: [shumoku]
+  ansible.builtin.set_fact:
+    shumoku_netbox_token: "{{ vault_shumoku_netbox_api_token | default('', true) }}"
+  no_log: true
+
+- name: "Shumoku | Provision a read-only NetBox API token"
+  tags: [shumoku]
+  when:
+    - shumoku_netbox_token | length == 0
+    - not ansible_check_mode
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/tokens/provision/"
+    method: POST
+    body_format: json
+    body:
+      username: "{{ netbox_admin_username }}"
+      password: "{{ vault_netbox_superuser_password | default('', true) }}"
+      description: "iac shumoku topology (read-only)"
+      write_enabled: false
+    status_code: [201]
+    validate_certs: true
+  register: shumoku_netbox_token_provision
+  failed_when: false
+  no_log: true
+
+- name: "Shumoku | Compose the provisioned NetBox token"
+  tags: [shumoku]
+  when: shumoku_netbox_token_provision.status | default(0) == 201
+  ansible.builtin.set_fact:
+    shumoku_netbox_token: >-
+      nbt_{{ shumoku_netbox_token_provision.json.key }}.{{ shumoku_netbox_token_provision.json.token }}
+  no_log: true
+
+- name: "Shumoku | Fail without a NetBox API token"
+  tags: [shumoku]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - shumoku_netbox_token | length > 0
+    fail_msg: >-
+      Shumoku needs a read-only NetBox API token. Provisioning from
+      {{ netbox_url }} returned
+      {{ shumoku_netbox_token_provision.status | default('no response') }}.
+      Ensure NetBox is running and vault_netbox_superuser_password matches the
+      web UI password, then re-run the shumoku tag.
+    quiet: true
+
+- name: "Shumoku | Persist the read-only NetBox token in the encrypted vault"
+  tags: [shumoku]
+  when: shumoku_netbox_token_provision.status | default(0) == 201
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: store_secret
+  vars:
+    secret_store_component: "shumoku_netbox_api_token"
+    secret_store_file: "vault.yml"
+    secret_store_var: "vault_shumoku_netbox_api_token"
+    secret_store_value: "{{ shumoku_netbox_token }}"
+
+- name: "Shumoku | Deploy the Shumoku stack"
+  tags: [shumoku]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: deploy_compose_stack
+  vars:
+    infra_stack_name: "shumoku"
+    infra_stack_files:
+      - src: "shumoku/shumoku_admin_password.j2"
+        dest: "shumoku_admin_password"
+        mode: "0600"
+        owner: "{{ shumoku_container_uid }}"
+        group: "{{ shumoku_container_gid }}"
+        secret: true
+
+- name: "Shumoku | Read the container address on its Docker networks"
+  tags: [shumoku]
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - shumoku
+      - --format
+      - "{% raw %}{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}{% endraw %}"
+  register: shumoku_container_networks
+  changed_when: false
+
+- name: "Shumoku | Resolve the API address"
+  tags: [shumoku]
+  when: not ansible_check_mode
+  ansible.builtin.set_fact:
+    shumoku_api_address: >-
+      {{ shumoku_container_networks.stdout.split()
+         | select('match', '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$') | first }}
+
+- name: "Shumoku | Compose the API base URL"
+  tags: [shumoku]
+  when: not ansible_check_mode
+  ansible.builtin.set_fact:
+    shumoku_api_base: "http://{{ shumoku_api_address }}:{{ shumoku_container_port }}"
+
+- name: "Shumoku | Configure the NetBox data source"
+  tags: [shumoku]
+  when: not ansible_check_mode
+  vars:
+    shumoku_api_headers: >-
+      {{ {'Cookie': 'shumoku_session=' ~ (shumoku_login.cookies | default({})).get('shumoku_session', '')} }}
+  block:
+    - name: "Shumoku | Wait for the Shumoku API"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/health"
+        status_code: [200]
+      register: shumoku_health
+      until: shumoku_health.status | default(0) == 200
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: "Shumoku | Open an administrator session"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/auth/login"
+        method: POST
+        body_format: json
+        body:
+          password: "{{ shumoku_admin_password }}"
+        status_code: [200]
+      register: shumoku_login
+      changed_when: false
+      no_log: true
+
+    - name: "Shumoku | Verify the administrator session"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/auth/status"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_auth_status
+      changed_when: false
+      no_log: true
+
+    - name: "Shumoku | Assert the administrator session is authenticated"
+      tags: [shumoku]
+      ansible.builtin.assert:
+        that:
+          - shumoku_auth_status.json.setupComplete | bool
+          - shumoku_auth_status.json.authenticated | bool
+        fail_msg: >-
+          Shumoku did not accept the administrator password from
+          vault_shumoku_admin_password. The password in the SQLite database wins
+          over the bootstrap secret after the first start; see
+          docs/components/shumoku.md.
+        quiet: true
+
+    - name: "Shumoku | List the configured data sources"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/datasources"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_datasources
+      changed_when: false
+      no_log: true
+
+    - name: "Shumoku | Resolve the NetBox data source"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_datasource: >-
+          {{ (shumoku_datasources.json | selectattr('name', 'equalto', 'netbox') | list | first)
+             | default({}, true) }}
+        shumoku_netbox_config:
+          url: "{{ shumoku_netbox_api_url }}"
+          token: "{{ shumoku_netbox_token }}"
+          insecure: false
+      no_log: true
+
+    - name: "Shumoku | Detect a changed NetBox data source configuration"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_datasource_present: "{{ shumoku_datasource.id is defined }}"
+        shumoku_datasource_stale: >-
+          {{ shumoku_datasource.id is defined and
+             (((shumoku_datasource.configJson | from_json).get('url', '')) != shumoku_netbox_config.url
+              or ((shumoku_datasource.configJson | from_json).get('token', '')) != shumoku_netbox_config.token
+              or (((shumoku_datasource.configJson | from_json).get('insecure', false) | bool) != false)) }}
+      no_log: true
+
+    - name: "Shumoku | Create the NetBox data source"
+      tags: [shumoku]
+      when: not (shumoku_datasource_present | bool)
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/datasources"
+        method: POST
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body:
+          name: "netbox"
+          type: "netbox"
+          configJson: "{{ shumoku_netbox_config | to_json }}"
+        status_code: [201]
+      register: shumoku_datasource_created
+      changed_when: true
+      no_log: true
+
+    - name: "Shumoku | Update the NetBox data source"
+      tags: [shumoku]
+      when:
+        - shumoku_datasource_present | bool
+        - shumoku_datasource_stale | bool
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/datasources/{{ shumoku_datasource.id }}"
+        method: PUT
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body:
+          configJson: "{{ shumoku_netbox_config | to_json }}"
+        status_code: [200]
+      register: shumoku_datasource_updated
+      changed_when: true
+      no_log: true
+
+    - name: "Shumoku | Resolve the NetBox data source id"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_datasource_id: >-
+          {{ shumoku_datasource.id if (shumoku_datasource_present | bool)
+             else shumoku_datasource_created.json.id }}
+      no_log: true
+
+    - name: "Shumoku | Test the NetBox connection from the Shumoku container"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/datasources/{{ shumoku_datasource_id }}/test"
+        method: POST
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_datasource_test
+      changed_when: false
+      no_log: true
+
+    - name: "Shumoku | Assert the NetBox connection succeeds"
+      tags: [shumoku]
+      ansible.builtin.assert:
+        that:
+          - shumoku_datasource_test.json.success | bool
+        fail_msg: >-
+          Shumoku cannot read NetBox at {{ shumoku_netbox_api_url }}: {{ shumoku_datasource_test.json.message | default('no detail') }}.
+          Check that netbox is attached to backend_net, that its ALLOWED_HOSTS
+          includes "netbox", and that the token is valid.
+        quiet: true
+
+    - name: "Shumoku | List the topologies"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_topologies
+      changed_when: false
+
+    - name: "Shumoku | Resolve the topology shell"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_topology: >-
+          {{ (shumoku_topologies.json | selectattr('name', 'equalto', shumoku_topology_name) | list | first)
+             | default({}, true) }}
+
+    - name: "Shumoku | Create the topology shell"
+      tags: [shumoku]
+      when: shumoku_topology.id is not defined
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies"
+        method: POST
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body:
+          name: "{{ shumoku_topology_name }}"
+        status_code: [201]
+      register: shumoku_topology_created
+      changed_when: true
+
+    - name: "Shumoku | Resolve the topology id"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_topology_id: >-
+          {{ shumoku_topology.id if (shumoku_topology.id is defined)
+             else shumoku_topology_created.json.id }}
+
+    - name: "Shumoku | List the attached topology sources"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/sources"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_topology_sources
+      changed_when: false
+
+    - name: "Shumoku | Resolve the NetBox topology attachment"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_topology_attachment: >-
+          {{ (shumoku_topology_sources.json
+              | selectattr('dataSourceId', 'equalto', shumoku_datasource_id)
+              | selectattr('purpose', 'equalto', 'topology') | list | first)
+             | default({}, true) }}
+
+    - name: "Shumoku | Attach the NetBox source to the topology"
+      tags: [shumoku]
+      when: shumoku_topology_attachment.id is not defined
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/sources"
+        method: POST
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body:
+          dataSourceId: "{{ shumoku_datasource_id }}"
+          purpose: "topology"
+          syncMode: "on_view"
+        status_code: [201]
+      register: shumoku_topology_source_created
+      changed_when: true
+
+    - name: "Shumoku | Re-read the attached topology sources"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/sources"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_topology_sources_after
+      changed_when: false
+
+    - name: "Shumoku | Resolve the attached NetBox source"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_topology_attachment: >-
+          {{ (shumoku_topology_sources_after.json
+              | selectattr('dataSourceId', 'equalto', shumoku_datasource_id)
+              | selectattr('purpose', 'equalto', 'topology') | list | first)
+             | default({}, true) }}
+
+    - name: "Shumoku | Decide whether the topology must be synchronized"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_topology_needs_sync: >-
+          {{ (shumoku_datasource_created is changed)
+             or (shumoku_datasource_updated is changed)
+             or (shumoku_topology_source_created is changed)
+             or ((shumoku_topology_attachment.lastSyncedAt | default(0)) == 0) }}
+
+    - name: "Shumoku | Synchronize the NetBox topology"
+      tags: [shumoku]
+      when: shumoku_topology_needs_sync | bool
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/sources/{{ shumoku_datasource_id }}/sync"
+        method: POST
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+        timeout: 180
+      register: shumoku_topology_sync
+      changed_when: true
