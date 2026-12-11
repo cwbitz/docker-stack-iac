@@ -9,7 +9,9 @@ services:
       TZ: "{{ timezone }}"
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
-      TRANSCRIBE_DEVICE: {{ 'cuda' if (hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel in ['nvidia', 'amd']) else 'cpu' }}
+{% if not (hwaccel_enabled and subgen_hwaccel is defined and subgen_hwaccel in ['nvidia', 'amd']) %}
+      WHISPER_CPP_DEVICE: cpu
+{% endif %}
       WHISPER_MODEL: medium
       CONCURRENT_TRANSCRIPTIONS: "1"
       TRANSCRIBE_FOLDERS: /media/nsfw

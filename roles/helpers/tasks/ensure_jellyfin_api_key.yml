@@ -39,12 +39,12 @@
       Username: "{{ jellyfin_api_admin_username | default('admin') }}"
       Pw: "{{ lookup('vars', jellyfin_api_admin_password_var) }}"
     headers:
-      X-Emby-Authorization: 'MediaBrowser Client="iac", Device="control-node", DeviceId="iac", Version="1.0"'
+      Authorization: 'MediaBrowser Client="iac", Device="control-node", DeviceId="iac", Version="1.0"'
     validate_certs: true
     status_code: [200, 401]
   register: jellyfin_api_auth
-  until: (jellyfin_api_auth.status | default(0)) == 200
-  retries: 12
+  until: (jellyfin_api_auth.status | default(0)) in [200, 401]
+  retries: 60
   delay: 5
   failed_when: false
   no_log: true
@@ -69,7 +69,7 @@
     url: "{{ jellyfin_api_url }}/Auth/Keys?app={{ jellyfin_api_app_name | default('iac') }}"
     method: POST
     headers:
-      X-Emby-Token: "{{ jellyfin_api_auth.json.AccessToken }}"
+      Authorization: 'MediaBrowser Client="iac", Device="control-node", DeviceId="iac", Version="1.0", Token="{{ jellyfin_api_auth.json.AccessToken }}"'
     validate_certs: true
     status_code: [204]
   no_log: true
@@ -80,7 +80,7 @@
   ansible.builtin.uri:
     url: "{{ jellyfin_api_url }}/Auth/Keys"
     headers:
-      X-Emby-Token: "{{ jellyfin_api_auth.json.AccessToken }}"
+      Authorization: 'MediaBrowser Client="iac", Device="control-node", DeviceId="iac", Version="1.0", Token="{{ jellyfin_api_auth.json.AccessToken }}"'
     validate_certs: true
     status_code: [200]
   register: jellyfin_api_keys

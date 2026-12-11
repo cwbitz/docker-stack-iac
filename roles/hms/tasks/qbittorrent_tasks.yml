@@ -86,12 +86,15 @@
           - "qbittorrent_config:/config"
           - -v
           - "{{ default_app_config_root }}/qbittorrent/qBittorrent.conf:/seed.conf:ro"
-          - "{{ ('ghcr.io/linuxserver/qbittorrent:' ~ qbittorrent_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+          - "alpine:{{ alpine_version }}"
           - -c
           - >-
             mkdir -p /config/qBittorrent &&
             rm -f /config/qBittorrent/qBittorrent_new.conf &&
-            cp /seed.conf /config/qBittorrent/qBittorrent.conf &&
+            touch /config/qBittorrent/qBittorrent.conf &&
+            awk 'BEGIN{s=0} /^\[/{s=($0=="[Legal]"||$0=="[Meta]"||$0=="[WebUI]")} !s{print}' /config/qBittorrent/qBittorrent.conf
+            | { grep -v '^WebUI\\' || true; } > /tmp/qbt-keep.conf &&
+            cat /seed.conf /tmp/qbt-keep.conf > /config/qBittorrent/qBittorrent.conf &&
             chown {{ data_puid }}:{{ data_pgid }} /config/qBittorrent/qBittorrent.conf
       changed_when: true
       no_log: true

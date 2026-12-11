@@ -2,17 +2,17 @@
 Accepted=true
 
 # qBittorrent migrates configs whose [Meta] MigrationVersion is older than the
-# binary's, clearing the WebUI credentials mid-migration; pin the current version.
+# binary's, rewriting the WebUI credentials; pin the current version.
 [Meta]
 MigrationVersion={{ qbittorrent_migration_version }}
 
-[Preferences]
+[WebUI]
 # Bind the WebUI to the container's only address: the ingress_net address when
 # the downloader joins the shared bridge, the macvlan address when it is
 # macvlan-only. Routed only through Traefik (chain-private); the LAN/DMZ segment
 # itself has no allowlisted path to the port. Login is the vault PBKDF2 secret.
-WebUI\Address={{ qbittorrent_webui_address }}
-WebUI\Port=8080
-WebUI\LocalHostAuth=false
-WebUI\Username={{ qbittorrent_webui_username }}
-WebUI\Password_PBKDF2="{{ qbittorrent_password_pbkdf2 }}"
+Address={{ qbittorrent_webui_address }}
+Port=8080
+LocalHostAuth=false
+Username={{ qbittorrent_webui_username }}
+Password_PBKDF2="{{ qbittorrent_password_pbkdf2 }}"

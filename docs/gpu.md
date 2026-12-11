@@ -9,9 +9,9 @@ The image table in [images.md](images.md) pins the **CPU** tag (latest stable). 
 | jellyfin | NVIDIA | same tag + `deploy` nvidia reservation |
 | jellyfin | AMD | same tag + `/dev/dri` + `/dev/kfd` + video group gid |
 | jellyfin | Intel | same tag + `/dev/dri/renderD128` + render group gid |
-| subgen | NVIDIA | `mccloud/subgen:<subgen_version>` + `TRANSCRIBE_DEVICE=cuda` + `deploy` nvidia reservation |
-| subgen | AMD | `mccloud/subgen:amd` + `/dev/dri` + `/dev/kfd` + `TRANSCRIBE_DEVICE=cuda` (experimental) |
-| subgen | Intel | no Intel variant → falls back to CPU (`TRANSCRIBE_DEVICE=cpu`) |
+| subgen | NVIDIA | `mccloud/subgen:<subgen_version>` + `deploy` nvidia reservation (whisper.cpp selects the GPU) |
+| subgen | AMD | `mccloud/subgen:amd` (Vulkan) + `/dev/dri` (no `/dev/kfd`) |
+| subgen | Intel | no Intel variant → falls back to CPU (`WHISPER_CPP_DEVICE=cpu`) |
 | immich-machine-learning | NVIDIA | `ghcr.io/immich-app/immich-machine-learning:<immich_ml_version>-cuda` + `deploy` nvidia reservation |
 | immich-machine-learning | AMD | `ghcr.io/immich-app/immich-machine-learning:<immich_ml_version>-rocm` + `/dev/dri` + `/dev/kfd` + video group gid |
 | immich-machine-learning | Intel | `ghcr.io/immich-app/immich-machine-learning:<immich_ml_version>-openvino` + `/dev/dri` |
