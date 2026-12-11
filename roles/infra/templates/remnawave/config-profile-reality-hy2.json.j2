@@ -6,7 +6,7 @@
   "inbounds": [
     {
       "tag": "vless-reality",
-      "listen": "0.0.0.0",
+      "listen": "::",
       "port": {{ remnawave_reality_port | int }},
       "protocol": "vless",
       "settings": {
@@ -33,7 +33,7 @@
     }{% if remnawave_hy2_enabled | bool %},
     {
       "tag": "hysteria2",
-      "listen": "0.0.0.0",
+      "listen": "::",
       "port": {% if remnawave_hy2_port | string | regex_search('^[0-9]+$') %}{{ remnawave_hy2_port | int }}{% else %}"{{ remnawave_hy2_port }}"{% endif %},
       "protocol": "hysteria",
       "settings": {
@@ -100,7 +100,6 @@
   "routing": {
     "rules": [
       {
-        "type": "field",
         "ip": ["geoip:private"],
         "outboundTag": "block"
       }
