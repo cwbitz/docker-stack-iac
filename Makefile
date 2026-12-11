@@ -387,7 +387,7 @@ deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Boots
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(DEPLOY_ARG); \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(DEPLOY_ARG) $(TAGS_ARG)
 
-list: vault-init ## List the deployed web UIs and their login names; HOST=<host>
+list: vault-init ## List the deployed web UIs, usernames and password hints; HOST=<host>
 	@log=$$(mktemp); \
 	trap 'rm -f "$$log"' EXIT; \
 	if $(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/list.yml $(HOST_ARG) >"$$log" 2>&1; then \

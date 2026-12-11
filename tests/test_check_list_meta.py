@@ -14,23 +14,27 @@ SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "check_list_m
 
 LIST = """---
 vars:
-    list_order:
-      - a
     list_meta:
       a:
-        role: infra
+        path: /
+        user: admin
+        password: "-"
+        note: ""
 """
 
 IN_SYNC = """---
 vars:
-    list_order:
-      - a
-      - b
     list_meta:
       a:
-        role: infra
+        path: /
+        user: admin
+        password: "-"
+        note: ""
       b:
-        role: infra
+        path: /
+        user: admin
+        password: "-"
+        note: ""
 """
 
 COMPOSE = """services:
@@ -73,28 +77,17 @@ def test_accepts_in_sync_tree(tmp_path: pathlib.Path) -> None:
     assert "OK" in result.stdout
 
 
-def test_reports_missing_order(tmp_path: pathlib.Path) -> None:
+def test_reports_missing_password_field(tmp_path: pathlib.Path) -> None:
     write(
         tmp_path,
         "playbooks/list.yml",
-        IN_SYNC.replace("      - b\n", "").replace("      b:\n        role: infra\n", ""),
+        IN_SYNC.replace("        password: \"-\"\n", "", 1),
     )
     write(tmp_path, "roles/x/templates/x/docker-compose.yml.j2", COMPOSE)
     result = run(tmp_path)
     assert result.returncode == 1
-    assert "UI container 'b'" in result.stderr
+    assert "password" in result.stderr
 
-
-def test_reports_stray_order(tmp_path: pathlib.Path) -> None:
-    write(
-        tmp_path,
-        "playbooks/list.yml",
-        IN_SYNC.replace("      - b\n", "      - b\n      - c\n"),
-    )
-    write(tmp_path, "roles/x/templates/x/docker-compose.yml.j2", COMPOSE)
-    result = run(tmp_path)
-    assert result.returncode == 1
-    assert "'c'" in result.stderr
 
 def test_ignores_jinja_control_lines(tmp_path: pathlib.Path) -> None:
     compose = COMPOSE.replace(

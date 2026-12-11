@@ -8,334 +8,278 @@
     list_output_dir: "{{ playbook_dir }}/../.cache"
     list_output_file: "{{ playbook_dir }}/../.cache/endpoints.txt"
     list_vault_path: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
-    list_role_order:
-      - infra
-      - observability
-      - productivity
-      - dev
-      - hms
-      - backup
-    list_order:
-      - traefik
-      - authentik_server
-      - crowdsec_web_ui
-      - homarr
-      - arcane
-      - dockhand
-      - remnawave
-      - grafana
-      - prometheus
-      - pyroscope
-      - opensearch-dashboards
-      - vaultwarden
-      - nextcloud_app
-      - collabora
-      - obsidian_couchdb
-      - ntfy
-      - apprise
-      - n8n
-      - searxng
-      - sub_store
-      - changedetection
-      - mdd-sim-gateway-control
-      - gitlab
-      - netbox
-      - infisical
-      - it_tools
-      - prowlarr
-      - autobrr
-      - qbittorrent
-      - sabnzbd
-      - cleanuparr
-      - bazarr
-      - seerr
-      - jellyfin
-      - radarr
-      - radarr-4k
-      - sonarr
-      - sonarr-4k
-      - lidarr
-      - whisparr
-      - dispatcharr
-      - epg
-      - komga
-      - kapowarr
-      - calibre_web_automated
-      - bindery-cwa
-      - bindery-abs
-      - audiobookshelf
-      - storyteller
-      - navidrome
-      - feishin
-      - immich_server
-      - borgui
     list_meta:
       traefik:
-        role: infra
         path: /dashboard/
         user: "-"
-        note: "SSO; trailing slash required"
+        password: "SSO; no local password"
+        note: "trailing slash required"
       authentik_server:
-        role: infra
         path: /if/admin/
         user: akadmin
+        password: "vault_authentik_admin_password"
         note: "initial setup at /if/flow/initial-setup/"
       arcane:
-        role: infra
         path: /
         user: arcane
+        password: "arcane-admin (default)"
         note: "forces a password change on first login"
       dockhand:
-        role: infra
         path: /
         user: "<app-level login>"
-        note: "app-level login"
+        password: "app-level login"
+        note: ""
       remnawave:
-        role: infra
         path: /
         user: "{{ remnawave_admin_username | default('admin') }}"
+        password: "vault_remnawave_admin_password"
         note: ""
       crowdsec_web_ui:
-        role: infra
         path: /
         user: "<first-run admin>"
-        note: "local login + TOTP; aggregates the configured LAPIs"
+        password: "first-run admin + TOTP"
+        note: "aggregates the configured LAPIs"
       homarr:
-        role: infra
         path: /
         user: "-"
-        note: "first-run admin; configure SSO in the UI"
+        password: "first-run admin"
+        note: "configure SSO in the UI"
       grafana:
-        role: observability
         path: /login
         user: admin
-        note: "default admin/admin when the password is empty"
+        password: "vault_grafana_admin_password (default admin/admin)"
+        note: "UI forces a password change on first login"
       prometheus:
-        role: observability
         path: /
         user: "-"
+        password: "SSO; no local password"
         note: "SSO"
       pyroscope:
-        role: observability
         path: /
         user: "-"
+        password: "SSO; no local password"
         note: "SSO"
       opensearch-dashboards:
-        role: observability
         path: /
         user: "-"
+        password: "SSO; no local password"
         note: "OpenSearch Dashboards; SSO"
       vaultwarden:
-        role: productivity
         path: /admin
         user: "-"
-        note: "admin token; not the user vault"
+        password: "vault_vaultwarden_admin_password"
+        note: "admin token, not the user vault"
       n8n:
-        role: productivity
         path: /setup
         user: "<owner email>"
-        note: "first-run owner signup"
+        password: "first-run owner signup"
+        note: ""
       searxng:
-        role: productivity
         path: /
         user: "-"
+        password: "SSO; no local password"
         note: "SSO"
       sub_store:
-        role: productivity
         path: /
         user: "-"
+        password: "-"
         note: ""
       nextcloud_app:
-        role: productivity
         name: nextcloud
         path: /
         user: admin
+        password: "vault_nextcloud_admin_password"
         note: ""
       collabora:
-        role: productivity
         path: /
         user: admin
+        password: "vault_collabora_admin_password"
         note: "Nextcloud office backend"
       obsidian_couchdb:
-        role: productivity
         path: /_utils/
         user: admin
+        password: "vault_obsidian_couchdb_password"
         note: "CouchDB Fauxton"
       ntfy:
-        role: productivity
         path: /
         user: admin
+        password: "vault_ntfy_admin_password"
         note: ""
       apprise:
-        role: productivity
         path: /
         user: "-"
+        password: "-"
         note: "notification fan-out gateway"
       netbox:
-        role: dev
         path: /
         user: admin
+        password: "vault_netbox_superuser_password"
         note: ""
-      gitlab:
-        role: dev
-        path: /
-        user: root
-        note: "initial root password file on the host"
-      infisical:
-        role: dev
-        path: /
-        user: "<first signup>"
-        note: ""
-      it_tools:
-        role: dev
+      shumoku:
         path: /
         user: "-"
+        password: "vault_shumoku_admin_password"
+        note: "single administrator password, no username"
+      gitlab:
+        path: /
+        user: root
+        password: "/etc/gitlab/initial_root_password"
+        note: "change it in the web UI after first login"
+      infisical:
+        path: /
+        user: "<first signup>"
+        password: "first signup"
+        note: ""
+      it_tools:
+        path: /
+        user: "-"
+        password: "-"
         note: "stateless; LAN/VPN only"
       seerr:
-        role: hms
         path: /
         user: "<first-run wizard>"
+        password: "first-run wizard"
         note: ""
       jellyfin:
-        role: hms
         path: /web/
         user: "<first-run wizard>"
+        password: "first-run wizard"
         note: ""
       immich_server:
-        role: hms
         name: immich
         path: /
         user: "<first signup>"
+        password: "first signup"
         note: "first user becomes admin"
       audiobookshelf:
-        role: hms
         path: /
         user: "<first-run setup>"
+        password: "first-run setup"
         note: ""
       navidrome:
-        role: hms
         path: /
         user: "<first-run setup>"
+        password: "first-run setup"
         note: ""
       calibre_web_automated:
-        role: hms
         path: /
         user: admin
-        note: "default password admin123; change on first login"
+        password: "admin123 (default)"
+        note: "change on first login"
       sabnzbd:
-        role: hms
         path: /sabnzbd
         user: "-"
+        password: "-"
         note: "default url_base"
       qbittorrent:
-        role: hms
         path: /
         user: admin
-        note: "password in vault.yml (vault_qbittorrent_admin_password)"
+        password: "vault_qbittorrent_admin_password"
+        note: ""
       sonarr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       sonarr-4k:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       radarr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       radarr-4k:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       lidarr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       whisparr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       prowlarr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       autobrr:
-        role: hms
         path: /
         user: "<first-run create>"
+        password: "first-run create"
         note: "IRC announce automation; sends releases to the download clients"
       bazarr:
-        role: hms
         path: /
         user: "<first-run create>"
-        note: "Forms login"
+        password: "first-run create"
+        note: ""
       cleanuparr:
-        role: hms
         path: /
         user: "<first-run create>"
+        password: "first-run create"
         note: ""
       storyteller:
-        role: hms
         path: /
         user: "-"
+        password: "-"
         note: ""
       dispatcharr:
-        role: hms
         path: /
         user: "<first-run setup>"
+        password: "vault_dispatcharr_admin_password"
         note: ""
       epg:
-        role: hms
         path: /
         user: "-"
+        password: "-"
         note: "XMLTV guide; add http://epg:3000/guide.xml in Dispatcharr"
       bindery-cwa:
-        role: hms
         path: /
         user: "-"
+        password: "-"
         note: ""
       bindery-abs:
-        role: hms
         path: /
         user: "-"
+        password: "-"
         note: ""
       feishin:
-        role: hms
         path: /
         user: "-"
+        password: "-"
         note: "points to navidrome"
       komga:
-        role: hms
         path: /
         user: "<first-run create>"
+        password: "first-run create"
         note: "comic/manga library at media/comics"
       kapowarr:
-        role: hms
         path: /
         user: "<first-run create>"
+        password: "first-run create"
         note: "comic downloader"
       changedetection:
-        role: productivity
         path: /
         user: "<set a password in Settings>"
+        password: "set one in Settings"
         note: "no login until a password is set"
       mdd-sim-gateway-control:
-        role: productivity
         path: /
         user: "<first visit creates admin>"
+        password: "first visit creates admin"
         note: "cellular lines need USB modem/PC-SC hardware"
       borgui:
-        role: backup
         path: /
         user: admin
+        password: "vault_borgui_admin_password"
         note: "borg-ui panel; own scheduler"
   tasks:
     - name: "List | Verify the managed host is reachable"
@@ -364,8 +308,7 @@
                  | select('search', 'traefik.http.routers') | select('search', '.rule=') | list | first | default('') -%}
           {%-         set host = (rule | regex_findall('`([^`]+)`') | first) | default('', true) -%}
           {%-         if (host | length) > 0 -%}
-          {%-           set ns.entries = ns.entries + [{'container': container, 'host': host,
-                 'order': (list_order.index(container) if container in list_order else 999)}] -%}
+          {%-           set ns.entries = ns.entries + [{'container': container, 'host': host}] -%}
           {%-         endif -%}
           {%-       endif -%}
           {%-     endfor -%}
@@ -390,34 +333,32 @@
              | map('from_json') | map(attribute='Names') | list }}
       no_log: true
 
-    - name: "List | Build the ordered, de-duplicated rows"
+    - name: "List | Build the alphabetically sorted rows"
       ansible.builtin.set_fact:
         list_rows: >-
           {%- set ns = namespace(rows=[], hosts=[]) -%}
-          {%- for role in list_role_order -%}
-          {%-   for entry in list_entries | sort(attribute='order') -%}
-          {%-     set meta = list_meta.get(entry.container, {}) -%}
-          {%-     if meta.get('role') == role and entry.host not in ns.hosts -%}
-          {%-       set ns.hosts = ns.hosts + [entry.host] -%}
-          {%-       set user_var = hostvars[inventory_hostname][meta.get('user_var')] | default('', true) if meta.get('user_var') else '' -%}
-          {%-       set ns.rows = ns.rows + [{
-                     'role': role,
+          {%- for entry in list_entries -%}
+          {%-   set meta = list_meta.get(entry.container, {}) -%}
+          {%-   if entry.host not in ns.hosts -%}
+          {%-     set ns.hosts = ns.hosts + [entry.host] -%}
+          {%-     set user_var = hostvars[inventory_hostname][meta.get('user_var')] | default('', true) if meta.get('user_var') else '' -%}
+          {%-     set ns.rows = ns.rows + [{
                      'container': meta.get('name') | default(entry.container, true),
                      'url': 'https://' ~ entry.host ~ (meta.get('path') | default('/')),
-                     'user': user_var if user_var | length > 0 else meta.get('user') | default('-', true),
-                     'note': meta.get('note') | default('', true) }] -%}
-          {%-     endif -%}
-          {%-   endfor -%}
+                     'username': user_var if user_var | length > 0 else meta.get('user') | default('-', true),
+                     'password': meta.get('password') | default('-', true),
+                     'remark': meta.get('note') | default('', true) }] -%}
+          {%-   endif -%}
           {%- endfor -%}
-          {{ ns.rows }}
+          {{ ns.rows | sort(attribute='container', case_sensitive=false) }}
       no_log: true
 
     - name: "List | Render the endpoint table"
       ansible.builtin.set_fact:
         list_lines: >-
           {%- set rows = list_rows -%}
-          {%- set cols = ['role', 'container', 'url', 'user', 'note'] -%}
-          {%- set titles = {'role': 'ROLE', 'container': 'CONTAINER', 'url': 'URL', 'user': 'USERNAME', 'note': 'REMARK'} -%}
+          {%- set cols = ['container', 'url', 'username', 'password', 'remark'] -%}
+          {%- set titles = {'container': 'Container', 'url': 'URL', 'username': 'Username', 'password': 'Password', 'remark': 'Remark'} -%}
           {%- set ns = namespace(widths={}) -%}
           {%- for c in cols -%}
           {%-   set _ = ns.widths.update({c: ([titles[c] | length] + (rows | map(attribute=c) | map('length') | list)) | max}) -%}
@@ -433,20 +374,15 @@
           {%- for c in cols -%}
           {%-   set _ = header.cells.append(' ' ~ titles[c].ljust(ns.widths[c]) ~ ' ') -%}
           {%- endfor -%}
-          {%- set out = namespace(lines=[frames.top, '|' ~ (header.cells | join('|')) ~ '|', frames.mid], previous='') -%}
+          {%- set out = namespace(lines=[frames.top, '|' ~ (header.cells | join('|')) ~ '|', frames.mid]) -%}
           {%- for row in rows -%}
-          {%-   if row.role != out.previous and out.previous != '' -%}
-          {%-     set out.lines = out.lines + [frames.mid] -%}
-          {%-   endif -%}
           {%-   set rc = namespace(cells=[]) -%}
           {%-   for c in cols -%}
-          {%-     set value = '' if (c == 'role' and row.role == out.previous) else (row[c] | string) -%}
-          {%-     set _ = rc.cells.append(' ' ~ value.ljust(ns.widths[c]) ~ ' ') -%}
+          {%-     set _ = rc.cells.append(' ' ~ (row[c] | string).ljust(ns.widths[c]) ~ ' ') -%}
           {%-   endfor -%}
-          {%-   set out.previous = row.role -%}
           {%-   set out.lines = out.lines + ['|' ~ (rc.cells | join('|')) ~ '|'] -%}
           {%- endfor -%}
-          {%- set out.lines = out.lines + [frames.bot, '', 'Passwords live in ' ~ list_vault_path ~ ' — run `make view` to read them.'] -%}
+          {%- set out.lines = out.lines + [frames.bot, '', 'Password values live in ' ~ list_vault_path ~ ' — run `make view` to read them.'] -%}
           {{ out.lines }}
       no_log: true
 

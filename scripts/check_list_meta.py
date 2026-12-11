@@ -2,9 +2,9 @@
 """Keep ``playbooks/list.yml`` in sync with the deployed UI containers.
 
 Every compose service that exposes a Traefik ``Host(...)`` router is a web UI:
-it must have a ``list_meta`` entry (role/path/user/note) and a slot in
-``list_order`` so ``make list`` shows it in a stable, logical order. Adding a
-new UI container without both fails ``make lint``.
+it must have a ``list_meta`` entry with ``path``, ``user``, ``password`` and
+``note``, so ``make list`` shows every deployed UI. The table is sorted
+alphabetically by container, so ``list_meta`` order carries no meaning.
 """
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ TEMPLATES = "roles/*/templates/*/docker-compose.yml.j2"
 
 SERVICE_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 CONTAINER_RE = re.compile(r"container_name:\s*([^\s]+)")
-META_RE = re.compile(r"^      ([A-Za-z0-9_.-]+):\n        role:", re.M)
+META_RE = re.compile(r"^      ([A-Za-z0-9_.-]+):\n((?:        .*\n)+)", re.M)
+FIELD_RE = re.compile(r"^        ([a-z_]+):", re.M)
+REQUIRED_FIELDS = {"path", "user", "password", "note"}
 API_ONLY_CONTAINERS = {
     "fluent-bit",
     "nextcloud_push",
@@ -75,33 +77,26 @@ def main(root: str) -> int:
         print(f"check_list_meta: cannot read {LIST}: {exc}", file=sys.stderr)
         return 1
 
-    meta = set(META_RE.findall(text))
-    order_block = re.search(r"    list_order:\n((?:      - .*\n)+)", text)
-    if not order_block:
-        print("check_list_meta: list_order is missing", file=sys.stderr)
-        return 1
-    order = [entry.strip()[2:] for entry in order_block.group(1).strip().splitlines()]
-    order_set = set(order)
+    section = re.search(r"^    list_meta:\n(.*?)(?=^  \S|\Z)", text, re.M | re.S)
+    blocks = dict(META_RE.findall(section.group(1))) if section else {}
+    meta = set(blocks)
 
     ui = ui_containers(root)
     missing_meta = sorted(set(ui) - meta)
-    missing_order = sorted(meta - order_set)
-    stray_order = sorted(order_set - meta)
 
     problems = []
     for name in missing_meta:
         problems.append(
             f"UI container '{name}' ({ui[name]}) has no list_meta entry; add one "
-            f"to {LIST} and a slot in list_order"
+            f"to {LIST} with path, user, password and note"
         )
-    for name in missing_order:
-        problems.append(
-            f"list_meta entry '{name}' has no list_order slot in {LIST}"
-        )
-    for name in stray_order:
-        problems.append(
-            f"list_order names '{name}', but {LIST} has no list_meta entry for it"
-        )
+
+    for name, block in sorted(blocks.items()):
+        missing_fields = sorted(REQUIRED_FIELDS - set(FIELD_RE.findall(block)))
+        if missing_fields:
+            problems.append(
+                f"list_meta entry '{name}' is missing: {', '.join(missing_fields)}"
+            )
 
     if problems:
         for problem in problems:
@@ -110,7 +105,7 @@ def main(root: str) -> int:
 
     print(
         f"check_list_meta: OK ({len(ui)} UI containers, {len(meta)} list_meta "
-        f"entries, {len(order)} ordered)"
+        f"entries, alphabetical by container)"
     )
     return 0
 

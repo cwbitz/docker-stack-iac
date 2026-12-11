@@ -17,7 +17,7 @@ One control node, many hosts, zero repeated setup
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
 - **Supported platform**: Debian-family Linux (tested) with Docker Engine + Compose v2 preinstalled. Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
-- **Self-service credentials**: leave a login-password variable empty and the project generates it once and writes it back into `vault.yml` (read it with `make print`); `make list` shows the deployed web UI URLs and login usernames.
+- **Self-service credentials**: leave a login-password variable empty and the project generates it once and writes it back into `vault.yml` (read it with `make print`); `make list` shows the deployed web UI URLs, usernames and password hints.
 
 ---
 
@@ -169,7 +169,7 @@ The preflight play validates the running ansible-core engine against the support
 | `prep` / `edit` / `view` | Scaffold a host (vault password is generated automatically) and edit/view its vault |
 | `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`; `HOST=<name>` targets one host) |
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
-| `list` | List the deployed web UI URLs and login usernames (from the running stacks) |
+| `list` | List the deployed web UI URLs, usernames and password hints (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
 | `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/health/stream-health/countries/playlists/audit-overrides/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
 
