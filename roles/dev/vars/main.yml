@@ -1,15 +1,29 @@
 ---
 # renovate: datasource=docker depName=gitlab/gitlab-ce
-gitlab_version: "19.5.1-ce.0"
+gitlab_version: "19.6.3-ce.0"
 
 # renovate: datasource=docker depName=ghcr.io/netbox-community/netbox versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\.\d+\.\d+$
-netbox_version: "v4.7.3-5.1.1"
+netbox_version: "v4.7.7-5.1.2"
 
+# renovate: datasource=docker depName=ghcr.io/konoe-akitoshi/shumoku
+shumoku_version: "0.3.0"
+
+# Shumoku listens on this port inside its container; Traefik routes `websecure`
+# to it and the host publishes nothing.
+shumoku_container_port: "8080"
+# The image runs as this uid/gid (Dockerfile `USER 1000`); the mounted
+# administrator password file must be readable by it and stay 0600.
+shumoku_container_uid: "1000"
+shumoku_container_gid: "1000"
+# The topology shell the role keeps attached to its NetBox data source.
+shumoku_topology_name: "Network"
+# In-cluster NetBox endpoint (both containers share backend_net).
+shumoku_netbox_api_url: "http://netbox:8080"
 # renovate: datasource=docker depName=infisical/infisical
-infisical_version: "v0.167.0"
+infisical_version: "v0.167.23"
 
 # renovate: datasource=docker depName=corentinth/it-tools
 it_tools_version: "2024.10.22-7ca5933"
 
 # renovate: datasource=docker depName=redis
-infisical_redis_version: "8.10.3-alpine"
+infisical_redis_version: "8.12.2-alpine"

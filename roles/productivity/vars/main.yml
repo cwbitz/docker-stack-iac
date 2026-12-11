@@ -1,55 +1,52 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/dani-garcia/vaultwarden
-vaultwarden_version: "1.37.4"
+vaultwarden_version: "1.37.5"
 
 # renovate: datasource=docker depName=binwiederhier/ntfy
-ntfy_version: "v2.32.0"
+ntfy_version: "v2.38.4"
 
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
-n8n_version: "2.45.2"
+n8n_version: "3.5.6"
 
 # renovate: datasource=docker depName=searxng/searxng versioning=loose
-searxng_version: "2026.10.19-d47cb96bf"
+searxng_version: "2026.12.6-d777993e0"
 
 # renovate: datasource=docker depName=nextcloud
-nextcloud_version: "35.0.2-apache"
+nextcloud_version: "35.0.4-apache"
 
 # renovate: datasource=docker depName=collabora/code versioning=loose
-collabora_version: "26.04.5.1.1"
+collabora_version: "26.04.6.2.1"
 
 # renovate: datasource=docker depName=couchdb
 obsidian_version: "3.5.3"
 
-# renovate: datasource=docker depName=xream/sub-store
-substore_version: "2.43.1"
-
 # renovate: datasource=docker depName=caronc/apprise
-apprise_version: "2.0.1"
+apprise_version: "2.4.0"
 
 # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n-sandbox-service-api versioning=loose
-n8n_sandbox_version: "1.10.0"
+n8n_sandbox_version: "1.18.1"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/aio-imaginary versioning=regex:^(?<major>\d{8})_(?<minor>\d{6})$
-imaginary_version: "20261021_180331"
+imaginary_version: "20261202_125732"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/notify_push
 notify_push_version: "v1.4.2"
 
 # renovate: datasource=docker depName=ghcr.io/nextcloud-releases/whiteboard
-whiteboard_version: "v2.1.1"
+whiteboard_version: "v2.1.3"
 
 # renovate: datasource=docker depName=ghcr.io/dgtlmoon/changedetection.io
-changedetection_version: "0.60.10"
+changedetection_version: "0.71.2"
 
 
 # renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-control
-mdd_sim_gateway_control_version: "v1.14.0"
+mdd_sim_gateway_control_version: "v1.14.7"
 
 # renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-hardware
-mdd_sim_gateway_hardware_version: "v1.14.0"
+mdd_sim_gateway_hardware_version: "v1.14.7"
 
 # renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-egress
-mdd_sim_gateway_egress_version: "v1.14.0"
+mdd_sim_gateway_egress_version: "v1.14.7"
 
 # renovate: datasource=docker depName=ghcr.io/mddidd/mdd-sim-gateway-engine
-mdd_sim_gateway_engine_version: "v1.14.0"
+mdd_sim_gateway_engine_version: "v1.14.7"

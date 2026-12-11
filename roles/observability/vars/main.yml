@@ -1,36 +1,36 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/prometheus/prometheus
-prometheus_version: "v3.15.1"
+prometheus_version: "v3.16.0"
 
 # renovate: datasource=docker depName=grafana/loki
-loki_version: "3.7.9"
+loki_version: "3.7.11"
 
 # renovate: datasource=docker depName=grafana/tempo
-tempo_version: "3.1.1"
+tempo_version: "3.1.2"
 
 # renovate: datasource=docker depName=grafana/pyroscope
-pyroscope_version: "2.4.1"
+pyroscope_version: "2.5.1"
 
 # renovate: datasource=docker depName=grafana/alloy
-alloy_version: "v1.21.1"
+alloy_version: "v1.22.1"
 
 # renovate: datasource=docker depName=grafana/grafana
-grafana_version: "13.2.4"
+grafana_version: "13.4.0"
 
 # renovate: datasource=docker depName=utkuozdemir/nvidia_gpu_exporter
-nvidia_gpu_exporter_version: "1.15.1"
+nvidia_gpu_exporter_version: "2.2.0"
 
 # renovate: datasource=docker depName=rocm/device-metrics-exporter
-amd_gpu_exporter_version: "v1.5.3"
+amd_gpu_exporter_version: "v1.5.4"
 
 # renovate: datasource=docker depName=opensearchproject/opensearch
-opensearch_version: "3.10.0"
+opensearch_version: "3.10.1"
 
 # renovate: datasource=docker depName=opensearchproject/opensearch-dashboards
 opensearch_dashboards_version: "3.10.0"
 
 # renovate: datasource=docker depName=fluent/fluent-bit
-fluent_bit_version: "5.0.8"
+fluent_bit_version: "5.2.1"
 
 # Every Prometheus job scrapes at this cadence, the Grafana Prometheus datasource
 # declares it as `timeInterval` (Grafana derives `$__rate_interval` from it), and
@@ -41,14 +41,14 @@ prometheus_scrape_interval: "15s"
 grafana_builtin_receiver_uid: "ZW1wdHk"
 
 # renovate: datasource=docker depName=ghcr.io/matanbaruch/netbird-api-exporter
-netbird_exporter_version: "v0.2.20"
+netbird_exporter_version: "v0.2.27"
 
 # renovate: datasource=docker depName=prom/blackbox-exporter
-blackbox_exporter_version: "v0.29.1"
+blackbox_exporter_version: "v0.30.0"
 
 
-# renovate: datasource=docker depName=gcr.io/cadvisor/cadvisor
-cadvisor_version: "v0.55.1"
+# renovate: datasource=docker depName=ghcr.io/google/cadvisor
+cadvisor_version: "v0.61.1"
 
 # cadvisor collection policy: the optional families the container dashboards
 # never read are dropped at the source, so they are never walked, scraped or

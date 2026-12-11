@@ -1,6 +1,6 @@
 # Image versions
 
-Every compose template renders tags only through role vars (`<role>/vars/main.yml`), and each var carries a `# renovate: datasource=docker depName=<image>` annotation so Renovate keeps it current (see `renovate.json`). This table is the component → variable map (tags are deliberately not listed here to avoid a second source of truth): when adding a component, add the role version var, the `# renovate:` annotation above it, and a row here. The CrowdSec bouncer is a Traefik plugin, not an image (`traefik_crowdsec_plugin_version`, tracked from `maxlerebourg/crowdsec-bouncer-traefik-plugin` GitHub releases).
+Every compose template renders tags only through role vars (`<role>/vars/main.yml`), and each var carries a `# renovate: datasource=docker depName=<image>` annotation so Renovate keeps it current (see `renovate.json`). This table is the component → variable map (tags are deliberately not listed here to avoid a second source of truth): when adding a component, add the role version var, the `# renovate:` annotation above it, and a row here. The CrowdSec bouncer is a Traefik plugin, not an image (`traefik_crowdsec_plugin_version`, tracked from `maxlerebourg/crowdsec-bouncer-traefik-plugin` GitHub releases). NetBox runs its upstream image with no plugins; Shumoku serves the topology view from its API (`shumoku_version`).
 
 
 | Component | Registry | Version var |
@@ -26,7 +26,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | tempo | dockerhub | `tempo_version` |
 | pyroscope | dockerhub | `pyroscope_version` |
 | alloy | dockerhub | `alloy_version` |
-| nvidia-gpu-exporter | dockerhub (ghcr for the `-nvml` tag) | `nvidia_gpu_exporter_version` |
+| nvidia-gpu-exporter | ghcr | `nvidia_gpu_exporter_version` |
 | amd-gpu-exporter | dockerhub | `amd_gpu_exporter_version` |
 | homarr | ghcr | `homarr_version` |
 | searxng | dockerhub | `searxng_version` |
@@ -50,6 +50,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | mdd-sim-gateway-egress | ghcr | `mdd_sim_gateway_egress_version` |
 | mdd-sim-gateway-engine | ghcr | `mdd_sim_gateway_engine_version` |
 | netbox | ghcr | `netbox_version` |
+| shumoku | ghcr | `shumoku_version` |
 | gitlab-ce | dockerhub | `gitlab_version` |
 | infisical | dockerhub | `infisical_version` |
 | infisical-redis | dockerhub | `infisical_redis_version` |
@@ -85,7 +86,7 @@ Every compose template renders tags only through role vars (`<role>/vars/main.ym
 | immich-postgres | ghcr | `immich_postgres_version` |
 | immich-redis (valkey) | dockerhub | `immich_valkey_version` |
 | collabora (CODE) | dockerhub | `collabora_version` |
-| cadvisor | gcr | `cadvisor_version` |
+| cadvisor | ghcr | `cadvisor_version` |
 
 Throwaway helper images are tracked the same way: `sqlite_version` (SQLite `.backup` container), `alpine_version` (named-volume ownership init for non-root runtimes, e.g. ntfy; also the backup volume-staging tar container) and `hash_password_version` (Authelia image deriving Vaultwarden's Argon2id and ntfy's bcrypt hashes — it ships both hashers, so no package-manager install runs). An image shared by more than one role is pinned in `playbooks/vars/versions.yml` and loaded by the consuming plays with `vars_files` (`socket_proxy_version`, used by the `infra` read-only edge proxy and the privileged per-stack proxy the `backup` role's borg-ui ships; `alpine_version`, used by `productivity`/`hms`/`backup` and the restore playbook). Renovate also tracks the control-node toolchain: `ansible-core`/`python` (`.tool-versions`, asdf/mise manager) and `ansible-lint` (`.tool-versions`, mise pipx backend — tracked as a PyPI dependency), plus the Galaxy collections in `requirements.yml` (ansible-galaxy manager, exact pins). All toolchain/CI updates are flagged `review-required` (never automerged).
 

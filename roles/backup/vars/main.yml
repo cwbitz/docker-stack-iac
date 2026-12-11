@@ -1,9 +1,6 @@
 ---
 # renovate: datasource=docker depName=ainullcode/borg-ui
-borgui_version: "2.3.10"
-
-# renovate: datasource=docker depName=keinos/sqlite3
-sqlite_version: "keinos/sqlite3:3.54.1"
+borgui_version: "2.4.12"
 
 borgui_api_source_dirs:
   - "/staging"

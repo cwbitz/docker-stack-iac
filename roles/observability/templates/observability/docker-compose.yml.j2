@@ -196,7 +196,7 @@ services:
   # NVIDIA GPU metrics; included only when enabled AND an NVIDIA backend is detected.
   # NVIDIA runtime, listens on :9835 (scraped by the nvidia-gpu-exporter job).
   nvidia_gpu_exporter:
-    image: {{ ((('ghcr.io/utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version ~ '-nvml') if nvidia_gpu_exporter_backend == 'nvml' else ('utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version)) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default(''))) }}
+    image: {{ ('ghcr.io/utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: nvidia_gpu_exporter
     restart: unless-stopped
     security_opt:
@@ -204,8 +204,10 @@ services:
     command:
       - "--collect.interval=15s"
       - "--collect.compute-apps"
+      # The image defaults to nvml, which aborts startup without the driver
+      # library; name the backend explicitly so exec keeps using nvidia-smi.
+      - "--collect.backend={{ 'nvml' if nvidia_gpu_exporter_backend == 'nvml' else 'exec' }}"
 {% if nvidia_gpu_exporter_backend == 'nvml' %}
-      - "--collect.backend=nvml"
       - "--collect.pcie-throughput"
 {% endif %}
     environment:
@@ -241,7 +243,7 @@ services:
 
 {% if cadvisor_enabled | bool %}
   cadvisor:
-    image: {{ ('gcr.io/cadvisor/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/google/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: cadvisor
     restart: unless-stopped
 {% if cadvisor_mem_limit | default('', true) | string | trim | length > 0 %}
