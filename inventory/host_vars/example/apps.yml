@@ -60,6 +60,9 @@ apps:
     remnawave:
       enabled: false
       admin_username: "admin"
+    # Sub-Store: subscription manager (frontend + backend in one container).
+    substore:
+      enabled: false
   observability:
     opensearch:
       enabled: false
@@ -134,8 +137,6 @@ apps:
     obsidian:
       enabled: false
       mem_limit: ""
-    substore:
-      enabled: false
     # Apprise API: notification fan-out gateway (one call -> 150+ providers).
     apprise:
       enabled: false

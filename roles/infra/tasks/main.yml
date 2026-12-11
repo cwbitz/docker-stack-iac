@@ -137,3 +137,17 @@
       - /usr/local/bin/remnawave-cert.sh
   tags: [remnawave]
   when: not remnawave_enabled
+
+- name: "Infra | Deploy Sub-Store"
+  ansible.builtin.include_tasks: sub_store_tasks.yml
+  tags: [sub_store]
+  when: substore_enabled
+
+- name: "Infra | Remove Sub-Store (disabled)"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: teardown_compose_stack
+  vars:
+    infra_stack_name: "sub_store"
+  tags: [sub_store]
+  when: not substore_enabled

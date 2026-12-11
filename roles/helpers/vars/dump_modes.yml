@@ -10,6 +10,7 @@ dump_modes:
     db: hook
     conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
   remnawave_redis: {cache: none}
+  substore: {db: none, container: sub_store, volume: substore_data}
 
   grafana: {db: api, container: grafana, volume: grafana_data}
 
@@ -28,9 +29,9 @@ dump_modes:
   nextcloud: {db: hook, cache: none, volume: nextcloud_app}
   ntfy: {db: api, container: ntfy, volume: ntfy_data}
   obsidian: {db: quiesce, container: obsidian_couchdb, volume: obsidian_data}
-  substore: {db: none, container: sub_store, volume: substore_data}
   changedetection: {db: quiesce, container: changedetection, volume: changedetection_data}
   mdd_sim_gateway: {db: quiesce, container: mdd-sim-gateway-control, volume: mdd_sim_gateway_data}
+  shumoku: {db: api, container: shumoku, volume: shumoku_data}
 
   kapowarr: {db: api, container: kapowarr, volume: kapowarr_db}
   komga: {db: quiesce, container: komga, volume: komga_config}
@@ -42,9 +43,9 @@ backup_named_volumes:
   - dockhand_data
   - netbird_config
   - crowdsec_web_ui_data
+  - substore_data
   - grafana_data
   - vaultwarden_data
-  - substore_data
   - changedetection_data
   - mdd_sim_gateway_data
   - n8n_data

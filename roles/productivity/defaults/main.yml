@@ -2,7 +2,6 @@
 vaultwarden_enabled: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
 n8n_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
 n8n_sandbox_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
-substore_enabled: "{{ (apps | default({})).get('productivity', {}).get('substore', {}).get('enabled', true) | bool }}"
 nextcloud_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
 
 nextcloud_trusted_domains:
@@ -30,7 +29,6 @@ collabora_enabled: "{{ (apps | default({})).get('productivity', {}).get('collabo
 collabora_subdomain: "collabora"
 collabora_admin_username: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('admin_username', 'admin') }}"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
-substore_backend_path: "{{ vault_substore_backend_path | default('', true) }}"
 changedetection_enabled: "{{ (apps | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
 changedetection_subdomain: "changedetection"
 # Comma-separated Ookla server ids; empty = the CLI's nearest-server pick.
