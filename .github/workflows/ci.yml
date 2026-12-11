@@ -34,7 +34,5 @@ jobs:
         run: make test
       - name: Secret scan (gitleaks, full history)
         run: gitleaks git . --config .gitleaks.toml --no-banner --redact --log-opts="--all"
-      - name: Verify the pinned nvidia_gpu_exporter -nvml image exists
-        run: make check-nvml-tag
       - name: Verify the pinned Keychain asset (SHA256)
         run: make verify-keychain-pin

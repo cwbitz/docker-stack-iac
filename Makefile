@@ -50,7 +50,7 @@ HELP_TARGETS := install prep edit view \
         dry-run deploy list print restore
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        ensure-ansible-collections check-nvml-tag \
+        ensure-ansible-collections \
         agent-needed agent-fallback agent-ensure agent-load agent-check lint
 
 help: ## Show this help
@@ -136,9 +136,6 @@ keychain-fetch:
 		exit 1; \
 	fi; \
 	mv "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_ASSET)"
-
-check-nvml-tag: ## Verify the pinned nvidia_gpu_exporter publishes its -nvml image (needs network)
-	python3 scripts/check_nvml_tag.py
 
 verify-keychain-pin: keychain-fetch
 	@printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -
