@@ -5,6 +5,10 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    environment:
+      # Dockhand's scheduled restic backups run off by default here; the host's
+      # borg-ui scheme owns backups.
+      FEAT_BACKUPS_ENABLED: "false"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - dockhand_data:/app/data
