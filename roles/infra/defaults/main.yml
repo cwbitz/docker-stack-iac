@@ -36,24 +36,10 @@ ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).g
 
 netbird_ip_forwarding: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
 
-traefik_log_level: "INFO"
-
-traefik_tracing_enabled: >-
-  {{ (apps | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool
-     and (apps | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}
-
-traefik_tracing_endpoint: "alloy:4317"
-traefik_tracing_sample_rate: 1.0
-
 arcane_oidc_role_mappings:
   - claimValue: "app-users"
     roleId: "role_viewer"
 
-traefik_acme_ca_servers:
-  production: "https://acme-v02.api.letsencrypt.org/directory"
-  staging: "https://acme-staging-v02.api.letsencrypt.org/directory"
-
-traefik_acme_env: "production"
 traefik_crowdsec_plugin_module: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
 traefik_crowdsec_plugin_registry: "https://plugins.traefik.io/public"
 
