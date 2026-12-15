@@ -61,7 +61,6 @@ crowdsec_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }
 traefik_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/traefik"
 traefik_api_username: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('api_username', 'admin') }}"
 traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
-crowdsec_metrics_listen_addr: "0.0.0.0"
 
 authentik_sso_apps:
   - slug: "traefik"

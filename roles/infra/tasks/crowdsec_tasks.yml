@@ -197,15 +197,6 @@
     crowdsec_bouncers: >-
       {{ ['traefik'] + (['blocklist_import'] if crowdsec_blocklist_import_enabled | bool else []) }}
 
-- name: "CrowdSec | List the registered bouncers"
-  tags: [crowdsec]
-  community.docker.docker_container_exec:
-    container: crowdsec
-    argv: [cscli, bouncers, list, "-o", raw]
-  register: crowdsec_bouncer_list
-  changed_when: false
-  check_mode: false
-
 - name: "CrowdSec | Probe every managed key against the LAPI"
   tags: [crowdsec]
   community.docker.docker_container_exec:
@@ -221,17 +212,12 @@
   changed_when: false
   check_mode: false
 
-- name: "CrowdSec | Record the keys the LAPI does not accept and the names that
-        carry auto-created per-IP records"
+- name: "CrowdSec | Record the keys the LAPI does not accept"
   tags: [crowdsec]
   ansible.builtin.set_fact:
     crowdsec_bouncer_rejected: >-
       {{ crowdsec_bouncer_probe.results
          | selectattr('stdout', 'search', 'rejected') | map(attribute='item') | list }}
-    crowdsec_bouncer_names: >-
-      {{ (crowdsec_bouncer_list.stdout | default('', true)).splitlines()
-         | reject('equalto', '') | map('regex_replace', '^([^,]*),.*$', '\1') | list }}
-
 
 - name: "CrowdSec | Drop a bouncer whose registered key the LAPI rejects
         (BOUNCER_KEY_* is only applied while the name is new, so a rotated key never lands)"
