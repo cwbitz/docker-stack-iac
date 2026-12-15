@@ -705,7 +705,6 @@
       - --group-provisioning=1
     env:
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
-  register: nextcloud_occ_oidc
   changed_when: false
   no_log: true
   when: nextcloud_oidc_enabled | bool

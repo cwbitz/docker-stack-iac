@@ -33,7 +33,6 @@
       refresh_interval: "{{ dispatcharr_epg_source_interval }}"
     validate_certs: true
     status_code: [200, 201]
-  register: dispatcharr_epg_created
   changed_when: true
   no_log: true
 

@@ -8,7 +8,7 @@ dump_modes:
   crowdsec_web_ui: {db: api, container: crowdsec_web_ui, volume: crowdsec_web_ui_data}
   remnawave:
     db: hook
-    conn: {hostname: remnawave-db, username: postgres, password_var: vault_remnawave_postgres_password, database: postgres, format: custom}
+    conn: {hostname: remnawave-db, username: postgres, database: postgres, format: custom}
   remnawave_redis: {cache: none}
   substore: {db: none, container: sub_store, volume: substore_data}
 
@@ -19,7 +19,6 @@ dump_modes:
     conn:
       hostname: postgres
       username: postgres
-      password_var: vault_postgres_superuser
       format: custom
       databases: [authentik, netbox, n8n, nextcloud, seerr, vaultwarden, infisical, homarr]
   valkey: {cache: none}

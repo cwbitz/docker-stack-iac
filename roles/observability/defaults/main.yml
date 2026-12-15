@@ -46,9 +46,6 @@ alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('all
 alloy_otlp_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
 
 grafana_file_provisioning_enabled: true
-grafana_correlation_enabled: true
-grafana_correlation_label: "Logs"
-grafana_correlation_metrics_label: "Metrics"
 grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
 prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"
@@ -78,6 +75,5 @@ opensearch_ntfy_url_snort3: "http://ntfy:80/{{ opensearch_ntfy_topic_snort3 }}"
 opensearch_dbip_url: "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-city-ipv4.mmdb"
 opensearch_dbip_min_bytes: 50000000
 opensearch_geoip_dir: "{{ default_app_config_root }}/opensearch/geoip"
-opensearch_ingest_port: "8080"
 opensearch_stack_root: "{{ default_app_config_root }}/opensearch"
 opensearch_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/opensearch"

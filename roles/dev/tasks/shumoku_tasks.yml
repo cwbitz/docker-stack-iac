@@ -374,5 +374,4 @@
         headers: "{{ shumoku_api_headers }}"
         status_code: [200]
         timeout: 180
-      register: shumoku_topology_sync
       changed_when: true

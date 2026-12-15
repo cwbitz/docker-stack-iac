@@ -56,7 +56,6 @@
   tags: [audiobookshelf]
   when: audiobookshelf_oidc_enabled | bool
   ansible.builtin.set_fact:
-    audiobookshelf_oidc_current: "{{ audiobookshelf_settings.stdout | from_json }}"
     audiobookshelf_oidc_changed: >-
       {{ ((audiobookshelf_settings.stdout | from_json).authActiveAuthMethods | default([]) | sort)
            != (['local', 'openid'] | sort)

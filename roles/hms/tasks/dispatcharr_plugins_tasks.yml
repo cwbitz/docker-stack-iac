@@ -424,7 +424,6 @@
     validate_certs: true
     status_code: [200]
     timeout: 120
-  register: dispatcharr_epg_validate
   changed_when: false
   no_log: true
 

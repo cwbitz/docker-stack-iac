@@ -6,22 +6,6 @@
       {{ '0.0.0.0' if (loki_publish_addr | default('auto', true) | string | trim) == 'auto'
          else (loki_publish_addr | default('', true) | string | trim) }}
 
-- name: "Observability | Probe the host node_exporter on :9100"
-  tags: [observability]
-  ansible.builtin.uri:
-    url: "http://{{ ansible_host }}:9100/metrics"
-    status_code: 200
-    timeout: 3
-  register: node_exporter_probe
-  check_mode: false
-  failed_when: false
-  changed_when: false
-
-- name: "Observability | Record node_exporter availability"
-  tags: [observability]
-  ansible.builtin.set_fact:
-    node_exporter_present: "{{ node_exporter_probe.status | default(0) == 200 }}"
-
 - name: "Observability | Assert the NVIDIA GPU exporter backend is valid"
   tags: [observability, nvidia_gpu_exporter]
   ansible.builtin.assert:
@@ -718,6 +702,5 @@
       - --post-data=
       - -qO-
       - "http://localhost:9090/-/reload"
-  register: prometheus_reload
   changed_when: false
   failed_when: false

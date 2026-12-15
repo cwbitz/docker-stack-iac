@@ -152,28 +152,22 @@ arr_4k_instances:
   sonarr:
     enabled: "{{ (apps | default({})).get('hms', {}).get('sonarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 8989
-    config_volume: sonarr_4k_config
-    subdomain: sonarr-4k
     media_subdir: "tvshows-4k"
     downloads_subdir: "tvshows-4k"
   radarr:
     enabled: "{{ (apps | default({})).get('hms', {}).get('radarr_4k', {}).get('enabled', true) | bool }}"
     container_port: 7878
-    config_volume: radarr_4k_config
-    subdomain: radarr-4k
     media_subdir: "movies-4k"
     downloads_subdir: "movies-4k"
 
 bindery_instances:
   cwa:
-    enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-cwa
     config_volume: bindery_cwa_data
     downloads_subdir: "complete"
     library_subdir: "books"
   abs:
-    enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('enabled', true) | bool }}"
     container_port: 8787
     subdomain: bindery-abs
     config_volume: bindery_abs_data

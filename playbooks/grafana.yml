@@ -159,7 +159,6 @@
         url_password: "{{ grafana_api_password }}"
         force_basic_auth: true
         status_code: [200, 201]
-      register: grafana_playlist_create
       when: grafana_playlist_get.status == 404
 
     - name: "Grafana | Look up the existing correlations"

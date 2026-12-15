@@ -47,7 +47,6 @@
   tags: [calibre_web_automated]
   when: calibre_web_automated_oidc_enabled | bool
   ansible.builtin.set_fact:
-    calibre_oauth_row: "{{ (calibre_oauth_current.stdout | from_json | first) | default({}) }}"
     calibre_oauth_changed: >-
       {{ ((calibre_oauth_current.stdout | from_json | first) | default({})).get('oauth_client_id', '')
            != vault_calibre_web_automated_oidc_client_id

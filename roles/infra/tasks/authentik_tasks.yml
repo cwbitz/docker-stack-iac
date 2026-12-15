@@ -306,7 +306,6 @@
     status_code: [200, 201]
   loop: "{{ authentik_sso_active }}"
   when: item.slug not in (authentik_providers.json.results | map(attribute='name') | list)
-  register: authentik_provider_created
   no_log: true
 
 - name: "Authentik | Look up existing SSO applications by slug"
@@ -384,7 +383,6 @@
     loop_var: app_lookup
     label: "{{ app_lookup.sso_app.slug }}"
   when: app_lookup.status == 404
-  register: authentik_application_created
   no_log: true
 
 - name: "Authentik | Point existing forward-auth applications at their provider"
@@ -454,7 +452,6 @@
       config: "{{ authentik_outpost_config }}"
       providers: "{{ authentik_providers_final.json.results | map(attribute='pk') | list }}"
     status_code: [200]
-  register: authentik_outpost_patch
   changed_when: >-
     (((authentik_outposts.json.results
        | selectattr('name', 'equalto', 'authentik Embedded Outpost') | first).config.authentik_host
@@ -618,7 +615,6 @@
   loop: "{{ authentik_oidc_active | default([]) }}"
   loop_control:
     label: "{{ item }}"
-  register: authentik_oauth2_created
   when: >-
     authentik_oidc_catalog[item].provider_name
     not in (authentik_oauth2_providers.json.results | map(attribute='name') | list)
