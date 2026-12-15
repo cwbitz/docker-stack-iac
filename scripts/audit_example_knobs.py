@@ -33,7 +33,6 @@ import sys
 EXAMPLE = "inventory/host_vars/example/main.yml"
 
 REQUIRED = {
-"create_admin_user",
 "docker_networks",
 "docker_vm_swappiness",
 "downloader_isolation_enabled",
@@ -42,6 +41,7 @@ REQUIRED = {
 "monitoring_enabled",
 "sshd",
 "timezone",
+"users",
 }
 
 EXTRA = {
@@ -57,14 +57,12 @@ EXTRA = {
     "app_admin_email",
     "app_config_dir",
     "data_path",
-    "data_pgid",
-    "data_puid",
-    "data_user",
     "domain_name",
     "downloads_dir",
     "media_dir",
     "sso_username",
     "sso_email",
+    "users",
 }
 
 WIRING = {
@@ -236,6 +234,14 @@ DERIVED = {
     "audiobookshelf_oidc_enabled",
     "sshd_hardening_enabled",
     "sshd_permit_root_login",
+    "users_shell",
+    "users_sudoers_file",
+    "users_root_pam_password",
+    "users_admin_pam_password",
+    "users_iac_pam_password",
+    "data_user",
+    "data_puid",
+    "data_pgid",
     "storyteller_enabled",
     "storyteller_hwaccel_backend",
     "storyteller_hwaccel_device",

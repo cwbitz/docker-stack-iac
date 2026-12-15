@@ -7,31 +7,6 @@ ansible_core_allow_untested: false
 # unattended-upgrades can hold the dpkg frontend lock for minutes.
 apt_lock_timeout: 900
 
-ssh_identities:
-  iac:
-    user: "iac"
-    password: "{{ vault_host_iac_password | default('', true) }}"
-    privkey: "{{ ((ssh_keys | default({}, true)).iac | default({}, true)).privkey | default('', true) }}"
-    pubkey: "{{ ((ssh_keys | default({}, true)).iac | default({}, true)).pubkey | default('', true) }}"
-    become: true
-  admin:
-    user: "{{ admin_username | default('admin', true) }}"
-    password: "{{ vault_host_admin_password | default('', true) }}"
-    privkey: "{{ ((ssh_keys | default({}, true)).admin | default({}, true)).privkey | default('', true) }}"
-    pubkey: "{{ ((ssh_keys | default({}, true)).admin | default({}, true)).pubkey | default('', true) }}"
-    become: true
-  root:
-    user: "root"
-    password: "{{ vault_host_root_password | default('', true) }}"
-    privkey: "{{ ((ssh_keys | default({}, true)).root | default({}, true)).privkey | default('', true) }}"
-    pubkey: "{{ ((ssh_keys | default({}, true)).root | default({}, true)).pubkey | default('', true) }}"
-    become: false
-
-ssh_identity: "{{ ssh_identities['iac'] }}"
-ssh_user: "{{ ssh_identity.user }}"
-ssh_password: "{{ ssh_identity.password }}"
-ssh_privkey_file: "{{ ssh_identity.privkey }}"
-ssh_become: "{{ ssh_identity.become }}"
 ssh_common_args: "-o PreferredAuthentications=publickey,password -o NumberOfPasswordPrompts=1"
 
 sso_identity:
@@ -40,14 +15,16 @@ sso_identity:
   groups:
     - "app-users"
   anchor: "preferred_username"
-  password: "{{ vault_sso_password | default('', true) }}"
 
-ansible_user: "{{ ssh_user }}"
-ansible_password: "{{ ssh_password }}"
-ansible_ssh_private_key_file: "{{ ssh_privkey_file }}"
-ansible_become: "{{ ssh_become }}"
+ansible_user: "iac"
+ansible_password: "{{ users_iac_pam_password | default('', true) }}"
+ansible_ssh_private_key_file: "{{ (((users | default({}, true)).iac | default({}, true)).ssh | default({}, true)).private_key | default('', true) }}"
+ansible_become: true
 ansible_ssh_common_args: "{{ ssh_common_args }}"
 
+data_user: "{{ (users | default({}, true)).get('admin', {}).get('name', '') }}"
+data_puid: "{{ (users | default({}, true)).get('admin', {}).get('uid', 5000) }}"
+data_pgid: "{{ (users | default({}, true)).get('admin', {}).get('gid', 5000) }}"
 media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"
 downloads_storage_root: "{{ data_path }}/{{ downloads_dir | default('downloads') }}"
 default_app_config_root: "/home/{{ data_user }}/{{ app_config_dir | default('stacks') }}"
@@ -103,4 +80,8 @@ gitlab_oidc_enabled: >-
      and (apps | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}
 borgui_oidc_enabled: >-
   {{ (apps | default({})).get('backup', {}).get('borgui', {}).get('enabled', true) | bool
+
+users_root_pam_password: "{{ vault_root_pam_password | default(vault_host_root_password | default('', true), true) }}"
+users_admin_pam_password: "{{ vault_admin_pam_password | default(vault_host_admin_password | default('', true), true) }}"
+users_iac_pam_password: "{{ vault_iac_pam_password | default(vault_host_iac_password | default('', true), true) }}"
      and (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}

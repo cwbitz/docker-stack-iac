@@ -13,31 +13,31 @@
 is_test_host: false
 
 # --- SSH connection identities ------------------------------------------------
-# The aliases (iac/admin/root) are wired in the committed
-# inventory/group_vars/all/main.yml. The optional human `admin` account name and
-# the key paths are non-secret and live here; passwords stay in vault.yml.
-# `make deploy` (its bootstrap step) probes [iac, admin, root] and uses the first that
+# The identities (root/iac/admin) are wired in the committed
+# inventory/group_vars/all/main.yml. Account names and key paths are non-secret
+# and live here; passwords stay in vault.yml.
+# `make deploy` (its bootstrap step) probes [iac, root] and uses the first that
 # works; `iac` is a fixed account name.
-create_admin_user: false
-admin_username: "admin"
-ssh_keys:
+users:
   root:
-    pubkey: ""
-    privkey: ""
-  admin:
-    pubkey: ""
-    privkey: ""
+    ssh:
+      public_key: ""
+      private_key: ""
   iac:
-    pubkey: ""
-    privkey: ""
+    ssh:
+      public_key: ""
+      private_key: ""
+  admin:
+    name: operator
+    uid: 5000
+    gid: 5000
+    ssh:
+      public_key: ""
 
 # --- Accounts & data identity -------------------------------------------------
-# The `admin` account exists only while create_admin_user is true (it always
-# gets a password; its key is additional). The shared data identity (user +
-# uid/gid) owns app data; the deployed containers run as this PUID/PGID.
-data_user: "CHANGE_ME_DATA_USER"
-data_puid: 5000
-data_pgid: 5000
+# The `admin` account is always created (it always gets a password; its key is
+# additional). The admin identity owns app data: its uid/gid are the shared data
+# identity (PUID/PGID) the containers run as.
 
 # --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
 # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or

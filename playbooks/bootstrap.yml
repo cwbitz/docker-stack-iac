@@ -15,8 +15,8 @@
         bootstrap_password_configured: >-
           {%- set ns = namespace(found=false) -%}
           {%- for h in groups['docker_hosts'] | default([]) -%}
-          {%-   for ident in (hostvars[h].ssh_identities | default({})).values() -%}
-          {%-     if (ident.password | default('')) | length > 0 -%}
+          {%-   for ident in ['iac', 'root', 'admin'] -%}
+          {%-     if (hostvars[h]['users_' ~ ident ~ '_pam_password'] | default('')) | length > 0 -%}
           {%-       set ns.found = true -%}
           {%-     endif -%}
           {%-   endfor -%}
@@ -42,7 +42,7 @@
           installed on the control node. Run `make install` (installs the
           pinned toolchain, collections and control-node dependencies incl.
           sshpass), install it manually, or configure key-only bootstrap
-          credentials (ssh_identities.<id>.privkey).
+          credentials (users.<id>.ssh.private_key).
       when: bootstrap_password_configured | bool
 
     - name: "Bootstrap | Stage the probe credentials"  # noqa: run-once[task]
@@ -50,15 +50,12 @@
       no_log: true
       ansible.builtin.copy:
         content: |
-          export PROBE_IAC_USER='{{ hostvars[probe_host].ssh_identities.iac.user }}'
-          export PROBE_IAC_PW='{{ hostvars[probe_host].ssh_identities.iac.password }}'
-          export PROBE_IAC_KEY='{{ hostvars[probe_host].ssh_identities.iac.privkey }}'
-          export PROBE_ADMIN_USER='{{ hostvars[probe_host].ssh_identities.admin.user }}'
-          export PROBE_ADMIN_PW='{{ hostvars[probe_host].ssh_identities.admin.password }}'
-          export PROBE_ADMIN_KEY='{{ hostvars[probe_host].ssh_identities.admin.privkey }}'
-          export PROBE_ROOT_USER='{{ hostvars[probe_host].ssh_identities.root.user }}'
-          export PROBE_ROOT_PW='{{ hostvars[probe_host].ssh_identities.root.password }}'
-          export PROBE_ROOT_KEY='{{ hostvars[probe_host].ssh_identities.root.privkey }}'
+          export PROBE_IAC_USER='iac'
+          export PROBE_IAC_PW='{{ hostvars[probe_host].users_iac_pam_password }}'
+          export PROBE_IAC_KEY='{{ hostvars[probe_host].users.iac.ssh.private_key }}'
+          export PROBE_ROOT_USER='root'
+          export PROBE_ROOT_PW='{{ hostvars[probe_host].users_root_pam_password }}'
+          export PROBE_ROOT_KEY='{{ hostvars[probe_host].users.root.ssh.private_key }}'
         dest: "/tmp/bootstrap-probe-{{ probe_host }}.env"
         mode: "0600"
       loop: "{{ groups['docker_hosts'] | default([]) }}"
@@ -97,28 +94,15 @@
           remote="true"
           if [ "$id" = "IAC" ]; then
             remote="sudo -n true"
-          elif [ "$id" = "ADMIN" ] && [ -z "$pw" ]; then
-            remote="sudo -n true"
           fi
           if [ -n "$pw" ]; then
-            if [ "$id" = "ADMIN" ]; then
-              printf '%s\n' "$pw" \
-                | SSHPASS="$pw" timeout "$CMD_TIMEOUT" \
-                  sshpass -e ssh $base $kopt "$user@$HOST" \
-                  "sudo -S -p '' true" >/dev/null 2>&1 && return 0
-              printf '%s\n' "$pw" \
-                | timeout "$CMD_TIMEOUT" \
-                  ssh $base -o BatchMode=yes $kopt "$user@$HOST" \
-                  "sudo -S -p '' true" >/dev/null 2>&1 && return 0
-            else
-              SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
-            fi
+            SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
           else
             timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
           fi
           return 1
         }
-        for id in IAC ADMIN ROOT; do
+        for id in IAC ROOT; do
           if try_identity "$id"; then echo "$id"; exit 0; fi
         done
         exit 1
@@ -144,12 +128,12 @@
     - name: "Bootstrap | Fail when a host has no usable bootstrap credential"
       ansible.builtin.assert:
         that:
-          - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'admin', 'root']
+          - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'root']
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
-          Tried iac, then admin, then root
+          Tried iac, then root
           (password then key). Set
-          ssh_identities.<id>.password / .privkey in the per-host
+          users_<id>_pam_password / users.<id>.ssh.private_key in the per-host
           vault, or load the private key into the ssh-agent. See
           inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ probe_result.probe_host }}: bootstrap identity = {{ probe_result.stdout | trim | lower }}"
@@ -163,14 +147,17 @@
         name: "{{ probe_result.probe_host }}"
         probe_identity: "{{ probe_result.stdout | trim | lower }}"
         bootstrap_conn:
-          user: >-
-            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].user }}
+          user: "{{ 'iac' if (probe_result.stdout | trim | lower) == 'iac' else 'root' }}"
           password: >-
-            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].password }}
+            {{ hostvars[probe_result.probe_host].users_iac_pam_password
+               if (probe_result.stdout | trim | lower) == 'iac'
+               else hostvars[probe_result.probe_host].users_root_pam_password }}
           key: >-
-            {{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].privkey }}
+            {{ hostvars[probe_result.probe_host].users.iac.ssh.private_key
+               if (probe_result.stdout | trim | lower) == 'iac'
+               else hostvars[probe_result.probe_host].users.root.ssh.private_key }}
           common_args: "-o PreferredAuthentications=password,publickey"
-          become: "{{ (hostvars[probe_result.probe_host].ssh_identities | default({}))[(probe_result.stdout | trim | lower)].become }}"
+          become: "{{ (probe_result.stdout | trim | lower) == 'iac' }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         loop_var: probe_result

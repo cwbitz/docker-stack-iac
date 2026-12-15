@@ -30,7 +30,7 @@
     bootstrap_service_user: "iac"
     bootstrap_service_connected: >-
       {{ (probe_identity | default('')) | lower == 'iac' }}
-    bootstrap_use_key: "{{ ssh_identities.iac.pubkey | default('', true) | length > 0 }}"
+    bootstrap_use_key: "{{ users.iac.ssh.public_key | default('', true) | length > 0 }}"
 
 - name: "Bootstrap | Provision the persisted iac password (no key supplied)"
   ansible.builtin.include_role:
@@ -86,11 +86,12 @@
 
 - name: "Bootstrap | Resolve the admin identity settings"
   ansible.builtin.set_fact:
-    bootstrap_admin: "{{ ssh_identities.admin }}"
-    bootstrap_admin_defined: "{{ create_admin_user | default(false) | bool }}"
-
+    bootstrap_admin: >-
+      {{ {'user': users.admin.name,
+          'password': users_admin_pam_password | default('', true),
+          'pubkey': users.admin.ssh.public_key | default('', true)} }}
   no_log: true
-- name: "Bootstrap | Provision the admin password (enabled, none supplied)"
+- name: "Bootstrap | Provision the admin password (none supplied)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: dispatch_secrets
@@ -101,11 +102,20 @@
       - var: vault_host_admin_password
         type: hex
         length: 24
-  when: bootstrap_admin_defined | bool
+
+- name: "Bootstrap | Ensure the admin primary group exists"
+  ansible.builtin.group:
+    name: "{{ bootstrap_admin.user }}"
+    gid: "{{ users.admin.gid | default(5000, true) }}"
+  when:
+    - bootstrap_admin.user != 'root'
+    - bootstrap_admin.user != bootstrap_service_user
 
 - name: "Bootstrap | Create/repair the admin account"
   ansible.builtin.user:
     name: "{{ bootstrap_admin.user }}"
+    uid: "{{ users.admin.uid | default(5000, true) }}"
+    group: "{{ bootstrap_admin.user }}"
     groups: sudo
     append: true
     shell: /bin/bash
@@ -115,7 +125,6 @@
     update_password: on_create
   no_log: true
   when:
-    - bootstrap_admin_defined | bool
     - bootstrap_admin.user != 'root'
     - bootstrap_admin.user != bootstrap_service_user
 
@@ -123,10 +132,10 @@
   ansible.builtin.set_fact:
     bootstrap_pubkey_specs: >-
       {%- set ns = namespace(specs=[]) -%}
-      {%- for id, ident in ssh_identities.items() -%}
-      {%-   if (id != 'admin' or (bootstrap_admin_defined | default(false) | bool))
-             and (ident.pubkey | default('') | string | trim) | length > 0 -%}
-      {%-     set ns.specs = ns.specs + [{'id': id, 'user': ident.user, 'path': ident.pubkey}] -%}
+      {%- for id, ident in users.items() -%}
+      {%-   if (ident.ssh.public_key | default('') | string | trim) | length > 0 -%}
+      {%-     set user_name = 'root' if id == 'root' else ('iac' if id == 'iac' else ident.name) -%}
+      {%-     set ns.specs = ns.specs + [{'id': id, 'user': user_name, 'path': ident.ssh.public_key}] -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ ns.specs }}
@@ -160,7 +169,7 @@
     that:
       - pubkey_user.pubkey_spec.user in (pubkey_user.ansible_facts.getent_passwd | default({}))
     fail_msg: >-
-      ssh_identities.{{ pubkey_user.pubkey_spec.id }}.pubkey is set for
+      users.{{ pubkey_user.pubkey_spec.id }}.ssh.public_key is set for
       account '{{ pubkey_user.pubkey_spec.user }}', which is not managed by this
       bootstrap and does not exist on {{ inventory_hostname }}. Only the iac,
       admin and root accounts are provisioned; clear the pubkey path or create
@@ -202,8 +211,7 @@
     bootstrap_sudo_nopasswd_users: "{{ [bootstrap_service_user] }}"
     bootstrap_sudo_password_users: >-
       {{ [bootstrap_admin.user]
-         if (bootstrap_admin_defined | bool
-             and bootstrap_admin.user | default('') != 'root'
+         if (bootstrap_admin.user | default('') != 'root'
              and bootstrap_admin.user | default('') != bootstrap_service_user)
          else [] }}
 

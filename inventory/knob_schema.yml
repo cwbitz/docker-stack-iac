@@ -1,26 +1,7 @@
 ---
 operator_knob_schema:
   is_test_host: "is_test_host is not defined or is_test_host is boolean"
-  admin_username: "admin_username is not defined or admin_username is string"
-  ssh_keys: >-
-    ssh_keys is not defined
-    or ((ssh_keys is mapping)
-        and ((ssh_keys.keys() | difference(['iac', 'admin', 'root']) | length) == 0)
-        and ((ssh_keys | dict2items | map(attribute='value') | select('mapping') | list | length)
-             == (ssh_keys | length))
-        and ((ssh_keys | dict2items | map(attribute='value') | map('dict2items') | flatten(levels=1)
-              | rejectattr('key', 'in', ['pubkey', 'privkey']) | list | length) == 0)
-        and ((ssh_keys | dict2items | map(attribute='value')
-              | map(attribute='pubkey', default='') | select('string') | list | length)
-             == (ssh_keys | length))
-        and ((ssh_keys | dict2items | map(attribute='value')
-              | map(attribute='privkey', default='') | select('string') | list | length)
-             == (ssh_keys | length)))
-  data_user: >-
-    (data_user is not defined or data_user is string) and (data_user is defined) and ((data_user | default('', true) | string | trim | length) >
-    0)
-  data_puid: "data_puid is not defined or ((data_puid is number) and not (data_puid is boolean))"
-  data_pgid: "data_pgid is not defined or ((data_pgid is number) and not (data_pgid is boolean))"
+  users: "users is mapping"
   timezone: "timezone is not defined or timezone is string or timezone is number"
   mirrors: >-
     mirrors is not defined
@@ -42,7 +23,6 @@ operator_knob_schema:
   downloads_dir: "downloads_dir is not defined or downloads_dir is string"
   app_config_dir: "app_config_dir is not defined or app_config_dir is string"
   hwaccel: "hwaccel is not defined or hwaccel is mapping"
-  create_admin_user: "create_admin_user is not defined or create_admin_user is boolean"
   docker_networks: "docker_networks is not defined or docker_networks is mapping"
   docker_vm_swappiness: >-
     docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
@@ -60,6 +40,31 @@ operator_knob_schema:
   grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
 
 nested_knob_schema:
+  users.shape: >-
+    (users | default({}, true) | length) == 0 or
+    ((users is mapping)
+     and ((users.keys() | difference(['root', 'iac', 'admin']) | length) == 0)
+     and (users.root is mapping)
+     and (users.iac is mapping)
+     and (users.admin is mapping))
+  users.root_attrs: >-
+    (users | default({}, true) | length) == 0
+    or ((users.root | default({}, true) | dict2items | rejectattr('key', 'in', ['ssh']) | list | length) == 0)
+  users.iac_attrs: >-
+    (users | default({}, true) | length) == 0
+    or ((users.iac | default({}, true) | dict2items | rejectattr('key', 'in', ['ssh']) | list | length) == 0)
+  users.admin_attrs: >-
+    (users | default({}, true) | length) == 0
+    or ((users.admin | default({}, true) | dict2items
+         | rejectattr('key', 'in', ['name', 'ssh', 'uid', 'gid']) | list | length) == 0)
+  users.admin.name: >-
+    (((users | default({}, true)).get('admin', {}).get('name', 'admin') | string) is match('^[a-z_][a-z0-9_-]*$'))
+  users.admin.uid: >-
+    (((users | default({}, true)).get('admin', {}).get('uid', 5000) | string) is match('^[0-9]+$'))
+    and (((users | default({}, true)).get('admin', {}).get('uid', 5000) | int) <= 65535)
+  users.admin.gid: >-
+    (((users | default({}, true)).get('admin', {}).get('gid', 5000) | string) is match('^[0-9]+$'))
+    and (((users | default({}, true)).get('admin', {}).get('gid', 5000) | int) <= 65535)
   docker_networks.shape: >-
     (docker_networks | default({}, true) | length) == 0 or
     ((docker_networks is mapping)

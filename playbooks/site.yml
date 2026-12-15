@@ -439,6 +439,8 @@
   vars_files:
     - ../roles/sshd/vars/main.yml
   pre_tasks:
+    - role: users
+      tags: [users]
     - name: "SSHD | Remove the hardening drop-in when disabled"
       tags: [sshd]
       ansible.builtin.file:
