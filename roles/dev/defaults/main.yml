@@ -5,7 +5,7 @@ gitlab_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('e
 gitlab_mem_limit: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('mem_limit', '') }}"
 infisical_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enabled', true) | bool }}"
 it_tools_enabled: "{{ (apps | default({})).get('dev', {}).get('it_tools', {}).get('enabled', false) | bool }}"
-netbox_admin_username: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('admin_username', 'admin') }}"
+netbox_admin_username: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('users.admin.name', 'admin') }}"
 netbox_url: "https://netbox.{{ domain_name }}"
 shumoku_enabled: >-
   {{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('enabled', true) | bool

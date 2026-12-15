@@ -18,7 +18,7 @@ netbird_exporter_api_url: >-
   {{ (netbird_management_url | default('', true) | string | trim)
      if (netbird_management_url | default('', true) | string | trim) | length > 0
      else 'https://api.netbird.io' }}
-grafana_admin_username: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('admin_username', 'admin') }}"
+grafana_admin_username: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('users.admin.name', 'admin') }}"
 
 nvidia_gpu_exporter_enabled: >-
   {{ (apps | default({})).get('observability', {})
