@@ -1,7 +1,7 @@
 # ==============================================================================
 # SSH hardening drop-in (roles/sshd) - MANAGED BY ANSIBLE, DO NOT EDIT.
 # ==============================================================================
-# Key-only SSH administration for this host.
+# Key-only SSH administration for this NetBird server host.
 #
 # The file lives in sshd_config.d/ and is named `00-` on purpose: sshd keeps the
 # FIRST value obtained for a keyword and the main sshd_config Includes this
@@ -17,7 +17,7 @@
 # ==============================================================================
 
 PubkeyAuthentication yes
-PasswordAuthentication no
-KbdInteractiveAuthentication no
+PasswordAuthentication {{ 'yes' if sshd_password_authentication | bool else 'no' }}
+KbdInteractiveAuthentication {{ 'yes' if sshd_kbd_interactive_authentication | bool else 'no' }}
 PermitEmptyPasswords no
 PermitRootLogin {{ sshd_permit_root_login }}

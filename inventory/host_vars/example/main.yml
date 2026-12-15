@@ -43,8 +43,9 @@ users:
 # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
 # root when permit_root_login allows it); the role verifies and rolls back.
 sshd:
-  hardening_enabled: false
   permit_root_login: "no"
+  password_authentication: false
+  kbd_interactive_authentication: false
 
 # --- Host basics: timezone ----------------------------------------------------
 # Empty timezone = resolve the host's IANA timezone once and reuse it (containers

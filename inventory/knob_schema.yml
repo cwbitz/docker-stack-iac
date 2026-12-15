@@ -101,8 +101,9 @@ nested_knob_schema:
         is match('^[0-9a-fA-F:.]+$'))
   sshd.shape: >-
     (sshd | default({}, true) | length) == 0 or
-    ((sshd is mapping) and ((sshd.keys() | difference(['hardening_enabled', 'permit_root_login']) | length) == 0))
-  sshd.hardening_enabled: "((sshd | default({}, true)).get('hardening_enabled', false)) is boolean"
+    ((sshd is mapping) and ((sshd.keys() | difference(['permit_root_login', 'password_authentication', 'kbd_interactive_authentication']) | length) == 0))
+  sshd.password_authentication: "((sshd | default({}, true)).get('password_authentication', false)) is boolean"
+  sshd.kbd_interactive_authentication: "((sshd | default({}, true)).get('kbd_interactive_authentication', false)) is boolean"
   sshd.permit_root_login: >-
     (((sshd | default({}, true)).get('permit_root_login', 'no') | string)
      in ['yes', 'no', 'prohibit-password', 'without-password'])

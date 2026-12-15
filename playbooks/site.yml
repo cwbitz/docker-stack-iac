@@ -432,30 +432,14 @@
     - role: backup
       tags: [backup]
 
-- name: Harden SSH (opt-in)
+- name: Harden SSH
   hosts: all
   become: true
   gather_facts: true
   vars_files:
     - ../roles/sshd/vars/main.yml
-  pre_tasks:
+  roles:
     - role: users
       tags: [users]
-    - name: "SSHD | Remove the hardening drop-in when disabled"
-      tags: [sshd]
-      ansible.builtin.file:
-        path: "{{ sshd_conf }}"
-        state: absent
-      register: sshd_dropin_removal
-      when: not (sshd_hardening_enabled | default(false) | bool)
-
-    - name: "SSHD | Reload sshd after removing the drop-in"  # noqa: no-handler
-      tags: [sshd]
-      ansible.builtin.systemd:
-        name: "{{ sshd_service_name }}"
-        state: reloaded
-      when: sshd_dropin_removal.changed | default(false)
-  roles:
     - role: sshd
       tags: [sshd]
-      when: sshd_hardening_enabled | default(false) | bool

@@ -60,7 +60,6 @@ netbird_management_url: >-
              inventory_dir ~ '/host_vars/' ~ inventory_hostname ~ '/.config/netbird/config.yml',
              errors='ignore') | default('', true) | from_yaml | default({}, true)).get('management_url', '')) }}
 
-sshd_hardening_enabled: "{{ (sshd | default({})).get('hardening_enabled', false) | bool }}"
 sshd_permit_root_login: "{{ (sshd | default({})).get('permit_root_login', 'no') }}"
 
 arcane_oidc_enabled: >-
@@ -80,8 +79,8 @@ gitlab_oidc_enabled: >-
      and (apps | default({})).get('dev', {}).get('gitlab', {}).get('oidc_enabled', false) | bool }}
 borgui_oidc_enabled: >-
   {{ (apps | default({})).get('backup', {}).get('borgui', {}).get('enabled', true) | bool
+     and (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}
 
 users_root_pam_password: "{{ vault_root_pam_password | default(vault_host_root_password | default('', true), true) }}"
 users_admin_pam_password: "{{ vault_admin_pam_password | default(vault_host_admin_password | default('', true), true) }}"
 users_iac_pam_password: "{{ vault_iac_pam_password | default(vault_host_iac_password | default('', true), true) }}"
-     and (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}
