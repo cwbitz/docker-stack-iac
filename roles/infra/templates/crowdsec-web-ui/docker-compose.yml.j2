@@ -37,7 +37,7 @@ services:
       - CONFIG_AUTH_OIDC_SCOPE=openid profile email
       - CONFIG_AUTH_OIDC_GROUPS_CLAIM=groups
       - 'CONFIG_AUTH_OIDC_ADMIN_GROUPS=[]'
-      - CONFIG_AUTH_OIDC_UNMATCHED_ROLE=viewer
+      - CONFIG_AUTH_OIDC_UNMATCHED_ROLE=read-only
 {% endif %}
       - TZ={{ timezone }}
     volumes:
