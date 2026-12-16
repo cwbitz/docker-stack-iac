@@ -74,19 +74,32 @@
     - name: Flatten the example container knobs
       ansible.builtin.set_fact:
         example_container_paths: >-
-          {%- set out = [] -%}
+          {%- macro walk(prefix, value) -%}
+            {%- if value is mapping and (value.values() | select('mapping') | list | length > 0) -%}
+              {%- for key, child in value.items() -%}
+                {{ walk(prefix ~ '.' ~ key, child) }}
+              {%- endfor -%}
+            {%- elif value is mapping and prefix.split('.') | length >= 4 -%}
+              {%- for key, _child in value.items() -%}
+                {{ prefix ~ '.' ~ key }}
+              {%- endfor -%}
+            {%- else -%}
+              {{ prefix }}
+            {%- endif -%}
+          {%- endmacro -%}
+          {%- set ns = namespace(items='') -%}
           {%- for role, entries in (example_apps.apps | default({})).items() -%}
             {%- if entries is mapping -%}
               {%- for name, cfg in entries.items() -%}
                 {%- if cfg is mapping -%}
-                  {%- for attr, _unused in cfg.items() -%}
-                    {%- set _appended = out.append(role ~ '.' ~ name ~ '.' ~ attr) -%}
+                  {%- for attr, value in cfg.items() -%}
+                    {%- set ns.items = ns.items ~ ' ' ~ walk(role ~ '.' ~ name ~ '.' ~ attr, value) -%}
                   {%- endfor -%}
                 {%- endif -%}
               {%- endfor -%}
             {%- endif -%}
           {%- endfor -%}
-          {{ out }}
+          {{ ns.items.split() }}
 
     - name: Validate every container-scoped knob against the example values
       ansible.builtin.assert:
@@ -98,7 +111,17 @@
         quiet: true
       vars:
         p: "{{ item.key.split('.') }}"
-        v: "{{ example_apps.apps[p[0]][p[1]][p[2]] }}"
+        v: >-
+          {%- set base = example_apps.apps[p[0]][p[1]] -%}
+          {%- if p | length == 3 -%}
+          {{ base[p[2]] }}
+          {%- elif p | length == 4 -%}
+          {{ base[p[2]][p[3]] }}
+          {%- elif p | length == 5 -%}
+          {{ base[p[2]][p[3]][p[4]] }}
+          {%- else -%}
+          {{ base[p[2]][p[3]][p[4]][p[5]] }}
+          {%- endif -%}
       loop: "{{ apps_knob_schema | dict2items }}"
       loop_control:
         label: "{{ item.key }}"

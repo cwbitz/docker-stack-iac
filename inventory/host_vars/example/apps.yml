@@ -60,7 +60,9 @@ apps:
       decision_duration: "24h"
     remnawave:
       enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
     # Sub-Store: subscription manager (frontend + backend in one container).
     substore:
       enabled: false
@@ -108,12 +110,16 @@ apps:
     grafana:
       enabled: false
       oidc_enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
   db:
   productivity:
     ntfy:
       enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
     vaultwarden:
       enabled: false
       oidc_enabled: false
@@ -129,11 +135,15 @@ apps:
       imaginary_enabled: false
       push_enabled: false
       whiteboard_enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
       enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
     # Obsidian LiveSync backend (CouchDB).
     obsidian:
       enabled: false
@@ -254,7 +264,9 @@ apps:
       mem_limit: ""
     netbox:
       enabled: false
-      admin_username: "admin"
+      users:
+        admin:
+          name: "admin"
       oidc_enabled: false
     shumoku:
       enabled: false

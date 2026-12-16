@@ -41,7 +41,7 @@ be shared across nodes.
 
 All files are upserts: existing records are patched when they drift and never
 deleted. `profile` also carries the knobs that used to live in `apps.yml`; that
-file now only exposes `enabled` and `admin_username`.
+file only exposes `enabled` and `users.admin.name`.
 
 A subscriber may only reference a squad that exists: the deploy fails with the
 unknown name instead of silently emptying the user. A subscriber with no

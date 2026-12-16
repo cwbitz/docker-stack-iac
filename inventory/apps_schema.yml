@@ -34,7 +34,7 @@ apps_knob_schema:
   infra.crowdsec_blocklist_import.batch_size:
     var: crowdsec_blocklist_import_batch_size
     check: "(v | string | trim) == '' or ((v | string) is match('^[0-9]+$'))"
-  infra.remnawave.admin_username:
+  infra.remnawave.users.admin.name:
     var: remnawave_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   observability.prometheus.retention:
@@ -64,16 +64,16 @@ apps_knob_schema:
   observability.alloy.otlp_publish:
     var: alloy_otlp_publish
     check: "(v | string | trim) == '' or (v is string)"
-  observability.grafana.admin_username:
+  observability.grafana.users.admin.name:
     var: grafana_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  productivity.ntfy.admin_username:
+  productivity.ntfy.users.admin.name:
     var: ntfy_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  productivity.nextcloud.admin_username:
+  productivity.nextcloud.users.admin.name:
     var: nextcloud_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  productivity.collabora.admin_username:
+  productivity.collabora.users.admin.name:
     var: collabora_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   infra.homarr.oidc_enabled:
@@ -151,7 +151,7 @@ apps_knob_schema:
   hms.epg.heap_size:
     var: epg_heap_size
     check: "(v | string | trim) == '' or (v | string) is match('^[1-9][0-9]*[gG]$')"
-  dev.netbox.admin_username:
+  dev.netbox.users.admin.name:
     var: netbox_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   backup.borgui.backup_cron:
