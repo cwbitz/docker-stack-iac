@@ -22,6 +22,7 @@ HOST_SINGLE_GUARD = test "$$(printf '%s' '$(HOST_LIST)' | wc -w)" -le 1 || { ech
 DEPLOY_GROUP := docker_hosts
 DEPLOY_HOSTS  = $(if $(HOST),$(HOST),$(shell python3 $(CURDIR)/scripts/deploy_hosts.py $(INV) $(DEPLOY_GROUP) 2>/dev/null))
 DEPLOY_ARG    = $(if $(DEPLOY_HOSTS),--limit '$(DEPLOY_HOSTS):localhost',)
+DEPLOY_LIST   = $(strip $(subst $(comma), ,$(DEPLOY_HOSTS)))
 
 INVENTORY_HOST_COUNT = $(or $(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import sys,json; print(len(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}))' 2>/dev/null),0)
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import sys,json; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")' 2>/dev/null))
@@ -311,17 +312,23 @@ lint: vault-init validate-knob-schema validate-knobs
 
 .PHONY: rebuild-reset
 rebuild-reset: vault-init
-	@$(HOST_SINGLE_GUARD); set -e; if [ -n "$(REBUILD)" ]; then \
+	@set -e; if [ -n "$(REBUILD)" ]; then \
 		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
 		rm -rf .cache/facts; \
 		if [ "$(REBUILD_PRUNE_SECRETS)" != "1" ]; then \
 			echo "           leaving host-returned vault secrets untouched"; \
 		else \
-			host="$(EFFECTIVE_HOST)"; \
-			if [ -z "$$host" ]; then \
-				echo "ERROR: REBUILD=1 needs HOST=<name> to prune host-returned vault secrets (no single host in the inventory)." >&2; \
+			hosts="$(DEPLOY_LIST)"; \
+			set -- $$hosts; \
+			if [ "$$#" -ne 1 ]; then \
+				if [ "$$#" -eq 0 ]; then \
+					echo "ERROR: REBUILD=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
+				else \
+					echo "ERROR: REBUILD=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
+				fi; \
 				exit 1; \
 			fi; \
+			host="$$1"; \
 			if ! ansible-inventory --list 2>/dev/null | H="$$host" python3 -c 'import json,os,sys; h=json.load(sys.stdin).get("_meta",{}).get("hostvars",{}); sys.exit(0 if os.environ["H"] in h else 1)'; then \
 				echo "ERROR: REBUILD=1 HOST=$$host is not an exact inventory host." >&2; exit 1; \
 			fi; \
