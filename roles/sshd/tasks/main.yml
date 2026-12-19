@@ -74,7 +74,7 @@
   block:
     - name: "SSHD | Render the hardening drop-in"
       ansible.builtin.template:
-        src: sshd-hardening.conf.j2
+        src: sshd.conf.j2
         dest: "{{ sshd_conf }}"
         owner: root
         group: root
