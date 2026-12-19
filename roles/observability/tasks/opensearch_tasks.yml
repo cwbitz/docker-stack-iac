@@ -64,7 +64,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  notify: "Observability | Restart the IDS receiver"
+  notify: "Observability | Restart the Suricata receiver"
   when: fluent_bit_receiver_enabled | bool
 
 - name: "OpenSearch | Deploy the stack"
@@ -153,7 +153,7 @@
     mode: "0755"
   loop:
     - provision_ids_dashboard.py
-    - provision_snort3.py
+    - provision_suricata.py
   when: opensearch_dashboards_enabled | bool
 
 - name: "OpenSearch | Install the bundled world map countries"
@@ -180,21 +180,21 @@
       - -e
       - "OPENSEARCH_DASHBOARDS_URL=http://opensearch-dashboards:5601"
       - -e
-      - "NTFY_URL_SNORT3={{ opensearch_ntfy_url_snort3 }}"
+      - "NTFY_URL_SURICATA={{ opensearch_ntfy_url_suricata }}"
       - -e
-      - "NTFY_DEST_SNORT3=ntfy-snort3"
+      - "NTFY_DEST_SURICATA=ntfy-suricata"
       - -e
       - "OSD_REFRESH_INTERVAL_SECONDS={{ opensearch_dashboards_refresh_interval_seconds | int }}"
       - -v
       - "{{ opensearch_stack_root }}/provision_ids_dashboard.py:/provision_ids_dashboard.py:ro"
       - -v
-      - "{{ opensearch_stack_root }}/provision_snort3.py:/provision_snort3.py:ro"
+      - "{{ opensearch_stack_root }}/provision_suricata.py:/provision_suricata.py:ro"
       - -v
       - "{{ opensearch_stack_root }}/world-countries.geojson:/world-countries.geojson:ro"
       - python:3.13-alpine
       - sh
       - -c
-      - python /provision_snort3.py
+      - python /provision_suricata.py
   register: opensearch_provision
   changed_when: >-
     (opensearch_provision.stdout | regex_findall('SUMMARY changed=([0-9]+)')

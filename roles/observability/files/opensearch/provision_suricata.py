@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Provision the Snort3 dashboard, alerting and anomaly detection.
+"""Provision the Suricata dashboard, alerting and anomaly detection.
 
-Reuses the builders in provision_ids_dashboard.py: the profile overrides the index
-pattern, field catalog and saved-object ids, then rebuilds the dashboard with
-Snort3's alert_json field names.
+Reuses the builders in provision_ids_dashboard.py: the profile overrides the
+index pattern, field catalog and saved-object ids, then rebuilds the dashboard
+with Suricata EVE field names.
 """
 
 import argparse
@@ -14,37 +14,26 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import provision_ids_dashboard as p
 
-INDEX_PATTERN = "snort3-*"
-INDEX_PATTERN_ID = "snort3-alerts"
-DASHBOARD_ID = "snort3-overview"
-TIME_FIELD = "alert_time"
+INDEX_PATTERN = "suricata-*"
+INDEX_PATTERN_ID = "suricata-alerts"
+DASHBOARD_ID = "suricata-overview"
+TIME_FIELD = "eve_time"
 
 FIELD_TYPES = {
-    "alert_time": "date",
-    "timestamp": "keyword",
-    "seconds": "double",
-    "job": "keyword",
-    "host": "keyword",
-    "device": "keyword",
-    "iface": "keyword",
-    "proto": "keyword",
-    "dir": "keyword",
-    "src_addr": "ip",
-    "dst_addr": "ip",
-    "src_port": "integer",
-    "dst_port": "integer",
-    "gid": "long",
-    "sid": "long",
-    "rev": "long",
-    "action": "keyword",
-    "class": "keyword",
-    "priority": "integer",
-    "service": "keyword",
-    "msg": "keyword",
+    "eve_time": "date",
+    "event_type": "keyword",
+    "src_ip": "ip",
+    "dest_ip": "ip",
     "src_geo_country": "keyword",
     "dest_geo_country": "keyword",
     "src_geo_location": "geo_point",
     "dest_geo_location": "geo_point",
+    "dest_port": "integer",
+    "proto": "keyword",
+    "alert.signature": "keyword",
+    "alert.category": "keyword",
+    "alert.signature_id": "long",
+    "alert.severity": "integer",
 }
 
 SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
@@ -52,21 +41,21 @@ SEARCH_SOURCE = json.dumps({"query": {"query": "", "language": "lucene"},
 
 
 def configure():
-    """Point provision_ids_dashboard.py's builders at the Snort3 profile."""
+    """Point provision_ids_dashboard.py's builders at the Suricata profile."""
     p.INDEX_PATTERN = INDEX_PATTERN
     p.INDEX_PATTERN_ID = INDEX_PATTERN_ID
     p.DASHBOARD_ID = DASHBOARD_ID
     p.TIME_FIELD = TIME_FIELD
     p.FIELD_TYPES = FIELD_TYPES
     p.FIELDS = set(FIELD_TYPES)
-    p.DESTINATION_NAME = os.environ.get("NTFY_DEST_SNORT3", "ntfy-snort3")
+    p.DESTINATION_NAME = os.environ.get("NTFY_DEST_SURICATA", "ntfy-suricata")
     p.CHANGED = 0
 
 
 def detector():
     return {
-        "name": "snort3-alert-volume",
-        "description": "Snort3 alert volume per signature (1-minute buckets)",
+        "name": "suricata-alert-volume",
+        "description": "Suricata alert volume per signature (1-minute buckets)",
         "time_field": TIME_FIELD,
         "indices": [INDEX_PATTERN],
         "feature_attributes": [{
@@ -74,10 +63,10 @@ def detector():
             "feature_enabled": True,
             "aggregation_query": {"alert_count": {"value_count": {"field": "_id"}}},
         }],
-        "filter_query": {"query_string": {"query": "*"}},
+        "filter_query": {"query_string": {"query": "event_type:alert"}},
         "detection_interval": {"period": {"interval": 1, "unit": "Minutes"}},
         "window_delay": {"period": {"interval": 1, "unit": "Minutes"}},
-        "category_field": [p.kw("msg")],
+        "category_field": [p.kw("alert.signature")],
         "shingle_size": 8,
     }
 
@@ -102,7 +91,7 @@ def main():
     })
     p.ensure_single_node_replicas(args.os)
 
-    p.put_index_template(args.os, "ids-snort3", {
+    p.put_index_template(args.os, "ids", {
         "index_patterns": [INDEX_PATTERN],
         "priority": 500,
         "template": {
@@ -125,60 +114,69 @@ def main():
                  {"attributes": {"title": INDEX_PATTERN, "timeFieldName": TIME_FIELD,
                                  "fields": json.dumps(fields)}})
 
-    p.vega_map(args.osd, "snort3-map-sources", "Sources IPs", "src_geo_location",
+    p.vega_map(args.osd, "suricata-map-sources", "Sources IPs", "src_geo_location",
                p.kw("src_geo_country"))
-    p.vega_map(args.osd, "snort3-map-dest", "Destinations IPs", "dest_geo_location",
+    p.vega_map(args.osd, "suricata-map-dest", "Destinations IPs", "dest_geo_location",
                p.kw("dest_geo_country"))
 
-    p.top_metric(args.osd, "snort3-top-msg", "Top alert signature", "msg")
-    p.top_metric(args.osd, "snort3-top-class", "Top alert class", "class")
-    p.top_metric(args.osd, "snort3-top-source", "Top source IP", "src_addr")
-    p.top_metric(args.osd, "snort3-top-country", "Top alert source country",
+    p.top_metric(args.osd, "suricata-top-signature", "Top alert signature",
+                 "alert.signature", query="event_type:alert")
+    p.top_metric(args.osd, "suricata-top-category", "Top alert category",
+                 "alert.category", query="event_type:alert")
+    p.top_metric(args.osd, "suricata-top-source", "Top source IP", "src_ip")
+    p.top_metric(args.osd, "suricata-top-country", "Top country code",
                  "src_geo_country")
-    p.count_metric(args.osd, "snort3-events", "Events")
-    p.count_metric(args.osd, "snort3-alerts", "Alerts")
-    p.donut(args.osd, "snort3-proto", "Protocol", "proto")
-    p.donut(args.osd, "snort3-signatures", "Alert signatures", "msg", 10)
-    p.donut(args.osd, "snort3-ports", "Port destination", "dst_port", 10)
-    p.donut(args.osd, "snort3-class", "Alert class", "class", 10)
-    p.vega_terms_bar(args.osd, "snort3-countries", "Alert source countries",
+    p.count_metric(args.osd, "suricata-events", "Events")
+    p.count_metric(args.osd, "suricata-alerts", "Alerts", query="event_type:alert")
+    p.donut(args.osd, "suricata-proto", "Protocol", "proto")
+    p.donut(args.osd, "suricata-signatures", "Alert signatures", "alert.signature", 10,
+            query="event_type:alert")
+    p.donut(args.osd, "suricata-ports", "Port destination", "dest_port", 10,
+            query="event_type:alert")
+    p.donut(args.osd, "suricata-category", "Alert category", "alert.category", 10,
+            query="event_type:alert")
+    p.vega_terms_bar(args.osd, "suricata-countries", "Countries codes",
                      "src_geo_country", 10)
-    p.vega_stacked_timeline(args.osd, "snort3-priority", "Alert priority over time",
-                            "priority", 5, legend_title="Priority")
-    p.heatmap(args.osd, "snort3-heatmap", "Signature heatmap", "msg", 15)
-    p.donut(args.osd, "snort3-action", "Action", "action", 10)
-    p.donut(args.osd, "snort3-sid", "Signature ID", "sid", 10)
-    p.vega_stacked_timeline(args.osd, "snort3-ips-time", "Source IPs over time",
-                            "src_addr", 10, legend_title="Source IP")
-    p.raw_search(args.osd, "snort3-raw", "Raw events",
-                 ["timestamp", "iface", "src_addr", "dst_addr", "dst_port", "proto",
-                  "sid", "msg", "class", "priority", "action"])
+    p.vega_stacked_timeline(args.osd, "suricata-severity", "Alert severity over time",
+                            "alert.severity", 5, query="event_type:alert",
+                            legend_title="Severity")
+    p.heatmap(args.osd, "suricata-heatmap", "Signature heatmap", "alert.signature", 15,
+              query="event_type:alert")
+    p.donut(args.osd, "suricata-types", "Type rules", "event_type", 10)
+    p.donut(args.osd, "suricata-sigid", "Signature ID", "alert.signature_id", 10,
+            query="event_type:alert")
+    p.vega_stacked_timeline(args.osd, "suricata-ips-time", "Source IPs over time",
+                            "src_ip", 10, query="event_type:alert",
+                            legend_title="Source IP")
+    p.raw_search(args.osd, "suricata-raw", "Raw events",
+                 ["event_type", "alert.signature", "src_ip", "dest_ip", "dest_port",
+                  "proto"])
 
     layout_spec = [
-        ("snort3-top-msg", 0, 0, 12, 6),
-        ("snort3-top-class", 12, 0, 12, 6),
-        ("snort3-top-source", 24, 0, 12, 6),
-        ("snort3-top-country", 36, 0, 12, 6),
-        ("snort3-events", 0, 6, 24, 7),
-        ("snort3-alerts", 24, 6, 24, 7),
-        ("snort3-map-sources", 0, 13, 24, 20),
-        ("snort3-map-dest", 24, 13, 24, 20),
-        ("snort3-proto", 0, 33, 16, 12),
-        ("snort3-ports", 16, 33, 16, 12),
-        ("snort3-action", 32, 33, 16, 12),
-        ("snort3-signatures", 0, 45, 16, 12),
-        ("snort3-class", 16, 45, 16, 12),
-        ("snort3-sid", 32, 45, 16, 12),
-        ("snort3-priority", 0, 57, 24, 12),
-        ("snort3-heatmap", 24, 57, 24, 12),
-        ("snort3-ips-time", 0, 69, 24, 12),
-        ("snort3-countries", 24, 69, 24, 12),
-        ("snort3-raw", 0, 81, 48, 24),
+        ("suricata-top-signature", 0, 0, 12, 6),
+        ("suricata-top-category", 12, 0, 12, 6),
+        ("suricata-top-source", 24, 0, 12, 6),
+        ("suricata-top-country", 36, 0, 12, 6),
+        ("suricata-events", 0, 6, 24, 7),
+        ("suricata-alerts", 24, 6, 24, 7),
+        ("suricata-map-sources", 0, 13, 24, 20),
+        ("suricata-map-dest", 24, 13, 24, 20),
+        ("suricata-proto", 0, 33, 16, 12),
+        ("suricata-ports", 16, 33, 16, 12),
+        ("suricata-types", 32, 33, 16, 12),
+        ("suricata-signatures", 0, 45, 16, 12),
+        ("suricata-category", 16, 45, 16, 12),
+        ("suricata-sigid", 32, 45, 16, 12),
+        ("suricata-severity", 0, 57, 24, 12),
+        ("suricata-heatmap", 24, 57, 24, 12),
+        ("suricata-ips-time", 0, 69, 24, 12),
+        ("suricata-countries", 24, 69, 24, 12),
+        ("suricata-raw", 0, 81, 48, 24),
     ]
     panels = []
     references = []
     for index, (vid, x, y, w, h) in enumerate(layout_spec):
-        kind = "search" if vid == "snort3-raw" else "visualization"
+        kind = "search" if vid == "suricata-raw" else "visualization"
         panels.append({
             "id": f"panel-{index}",
             "type": kind,
@@ -191,10 +189,10 @@ def main():
 
     dashboard = {
         "attributes": {
-            "title": "Snort3 IDS",
+            "title": "Suricata IDS",
             "hits": 0,
-            "description": "Snort3 overview: top offenders, geo maps, distributions, "
-                           "priority timelines and raw alerts",
+            "description": "Suricata overview: top offenders, geo maps, distributions, "
+                           "severity timelines and raw events",
             "panelsJSON": json.dumps(panels),
             "optionsJSON": json.dumps({"useMargins": True, "syncColors": False,
                                        "hidePanelTitles": False}),
@@ -211,20 +209,19 @@ def main():
     p.put_object(args.osd, "dashboard", DASHBOARD_ID, dashboard)
 
     ntfy_url = os.environ.get(
-        "NTFY_URL_SNORT3",
-        os.environ.get("NTFY_URL", "http://ntfy:80/snort_alerts"),
+        "NTFY_URL_SURICATA",
+        os.environ.get("NTFY_URL", "http://ntfy:80/suricata_alerts"),
     )
     destination = p.put_destination(args.os, ntfy_url)
 
     p.put_monitor(args.os, p.monitor(
-        "Snort3: alert rate spike", "*", 200, 5, destination,
+        "Suricata: alert rate spike", "event_type:alert", 200, 5, destination,
         throttle_minutes=15,
-        message="{{ctx.results.0.hits.total.value}} Snort3 alerts in the last 5m "
+        message="{{ctx.results.0.hits.total.value}} Suricata alerts in the last 5m "
                 "(threshold 200)"))
-    p.delete_monitor(args.os, "Snort3: engine silent (no events)")
     p.put_monitor(args.os, {
         "type": "monitor",
-        "name": "Snort3: anomaly detected",
+        "name": "Suricata: anomaly detected",
         "enabled": True,
         "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
         "inputs": [{"search": {
@@ -248,7 +245,8 @@ def main():
             "actions": [{
                 "name": "ntfy",
                 "destination_id": destination,
-                "subject_template": {"source": "Snort3: anomaly detected", "lang": "mustache"},
+                "subject_template": {"source": "Suricata: anomaly detected",
+                                     "lang": "mustache"},
                 "message_template": {
                     "source": "Anomaly detector found a result with grade > 0.7 "
                               "in the last 5m",

@@ -7,6 +7,6 @@
   ansible.builtin.command: docker kill -s HUP prometheus
   changed_when: true
 
-- name: "Observability | Restart the IDS receiver"
+- name: "Observability | Restart the Suricata receiver"
   ansible.builtin.command: docker restart fluent-bit
   changed_when: true

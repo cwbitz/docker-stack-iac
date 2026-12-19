@@ -55,6 +55,8 @@ services:
     container_name: fluent-bit
     restart: unless-stopped
     command: ["-c", "/fluent-bit/etc/fluent-bit.yaml"]
+    ports:
+      - "{{ ansible_host }}:5515:5515/udp"
     volumes:
       - ./fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
       - ./fluent-bit.lua:/fluent-bit/etc/fluent-bit.lua:ro

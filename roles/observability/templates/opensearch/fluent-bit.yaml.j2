@@ -1,6 +1,7 @@
 service:
   flush: 1
   log_level: info
+  parsers_file: /fluent-bit/etc/parsers.conf
   http_server: on
   http_listen: 0.0.0.0
   http_port: 2021
@@ -12,14 +13,27 @@ pipeline:
       port: 8080
       tag: ids
 
+    - name: syslog
+      listen: 0.0.0.0
+      port: 5515
+      mode: udp
+      tag: ids_syslog
+      parser: syslog-rfc3164
+
   filters:
+    - name: parser
+      match: ids_syslog
+      key_name: message
+      parser: json
+      reserve_data: false
+
     - name: lua
-      match: ids
+      match: ids*
       script: /fluent-bit/etc/fluent-bit.lua
       call: normalize
 
     - name: geoip2
-      match: ids
+      match: ids*
       database: /fluent-bit/etc/geoip/dbip-city.mmdb
       lookup_key: _src
       record:
@@ -28,7 +42,7 @@ pipeline:
         - src_geo_longitude _src %{longitude}
 
     - name: geoip2
-      match: ids
+      match: ids*
       database: /fluent-bit/etc/geoip/dbip-city.mmdb
       lookup_key: _dst
       record:
@@ -37,20 +51,20 @@ pipeline:
         - dest_geo_longitude _dst %{longitude}
 
     - name: lua
-      match: ids
+      match: ids*
       script: /fluent-bit/etc/fluent-bit.lua
       call: finalize
 
     - name: rewrite_tag
-      match: ids
-      rule: $job ^snort3$ snort3 false
+      match: ids*
+      rule: $job ^suricata$ suricata false
 
   outputs:
     - name: opensearch
-      match: snort3
+      match: suricata
       host: opensearch
       port: 9200
-      index: {{ opensearch_snort3_index_prefix }}-%Y.%m.%d
+      index: {{ opensearch_suricata_index_prefix }}-%Y.%m.%d
       suppress_type_name: on
       logstash_format: off
       retry_limit: 10
