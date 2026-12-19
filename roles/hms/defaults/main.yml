@@ -196,3 +196,15 @@ epg_node_options: "--max-old-space-size={{ (epg_heap_size | string | regex_repla
 # Default false: the stack and the remaining applications converge, and the run
 # warns instead, because plugin pinning depends on a third-party repository.
 dispatcharr_plugins_required: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('plugins_required', false) | bool }}"
+
+autobrr_update_check_enabled: "{{ (apps | default({})).get('hms', {}).get('autobrr', {}).get('update_check_enabled', true) | bool }}"
+navidrome_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('telemetry_enabled', false) | bool }}"
+feishin_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('feishin', {}).get('telemetry_enabled', false) | bool }}"
+seerr_update_check_enabled: "{{ (apps | default({})).get('hms', {}).get('seerr', {}).get('update_check_enabled', true) | bool }}"
+sonarr_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('sonarr', {}).get('telemetry_enabled', false) | bool }}"
+sonarr_4k_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('sonarr_4k', {}).get('telemetry_enabled', false) | bool }}"
+radarr_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('telemetry_enabled', false) | bool }}"
+radarr_4k_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('radarr_4k', {}).get('telemetry_enabled', false) | bool }}"
+lidarr_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('telemetry_enabled', false) | bool }}"
+prowlarr_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('prowlarr', {}).get('telemetry_enabled', false) | bool }}"
+whisparr_telemetry_enabled: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).get('telemetry_enabled', false) | bool }}"

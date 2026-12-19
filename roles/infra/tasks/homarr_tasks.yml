@@ -25,6 +25,30 @@
         mode: "0600"
         secret: true
 
+- name: "Homarr | Converge Homarr analytics"
+  tags: [homarr]
+  community.docker.docker_container_exec:
+    container: postgres
+    argv:
+      - psql
+      - -U
+      - homarr
+      - -d
+      - homarr
+      - -tAc
+      - >-
+        UPDATE "serverSetting"
+        SET value = jsonb_set(value::jsonb, '{json,enableGeneral}', '{{ 'true' if homarr_telemetry_enabled else 'false' }}'::jsonb)::text
+        WHERE setting_key = 'analytics'
+          AND (value::jsonb->'json'->>'enableGeneral') IS DISTINCT FROM '{{ 'true' if homarr_telemetry_enabled else 'false' }}'
+        RETURNING setting_key;
+  register: homarr_analytics
+  changed_when: "'analytics' in (homarr_analytics.stdout | default(''))"
+  until: homarr_analytics.rc | default(1) == 0
+  retries: 30
+  delay: 10
+  when: homarr_enabled | bool
+
 - name: "Homarr | Report the dashboard"
   tags: [homarr]
   ansible.builtin.debug:

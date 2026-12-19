@@ -57,5 +57,3 @@ overrides:
       processors:
       - service-graphs
       - span-metrics
-usage_report:
-  reporting_enabled: false

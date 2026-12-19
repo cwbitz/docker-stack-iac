@@ -24,3 +24,56 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Seerr | Read the version-check setting"
+  tags: [seerr]
+  community.docker.docker_container_exec:
+    container: seerr
+    argv:
+      - node
+      - -e
+      - >-
+        const fs=require('fs');
+        const s=JSON.parse(fs.readFileSync('/app/config/settings.json','utf8'));
+        process.stdout.write(String(s.main?.versionCheck !== false));
+  register: seerr_version_check
+  until: seerr_version_check.stdout | default('', true) | trim in ['true', 'false']
+  retries: 30
+  delay: 5
+  changed_when: false
+  when: seerr_enabled | bool
+
+- name: "Seerr | Converge the version-check setting"
+  tags: [seerr]
+  community.docker.docker_container_exec:
+    container: seerr
+    argv:
+      - node
+      - -e
+      - >-
+        const fs=require('fs');
+        const p='/app/config/settings.json';
+        const s=JSON.parse(fs.readFileSync(p,'utf8'));
+        s.main=s.main||{};
+        s.main.versionCheck={{ 'true' if seerr_update_check_enabled else 'false' }};
+        fs.writeFileSync(p,JSON.stringify(s,null,2)+'\n');
+        process.stdout.write('changed');
+  register: seerr_version_check_update
+  changed_when: seerr_version_check_update.stdout | default('', true) | trim == 'changed'
+  when:
+    - seerr_enabled | bool
+    - not ansible_check_mode
+    - (seerr_version_check.stdout | default('', true) | trim) != ('true' if seerr_update_check_enabled else 'false')
+
+- name: "Seerr | Restart after changing the version-check setting"
+  tags: [seerr]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - restart
+      - seerr
+  changed_when: true
+  when:
+    - seerr_enabled | bool
+    - not ansible_check_mode
+    - seerr_version_check_update.changed | default(false)

@@ -1,6 +1,7 @@
 # Pyroscope per-host content
 
-The role renders only the startup minimum (HTTP port, data directory).
+The role renders only the startup minimum (HTTP port, data directory) and the
+telemetry switch (`apps.observability.pyroscope.telemetry_enabled`).
 `config.yml` is the reference for the rest — limits and retention:
 
 ```yaml

@@ -12,6 +12,7 @@ services:
       BASE_URL: "https://{{ changedetection_subdomain }}.{{ domain_name }}"
       USE_X_SETTINGS: "1"
       HIDE_REFERER: "true"
+      DISABLE_VERSION_CHECK: "true"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.changedetection.rule=Host(`{{ changedetection_subdomain }}.{{ domain_name }}`)"

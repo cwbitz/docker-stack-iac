@@ -14,7 +14,7 @@ services:
       SHUMOKU_BOOTSTRAP_ADMIN_PASSWORD_FILE: "/run/secrets/shumoku_admin_password"
       SHUMOKU_SECURE_COOKIES: "true"
       SHUMOKU_TRUST_PROXY: "true"
-      SHUMOKU_UPDATE_CHECK: "off"
+      SHUMOKU_UPDATE_CHECK: "{{ 'on' if shumoku_update_check_enabled else 'off' }}"
     secrets:
       - shumoku_admin_password
     volumes:

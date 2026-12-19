@@ -8,6 +8,7 @@ services:
     environment:
       TZ: "{{ timezone }}"
       ND_LOGLEVEL: info
+      ND_ENABLEINSIGHTSCOLLECTOR: "{{ 'true' if navidrome_telemetry_enabled else 'false' }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.navidrome.rule=Host(`navidrome.{{ domain_name }}`)"

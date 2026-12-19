@@ -71,12 +71,25 @@
     seed_config_format: "copy"
     seed_config_sources:
       - "{{ crowdsec_user_config_dir }}/acquis.yaml"
-      - "{{ crowdsec_user_config_dir }}/config.yaml.local"
       - "{{ crowdsec_user_config_dir }}/profiles.yaml"
       - "{{ crowdsec_user_config_dir }}/alerting.yaml"
     seed_config_dest: "{{ default_app_config_root }}/crowdsec"
     seed_config_prune: true
     seed_config_prune_pattern: "*.yaml"
+    seed_config_restart_container: "crowdsec"
+
+- name: "CrowdSec | Seed the merged local configuration override"
+  tags: [crowdsec]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "crowdsec"
+    seed_config_mode: "converge"
+    seed_config_format: "yaml"
+    seed_config_template: "crowdsec/config.yaml.local.j2"
+    seed_config_fragments_glob: "{{ crowdsec_user_config_dir }}/config.yaml.local"
+    seed_config_dest: "{{ default_app_config_root }}/crowdsec/config.yaml.local"
     seed_config_restart_container: "crowdsec"
 
 - name: "CrowdSec | Deploy CrowdSec security stack"

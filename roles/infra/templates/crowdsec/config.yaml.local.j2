@@ -1,0 +1,3 @@
+api:
+  server:
+    disable_usage_metrics_export: {{ not crowdsec_telemetry_enabled | bool | lower }}

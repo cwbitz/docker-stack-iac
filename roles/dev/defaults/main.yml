@@ -18,3 +18,8 @@ gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/
 
 # Per-host Infisical Redis content (`*.conf` appended after the required minimum).
 infisical_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/infisical"
+
+infisical_telemetry_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('telemetry_enabled', false) | bool }}"
+infisical_update_check_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('update_check_enabled', true) | bool }}"
+gitlab_telemetry_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('telemetry_enabled', false) | bool }}"
+shumoku_update_check_enabled: "{{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('update_check_enabled', true) | bool }}"

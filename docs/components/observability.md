@@ -384,3 +384,73 @@ Every job belongs to the operator, so a host declares the jobs it wants in
 fragments touch `scrape_configs` the merge keeps one entry per `job_name`
 (`dedupe_by_key`), so splitting a host's jobs over files cannot produce a
 duplicate that Prometheus refuses to load.
+
+## Telemetry and update-check audit
+
+Every container in the deployed stack was audited for vendor analytics, usage
+pings, error reporting and update checks. The application switches are
+per-container `apps.yml` knobs, validated by `inventory/apps_schema.yml` and
+derived in the owning role's `defaults/`:
+
+- `apps.<role>.<app>.telemetry_enabled` — vendor analytics/error reporting,
+  default `false`.
+- `apps.<role>.<app>.update_check_enabled` — outbound release/version check,
+  default `true` where the application separates it from telemetry.
+
+| Containers | `apps.yml` knobs | Rendered control |
+|---|---|---|
+| `grafana` | `observability.grafana.telemetry_enabled`, `update_check_enabled` | `GF_ANALYTICS_REPORTING_ENABLED`, `GF_ANALYTICS_CHECK_FOR_UPDATES`, `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES` |
+| `loki` | `observability.loki.telemetry_enabled` | `analytics.reporting_enabled` in the role template |
+| `tempo` | `observability.tempo.telemetry_enabled` | `usage_report.reporting_enabled` in the role template |
+| `pyroscope` | `observability.pyroscope.telemetry_enabled` | `analytics.reporting_enabled` in the role template and `-usage-stats.enabled` |
+| `alloy` | `observability.alloy.telemetry_enabled` | `--disable-reporting` omitted when enabled |
+| `infisical`, `infisical_redis` | `dev.infisical.telemetry_enabled`, `update_check_enabled` | `TELEMETRY_ENABLED`, `DISABLE_UPDATE_CHECK` |
+| `authentik_server`, `authentik_worker` | `infra.authentik.telemetry_enabled`, `update_check_enabled` | `AUTHENTIK_DISABLE_STARTUP_ANALYTICS`, `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_DISABLE_UPDATE_CHECK` |
+| `arcane` | `infra.arcane.telemetry_enabled`, `update_check_enabled` | `ARCANE_ANALYTICS_ENABLED`, `ARCANE_UPDATE_CHECK_ENABLED` |
+| `traefik` | `infra.traefik.telemetry_enabled`, `update_check_enabled` | `global.sendAnonymousUsage`, `global.checkNewVersion` in the role template |
+| `n8n` | `productivity.n8n.telemetry_enabled`, `update_check_enabled` | `N8N_DIAGNOSTICS_ENABLED`, `N8N_VERSION_NOTIFICATIONS_ENABLED` |
+| `gitlab` | `dev.gitlab.telemetry_enabled` | `gitlab_rails['usage_ping_enabled']` in the role template |
+| `changedetection` | none — fixed `DISABLE_VERSION_CHECK=true` | not an `apps.yml` knob: its only version-check switch also submits `app_guid`/`watch_count` telemetry, so update checks stay disabled while telemetry is off |
+| `homarr` | `infra.homarr.telemetry_enabled` | analytics `serverSetting.analytics.enableGeneral` converged in the shared Postgres; Homarr has no environment switch and `NO_EXTERNAL_CONNECTION` would also block integrations |
+| `navidrome` | `hms.navidrome.telemetry_enabled` | `ND_ENABLEINSIGHTSCOLLECTOR` |
+| `feishin` | `hms.feishin.telemetry_enabled` | `ANALYTICS_DISABLED` |
+| `sonarr`, `sonarr-4k`, `radarr`, `radarr-4k`, `lidarr`, `prowlarr`, `whisparr` | `hms.<app>.telemetry_enabled` | `<APP>__LOG__ANALYTICSENABLED` |
+| `nextcloud_app`, `nextcloud_cron` | `productivity.nextcloud.telemetry_enabled`, `update_check_enabled` | `survey_client` app and system `updatechecker` converged through `occ`; Nextcloud has no env switch for either |
+| `crowdsec_blocklist_import` | `infra.crowdsec_blocklist_import.telemetry_enabled` | `TELEMETRY_ENABLED` |
+| `crowdsec` | `infra.crowdsec.telemetry_enabled` | `api.server.disable_usage_metrics_export` in the role base of `.config/crowdsec/config.yaml.local` (merged under the operator fragment) |
+| `seerr` | `hms.seerr.update_check_enabled` | `main.versionCheck` in the Seerr settings volume, converged by the role and restarted only when it changes |
+| `shumoku` | `dev.shumoku.update_check_enabled` | `SHUMOKU_UPDATE_CHECK` |
+| `autobrr` | `hms.autobrr.update_check_enabled` | `AUTOBRR__CHECK_FOR_UPDATES` |
+
+The defaults keep the privacy-first baseline: telemetry off for every app that
+exposes a control, independent update checks on, and Changedetection version
+checks fixed off because its only switch also submits `app_guid`/`watch_count`
+telemetry. Changing a knob in `apps.yml` updates the role-rendered
+environment/configuration or converges the database/application setting on the
+next deploy; there is no live-only edit, duplicate telemetry setting in
+`.config/<app>/` fragments, or `apps.yml` field for Changedetection.
+
+Remnawave's image sets `PM2_DISABLE_VERSION_CHECK=true` and
+`PRISMA_HIDE_UPDATE_MESSAGE=true` by default; these suppress PM2 and Prisma
+tool notices rather than product telemetry and can be overridden in a compose
+environment, but Remnawave exposes no vendor analytics/update-check setting in
+this stack, so no `apps.yml` telemetry/update knob is exposed for it and its
+defaults stay in place.
+
+The remaining deployed containers expose no vendor telemetry switch in their
+image or role configuration: `blackbox_exporter`, `cadvisor`, `prometheus`,
+`netbird_exporter`, `nvidia_gpu_exporter`, `fluent-bit`, `opensearch`,
+`opensearch-dashboards` (search usage telemetry is off by default and no
+outbound telemetry plugin is enabled), `postgres`, `valkey`, `socket_proxy`,
+`apprise`, `collabora`, `mdd-sim-gateway-control`, `mdd-sim-gateway-egress`,
+`mdd-sim-gateway-hardware`, `ntfy`, `obsidian_couchdb`, `searxng`,
+`vaultwarden`, `audiobookshelf`, `bazarr`, `bindery-abs`, `bindery-cwa`,
+`calibre_web_automated`, `cleanuparr`, `dispatcharr`, `epg`, `flaresolverr`,
+`immich_server`, `immich_ml`, `immich_postgres`, `immich_redis`, `jellyfin`,
+`kapowarr`, `komga`, `nginx-iptv`, `qbittorrent`, `recyclarr` (OTLP export is
+opt-in and unset), `sabnzbd`, `storyteller`, `subgen`, `borgui`,
+`borgui_socket_proxy`, `crowdsec_web_ui`, `n8n_sandbox_api`,
+`n8n_sandbox_runner`, `nextcloud_imaginary`, `nextcloud_push`,
+`nextcloud_whiteboard`, `remnawave`, `remnawave-db`, `remnawave-redis`,
+`it_tools`, `netbox`, `sub_store`, and the `postgres`/`valkey`/`redis`
+database sidecars.

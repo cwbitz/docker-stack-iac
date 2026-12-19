@@ -13,6 +13,11 @@
 # Per-container attributes:
 #   enabled          deploy this container (a missing key defaults to true)
 #   oidc_enabled     also allow Authentik OIDC login (the app's own login stays)
+#   telemetry_enabled     vendor analytics/error reporting (default false)
+#   update_check_enabled  outbound release/version check (default true where
+#                    separated from telemetry; changedetection is fixed disabled
+#                    because its version check also sends telemetry and has no
+#                    separate knob in apps.yml)
 #   hwaccel_backend  ""|auto|nvidia|amd|intel|none
 #   hwaccel_device   "" = all devices of the backend
 #   backend          exec|nvml — how the NVIDIA GPU exporter reads the driver:
@@ -33,6 +38,11 @@ apps:
     traefik:
       api_username: "admin"
       crowdsec_plugin_enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
+    authentik:
+      telemetry_enabled: false
+      update_check_enabled: true
     netbird:
       enabled: false
       ip_forwarding: {"v4": true, "v6": false}
@@ -40,13 +50,17 @@ apps:
     homarr:
       enabled: false
       oidc_enabled: false
+      telemetry_enabled: false
     arcane:
       enabled: false
       oidc_enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
     dockhand:
       enabled: false
     crowdsec:
       enabled: false
+      telemetry_enabled: false
     crowdsec_web_ui:
       enabled: false
       oidc_enabled: false
@@ -58,6 +72,7 @@ apps:
       max_decisions: 15000
       batch_size: 1000
       decision_duration: "24h"
+      telemetry_enabled: false
     remnawave:
       enabled: false
       users:
@@ -99,17 +114,23 @@ apps:
     loki:
       enabled: false
       publish_addr: ""
+      telemetry_enabled: false
     tempo:
       enabled: false
+      telemetry_enabled: false
     pyroscope:
       enabled: false
+      telemetry_enabled: false
     alloy:
       enabled: false
       syslog_publish: ""
       otlp_publish: ""
+      telemetry_enabled: false
     grafana:
       enabled: false
       oidc_enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
       users:
         admin:
           name: "admin"
@@ -126,6 +147,8 @@ apps:
     n8n:
       enabled: false
       sandbox_enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
     searxng:
       enabled: false
     nextcloud:
@@ -135,6 +158,8 @@ apps:
       imaginary_enabled: false
       push_enabled: false
       whiteboard_enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
       users:
         admin:
           name: "admin"
@@ -151,7 +176,8 @@ apps:
     # Apprise API: notification fan-out gateway (one call -> 150+ providers).
     apprise:
       enabled: false
-    # Web page change monitoring.
+    # Web page change monitoring. Version checks stay disabled (no apps.yml
+    # knob): the only switch also sends app_guid/watch_count telemetry.
     changedetection:
       enabled: false
     # Internet speed tests on a schedule.
@@ -162,10 +188,12 @@ apps:
   hms:
     prowlarr:
       enabled: false
+      telemetry_enabled: false
     flaresolverr:
       enabled: false
     autobrr:
       enabled: false
+      update_check_enabled: true
     qbittorrent:
       enabled: false
       use_macvlan: false
@@ -179,17 +207,23 @@ apps:
       macvlan_ip: ""
     sonarr:
       enabled: false
+      telemetry_enabled: false
     radarr:
       enabled: false
       oidc_enabled: false
+      telemetry_enabled: false
     sonarr_4k:
       enabled: false
+      telemetry_enabled: false
     radarr_4k:
       enabled: false
+      telemetry_enabled: false
     lidarr:
       enabled: false
+      telemetry_enabled: false
     whisparr:
       enabled: false
+      telemetry_enabled: false
     recyclarr:
       enabled: false
     bazarr:
@@ -198,14 +232,17 @@ apps:
       enabled: false
     seerr:
       enabled: false
+      update_check_enabled: true
     jellyfin:
       enabled: false
       hwaccel_backend: ""
       hwaccel_device: ""
     navidrome:
       enabled: false
+      telemetry_enabled: false
     feishin:
       enabled: false
+      telemetry_enabled: false
     komga:
       enabled: false
       oidc_enabled: false
@@ -262,6 +299,7 @@ apps:
       enabled: false
       oidc_enabled: false
       mem_limit: ""
+      telemetry_enabled: false
     netbox:
       enabled: false
       users:
@@ -270,8 +308,11 @@ apps:
       oidc_enabled: false
     shumoku:
       enabled: false
+      update_check_enabled: true
     infisical:
       enabled: false
+      telemetry_enabled: false
+      update_check_enabled: true
     it_tools:
       enabled: false
   backup:

@@ -10,6 +10,7 @@ services:
       PUID: "{{ data_puid }}"
       PGID: "{{ data_pgid }}"
       TZ: "{{ timezone }}"
+      WHISPARR__LOG__ANALYTICSENABLED: "{{ 'true' if whisparr_telemetry_enabled else 'false' }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.whisparr.rule=Host(`whisparr.{{ domain_name }}`)"

@@ -12,6 +12,8 @@ services:
     env_file: .env
     environment:
       - ARCANE_APP_URL=https://arcane.{{ domain_name }}
+      - ARCANE_ANALYTICS_ENABLED={{ arcane_telemetry_enabled | bool | lower }}
+      - ARCANE_UPDATE_CHECK_ENABLED={{ arcane_update_check_enabled | bool | lower }}
       - PUID={{ data_puid }}
       - PGID={{ data_pgid }}
       - TZ={{ timezone }}

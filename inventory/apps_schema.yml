@@ -163,6 +163,108 @@ apps_knob_schema:
   backup.borgui.run_after_configure:
     var: borgui_api_run_after_configure
     check: "(v | string | trim) == '' or (v is boolean)"
+  infra.traefik.telemetry_enabled:
+    var: traefik_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.traefik.update_check_enabled:
+    var: traefik_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.authentik.telemetry_enabled:
+    var: authentik_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.authentik.update_check_enabled:
+    var: authentik_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.arcane.telemetry_enabled:
+    var: arcane_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.arcane.update_check_enabled:
+    var: arcane_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.homarr.telemetry_enabled:
+    var: homarr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.crowdsec.telemetry_enabled:
+    var: crowdsec_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  infra.crowdsec_blocklist_import.telemetry_enabled:
+    var: crowdsec_blocklist_import_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.grafana.telemetry_enabled:
+    var: grafana_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.grafana.update_check_enabled:
+    var: grafana_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.loki.telemetry_enabled:
+    var: loki_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.tempo.telemetry_enabled:
+    var: tempo_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.pyroscope.telemetry_enabled:
+    var: pyroscope_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  observability.alloy.telemetry_enabled:
+    var: alloy_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  productivity.n8n.telemetry_enabled:
+    var: n8n_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  productivity.n8n.update_check_enabled:
+    var: n8n_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  productivity.nextcloud.telemetry_enabled:
+    var: nextcloud_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  productivity.nextcloud.update_check_enabled:
+    var: nextcloud_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  dev.gitlab.telemetry_enabled:
+    var: gitlab_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  dev.shumoku.update_check_enabled:
+    var: shumoku_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  dev.infisical.telemetry_enabled:
+    var: infisical_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  dev.infisical.update_check_enabled:
+    var: infisical_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.autobrr.update_check_enabled:
+    var: autobrr_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.navidrome.telemetry_enabled:
+    var: navidrome_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.feishin.telemetry_enabled:
+    var: feishin_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.seerr.update_check_enabled:
+    var: seerr_update_check_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.sonarr.telemetry_enabled:
+    var: sonarr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.sonarr_4k.telemetry_enabled:
+    var: sonarr_4k_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.radarr.telemetry_enabled:
+    var: radarr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.radarr_4k.telemetry_enabled:
+    var: radarr_4k_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.lidarr.telemetry_enabled:
+    var: lidarr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.prowlarr.telemetry_enabled:
+    var: prowlarr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
+  hms.whisparr.telemetry_enabled:
+    var: whisparr_telemetry_enabled
+    check: "(v | string | trim) == '' or (v is boolean)"
 
 # Containers the deploy always runs. They may carry a configuration anchor in
 # apps.yml (traefik does, for its routers), but never an `enabled` switch:

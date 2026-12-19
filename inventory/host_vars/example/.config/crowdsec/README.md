@@ -1,15 +1,17 @@
 # CrowdSec per-host content
 
-CrowdSec is the deliberate exception to "required minimum in the role": the
-role renders no configuration file. Everything it reads is operator content
-copied from this directory, so a host that provides none runs on the image
-defaults — no log acquisition, no remediation and no metrics.
+The role renders only the local configuration base
+(`config.yaml.local`, carrying `api.server.disable_usage_metrics_export` from
+`apps.infra.crowdsec.telemetry_enabled`) and otherwise leaves configuration to
+the operator content copied from this directory, so a host that provides none
+runs on the image defaults — no log acquisition, no remediation and no
+metrics.
 
 - `acquis.yaml` — log sources. The reference acquires the host syslog and the
   Traefik access log the stack writes to
   `/var/lib/crowdsec/traefik-access.log`.
-- `config.yaml.local` — the override that exposes `/metrics` on `6060`, which
-  the observability stack scrapes (`crowdsec:6060`).
+- `config.yaml.local` — the operator override merged over the role base (for
+  example the `/metrics` listener on `6060` scraped by observability).
 - `profiles.yaml` — remediation. The reference bans the source for 4h and
   routes the alert to the `crowdsec_alerts` notification.
 - `alerting.yaml` — the HTTP target. The reference sends to ntfy with the

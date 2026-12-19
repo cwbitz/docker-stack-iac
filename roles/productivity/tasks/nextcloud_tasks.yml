@@ -77,6 +77,91 @@
   register: nextcloud_db_converge
   changed_when: "'CHANGED' in nextcloud_db_converge.stdout"
 
+- name: "Nextcloud | Read the installed apps"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - app:list
+      - --output=json
+  register: nextcloud_apps
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: "Nextcloud | Disable the telemetry survey client"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - app:disable
+      - survey_client
+  when:
+    - not ansible_check_mode
+    - not nextcloud_telemetry_enabled | bool
+    - (nextcloud_apps.stdout | default('{}', true) | from_json).get('enabled', {}).keys() | select('equalto', 'survey_client') | list | length > 0
+
+- name: "Nextcloud | Enable the telemetry survey client"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - app:enable
+      - survey_client
+  when:
+    - not ansible_check_mode
+    - nextcloud_telemetry_enabled | bool
+    - (nextcloud_apps.stdout | default('{}', true) | from_json).get('disabled', {}).keys() | select('equalto', 'survey_client') | list | length > 0
+
+- name: "Nextcloud | Read the update checker setting"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - config:system:get
+      - updatechecker
+  register: nextcloud_cfg_updatechecker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: nextcloud_update_check_enabled is defined
+
+- name: "Nextcloud | Converge the update checker setting"
+  tags: [nextcloud]
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - config:system:set
+      - updatechecker
+      - "--value={{ 'true' if nextcloud_update_check_enabled else 'false' }}"
+      - --type=boolean
+  when:
+    - not ansible_check_mode
+    - (nextcloud_cfg_updatechecker.stdout | default('', true) | trim | lower)
+      != ('true' if nextcloud_update_check_enabled else 'false')
+  until: >-
+    (nextcloud_occ_updatechecker is defined)
+    and (nextcloud_occ_updatechecker.rc is defined)
+    and nextcloud_occ_updatechecker.rc == 0
+  register: nextcloud_occ_updatechecker
+  retries: 30
+  delay: 10
+
 - name: "Nextcloud | Read the background jobs mode"
   tags: [nextcloud]
   community.docker.docker_container_exec:

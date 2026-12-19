@@ -1,6 +1,7 @@
 external_url 'https://gitlab.{{ domain_name }}'
 
 gitlab_rails['time_zone'] = '{{ timezone }}'
+gitlab_rails['usage_ping_enabled'] = {{ gitlab_telemetry_enabled | bool | lower }}
 {% if vault_gitlab_root_password | default('', true) | length > 0 %}
 gitlab_rails['initial_root_password'] = '{{ vault_gitlab_root_password }}'
 {% endif %}

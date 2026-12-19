@@ -1,3 +1,6 @@
+analytics:
+  reporting_enabled: {{ loki_telemetry_enabled | bool | lower }}
+
 auth_enabled: false
 server:
   http_listen_port: 3100

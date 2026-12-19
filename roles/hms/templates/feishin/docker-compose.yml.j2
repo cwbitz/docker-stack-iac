@@ -9,7 +9,7 @@ services:
       SERVER_NAME: navidrome
       SERVER_TYPE: navidrome
       SERVER_URL: "{% if navidrome_enabled %}https://navidrome.{{ domain_name }}{% endif %}"
-      ANALYTICS_DISABLED: "true"
+      ANALYTICS_DISABLED: "{{ 'false' if feishin_telemetry_enabled else 'true' }}"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.feishin.rule=Host(`feishin.{{ domain_name }}`)"

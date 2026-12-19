@@ -238,6 +238,18 @@ remnawave_nodes_config: "{{ remnawave_user_config_dir }}/nodes.yml"
 remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
+
+authentik_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('telemetry_enabled', false) | bool }}"
+authentik_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('update_check_enabled', true) | bool }}"
+arcane_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('telemetry_enabled', false) | bool }}"
+arcane_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('update_check_enabled', true) | bool }}"
+traefik_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('telemetry_enabled', false) | bool }}"
+traefik_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('update_check_enabled', true) | bool }}"
+homarr_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('telemetry_enabled', false) | bool }}"
+crowdsec_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('telemetry_enabled', false) | bool }}"
+crowdsec_blocklist_import_telemetry_enabled: >-
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
+     .get('telemetry_enabled', false) | bool }}
 remnawave_acme_email: "{{ acme_email }}"
 
 # Sub-Store (frontend + backend in one container) backend path.

@@ -66,6 +66,13 @@ opensearch_dashboards_refresh_interval_seconds: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
 fluent_bit_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('mem_limit', '') }}"
 
+grafana_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('telemetry_enabled', false) | bool }}"
+grafana_update_check_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('update_check_enabled', true) | bool }}"
+loki_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('telemetry_enabled', false) | bool }}"
+tempo_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('tempo', {}).get('telemetry_enabled', false) | bool }}"
+pyroscope_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('telemetry_enabled', false) | bool }}"
+alloy_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('telemetry_enabled', false) | bool }}"
+
 opensearch_ntfy_topic_snort3: >-
   {{ ((lookup('ansible.builtin.file', opensearch_user_config_dir ~ '/alerting.yml',
              errors='ignore') | default('', true) | from_yaml | default({}, true)).get('ntfy_topic_snort3', 'snort_alerts')) }}
