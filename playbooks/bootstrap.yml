@@ -6,6 +6,8 @@
   become: false
   vars:
     bootstrap_probe_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
+    probe_identities: ['iac', 'root']
+    probe_credentials_dir: "{{ playbook_dir }}/../.cache/ansible/probe-credentials"
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
     ansible_become: false
   tasks:
@@ -15,7 +17,7 @@
         bootstrap_password_configured: >-
           {%- set ns = namespace(found=false) -%}
           {%- for h in groups['docker_hosts'] | default([]) -%}
-          {%-   for ident in ['iac', 'root', 'admin'] -%}
+          {%-   for ident in probe_identities -%}
           {%-     if (hostvars[h]['users_' ~ ident ~ '_pam_password'] | default('')) | length > 0 -%}
           {%-       set ns.found = true -%}
           {%-     endif -%}
@@ -45,40 +47,49 @@
           credentials (users.<id>.ssh.private_key).
       when: bootstrap_password_configured | bool
 
+    - name: "Bootstrap | Ensure the credential staging directory exists"  # noqa: run-once[task]
+      run_once: true
+      ansible.builtin.file:
+        path: "{{ probe_credentials_dir }}"
+        state: directory
+        mode: "0700"
+
     - name: "Bootstrap | Stage the probe credentials"  # noqa: run-once[task]
       run_once: true
       no_log: true
       ansible.builtin.copy:
         content: |
-          export PROBE_IAC_USER='iac'
-          export PROBE_IAC_PW='{{ hostvars[probe_host].users_iac_pam_password }}'
-          export PROBE_IAC_KEY='{{ hostvars[probe_host].users.iac.ssh.private_key }}'
-          export PROBE_ROOT_USER='root'
-          export PROBE_ROOT_PW='{{ hostvars[probe_host].users_root_pam_password }}'
-          export PROBE_ROOT_KEY='{{ hostvars[probe_host].users.root.ssh.private_key }}'
-        dest: "/tmp/bootstrap-probe-{{ probe_host }}.env"
+          {% for id in probe_identities %}
+          PROBE_{{ id | upper }}_USER={{ ('iac' if id == 'iac' else 'root') | quote }}
+          PROBE_{{ id | upper }}_PW={{ hostvars[probe_host]['users_' ~ id ~ '_pam_password'] | quote }}
+          PROBE_{{ id | upper }}_KEY={{ hostvars[probe_host].users[id].ssh.private_key | quote }}
+          {% endfor %}
+          PROBE_IDENTITIES={{ probe_identities | map('upper') | join(' ') | quote }}
+        dest: "{{ probe_credentials_dir }}/{{ probe_host }}.env"
         mode: "0600"
       loop: "{{ groups['docker_hosts'] | default([]) }}"
       loop_control:
         loop_var: probe_host
         label: "{{ probe_host }}"
 
-    - name: "Bootstrap | Probe every managed host (iac, admin, root; password then key)"  # noqa: run-once[task]
+    - name: "Bootstrap | Probe every managed host (iac, root; password then key)"  # noqa: run-once[task]
       run_once: true
       ansible.builtin.shell: |
         set -u
         set -o pipefail
-        env_file="/tmp/bootstrap-probe-{{ probe_host }}.env"
+        env_file="{{ probe_credentials_dir }}/{{ probe_host }}.env"
         set -a
         . "$env_file"
         set +a
-        rm -f "$env_file"
         HOST="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
         PORT="{{ hostvars[probe_host].ansible_port | default(22) }}"
         opts="{{ bootstrap_probe_opts }}"
         # Hard per-attempt cap: ConnectTimeout only bounds the TCP connect, not
         # the auth exchange, so a stalled link can otherwise hang the probe.
         CMD_TIMEOUT=20
+        err="$(mktemp)"
+        trap 'rm -f "$err"' EXIT
+        hostkey_problem=0
         try_identity() {
           id="$1"
           user=$(eval echo "\$PROBE_${id}_USER")
@@ -88,23 +99,24 @@
           key="${key/#\~/$HOME}"
           kopt=""; [ -n "$key" ] && kopt="-i $key"
           base="$opts -o Port=$PORT -o PreferredAuthentications=publickey,password -o NumberOfPasswordPrompts=1"
-          # A non-root account must prove it can escalate: `iac` is NOPASSWD by
-          # contract, and `admin` may use password sudo, so each is probed before
-          # it is chosen over root.
           remote="true"
           if [ "$id" = "IAC" ]; then
             remote="sudo -n true"
           fi
           if [ -n "$pw" ]; then
-            SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
+            SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
           else
-            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
+            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+          fi
+          if grep -qE 'REMOTE HOST IDENTIFICATION HAS CHANGED|Host key verification failed' "$err"; then
+            hostkey_problem=1
           fi
           return 1
         }
-        for id in IAC ROOT; do
+        for id in ${PROBE_IDENTITIES:-IAC ROOT}; do
           if try_identity "$id"; then echo "$id"; exit 0; fi
         done
+        [ "$hostkey_problem" -eq 1 ] && echo HOSTKEY
         exit 1
       args:
         executable: /bin/bash
@@ -121,9 +133,27 @@
     - name: "Bootstrap | Remove the staged probe credentials"  # noqa: run-once[task]
       run_once: true
       ansible.builtin.file:
-        path: "/tmp/bootstrap-probe-{{ item }}.env"
+        path: "{{ probe_credentials_dir }}/{{ item }}.env"
         state: absent
       loop: "{{ groups['docker_hosts'] | default([]) }}"
+      no_log: true
+      changed_when: false
+
+    - name: "Bootstrap | Fail on a changed or unverifiable host key"
+      ansible.builtin.assert:
+        that:
+          - (probe_result.stdout | default('', true) | trim) != 'HOSTKEY'
+        fail_msg: >-
+          SSH refused {{ probe_result.probe_host }} before trying any
+          credentials: the host key it presents does not match the recorded one.
+          Verify the new fingerprint out of band, then re-run with REBUILD=1
+          (after a host rebuild) or `make hostkeys FORCE=1`. Drop the stale
+          entry with `ssh-keygen -f ~/.ssh/known_hosts -R {{ probe_result.probe_host }}`
+          only after that verification.
+      loop: "{{ bootstrap_probe.results | default([]) }}"
+      loop_control:
+        loop_var: probe_result
+        label: "{{ probe_result.probe_host }}"
 
     - name: "Bootstrap | Fail when a host has no usable bootstrap credential"
       ansible.builtin.assert:
@@ -131,10 +161,10 @@
           - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'root']
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
-          Tried iac, then root
-          (password then key). Set
-          users_<id>_pam_password / users.<id>.ssh.private_key in the per-host
-          vault, or load the private key into the ssh-agent. See
+          Tried iac, then root (password then key). Set
+          vault_host_<id>_password in the per-host vault or
+          users.<id>.ssh.private_key in the main.yml next to it, and load the
+          private key into the ssh-agent when it has a passphrase. See
           inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ probe_result.probe_host }}: bootstrap identity = {{ probe_result.stdout | trim | lower }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
