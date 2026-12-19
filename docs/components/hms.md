@@ -200,9 +200,9 @@ adds only a Referer; token/signature refresh, DRM, login/session, anti-bot and
 non-HTTP protocols are out of scope.
 
 **Honk routing.** `.config/dispatcharr/honk/` holds the operator-maintained
-lists the routing generator reads: `iptv-routing-exclude.txt` (delegated to the
-broad `geosite`/`geoip` rules), `iptv-direct-hosts.txt` (pinned `direct`, for
-GSLB targets that only appear at playback time), `iptv-shared-hosts.txt` (pinned
+lists the routing generator reads: `iptv-routing-exclude.txt` (delegated to
+`99-custom-routing.dae` or the default fallback), `iptv-direct-hosts.txt`
+(pinned `direct`, for GSLB targets that only appear at playback time), `iptv-shared-hosts.txt` (pinned
 to the shared `IPTV` group for brands whose real CDN host appears after a
 redirect, e.g. `jmp2.uk` → `ipv4.pluto.tv` → `*.plutotv.net`) and
 `iptv-group-hosts.txt` (`<host|*.suffix> <GROUP>` overrides). The scripts in

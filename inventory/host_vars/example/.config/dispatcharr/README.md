@@ -330,8 +330,9 @@ numbers and must reload **both** after a renumber.
 `.config/dispatcharr/honk/` holds the operator lists the routing generator reads;
 the `2*`/`4*` fragments next to them are generated output:
 
-- `iptv-routing-exclude.txt` — exact hosts (or `*.suffix`) delegated to the broad
-  `geosite`/`geoip` rules instead of getting an exact rule.
+- `iptv-routing-exclude.txt` — exact hosts (or `*.suffix`) delegated to
+  `99-custom-routing.dae` or the default fallback instead of getting an exact
+  rule.
 - `iptv-direct-hosts.txt` — hosts and `*.suffix` families pinned to `direct`
   (a redirect target that only appears at playback time, e.g. a GSLB answer).
 - `iptv-shared-hosts.txt` — hosts and `*.suffix` families pinned to the shared
