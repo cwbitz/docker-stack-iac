@@ -96,7 +96,6 @@ channel_profiles:
     - south ?park
 channel_groups:
   single_category: true
-  sort_by_name: true
   prefer: []
 channel_names:
   format: '{cc}>{name}'

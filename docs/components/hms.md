@@ -78,16 +78,16 @@ keeps its dimension. A compound group left empty by an earlier upstream import
 disappears when Dispatcharr prunes stale groups (`stale_stream_days` retention);
 `single_category: false` keeps the source groups.
 
-`channel_groups.sort_by_name: true` (default) additionally orders the imported
-entries by the effective display name (`[CC] Name`, the same normalization
-`channel_names` uses) and writes a sequential `tvg-chno`. The sort is natural,
-so a numbered series runs `CCTV-1`, `CCTV-2`, ... `CCTV-10`, ... rather than
-`CCTV-1`, `CCTV-10`, `CCTV-11`, `CCTV-2`. Dispatcharr's Provider numbering uses
-`tvg-chno` as-is, so the channel list follows that order.
-The panel's auto-sync groups keep Provider numbering and park their unused
-fallback number above the range, so the group editor shows no range warning:
-the fallback never collides with a real channel, and the source number is always
-present.
+The rewrite assigns each `tvg-id` a stable `tvg-chno` from the persistent map
+`/data/import/config/channel-numbers.json`. Existing channels keep their number
+across refreshes, a new `tvg-id` takes the next unused number, and a removed
+`tvg-id` keeps its entry so a re-add restores the old number. Dispatcharr's
+Provider numbering uses `tvg-chno` as-is, so numeric channel ids
+(`epg_channel_id`) stay fixed; clients sort the list by the `CC>` prefix in the
+channel name. The panel's auto-sync groups keep Provider numbering and park
+their unused fallback number above the range, so the group editor shows no
+range warning: the fallback never collides with a real channel, and the source
+number is always present.
 
 **Channel profiles.** A profile is a filtered view over the same channels
 (numbers and guide shared, no duplicate streams); loading a profile as its own
@@ -257,16 +257,13 @@ that pair the M3U `tvg-id` with the XMLTV channel id; `gracenote` emits the
 TMS/Gracenote station id. There is no panel-wide setting, and the value only
 affects the output ids, never playback.
 
-The deploy renumbers channels into `[CC]`-name order, so **numeric** output ids
-shift on the first import and whenever the alphabetical order changes. An M3U +
-XMLTV client (Jellyfin, TVHeadend, ...) that keeps a cached guide then pairs the
-new numbers with the old guide and shows another channel's programmes (a real
-case: `[BE] ACTV` at its new number displayed the old guide entry for
-`[TG] AC TV`). Give such a client `?tvg_id_source=tvg_id` on **both** its
-playlist and its guide URL: the ids become the stable `tvg_id`s (`ACTV.be@SD`)
-and a renumber cannot shift them. XC clients must keep the numeric default
-(their `epg_channel_id` is the channel number) and reload **both** after a
-renumber. iptv-org/epg emits tvg-ids; Gracenote is not used.
+Channel numbers are persisted per `tvg-id`, so **numeric** output ids stay
+fixed across refreshes and a cached guide keeps matching the same channel; new
+channels append at the next unused number. An M3U + XMLTV client (Jellyfin,
+TVHeadend, ...) that pairs the M3U `tvg-id` with the XMLTV channel id can still
+give `?tvg_id_source=tvg_id` on **both** its playlist and its guide URL to use
+the stable `tvg_id`s (`ACTV.be@SD`). iptv-org/epg emits tvg-ids; Gracenote is
+not used.
 
 **Client playlist refreshes.** Dispatcharr renders every channel name, guide
 `<display-name>` and HDHR `GuideName` from the channel row, so a renamed channel

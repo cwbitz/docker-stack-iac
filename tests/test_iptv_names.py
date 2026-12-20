@@ -89,15 +89,3 @@ def test_title_country_is_case_insensitive_and_ignores_the_old_prefix():
         "[CA] CBC Television CBXT-DT (720p) [Geo-blocked]") == "CA"
     assert MODULE.country(
         "SomeChannel.us@SD", "[US] Made in germany") == "DE"
-
-
-def test_natural_key_sorts_numbered_series_numerically():
-    names = ["[CN] CCTV-10", "[CN] CCTV-17", "[CN] CCTV-7", "[CN] CCTV-1"]
-    assert sorted(names, key=MODULE.natural_key) == [
-        "[CN] CCTV-1", "[CN] CCTV-7", "[CN] CCTV-10", "[CN] CCTV-17"]
-
-
-def test_natural_key_keeps_punctuation_suffixes_after_the_number():
-    names = ["[CN] CCTV-5+", "[CN] CCTV-5", "[CN] CCTV-4K", "[CN] CCTV-4"]
-    assert sorted(names, key=MODULE.natural_key) == [
-        "[CN] CCTV-4", "[CN] CCTV-4K", "[CN] CCTV-5", "[CN] CCTV-5+"]

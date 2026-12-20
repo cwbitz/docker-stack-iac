@@ -45,11 +45,9 @@ providers:
 - Several providers may share one `profile`; each provider still creates its
   own channels. Avoid overlapping playlists, because channels are not deduped
   across accounts.
-- With `channel_groups.single_category` (the default) or a `backup_streams`
-  URL, the deploy imports a rewritten local copy with one category per channel
-  (see **Channel groups**); the account reads
-  `/data/import/config/<name>.m3u` from the panel volume. With both switches
-  off, the account imports the URL as-is.
+- The deploy imports a rewritten local copy with one category per channel and
+  stable channel numbers (see **Channel groups**); the account reads
+  `/data/import/config/<name>.m3u` from the panel volume.
 - `profile` is the channel profile that receives the account's channels. The
   deploy creates it empty, assigns every account group to it with provider
   numbering, enables auto channel sync and refreshes the account.
@@ -73,7 +71,6 @@ group name, so the deploy rewrites the source before import:
 ```yaml
 channel_groups:
   single_category: true
-  sort_by_name: true
   prefer: []
 ```
 
@@ -82,10 +79,13 @@ channel_groups:
 - `prefer` lists categories tried first when a channel has several; otherwise
   the first source category wins.
 - `single_category: false` keeps the source groups.
-- `sort_by_name: true` orders the imported entries by the effective display name
-  (`[CC] Name`, the same normalization `channel_names` applies) and writes a
-  sequential `tvg-chno`; Dispatcharr's Provider numbering then yields one
-  globally alphabetical channel list.
+- The rewrite assigns each `tvg-id` a stable `tvg-chno` from the persistent
+  map at `/data/import/config/channel-numbers.json`; an existing channel keeps
+  its number across refreshes, a new `tvg-id` gets the next unused number, and
+  a removed `tvg-id` keeps its mapping so a re-add restores the old number.
+  Dispatcharr's Provider numbering uses those numbers as-is, so XC channel
+  numbers (`epg_channel_id`) never shift; channel order is sorted by clients
+  using the `CC>` name prefix.
 - Each auto-sync group keeps Provider numbering and parks its unused fallback
   number above the numbering range (`500000 + group id`), so the group editor's
   range warning clears: no configured fallback overlaps a real channel, and
@@ -318,13 +318,11 @@ id must add `?tvg_id_source=tvg_id` to **both** its playlist and its guide URL.
 `gracenote` emits the TMS/Gracenote station id and is not used by iptv-org/epg.
 `tvg_id_source` only changes the output ids; it never affects playback.
 
-The deploy renumbers channels into `[CC]`-name order, so numeric ids shift on
-the first import and whenever that order changes. An M3U + XMLTV client with a
-cached guide then pairs the new numbers with the old guide and shows another
-channel's programmes (a real case: `[BE] ACTV` at its new number showed the old
-guide entry for `[TG] AC TV`). For such clients use `?tvg_id_source=tvg_id` on
-both URLs so the pairing uses the stable `tvg_id` (`ACTV.be@SD`); XC clients keep
-numbers and must reload **both** after a renumber.
+Channel numbers are persisted per `tvg_id` in
+`/data/import/config/channel-numbers.json`, so existing numeric ids never change
+on a playlist refresh; a new channel is assigned the next unused number at the
+end. A client that pairs the M3U `tvg-id` with the XMLTV channel id can still use
+`?tvg_id_source=tvg_id` on both URLs for the stable `tvg_id` (`ACTV.be@SD`).
 
 ## Honk routing lists
 

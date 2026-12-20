@@ -41,6 +41,25 @@
   ansible.builtin.set_fact:
     dispatcharr_local_playlists: {}
 
+- name: "DispatcharrSources | Reset the staged channel-number map"
+  tags: [dispatcharr]
+  check_mode: false
+  ansible.builtin.file:
+    path: "{{ dispatcharr_import_stage }}/config/channel-numbers.json"
+    state: absent
+
+- name: "DispatcharrSources | Read the stable channel-number map"
+  tags: [dispatcharr]
+  check_mode: false
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "dispatcharr:/data/import/config/channel-numbers.json"
+      - "{{ dispatcharr_import_stage }}/config/channel-numbers.json"
+  changed_when: false
+  failed_when: false
+
 - name: "DispatcharrSources | Prepare each provider playlist"
   tags: [dispatcharr]
   ansible.builtin.include_tasks: dispatcharr_source_file_tasks.yml
@@ -48,6 +67,17 @@
   loop_control:
     loop_var: dispatcharr_provider
     label: "{{ dispatcharr_provider.name }}"
+
+- name: "DispatcharrSources | Write the stable channel-number map"
+  tags: [dispatcharr]
+  when: dispatcharr_providers | default([]) | length > 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - cp
+      - "{{ dispatcharr_import_stage }}/config/channel-numbers.json"
+      - "dispatcharr:/data/import/config/channel-numbers.json"
+  changed_when: false
 
 - name: "DispatcharrSources | Resolve the channel profiles"
   tags: [dispatcharr]

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -25,12 +26,13 @@ def _entry(out, name):
                 if line.startswith("#EXTINF") and line.endswith(name))
 
 
-def _run(tmp_path, text, prefer="", extra=()):
+def _run(tmp_path, text, prefer="", extra=(), channel_map=None):
     source = tmp_path / "in.m3u"
     out = tmp_path / "out.m3u"
     source.write_text(text, encoding="utf-8")
+    state = channel_map or tmp_path / "channel-numbers.json"
     MODULE.main(["--input", str(source), "--out", str(out),
-                 "--prefer", prefer, *extra])
+                 "--channel-map", str(state), "--prefer", prefer, *extra])
     return out.read_text(encoding="utf-8")
 
 
@@ -49,36 +51,73 @@ def test_prefer_picks_a_named_category(tmp_path):
     assert 'group-title="News"' in _run(tmp_path, text, prefer="Sports,News")
 
 
-def test_sort_by_name_writes_sequential_provider_numbers(tmp_path):
+def test_input_order_is_preserved_and_numbers_are_assigned_once(tmp_path):
     text = ("#EXTM3U\n"
             + ENTRY.format(tvg="zulu.us@SD", group="News", name="Zulu")
             + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha"))
-    out = _run(tmp_path, text, extra=["--sort-by-name"])
-    assert out.index("Alpha") < out.index("Zulu")
+    state = tmp_path / "channel-numbers.json"
+    out = _run(tmp_path, text, channel_map=state)
+    assert out.index("Zulu") < out.index("Alpha")
+    assert 'tvg-chno="1"' in _entry(out, "Zulu")
+    assert 'tvg-chno="2"' in _entry(out, "Alpha")
+    assert json.loads(state.read_text(encoding="utf-8"))["channels"] == {
+        "zulu.us@SD": 1,
+        "alpha.us@SD": 2,
+    }
+
+
+def test_existing_channels_keep_numbers_when_a_new_channel_is_inserted(tmp_path):
+    state = tmp_path / "channel-numbers.json"
+    first = ("#EXTM3U\n"
+             + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
+             + ENTRY.format(tvg="zulu.us@SD", group="News", name="Zulu"))
+    _run(tmp_path, first, channel_map=state)
+    second = ("#EXTM3U\n"
+              + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
+              + ENTRY.format(tvg="middle.us@SD", group="News", name="Middle")
+              + ENTRY.format(tvg="zulu.us@SD", group="News", name="Zulu"))
+    out = _run(tmp_path, second, channel_map=state)
+    assert 'tvg-chno="1"' in _entry(out, "Alpha")
+    assert 'tvg-chno="3"' in _entry(out, "Middle")
+    assert 'tvg-chno="2"' in _entry(out, "Zulu")
+
+
+def test_removed_channel_keeps_its_number_for_a_later_re_add(tmp_path):
+    state = tmp_path / "channel-numbers.json"
+    both = ("#EXTM3U\n"
+            + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
+            + ENTRY.format(tvg="zulu.us@SD", group="News", name="Zulu"))
+    _run(tmp_path, both, channel_map=state)
+    only_alpha = "#EXTM3U\n" + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
+    _run(tmp_path, only_alpha, channel_map=state)
+    readded = ("#EXTM3U\n"
+               + ENTRY.format(tvg="new.us@SD", group="News", name="New")
+               + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
+               + ENTRY.format(tvg="zulu.us@SD", group="News", name="Zulu"))
+    out = _run(tmp_path, readded, channel_map=state)
+    assert 'tvg-chno="3"' in _entry(out, "New")
     assert 'tvg-chno="1"' in _entry(out, "Alpha")
     assert 'tvg-chno="2"' in _entry(out, "Zulu")
 
 
-def test_sort_uses_the_country_prefix(tmp_path):
+def test_entries_sharing_a_tvg_id_share_a_number(tmp_path):
     text = ("#EXTM3U\n"
-            + ENTRY.format(tvg="alpha.us@SD", group="News", name="Alpha")
-            + ENTRY.format(tvg="zulu.ca@SD", group="News", name="Zulu"))
-    out = _run(tmp_path, text, extra=["--sort-by-name"])
-    assert out.index("Zulu") < out.index("Alpha")
-
-
-def test_sort_by_name_orders_a_numbered_series_naturally(tmp_path):
+            + ENTRY.format(tvg="same.us@SD", group="News", name="Feed 1")
+            + ENTRY.format(tvg="same.sd@HD", group="News", name="Feed 2"))
+    out = _run(tmp_path, text)
+    assert 'tvg-chno="1"' in _entry(out, "Feed 1")
+    assert 'tvg-chno="2"' in _entry(out, "Feed 2")
     text = ("#EXTM3U\n"
-            + ENTRY.format(tvg="CCTV10.cn@SD", group="News", name="[CN] CCTV-10")
-            + ENTRY.format(tvg="CCTV17.cn@SD", group="News", name="[CN] CCTV-17")
-            + ENTRY.format(tvg="CCTV7.cn@SD", group="News", name="[CN] CCTV-7"))
-    out = _run(tmp_path, text, extra=["--sort-by-name"])
-    assert out.index("CCTV-7") < out.index("CCTV-10") < out.index("CCTV-17")
+            + ENTRY.format(tvg="same.us@SD", group="News", name="Feed 1")
+            + '#EXTINF:-1 tvg-id="same.us@SD" group-title="News",Feed 1 backup\n'
+            + "http://example.com/same-backup.m3u8\n")
+    out = _run(tmp_path, text, channel_map=tmp_path / "another.json")
+    assert out.count('tvg-chno="1"') == 2
 
 
 def test_no_single_category_keeps_the_source_group(tmp_path):
     text = "#EXTM3U\n" + ENTRY.format(tvg="d.us@SD", group="Animation;Kids", name="D")
-    out = _run(tmp_path, text, extra=["--no-single-category", "--sort-by-name"])
+    out = _run(tmp_path, text, extra=["--no-single-category"])
     assert 'group-title="Animation;Kids"' in out
     assert 'tvg-chno="1"' in out
 

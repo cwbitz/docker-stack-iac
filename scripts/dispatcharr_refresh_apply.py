@@ -3,7 +3,8 @@
 
 Runs inside the Dispatcharr container from a systemd timer:
 
-1. fetch every provider URL, rewrite its groups/order and write the local copy;
+1. fetch every provider URL, rewrite its groups and assign stable channel
+   numbers, then write the local copy;
 2. refresh the M3U account when the copy's checksum changed, then wait for it;
 3. run ``assign_stream_profiles.py``, ``build_profile_channels.py`` and
    ``apply_channel_names.py`` so new/removed channels converge immediately.
@@ -74,22 +75,15 @@ def run(scripts: str, script: str, argv: list[str]) -> None:
     subprocess.run(command, check=True)
 
 
-def rewrite(provider: dict, config: dict, scripts: str) -> tuple[str, bool]:
+def rewrite(provider: dict, config: dict, scripts: str, channel_map: str) -> tuple[str, bool]:
     groups = config.get("channel_groups") or {}
     single = bool(groups.get("single_category", True))
-    sort = bool(groups.get("sort_by_name", True))
-    backup_streams = provider.get("backup_streams")
     include = str(provider.get("include") or "").strip()
-    if not (single or sort or backup_streams or include):
-        return "", False
     out = os.path.join("/data/import/config", f"{provider['name']}.m3u")
     argv = [sys.executable, os.path.join(scripts, "rewrite_m3u_groups.py"),
             "--input", provider["url"], "--out", out,
-            "--prefer", ",".join(str(x) for x in groups.get("prefer") or []),
-            "--name-format", str((config.get("channel_names") or {}).get("format")
-                                 or "[{cc}] {name}")]
-    if sort:
-        argv.append("--sort-by-name")
+            "--channel-map", channel_map,
+            "--prefer", ",".join(str(x) for x in groups.get("prefer") or [])]
     if not single:
         argv.append("--no-single-category")
     if include:
@@ -121,9 +115,10 @@ def main(argv=None) -> int:
         accounts = rows(args.api_url, key, "/api/m3u/accounts/")
         summary = {"providers": [], "changed": 0}
         local_playlists = {}
+        channel_map = os.path.join(os.path.dirname(args.config), "channel-numbers.json")
 
         for provider in providers:
-            local, rewritten = rewrite(provider, config, args.scripts_dir)
+            local, rewritten = rewrite(provider, config, args.scripts_dir, channel_map)
             local_playlists[provider["name"]] = local or provider["url"]
             account = next((a for a in accounts if a.get("name") == provider["name"]), None)
             if account is None:

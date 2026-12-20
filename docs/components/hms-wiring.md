@@ -230,12 +230,10 @@ this step is UI-only.
 | TV Guide Data Providers | File or URL | `http://dispatcharr:9191/output/epg/<profile>?tvg_id_source=tvg_id` |
 
 Keep `?tvg_id_source=tvg_id` on **both** URLs. Jellyfin pairs the tuner and the
-guide by id; the default numeric ids shift whenever the deploy renumbers the
-channels into `[CC]`-name order, and a cached guide then puts another channel's
-programmes under a number (e.g. `[BE] ACTV` showing `[TG] AC TV`). The parameter
-makes both sides use the stable `tvg_id` (`ACTV.be@SD`), so a renumber cannot
-mismatch them. A client that cannot send the parameter must reload **both** the
-playlist and the guide after a renumber.
+guide by id; the parameter makes both sides use the stable `tvg_id`
+(`ACTV.be@SD`) rather than the numeric channel number. Channel numbers are
+persisted per `tvg-id` across refreshes, so the default numeric ids also stay
+stable; using `tvg_id` remains the more explicit pairing.
 
 Use the profile names the deploy creates: `iptv-org` for the full base set, or a
 custom profile from `.config/dispatcharr/config.yml` such as `iptv-org.kids`.

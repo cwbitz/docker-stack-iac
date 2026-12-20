@@ -192,16 +192,15 @@
   ansible.builtin.assert:
     that:
       - dispatcharr_channel_groups.keys()
-        | difference(['single_category', 'sort_by_name', 'prefer']) | length == 0
+        | difference(['single_category', 'prefer']) | length == 0
       - (dispatcharr_channel_groups.single_category | default(true)) is boolean
-      - (dispatcharr_channel_groups.sort_by_name | default(true)) is boolean
       - (dispatcharr_channel_groups.prefer | default([])) is sequence
       - (dispatcharr_channel_groups.prefer | default([])) is not string
     fail_msg: >-
-      `channel_groups` may only carry `single_category` (boolean),
-      `sort_by_name` (boolean) and `prefer` (list); got
+      `channel_groups` may only carry `single_category` (boolean)
+      and `prefer` (list); got
       {{ dispatcharr_channel_groups.keys()
-         | difference(['single_category', 'sort_by_name', 'prefer']) | join(', ') }}.
+         | difference(['single_category', 'prefer']) | join(', ') }}.
 
 - name: "DispatcharrSources | Validate the stream guard"
   tags: [dispatcharr]
