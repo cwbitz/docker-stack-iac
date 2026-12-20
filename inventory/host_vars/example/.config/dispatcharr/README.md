@@ -190,12 +190,13 @@ The profile is served at `/output/m3u/<profile>` and `/output/epg/<profile>`
 
 ```yaml
 channel_names:
-  format: "[{cc}] {name}"
+  format: "{cc}>{name}"
   overrides: {}
 ```
 
 `format` prefixes the country code and strips an existing `[CC]` prefix plus
-`(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes. The code comes from a
+`(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes. The `CC>` prefix
+sorts alphabetically in IPTV clients that ignore bracketed tags. The code comes from a
 country named in the channel title (`Pluto TV Cult Films (Germany)` with
 `.de@GB` → DE), then from the `tvg_id` feed (`ThePetCollective.us@Australia` →
 AU), then from the `tvg_id` country suffix (`TCM.us@East` → US), then an
@@ -212,7 +213,7 @@ verbatim name:
 
 ```yaml
 channel_names:
-  format: "[{cc}] {name}"
+  format: "{cc}>{name}"
   overrides:
     TCM.us@East: "[US] Turner Classic Movies"
 ```

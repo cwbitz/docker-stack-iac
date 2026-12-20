@@ -118,7 +118,7 @@ An empty intersection fails the run instead of emptying the profile, and an
 invalid regex fails with the offending value. A custom profile may not reuse a
 provider's base profile name.
 
-**Channel names.** `channel_names.format` (default `"[{cc}] {name}"`) prefixes
+**Channel names.** `channel_names.format` (default `"{cc}>{name}"`) prefixes
 each name with the channel's country code and strips an existing prefix plus
 `(1080p)`/`(720p)`/`[Geo-blocked]`/`[Not 24/7]` suffixes;
 `channel_names.overrides` maps a `tvg_id` to a verbatim name. The code comes

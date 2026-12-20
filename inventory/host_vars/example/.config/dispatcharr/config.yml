@@ -99,5 +99,5 @@ channel_groups:
   sort_by_name: true
   prefer: []
 channel_names:
-  format: '[{cc}] {name}'
+  format: '{cc}>{name}'
   overrides: {}

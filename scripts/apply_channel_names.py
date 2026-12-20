@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply a channel-name policy to Dispatcharr.
 
-The default policy is ``[CC] <name>``: CC comes from the channel title and the
+The default policy is ``CC><name>``: CC comes from the channel title and the
 tvg-id feed (``AXNBlack.us@CzechRepublic`` -> CZ), and the base name drops an
 existing prefix plus quality/geo suffixes. A per-tvg_id override wins verbatim.
 
@@ -47,7 +47,7 @@ def main(argv=None):
 
     payload = yaml.safe_load(open(args.config, encoding="utf-8")) or {}
     config = payload.get("channel_names") if isinstance(payload.get("channel_names"), dict) else payload
-    template = str(config.get("format") or "[{cc}] {name}")
+    template = str(config.get("format") or "{cc}>{name}")
     overrides = config.get("overrides") or {}
     base = args.api_url.rstrip("/")
     key = open(args.api_key_file, encoding="utf-8").read().strip()

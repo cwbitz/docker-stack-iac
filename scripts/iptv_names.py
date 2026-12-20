@@ -185,7 +185,7 @@ def base_name(name: str) -> str:
         value = trimmed
 
 
-def display_name(tvg_id: str, name: str, template: str = "[{cc}] {name}") -> str:
+def display_name(tvg_id: str, name: str, template: str = "{cc}>{name}") -> str:
     cc = country(tvg_id, name)
     normalized = base_name(name)
     return template.format(cc=cc, name=normalized) if cc else normalized
