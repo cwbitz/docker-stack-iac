@@ -89,6 +89,30 @@ def test_device_reference_must_be_declared():
         MODULE.validate_topology(data)
 
 
+def test_device_location_must_be_declared_and_match_site():
+    data = minimal_topology()
+    data["locations"] = [{"name": "Main Room", "slug": "main-room", "site": "example-home"}]
+    data["devices"][0]["location"] = "missing"
+    with pytest.raises(MODULE.TopologyError, match="unknown location"):
+        MODULE.validate_topology(data)
+    data["devices"][0]["location"] = "main-room"
+    MODULE.validate_topology(data)
+    data["sites"].append({"name": "Branch", "slug": "branch"})
+    data["locations"].append({"name": "Branch Room", "slug": "branch-room", "site": "branch"})
+    data["devices"][0]["location"] = "branch-room"
+    with pytest.raises(MODULE.TopologyError, match="not in site"):
+        MODULE.validate_topology(data)
+
+
+def test_device_cluster_must_be_declared():
+    data = minimal_topology()
+    data["devices"][0]["cluster"] = "missing"
+    with pytest.raises(MODULE.TopologyError, match="unknown cluster"):
+        MODULE.validate_topology(data)
+    data["devices"][0]["cluster"] = "pve-1"
+    MODULE.validate_topology(data)
+
+
 def test_unassigned_ip_is_allowed():
     data = minimal_topology()
     data["ip_addresses"].append({"address": "192.0.2.50/24", "status": "reserved"})
@@ -324,6 +348,37 @@ def _reconcile(topology):
     reconciler.ensure_tag()
     reconciler.reconcile(topology)
     return reconciler
+
+
+def test_location_and_device_cluster_payloads_match_the_netbox_api():
+    data = minimal_topology()
+    data["locations"] = [{"name": "Main Room", "slug": "main-room", "site": "example-home"}]
+    data["devices"][0]["location"] = "main-room"
+    data["devices"][0]["cluster"] = "pve-1"
+    reconciler = _reconcile(data)
+    posts = reconciler.api.posts
+    location = next(body for endpoint, body in posts if endpoint == "/api/dcim/locations/")
+    assert isinstance(location["site"], int)
+    device = next(body for endpoint, body in posts if endpoint == "/api/dcim/devices/")
+    assert isinstance(device["location"], int)
+    assert isinstance(device["cluster"], int)
+
+
+def test_untagged_vlan_can_be_cleared_when_mode_changes():
+    data = minimal_topology(
+        vlans=[{"vid": 10, "name": "LAN", "site": "example-home"}, {"vid": 999, "name": "PARKING", "site": "example-home"}],
+    )
+    data["devices"][0]["interfaces"] = [
+        {"name": "port1", "type": "1000base-t", "mode": "tagged", "untagged_vlan": None, "tagged_vlans": [10]}
+    ]
+    data["ip_addresses"] = []
+    reconciler = _reconcile(data)
+    iface = next(
+        body for endpoint, body in reconciler.api.posts if endpoint == "/api/dcim/interfaces/"
+    )
+    assert iface["mode"] == "tagged"
+    assert iface["untagged_vlan"] is None
+    assert len(iface["tagged_vlans"]) == 1
 
 
 def test_service_payload_uses_the_parent_object_fields():

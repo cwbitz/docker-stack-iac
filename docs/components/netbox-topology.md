@@ -8,13 +8,11 @@ the source of truth and Shumoku serves the topology view from its REST API (see
 The API data is physical: NetBox has no virtual cable between a VM and its
 hypervisor, so VMs and VM interfaces stay in the Virtualization and IPAM views.
 Shumoku draws a VM beside its host when the VM names a device or when its cluster
-has exactly one member device. The reconciled data currently leaves
-`dcim.Device.cluster` unset (the reconciler does not model that field), so VMs
-appear as nodes without a host frame while their VM→cluster membership is still
-recorded in NetBox; assigning the hypervisor to its cluster is a data-model
-follow-up, not a visualization defect. Their VLAN membership, MAC address and IP
-addresses are still recorded. Racks and circuits remain out of scope until the
-real U positions, patch panels and provider circuit IDs are known.
+has exactly one member device. A device `cluster` declares that membership, so
+assigning the hypervisor to its cluster lets Shumoku draw the hosted VMs with the
+host. Their VLAN membership, MAC address and IP addresses are still recorded.
+Racks and circuits remain out of scope until the real U positions, patch panels
+and provider circuit IDs are known.
 
 NetBox does not import a declarative file by itself: the `initializers` feature
 was removed from the netbox-docker image and now lives in the third-party
@@ -33,10 +31,10 @@ updates or deletes). This project therefore applies its own desired state:
 - **Tag**: every object the reconciler creates carries the `iac-managed` tag.
   Pruning deletes only `iac-managed` objects that the YAML no longer declares, so
   hand-created NetBox data and manually added tags are preserved.
-- **Order**: sites → manufacturers → platforms → device roles → device types →
-  cluster types → clusters → VLANs → wireless LANs → devices/interfaces →
-  VMs/VM interfaces → prefixes → IP addresses → cables → services. Pruning runs
-  in reverse.
+- **Order**: sites → locations → manufacturers → platforms → device roles →
+  device types → cluster types → clusters → VLANs → wireless LANs →
+  devices/interfaces → VMs/VM interfaces → prefixes → IP addresses → cables →
+  services. Pruning runs in reverse.
 - **Check mode**: `--check` still reads NetBox and reports the planned
   create/update/delete actions; it never writes. A new object receives a
   synthetic ID so its declared children can still be planned.
@@ -49,6 +47,7 @@ are validated before any API call):
 | Key | Object |
 |---|---|
 | `sites` | site (`name`, `slug`, `status`, `description`) |
+| `locations` | location (`name`, `slug`, `site`, optional `status`, `description`) |
 | `manufacturers` | manufacturer (`name`, `slug`) |
 | `platforms` | platform (`name`, `slug`, optional `manufacturer`) |
 | `device_roles` | role (`name`, `slug`, `color`, `vm_role`) |
@@ -64,10 +63,12 @@ are validated before any API call):
 | `cables` | cable (`label`, `a`, `b`, `type`, `status`, `description`) |
 | `services` | service (`name`, `protocol`, `ports`, one of `device`/`vm`) |
 
-Devices reference a site, role, device type and optional platform by their
-declared slug. VMs reference a cluster, role and platform. References use the
-same names as the objects declared in the file; an undeclared reference fails
-the run before the first API call.
+Devices reference a site, optional location (same site), role, device type and
+optional platform/cluster by their declared slug or name (clusters by name, as
+for VMs). VMs reference a cluster, role and platform. A device `cluster` records
+which cluster hosts it (for a hypervisor), so Shumoku can place its VMs under
+the host. References use the same names as the objects declared in the file; an
+undeclared reference fails the run before the first API call.
 
 An interface entry is `{name, type, enabled, mgmt_only, description}` for a
 device (`type` defaults to `other`) and `{name, enabled, description}` for a VM:
@@ -76,7 +77,9 @@ An interface also accepts the physical/logical detail: `mac_address`, `mtu`,
 `speed` (Kbps), `duplex`, `mode` (`access`, `tagged`, `tagged-all`, `q-in-q`),
 `untagged_vlan`, `tagged_vlans`, `parent` and `bridge` (both name another
 interface on the same device/VM), and `wireless_lans` (device interfaces only,
-one or more declared SSIDs). An IP address entry is
+one or more declared SSIDs). Set `untagged_vlan: null` to clear the native
+VLAN when a port changes to tagged-only mode; an access port can declare
+`tagged_vlans: []` to clear tagged membership. An IP address entry is
 `{address, status, dns_name, description}` plus either `device`/`interface` or
 `vm`/`interface`; an address with neither is valid (e.g. a reserved address).
 

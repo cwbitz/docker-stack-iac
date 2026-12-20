@@ -46,6 +46,7 @@ TAG_COLOR = "607d8b"
 
 ALLOWED_TOP_LEVEL = {
     "sites",
+    "locations",
     "manufacturers",
     "platforms",
     "device_roles",
@@ -64,6 +65,7 @@ ALLOWED_TOP_LEVEL = {
 
 STATUSES = {
     "sites": {"planned", "staging", "active", "decommissioning", "retired"},
+    "locations": {"planned", "staging", "active", "decommissioning", "retired"},
     "clusters": {"planned", "staging", "active", "decommissioning", "offline"},
     "devices": {
         "offline",
@@ -288,6 +290,7 @@ def validate_topology(data: Any) -> None:
         raise TopologyError(f"unknown top-level keys: {', '.join(sorted(unknown))}")
 
     sites = _as_list(data, "sites")
+    locations = _as_list(data, "locations")
     manufacturers = _as_list(data, "manufacturers")
     platforms = _as_list(data, "platforms")
     device_roles = _as_list(data, "device_roles")
@@ -304,6 +307,7 @@ def validate_topology(data: Any) -> None:
     services = _as_list(data, "services")
 
     _unique(sites, lambda item, where: _slug(item, where), "sites")
+    _unique(locations, lambda item, where: _slug(item, where), "locations")
     _unique(manufacturers, lambda item, where: _slug(item, where), "manufacturers")
     _unique(platforms, lambda item, where: _slug(item, where), "platforms")
     _unique(device_roles, lambda item, where: _slug(item, where), "device_roles")
@@ -317,6 +321,16 @@ def validate_topology(data: Any) -> None:
         _check_status(item, f"sites[{index}]", "sites")
 
     site_slugs = {_slug(item, f"sites[{index}]") for index, item in enumerate(sites)}
+    location_sites: dict[str, str] = {}
+    for index, item in enumerate(locations):
+        where = f"locations[{index}]"
+        _name(item, where)
+        _check_status(item, where, "locations")
+        site = str(_require(item, "site", where))
+        if site not in site_slugs:
+            raise TopologyError(f"{where}: unknown site {site!r}")
+        location_sites[_slug(item, where)] = site
+    location_slugs = set(location_sites)
     manufacturer_slugs = {
         _slug(item, f"manufacturers[{index}]") for index, item in enumerate(manufacturers)
     }
@@ -429,6 +443,16 @@ def validate_topology(data: Any) -> None:
                 raise TopologyError(f"{where}: unknown {key} {value!r}")
         if item.get("platform") and str(item["platform"]) not in platform_slugs:
             raise TopologyError(f"{where}: unknown platform {item['platform']!r}")
+        if item.get("location"):
+            location = str(item["location"])
+            if location not in location_slugs:
+                raise TopologyError(f"{where}: unknown location {location!r}")
+            if location_sites[location] != str(item["site"]):
+                raise TopologyError(
+                    f"{where}: location {location!r} is not in site {item['site']!r}"
+                )
+        if item.get("cluster") and str(item["cluster"]) not in cluster_names:
+            raise TopologyError(f"{where}: unknown cluster {item['cluster']!r}")
         declared = {
             str(iface.get("name"))
             for iface in _as_list(item, "interfaces")
@@ -795,6 +819,9 @@ class Reconciler:
     def _site_id(self, slug: str) -> int:
         return self.resolve("/api/dcim/sites/", {"slug": slug}, f"site {slug!r}")
 
+    def _location_id(self, slug: str) -> int:
+        return self.resolve("/api/dcim/locations/", {"slug": slug}, f"location {slug!r}")
+
     def _manufacturer_id(self, slug: str) -> int:
         return self.resolve(
             "/api/dcim/manufacturers/", {"slug": slug}, f"manufacturer {slug!r}"
@@ -869,6 +896,24 @@ class Reconciler:
                     "tags": self._tags(),
                 },
                 f"site {name}",
+            )
+
+        for index, item in enumerate(_as_list(topology, "locations")):
+            where = f"locations[{index}]"
+            slug = _slug(item, where)
+            name = _name(item, where)
+            self.upsert(
+                "/api/dcim/locations/",
+                {"slug": slug},
+                {
+                    "name": name,
+                    "slug": slug,
+                    "site": self._site_id(str(_require(item, "site", where))),
+                    "status": item.get("status", "active"),
+                    "description": item.get("description", ""),
+                    "tags": self._tags(),
+                },
+                f"location {name}",
             )
 
         for index, item in enumerate(_as_list(topology, "manufacturers")):
@@ -1012,6 +1057,10 @@ class Reconciler:
             }
             if item.get("platform"):
                 payload["platform"] = self._platform_id(str(item["platform"]))
+            if item.get("location"):
+                payload["location"] = self._location_id(str(item["location"]))
+            if item.get("cluster"):
+                payload["cluster"] = self._cluster_id(str(item["cluster"]))
             if payload["asset_tag"] is None:
                 del payload["asset_tag"]
             device = self.upsert("/api/dcim/devices/", {"name": name}, payload, f"device {name}")
@@ -1030,8 +1079,11 @@ class Reconciler:
                 for key in ("mtu", "speed", "duplex", "mode"):
                     if iface.get(key) is not None:
                         iface_payload[key] = iface[key]
-                if iface.get("untagged_vlan") is not None:
-                    iface_payload["untagged_vlan"] = self._vlan_id(int(iface["untagged_vlan"]), site)
+                if "untagged_vlan" in iface:
+                    if iface["untagged_vlan"] is None:
+                        iface_payload["untagged_vlan"] = None
+                    else:
+                        iface_payload["untagged_vlan"] = self._vlan_id(int(iface["untagged_vlan"]), site)
                 if "tagged_vlans" in iface:
                     iface_payload["tagged_vlans"] = [
                         self._vlan_id(int(vid), site) for vid in iface["tagged_vlans"]
@@ -1116,10 +1168,13 @@ class Reconciler:
                 for key in ("mtu", "mode"):
                     if iface.get(key) is not None:
                         iface_payload[key] = iface[key]
-                if iface.get("untagged_vlan") is not None:
-                    iface_payload["untagged_vlan"] = self._vlan_id(
-                        int(iface["untagged_vlan"]), vm_site
-                    )
+                if "untagged_vlan" in iface:
+                    if iface["untagged_vlan"] is None:
+                        iface_payload["untagged_vlan"] = None
+                    else:
+                        iface_payload["untagged_vlan"] = self._vlan_id(
+                            int(iface["untagged_vlan"]), vm_site
+                        )
                 if "tagged_vlans" in iface:
                     iface_payload["tagged_vlans"] = [
                         self._vlan_id(int(vid), vm_site) for vid in iface["tagged_vlans"]
@@ -1276,6 +1331,7 @@ class Reconciler:
 
 KINDS = (
     ("/api/dcim/sites/", "site"),
+    ("/api/dcim/locations/", "location"),
     ("/api/dcim/manufacturers/", "manufacturer"),
     ("/api/dcim/platforms/", "platform"),
     ("/api/dcim/device-roles/", "device role"),
