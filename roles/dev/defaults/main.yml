@@ -13,6 +13,8 @@ shumoku_enabled: >-
 shumoku_subdomain: "shumoku"
 # Per-host NetBox desired topology applied through the REST API.
 netbox_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/netbox"
+# Per-host Shumoku topology display and NetBox source options.
+shumoku_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/shumoku"
 # Per-host GitLab omnibus content (`*.rb` appended after the required minimum).
 gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/gitlab"
 

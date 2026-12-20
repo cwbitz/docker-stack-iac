@@ -196,6 +196,7 @@ DERIVED = {
     "netbox_url",
     "netbox_user_config_dir",
     "shumoku_enabled",
+    "shumoku_user_config_dir",
     "nextcloud_cron_enabled",
     "nextcloud_enabled",
     "nextcloud_imaginary_enabled",

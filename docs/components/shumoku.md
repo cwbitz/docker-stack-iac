@@ -64,16 +64,22 @@ The role owns the pieces that must be reproducible:
 2. provision the read-only NetBox token when `vault_shumoku_netbox_api_token` is
    empty;
 3. deploy the compose project (secret file, compose file, `shumoku_data`);
-4. log in through the container-local API and make the NetBox data source and
+4. optionally load the per-host configuration at
+   `inventory/host_vars/<host>/.config/shumoku/config.yml`: `topology.display`
+   converges the topology display settings and `topology.source.options`
+   converges the attached NetBox source options (for example `groupDepth:
+   location` and custom `roleTypes`), then re-synchronize when the options
+   change;
+5. log in through the container-local API and make the NetBox data source and
    topology shell converge: create the `netbox` source when absent, update its
    URL/token when they differ, attach it to the `Network` topology with
    `syncMode: on_view`, test the connection, and synchronize once when anything
    changed.
 
-Everything else (diagram options, filters, dashboards, share links, layout
-adjustments) is stored in `shumoku_data` and managed in the UI; a deploy does
-not overwrite it. The `NetBox URL` and token are the exception: the role treats
-them as managed wiring and restores them if they are edited in the UI.
+Other content (filters, dashboards, share links, manual layout adjustments) is
+stored in `shumoku_data` and managed in the UI; a deploy does not overwrite it.
+The `NetBox URL` and token are managed wiring and are restored if edited in the
+UI.
 
 Open `https://shumoku.<domain>/`, sign in with the single administrator
 password (`make print HOST=<host>` shows the decrypted value), and open
@@ -101,13 +107,10 @@ password (`make print HOST=<host>` shows the decrypted value), and open
   no hash exists. Recover by resetting the administrator password through the
   UI, or recreate the volume only if losing the configured sources is
   acceptable.
-- **VMs drawn without a host frame.** Shumoku binds a VM to its host when the VM
+- **VMs not drawn with their host.** Shumoku binds a VM to its host when the VM
   names a device or when its cluster has exactly one member device
-  (`dcim.Device.cluster`). The reconciled topology records the VM→cluster
-  membership but does not assign the hypervisor device to that cluster, so the
-  five VMs draw as their own nodes. Fixing that needs device→cluster support in
-  the reconciler and the topology data, which this phase deliberately does not
-  change.
+  (`dcim.Device.cluster`). Set the hypervisor device's `cluster` in the topology
+  YAML to the cluster declared for its VMs, as `pve-1` does.
 - **Configuration disappeared after a container rebuild.** Sources and
   dashboards live in `shumoku_data`, not in the compose file. A rebuild that
   keeps the volume keeps them; removing the volume loses them and the role

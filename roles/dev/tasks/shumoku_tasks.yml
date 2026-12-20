@@ -14,6 +14,21 @@
     shumoku_admin_password: "{{ admin_secret | default('', true) }}"
   no_log: true
 
+- name: "Shumoku | Read the per-host configuration"
+  tags: [shumoku]
+  ansible.builtin.set_fact:
+    shumoku_config: >-
+      {{ (lookup('ansible.builtin.file', shumoku_user_config_dir ~ '/config.yml', errors='ignore')
+          | default('', true) | trim) | from_yaml | default({}, true) }}
+
+- name: "Shumoku | Resolve the configured display settings and source options"
+  tags: [shumoku]
+  ansible.builtin.set_fact:
+    shumoku_display_desired: >-
+      {{ ((shumoku_config | default({}, true)).get('topology') or {}).get('display') or {} }}
+    shumoku_source_options_desired: >-
+      {{ ((((shumoku_config | default({}, true)).get('topology') or {}).get('source') or {}).get('options') or {}) }}
+
 - name: "Shumoku | Read the stored NetBox read-only token"
   tags: [shumoku]
   ansible.builtin.set_fact:
@@ -356,6 +371,66 @@
               | selectattr('purpose', 'equalto', 'topology') | list | first)
              | default({}, true) }}
 
+    - name: "Shumoku | Read the topology display settings"
+      tags: [shumoku]
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/display-settings"
+        headers: "{{ shumoku_api_headers }}"
+        status_code: [200]
+      register: shumoku_display_settings
+      changed_when: false
+
+    - name: "Shumoku | Decide whether display settings differ"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_display_settings_changed: >-
+          {{ (shumoku_display_desired | length > 0)
+             and (shumoku_display_settings.json != shumoku_display_desired) }}
+
+    - name: "Shumoku | Update the topology display settings"
+      tags: [shumoku]
+      when:
+        - not ansible_check_mode
+        - shumoku_display_settings_changed | bool
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/display-settings"
+        method: PUT
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body: "{{ shumoku_display_desired }}"
+        status_code: [200]
+      changed_when: true
+
+    - name: "Shumoku | Resolve the attached source options"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_source_options_current: >-
+          {{ (shumoku_topology_attachment.optionsJson | default('{}', true)) | from_json }}
+
+    - name: "Shumoku | Decide whether source options differ"
+      tags: [shumoku]
+      ansible.builtin.set_fact:
+        shumoku_source_options_changed: >-
+          {{ (shumoku_source_options_desired | length > 0)
+             and (shumoku_source_options_current != shumoku_source_options_desired) }}
+
+    - name: "Shumoku | Update the attached source options"
+      tags: [shumoku]
+      when:
+        - not ansible_check_mode
+        - shumoku_source_options_changed | bool
+        - shumoku_topology_attachment.id is defined
+      ansible.builtin.uri:
+        url: "{{ shumoku_api_base }}/api/topologies/{{ shumoku_topology_id }}/sources/{{ shumoku_topology_attachment.id }}"
+        method: PUT
+        headers: "{{ shumoku_api_headers }}"
+        body_format: json
+        body:
+          optionsJson: "{{ shumoku_source_options_desired | to_json }}"
+        status_code: [200]
+      register: shumoku_topology_options_updated
+      changed_when: true
+
     - name: "Shumoku | Decide whether the topology must be synchronized"
       tags: [shumoku]
       ansible.builtin.set_fact:
@@ -363,6 +438,7 @@
           {{ (shumoku_datasource_created is changed)
              or (shumoku_datasource_updated is changed)
              or (shumoku_topology_source_created is changed)
+             or (shumoku_source_options_changed | default(false) | bool)
              or ((shumoku_topology_attachment.lastSyncedAt | default(0)) == 0) }}
 
     - name: "Shumoku | Synchronize the NetBox topology"
