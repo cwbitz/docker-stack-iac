@@ -23,14 +23,14 @@
 # this file holds only the passwords.
 
 # Steady-state automation account (key-first); the account name is fixed.
-vault_host_iac_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
+vault_user_iac_pam_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
 
 # Human admin and shared data identity account; always created and always given
 # a password (generated when empty) for console login and sudo.
-vault_host_admin_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml
+vault_user_admin_pam_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml
 
 # Fallback bootstrap identity (user is always root).
-vault_host_root_password: "CHANGE_ME_ROOT_PASSWORD"
+vault_user_root_pam_password: "CHANGE_ME_ROOT_PASSWORD"
 
 # ------------------------------------------------------------------------------
 # 2. Third-Party API Credentials

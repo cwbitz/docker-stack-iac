@@ -162,7 +162,7 @@
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
           Tried iac, then root (password then key). Set
-          vault_host_<id>_password in the per-host vault or
+          vault_user_<id>_pam_password in the per-host vault or
           users.<id>.ssh.private_key in the main.yml next to it, and load the
           private key into the ssh-agent when it has a passphrase. See
           inventory/host_vars/example/vault.yml.example.

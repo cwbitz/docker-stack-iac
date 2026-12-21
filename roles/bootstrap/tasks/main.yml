@@ -40,7 +40,7 @@
     secrets_component: "bootstrap"
     secrets_vault_file: "vault.yml"
     secrets_list:
-      - var: vault_host_iac_password
+      - var: vault_user_iac_pam_password
         type: hex
         length: 24
   when: not (bootstrap_use_key | bool)
@@ -69,7 +69,7 @@
     shell: /bin/bash
     create_home: true
     password: >-
-      {{ (vault_host_iac_password | password_hash('sha512'))
+      {{ (vault_user_iac_pam_password | password_hash('sha512'))
          if not (bootstrap_use_key | bool) else omit }}
     update_password: on_create
   no_log: true
@@ -99,7 +99,7 @@
     secrets_component: "bootstrap_admin"
     secrets_vault_file: "vault.yml"
     secrets_list:
-      - var: vault_host_admin_password
+      - var: vault_user_admin_pam_password
         type: hex
         length: 24
 
@@ -121,7 +121,7 @@
     shell: /bin/bash
     create_home: true
     state: present
-    password: "{{ vault_host_admin_password | password_hash('sha512') }}"
+    password: "{{ vault_user_admin_pam_password | password_hash('sha512') }}"
     update_password: on_create
   no_log: true
   when:
