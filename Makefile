@@ -11,6 +11,8 @@ INV      := inventory/hosts.yml
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
 HOST ?=
+FORCE ?=
+FORCE_PRUNE := $(if $(filter dry-run,$(MAKECMDGOALS)),0,1)
 
 comma := ,
 HOST_LITERAL_BAD = $(strip $(findstring *,$(HOST))$(findstring ?,$(HOST))$(findstring [,$(HOST))$(findstring ],$(HOST))$(findstring !,$(HOST))$(findstring :,$(HOST)))
@@ -36,10 +38,7 @@ TAGS ?=
 TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 
 REFRESH ?=
-REBUILD ?=
-REBUILD_PRUNE_SECRETS ?= 1
-REBUILD_BACKUP_DIR ?= backup/vaults
-REBUILD_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
+HOST_RETURNED_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
 
 HELP_TARGETS := install prep edit view \
                 deploy list restore dry-run \
@@ -312,31 +311,31 @@ lint: vault-init validate-knob-schema validate-knobs
 
 .PHONY: rebuild-reset
 rebuild-reset: vault-init
-	@set -e; if [ -n "$(REBUILD)" ]; then \
-		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
+	@set -e; if [ -n "$(FORCE)" ]; then \
+		echo "FORCE=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
 		rm -rf .cache/facts; \
-		if [ "$(REBUILD_PRUNE_SECRETS)" != "1" ]; then \
+		if [ "$(FORCE_PRUNE)" != "1" ]; then \
 			echo "           leaving host-returned vault secrets untouched"; \
 		else \
 			hosts="$(DEPLOY_LIST)"; \
 			set -- $$hosts; \
 			if [ "$$#" -ne 1 ]; then \
 				if [ "$$#" -eq 0 ]; then \
-					echo "ERROR: REBUILD=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
+					echo "ERROR: FORCE=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
 				else \
-					echo "ERROR: REBUILD=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
+					echo "ERROR: FORCE=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
 				fi; \
 				exit 1; \
 			fi; \
 			host="$$1"; \
 			if ! ansible-inventory --list 2>/dev/null | H="$$host" python3 -c 'import json,os,sys; h=json.load(sys.stdin).get("_meta",{}).get("hostvars",{}); sys.exit(0 if os.environ["H"] in h else 1)'; then \
-				echo "ERROR: REBUILD=1 HOST=$$host is not an exact inventory host." >&2; exit 1; \
+				echo "ERROR: FORCE=1 HOST=$$host is not an exact inventory host." >&2; exit 1; \
 			fi; \
 			vault="inventory/host_vars/$$host/vault.yml"; \
 			if [ -f "$$vault" ]; then \
 				python3 scripts/prune_rebuild_secrets.py "$$vault" \
-					--backup-dir "$(REBUILD_BACKUP_DIR)/$$host" \
-					$(foreach key,$(REBUILD_VAULT_KEYS),--key $(key)); \
+					--backup-dir "backup/vaults/$$host" \
+					$(foreach key,$(HOST_RETURNED_VAULT_KEYS),--key $(key)); \
 			else \
 				echo "           no vault at $$vault; nothing to prune"; \
 			fi; \
@@ -365,8 +364,8 @@ hostkeys: vault-init
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
 		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
-			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
-				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			if [ "$(FORCE)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
 			fi; \
 			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
@@ -378,14 +377,13 @@ hostkeys: vault-init
 	echo "host keys refreshed in $$nh"
 
 
-dry-run: REBUILD_PRUNE_SECRETS := 0
 dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	@set -e; \
 	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkeys; fi; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(DEPLOY_ARG) $(TAGS_ARG)
 
-deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then apply the full baseline; HOST=<hosts>, TAGS=<tags>, REBUILD=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
+deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then apply the full baseline; HOST=<hosts>, TAGS=<tags>, FORCE=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	@set -e; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(DEPLOY_ARG); \
@@ -416,3 +414,4 @@ validate-knob-schema: vault-init
 .PHONY: validate-knobs
 validate-knobs: vault-init validate-knob-schema
 	@if [ -f $(INV) ]; then $(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml; else echo "validate-knobs: $(INV) missing, skipped"; fi
+
