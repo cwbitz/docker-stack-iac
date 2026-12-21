@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-SUPPORTED_MAKE_VARS := ANSIBLE_PYTHON ANSIBLE_VAULT_PASSWORD_FILE ANS_PLAY ARCHIVE CURDIR DEPLOY_ARG DEPLOY_GROUP DEPLOY_HOSTS DEPLOY_LIST EFFECTIVE_HOST FORCE FORCE_PRUNE HELP_TARGETS HOME HOST HOST_ARG HOST_GUARD HOST_LIST HOST_LITERAL_BAD HOST_RETURNED_VAULT_KEYS HOST_SINGLE_GUARD INV INVENTORY_HOST_COUNT IP KEYCHAIN_AGENT KEYCHAIN_ASSET KEYCHAIN_BIN KEYCHAIN_CACHE KEYCHAIN_PIN KEYCHAIN_SHA256 KEYCHAIN_URL KEYCHAIN_VERSION MAKE MAKECMDGOALS MAKEFILE_LIST ONLY PASSPHRASE REFRESH SHELL SSHPASS_BIN SSH_AGENT_ENV SSH_AGENT_FORCE SSH_AGENT_KEYS_MAP SSH_AGENT_LOAD_PLAYBOOK SSH_AGENT_PREPARE SSH_AGENT_PROBE SSH_AGENT_RUN TAGS TAGS_ARG VAULT_EXAMPLE VAULT_PASSWORD_HINT comma key mktemp secret v
+SUPPORTED_MAKE_VARS := ANSIBLE_PYTHON ANSIBLE_VAULT_PASSWORD_FILE ANS_PLAY ARCHIVE CURDIR DEPLOY_ARG DEPLOY_GROUP DEPLOY_HOSTS DEPLOY_LIST EFFECTIVE_HOST FORCE FORCE_PRUNE HELP_TARGETS HOME HOST HOST_ARG HOST_GUARD HOST_LIST HOST_LITERAL_BAD HOST_RETURNED_VAULT_KEYS HOST_SINGLE_GUARD INV INVENTORY_HOST_COUNT IP KEYCHAIN_AGENT KEYCHAIN_ASSET KEYCHAIN_BIN KEYCHAIN_CACHE KEYCHAIN_PIN KEYCHAIN_SHA256 KEYCHAIN_URL KEYCHAIN_VERSION MAKE MAKECMDGOALS MAKEFILE_LIST ONLY PASSPHRASE REFRESH ROTATE_APPLY ROTATE_POSITIONAL ROTATE_SECRETS ROTATE_VAULT_KEYS SECRET SHELL SSHPASS_BIN SSH_AGENT_ENV SSH_AGENT_FORCE SSH_AGENT_KEYS_MAP SSH_AGENT_LOAD_PLAYBOOK SSH_AGENT_PREPARE SSH_AGENT_PROBE SSH_AGENT_RUN TAGS TAGS_ARG VAULT_EXAMPLE VAULT_PASSWORD_HINT comma key mktemp secret v
 UNKNOWN_MAKE_VARS := $(filter-out $(SUPPORTED_MAKE_VARS),$(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $(v))),$(v))))
 ifneq ($(UNKNOWN_MAKE_VARS),)
 $(error unsupported variable(s): $(UNKNOWN_MAKE_VARS))
@@ -47,7 +47,7 @@ TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 REFRESH ?=
 HOST_RETURNED_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
 
-HELP_TARGETS := install prep edit view \
+HELP_TARGETS := install prep edit view rotate \
                 deploy list restore dry-run \
                 print \
                 help
@@ -428,3 +428,20 @@ validate-knob-schema: vault-init
 validate-knobs: vault-init validate-knob-schema
 	@if [ -f $(INV) ]; then $(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml; else echo "validate-knobs: $(INV) missing, skipped"; fi
 
+SECRET ?=
+ROTATE_POSITIONAL := $(filter-out rotate,$(MAKECMDGOALS))
+ROTATE_SECRETS := $(strip $(subst $(comma), ,$(SECRET)) $(ROTATE_POSITIONAL))
+ifneq ($(filter rotate,$(MAKECMDGOALS)),)
+$(foreach secret,$(ROTATE_POSITIONAL),$(eval $(secret):; @:))
+endif
+ROTATE_VAULT_KEYS := $(shell python3 $(CURDIR)/scripts/rotate_vault_keys.py)
+ROTATE_APPLY := deploy
+
+.PHONY: rotate
+rotate: vault-init ## Rotate project-generated vault secrets; make rotate <SECRET>... HOST=<host> (default: all generated)
+	@set -e; hosts="$(strip $(subst $(comma), ,$(DEPLOY_HOSTS)))"; set -- $$hosts; if [ "$$#" -ne 1 ]; then echo "ERROR: rotate needs exactly one HOST; pass HOST=<host>." >&2; exit 2; fi; host="$$1"; \
+	python3 $(CURDIR)/scripts/rotate_vault.py "inventory/host_vars/$$host/vault.yml" \
+		--backup-dir "backup/vaults/$$host" \
+		--allowed "$(ROTATE_VAULT_KEYS)" \
+		$(if $(ROTATE_SECRETS),--keys "$(ROTATE_SECRETS)",--keys "$(ROTATE_VAULT_KEYS)"); \
+	$(MAKE) --no-print-directory $(ROTATE_APPLY) HOST="$$host"
