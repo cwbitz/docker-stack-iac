@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit inventory/host_vars/example/main.yml against the project's knobs.
 
-The example is the redacted template ``make host-init`` copies for a new host. It
+The example is the redacted template ``make prep`` copies for a new host. It
 is the COMPLETE per-host operator surface: every user knob appears as an ACTIVE
 entry carrying its default value (an empty value is an optional knob), so the
 rendered host file shows the whole surface at a glance. Knobs classified below as

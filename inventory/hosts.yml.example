@@ -2,17 +2,16 @@
 # ==============================================================================
 # Ansible Inventory template (inventory/hosts.yml.example)
 # ==============================================================================
-# `make host-init HOST=<name> HOST_IP=<addr>` creates this file and the matching
+# `make prep HOST=<name> IP=<addr>` creates this file and the matching
 # host_vars entry. Topology only: all hosts are in `docker_hosts`, reached over
 # SSH. Secrets live in the per-host vault.yml.
 # ==============================================================================
 
 # --------------------------------------------------------------------------
-# Managed nodes (control-node over SSH): ansible_host per host. `host-init` with
-# no arguments scaffolds the default host `docker-1` with a placeholder address.
+# Managed nodes (control-node over SSH): ansible_host per host. `prep` scaffolds the default host `docker-1` with a placeholder address.
 # --------------------------------------------------------------------------
 docker_hosts:
   hosts:
     # One entry per managed host, e.g.:
     #   docker-1:
-    #     ansible_host: "192.0.2.31"
+    #     ansible_host: "CHANGE_ME_HOST_IP"

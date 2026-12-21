@@ -2,9 +2,9 @@
 # Ansible Vault Variables Template
 # (inventory/host_vars/example/vault.yml.example)
 # ==============================================================================
-# `make host-init HOST=<hostname>` copies this schema to
+# `make prep HOST=<hostname>` copies this schema to
 # inventory/host_vars/<hostname>/vault.yml and encrypts it; edit it with
-# `make vault-edit HOST=<hostname>`. Replace every <CHANGE_ME_...> placeholder:
+# `make edit HOST=<hostname>`. Replace every <CHANGE_ME_...> placeholder:
 # real values exist only in the local, gitignored vault.yml (never committed).
 #
 # This single encrypted file holds the values you set (below), the values the
@@ -17,7 +17,7 @@
 # 1. System Access & Privilege Elevation
 # ------------------------------------------------------------------------------
 # --- Connection identities ----------------------------------------------------
-# `make host-bootstrap` probes [iac, root] and uses the first that works.
+# `make deploy` probes [iac, root] and uses the first that works.
 # Account names and key paths are non-secret and live in
 # host_vars/<host>/main.yml (users.<id>.ssh.{public_key,private_key});
 # this file holds only the passwords.

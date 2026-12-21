@@ -13,7 +13,3 @@ run = "make dry-run"
 [tasks.deploy]
 description = "Bootstrap accounts, then full baseline deploy (make deploy)"
 run = "make deploy"
-
-[tasks.host-bootstrap]
-description = "Bootstrap only: create the ansible/admin accounts (make host-bootstrap)"
-run = "make host-bootstrap"
