@@ -157,6 +157,13 @@ apps_knob_schema:
   backup.borgui.backup_cron:
     var: borgui_backup_cron
     check: "(v | string | trim) == '' or ((v | string | trim | length) > 0 and ((v | string).split() | length) == 5)"
+  productivity.mdd_sim_gateway.usb_devices:
+    var: mdd_sim_gateway_usb_devices
+    check: >-
+      (v | string | trim) == '' or
+      (v is sequence and not v is string and not v is mapping and
+       (v | map('string') | map('trim')
+        | reject('match', '^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}$') | list | length) == 0)
   backup.borgui.api_username:
     var: borgui_api_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"

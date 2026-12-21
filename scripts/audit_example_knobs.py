@@ -183,6 +183,7 @@ DERIVED = {
     "lidarr_enabled",
     "loki_enabled",
     "mdd_sim_gateway_enabled",
+    "mdd_sim_gateway_usb_devices",
     "n8n_enabled",
     "n8n_sandbox_enabled",
     "navidrome_enabled",

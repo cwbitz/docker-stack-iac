@@ -35,6 +35,9 @@ changedetection_subdomain: "changedetection"
 mdd_sim_gateway_enabled: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enabled', true) | bool }}"
 mdd_sim_gateway_subdomain: "sim-gateway"
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
+mdd_sim_gateway_usb_devices: >-
+  {{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {})
+     .get('usb_devices', []) }}
 
 # Per-host Obsidian LiveSync content (`*.ini` appended after the required minimum).
 obsidian_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/obsidian"

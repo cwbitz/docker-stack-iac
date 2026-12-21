@@ -1,4 +1,69 @@
 ---
+- name: "MDD | Normalize the configured USB device IDs"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.set_fact:
+    mdd_sim_gateway_usb_device_ids: >-
+      {{ (mdd_sim_gateway_usb_devices | default([], true))
+         | map('string') | map('trim') | map('lower')
+         | select | unique | list }}
+
+- name: "MDD | Probe configured USB devices by vendor:product"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.shell:
+    cmd: |
+      set -u -o pipefail
+      want={{ item | quote }}
+      for d in /sys/bus/usb/devices/*; do
+        [ -f "$d/idVendor" ] && [ -f "$d/idProduct" ] || continue
+        vid=$(cat "$d/idVendor" 2>/dev/null || true)
+        pid=$(cat "$d/idProduct" 2>/dev/null || true)
+        id=$(printf '%s:%s' "$vid" "$pid" | tr 'A-F' 'a-f')
+        if [ "$id" = "$want" ]; then
+          printf 'present'
+          exit 0
+        fi
+      done
+      printf 'absent'
+    executable: /bin/bash
+  loop: "{{ mdd_sim_gateway_usb_device_ids | default([], true) }}"
+  loop_control:
+    label: "{{ item }}"
+  register: mdd_sim_gateway_usb_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "MDD | Resolve the present configured USB devices"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.set_fact:
+    mdd_sim_gateway_usb_present_json: >-
+      {%- set out = [] -%}
+      {%- set probe_results = (mdd_sim_gateway_usb_probe | default({})).results | default([]) -%}
+      {%- for id in mdd_sim_gateway_usb_device_ids | default([], true) -%}
+      {%-   set probe = probe_results[loop.index0 | int] | default({}) -%}
+      {%-   if (probe.stdout | default('') | trim) == 'present' -%}
+      {%-     set _ = out.append(id) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out | to_json }}
+
+- name: "MDD | Decide whether the USB device gate permits deployment"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.set_fact:
+    mdd_sim_gateway_usb_gate_ok: >-
+      {{ ((mdd_sim_gateway_usb_device_ids | default([], true)) | length == 0)
+         or (((mdd_sim_gateway_usb_present_json | default('[]', true) | from_json) | length) > 0) }}
+
+- name: "MDD | Warn when configured USB devices are absent"
+  tags: [mdd_sim_gateway]
+  ansible.builtin.debug:
+    msg: >-
+      mdd_sim_gateway is enabled but none of the configured USB devices
+      ({{ mdd_sim_gateway_usb_device_ids | join(', ') }}) are present on
+      {{ inventory_hostname }}. Skipping deployment; insert the USB reader/modem
+      or update apps.productivity.mdd_sim_gateway.usb_devices.
+  when: not (mdd_sim_gateway_usb_gate_ok | default(true) | bool)
+
 - name: "MDD | Ensure the runtime data directory exists"
   tags: [mdd_sim_gateway]
   ansible.builtin.file:
@@ -7,6 +72,7 @@
     owner: root
     group: root
     mode: "0700"
+  when: mdd_sim_gateway_usb_gate_ok | default(true) | bool
 
 - name: "MDD | Deploy the MDD Sim Gateway stack"
   tags: [mdd_sim_gateway]
@@ -15,3 +81,4 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "mdd_sim_gateway"
+  when: mdd_sim_gateway_usb_gate_ok | default(true) | bool
