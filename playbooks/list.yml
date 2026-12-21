@@ -7,7 +7,6 @@
   vars:
     list_output_dir: "{{ playbook_dir }}/../.cache"
     list_output_file: "{{ playbook_dir }}/../.cache/endpoints.txt"
-    list_vault_path: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
     list_meta:
       traefik:
         path: /dashboard/
@@ -382,7 +381,7 @@
           {%-   endfor -%}
           {%-   set out.lines = out.lines + ['|' ~ (rc.cells | join('|')) ~ '|'] -%}
           {%- endfor -%}
-          {%- set out.lines = out.lines + [frames.bot, '', 'Password values live in ' ~ list_vault_path ~ ' — run `make view` to read them.'] -%}
+          {%- set out.lines = out.lines + [frames.bot] -%}
           {{ out.lines }}
       no_log: true
 
