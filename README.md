@@ -29,9 +29,9 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 
 | Variable | Purpose |
 |---|---|
-| `vault_host_iac_password` / `users.iac.ssh.public_key` / `users.iac.ssh.private_key` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `vault_host_admin_password` / `users.admin.name` / `users.admin.uid` / `users.admin.gid` / `users.admin.ssh.public_key` | Human admin and shared data identity; always created (always given a password for console login and sudo) |
-| `vault_host_root_password` / `users.root.ssh.public_key` / `users.root.ssh.private_key` | Fallback bootstrap identity (user is always root) |
+| `vault_user_iac_pam_password` / `users.iac.ssh.public_key` / `users.iac.ssh.private_key` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
+| `vault_user_admin_pam_password` / `users.admin.name` / `users.admin.uid` / `users.admin.gid` / `users.admin.ssh.public_key` | Human admin and shared data identity; always created (always given a password for console login and sudo) |
+| `vault_user_root_pam_password` / `users.root.ssh.public_key` / `users.root.ssh.private_key` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 
 Non-secret per-host settings (data identity, base domain, LAN/NetBird topology, component switches, ...) live in `inventory/host_vars/<hostname>/main.yml` — see *Per-host settings* below.
