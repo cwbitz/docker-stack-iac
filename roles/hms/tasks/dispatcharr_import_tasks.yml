@@ -1,10 +1,4 @@
 ---
-- name: "DispatcharrImport | Drop the retired staging directory"
-  tags: [dispatcharr]
-  ansible.builtin.file:
-    path: /tmp/dispatcharr-refresh
-    state: absent
-
 - name: "DispatcharrImport | Stage the import files on the host"
   tags: [dispatcharr]
   ansible.builtin.copy:
@@ -41,18 +35,6 @@
     src: dispatcharr/stream-profiles.yml.j2
     dest: "{{ dispatcharr_import_stage }}/config/stream-profiles.yml"
     mode: "0644"
-
-- name: "DispatcharrImport | Drop the retired runtime directory"
-  tags: [dispatcharr]
-  ansible.builtin.command:
-    argv:
-      - docker
-      - exec
-      - dispatcharr
-      - rm
-      - -rf
-      - /data/refresh
-  changed_when: false
 
 - name: "DispatcharrImport | Copy the staged files into the panel volume"
   tags: [dispatcharr]

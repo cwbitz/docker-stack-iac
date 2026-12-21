@@ -73,7 +73,6 @@ WIRING = {
     "ansible_ssh_common_args",
     "ansible_ssh_private_key_file",
     "ansible_user",
-    "ssh_identities",
     "ssh_identity",
     "ssh_user",
     "ssh_password",

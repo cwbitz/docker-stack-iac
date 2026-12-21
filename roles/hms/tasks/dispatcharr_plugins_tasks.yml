@@ -294,7 +294,7 @@
       {%- endfor -%}
       {{ ns.items }}
 
-- name: "DispatcharrPlugins | Remove the retired plugins"
+- name: "DispatcharrPlugins | Remove undeclared plugins"
   tags: [dispatcharr]
   when: (dispatcharr_plugins_to_remove | default([]) | length) > 0
   ansible.builtin.uri:

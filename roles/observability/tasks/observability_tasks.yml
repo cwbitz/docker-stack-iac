@@ -291,12 +291,6 @@
     seed_config_dest: "{{ default_app_config_root }}/observability/pyroscope/config.yml"
     seed_config_restart_container: "pyroscope"
 
-- name: "Observability | Remove the retired single-file Alloy configuration"
-  tags: [observability]
-  ansible.builtin.file:
-    path: "{{ default_app_config_root }}/observability/alloy/config.alloy"
-    state: absent
-
 - name: "Observability | Seed the per-host Alloy fragments"
   tags: [observability]
   ansible.builtin.include_role:
@@ -682,16 +676,6 @@
     - alloy_enabled | bool
     - not ansible_check_mode
     - observability_alloy_validate.rc | default(0) != 0
-
-- name: "Observability | Remove the retired discovery cron entry"
-  tags: [observability]
-  ansible.builtin.cron:
-    name: "observability-discovery"
-    state: absent
-  delegate_to: localhost
-  become: false
-  vars:
-    ansible_become: false
 
 - name: "Observability | Reload Prometheus configuration"
   tags: [observability]
