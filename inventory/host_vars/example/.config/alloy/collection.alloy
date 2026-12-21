@@ -76,7 +76,7 @@ loki.write "endpoint" {
 // Syslog receiver for devices that cannot run Alloy (the OpenWrt routers): the
 // device forwards its logd output here and this listener turns it into Loki
 // streams. `host` comes from the syslog HOSTNAME field, lowercased so it matches
-// the inventory/peer name (`RT-Main-1` -> `router-1`).
+// the inventory/peer name (`Router-1` -> `router-1`).
 loki.relabel "syslog_hosts" {
   forward_to = []
 
