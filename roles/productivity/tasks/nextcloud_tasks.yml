@@ -88,9 +88,32 @@
       - app:list
       - --output=json
   register: nextcloud_apps
+  until: (nextcloud_apps.rc | default(1)) == 0
+  retries: 30
+  delay: 5
   check_mode: false
   changed_when: false
   failed_when: false
+
+- name: "Nextcloud | Fail when the installed apps could not be read"
+  tags: [nextcloud]
+  ansible.builtin.assert:
+    that:
+      - nextcloud_apps.rc | default(1) == 0
+      - >-
+        nextcloud_apps.stdout | default('', true) | trim
+        is match('^\{.*\}$')
+    fail_msg: >-
+      Nextcloud's occ app:list did not return JSON (rc={{ nextcloud_apps.rc | default('?') }});
+      check `docker logs nextcloud_app` and that Nextcloud finished its first-boot
+      installation.
+    quiet: true
+
+- name: "Nextcloud | Parse the installed app state"
+  tags: [nextcloud]
+  ansible.builtin.set_fact:
+    nextcloud_apps_enabled: "{{ (nextcloud_apps.stdout | from_json).get('enabled', {}).keys() | list }}"
+    nextcloud_apps_disabled: "{{ (nextcloud_apps.stdout | from_json).get('disabled', {}).keys() | list }}"
 
 - name: "Nextcloud | Disable the telemetry survey client"
   tags: [nextcloud]
@@ -105,7 +128,7 @@
   when:
     - not ansible_check_mode
     - not nextcloud_telemetry_enabled | bool
-    - (nextcloud_apps.stdout | default('{}', true) | from_json).get('enabled', {}).keys() | select('equalto', 'survey_client') | list | length > 0
+    - "'survey_client' in nextcloud_apps_enabled"
 
 - name: "Nextcloud | Enable the telemetry survey client"
   tags: [nextcloud]
@@ -120,7 +143,7 @@
   when:
     - not ansible_check_mode
     - nextcloud_telemetry_enabled | bool
-    - (nextcloud_apps.stdout | default('{}', true) | from_json).get('disabled', {}).keys() | select('equalto', 'survey_client') | list | length > 0
+    - "'survey_client' in nextcloud_apps_disabled"
 
 - name: "Nextcloud | Read the update checker setting"
   tags: [nextcloud]
