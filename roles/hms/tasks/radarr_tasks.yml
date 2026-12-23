@@ -40,7 +40,7 @@
 - name: "Radarr | Resolve the Authentik SSO subject when the fact is absent"
   tags: [radarr]
   when:
-    - radarr_oidc_enabled | bool
+    - radarr_oidc_enable | bool
     - (authentik_sso_user_uid | default('') | string | trim) | length == 0
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/core/users/?username={{ (sso_identity | default({})).username | default('authentik') | urlencode }}"
@@ -53,7 +53,7 @@
 - name: "Radarr | Record the Authentik SSO subject"
   tags: [radarr]
   when:
-    - radarr_oidc_enabled | bool
+    - radarr_oidc_enable | bool
     - (authentik_sso_user_uid | default('') | string | trim) | length == 0
   ansible.builtin.set_fact:
     authentik_sso_user_uid: "{{ radarr_sso_user.json.results[0].uid }}"
@@ -68,7 +68,7 @@
     servarr_api_url: "https://radarr.{{ domain_name }}"
     servarr_api_key: "{{ vault_radarr_api_key }}"
     servarr_tag: "radarr"
-    servarr_oidc_enabled: "{{ radarr_oidc_enabled }}"
+    servarr_oidc_enable: "{{ radarr_oidc_enable }}"
     servarr_oidc_authority: "https://auth.{{ domain_name }}/application/o/radarr/"
     servarr_oidc_client_id: "{{ vault_radarr_oidc_client_id }}"
     servarr_oidc_client_secret: "{{ vault_radarr_oidc_client_secret }}"

@@ -38,16 +38,16 @@
       - -tAc
       - >-
         UPDATE "serverSetting"
-        SET value = jsonb_set(value::jsonb, '{json,enableGeneral}', '{{ 'true' if homarr_telemetry_enabled else 'false' }}'::jsonb)::text
+        SET value = jsonb_set(value::jsonb, '{json,enableGeneral}', '{{ 'true' if homarr_telemetry_enable else 'false' }}'::jsonb)::text
         WHERE setting_key = 'analytics'
-          AND (value::jsonb->'json'->>'enableGeneral') IS DISTINCT FROM '{{ 'true' if homarr_telemetry_enabled else 'false' }}'
+          AND (value::jsonb->'json'->>'enableGeneral') IS DISTINCT FROM '{{ 'true' if homarr_telemetry_enable else 'false' }}'
         RETURNING setting_key;
   register: homarr_analytics
   changed_when: "'analytics' in (homarr_analytics.stdout | default(''))"
   until: homarr_analytics.rc | default(1) == 0
   retries: 30
   delay: 10
-  when: homarr_enabled | bool
+  when: homarr_enable | bool
 
 - name: "Homarr | Report the dashboard"
   tags: [homarr]
@@ -56,4 +56,4 @@
       Homarr: https://{{ homarr_subdomain }}.{{ domain_name }} — the first visit
       creates the administrator account; boards and the 80+ integrations are
       configured in the UI (they are stored in the shared Postgres).
-  when: homarr_enabled | bool
+  when: homarr_enable | bool

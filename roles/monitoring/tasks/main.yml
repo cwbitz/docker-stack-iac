@@ -4,9 +4,9 @@
     that:
       - ansible_os_family == 'Debian'
     fail_msg: >-
-      monitoring is Debian-family only (apt). Set monitoring_enabled: false on
+      monitoring is Debian-family only (apt). Set monitoring_enable: false on
       unsupported hosts.
-  when: monitoring_enabled | default(false) | bool
+  when: monitoring_enable | default(false) | bool
 
 - name: "Monitoring | Install node_exporter"
   ansible.builtin.apt:
@@ -16,8 +16,8 @@
     cache_valid_time: 3600
     lock_timeout: "{{ apt_lock_timeout }}"
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
 
 - name: "Monitoring | Read the current node_exporter args"
   ansible.builtin.slurp:
@@ -25,8 +25,8 @@
   register: monitoring_node_exporter_conf
   failed_when: false
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
 
 - name: "Monitoring | Compose the listen address and collector arguments"
   ansible.builtin.set_fact:
@@ -43,8 +43,8 @@
          | sort
          | join(' ') }}
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
 
 - name: "Monitoring | Set the single listen address in the args file"
   ansible.builtin.replace:
@@ -52,8 +52,8 @@
     regexp: '(?m)^ARGS=.*$'
     replace: 'ARGS="{{ node_exporter_args | trim }}"'
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
     - (monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS=')
   notify: "Monitoring | Restart node_exporter"
 
@@ -66,8 +66,8 @@
     group: root
     mode: "0644"
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
     - not ((monitoring_node_exporter_conf.content | default('') | b64decode) is search('(?m)^ARGS='))
   notify: "Monitoring | Restart node_exporter"
 
@@ -78,8 +78,8 @@
     state: started
   when:
     - not ansible_check_mode
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
 
 - name: "Monitoring | Verify the exporter is bound to the pinned address"
   ansible.builtin.command:
@@ -87,8 +87,8 @@
   register: monitoring_listen
   changed_when: false
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
     - not ansible_check_mode
 
 - name: "Monitoring | Fail when the pinned address is not bound"
@@ -102,6 +102,6 @@
       {{ monitoring_listen.stdout_lines | default([]) | select('search', ':9100') | join(', ') | default('nothing on :9100') }}).
       Check the package's EnvironmentFile/ARGS handling on this host.
   when:
-    - monitoring_enabled | default(false) | bool
-    - node_exporter_enabled | default(true) | bool
+    - monitoring_enable | default(false) | bool
+    - node_exporter_enable | default(true) | bool
     - not ansible_check_mode

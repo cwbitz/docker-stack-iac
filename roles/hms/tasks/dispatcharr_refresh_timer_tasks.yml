@@ -9,7 +9,7 @@
 
 - name: "DispatcharrRefresh | Install the EPG list generator"
   tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
+  when: epg_enable | default(false) | bool
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../scripts/sync_epg_channels.py"
     dest: /usr/local/sbin/dispatcharr-epg-sync.py

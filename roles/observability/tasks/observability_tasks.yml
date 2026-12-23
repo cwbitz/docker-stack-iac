@@ -27,8 +27,8 @@
     gpu_detect_backend: "{{ (nvidia_gpu_exporter_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ nvidia_gpu_exporter_hwaccel_device | default('') }}"
   when: >-
-    (nvidia_gpu_exporter_enabled | bool or amd_gpu_exporter_enabled | bool)
-    and hwaccel_enabled | default(false) | bool
+    (nvidia_gpu_exporter_enable | bool or amd_gpu_exporter_enable | bool)
+    and hwaccel_enable | default(false) | bool
 
 - name: "Observability | Resolve the Prometheus publish address"
   tags: [observability]
@@ -80,7 +80,7 @@
 
 - name: "Observability | Copy the per-host Grafana provisioning files"
   tags: [observability]
-  when: grafana_file_provisioning_enabled | bool
+  when: grafana_file_provisioning_enable | bool
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ default_app_config_root }}/observability/grafana/provisioning/{{ item.dest }}"
@@ -101,7 +101,7 @@
 
 - name: "Observability | Find the file-provisioned Grafana dashboards"
   tags: [observability]
-  when: not (grafana_file_provisioning_enabled | bool)
+  when: not (grafana_file_provisioning_enable | bool)
   ansible.builtin.find:
     paths: "{{ default_app_config_root }}/observability/grafana/provisioning/dashboards"
     patterns: "*.json"
@@ -109,7 +109,7 @@
 
 - name: "Observability | Remove the file-provisioned Grafana resources"
   tags: [observability]
-  when: not (grafana_file_provisioning_enabled | bool)
+  when: not (grafana_file_provisioning_enable | bool)
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
@@ -126,7 +126,7 @@
 
 - name: "Observability | Seed the per-host Grafana dashboards"
   tags: [observability]
-  when: grafana_file_provisioning_enabled | bool
+  when: grafana_file_provisioning_enable | bool
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
@@ -155,7 +155,7 @@
     group: "{{ data_user }}"
     mode: "0644"
   when:
-    - grafana_file_provisioning_enabled | bool
+    - grafana_file_provisioning_enable | bool
     - (observability_grafana_rules | length) > 0
   notify: "Observability | Restart Grafana"
 
@@ -165,7 +165,7 @@
     path: "{{ default_app_config_root }}/observability/grafana/provisioning/alerting/rules.yml"
     state: absent
   when:
-    - grafana_file_provisioning_enabled | bool
+    - grafana_file_provisioning_enable | bool
     - (observability_grafana_rules | length) == 0
   notify: "Observability | Restart Grafana"
 
@@ -404,7 +404,7 @@
         dest: ".env"
         mode: "0600"
         secret: true
-  when: netbird_exporter_enabled | bool
+  when: netbird_exporter_enable | bool
 
 - name: "Observability | Tear down the NetBird API exporter when disabled"
   tags: [observability, netbird_exporter]
@@ -414,7 +414,7 @@
   vars:
     infra_stack_name: "netbird-exporter"
     infra_stack_tag: "netbird_exporter"
-  when: not (netbird_exporter_enabled | bool)
+  when: not (netbird_exporter_enable | bool)
 
 - name: "Observability | Deploy the blackbox exporter"
   tags: [observability]
@@ -428,7 +428,7 @@
       - src: "blackbox-exporter/blackbox.yml.j2"
         dest: "blackbox.yml"
         mode: "0644"
-  when: blackbox_exporter_enabled | bool
+  when: blackbox_exporter_enable | bool
 
 - name: "Observability | Tear down the blackbox exporter when disabled"
   tags: [observability]
@@ -438,7 +438,7 @@
   vars:
     infra_stack_name: "blackbox-exporter"
     infra_stack_tag: "blackbox_exporter"
-  when: not (blackbox_exporter_enabled | bool)
+  when: not (blackbox_exporter_enable | bool)
 
 - name: "Observability | Apply pending Grafana restarts"
   tags: [observability]
@@ -447,9 +447,9 @@
 - name: "Observability | Inspect the Grafana container"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
   community.docker.docker_container_info:
     name: grafana
   register: grafana_container_info
@@ -458,9 +458,9 @@
 - name: "Observability | Resolve the Grafana API base URL"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
   ansible.builtin.set_fact:
     grafana_api_base: >-
       http://{{ (grafana_container_info.container.NetworkSettings.Networks
@@ -470,9 +470,9 @@
 - name: "Observability | Delete Grafana's built-in empty contact point"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
   ansible.builtin.uri:
     url: "{{ grafana_api_base }}/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers/{{ grafana_builtin_receiver_uid }}"
     method: DELETE
@@ -489,9 +489,9 @@
 - name: "Observability | Fail when the built-in empty contact point could not be deleted"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
     - not ansible_check_mode
     - grafana_builtin_receiver.status | default(0) not in [200, 202, 404]
   ansible.builtin.fail:
@@ -530,9 +530,9 @@
 - name: "Observability | Resolve the operator's contact point heartbeat files"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
   delegate_to: localhost
   become: false
   ansible.builtin.stat:
@@ -554,9 +554,9 @@
 - name: "Observability | Require either all or none of the contact point heartbeat files"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
   ansible.builtin.assert:
     that:
       - grafana_heartbeat_count | int in [0, 3]
@@ -570,9 +570,9 @@
 - name: "Observability | Install the contact point heartbeat script"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
     - grafana_heartbeat_count | int == 3
   ansible.builtin.copy:
     src: "{{ grafana_user_config_dir }}/contact-point-heartbeat.sh"
@@ -584,9 +584,9 @@
 - name: "Observability | Install the contact point heartbeat unit and timer"
   tags: [observability]
   when:
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
     - grafana_heartbeat_count | int == 3
   ansible.builtin.copy:
     src: "{{ grafana_user_config_dir }}/contact-point-heartbeat.{{ item }}"
@@ -602,9 +602,9 @@
   tags: [observability]
   when:
     - not ansible_check_mode
-    - grafana_enabled | bool
-    - ntfy_enabled | bool
-    - grafana_file_provisioning_enabled | bool
+    - grafana_enable | bool
+    - ntfy_enable | bool
+    - grafana_file_provisioning_enable | bool
     - grafana_heartbeat_count | int == 3
   ansible.builtin.systemd:
     name: grafana-contact-point-heartbeat.timer
@@ -615,8 +615,8 @@
 - name: "Observability | Stop the contact point heartbeat timer"
   tags: [observability]
   when: >-
-    not (grafana_enabled | bool and ntfy_enabled | bool
-         and grafana_file_provisioning_enabled | bool
+    not (grafana_enable | bool and ntfy_enable | bool
+         and grafana_file_provisioning_enable | bool
          and (grafana_heartbeat_count | int == 3))
   ansible.builtin.systemd:
     name: grafana-contact-point-heartbeat.timer
@@ -628,8 +628,8 @@
 - name: "Observability | Remove the contact point heartbeat units and script"
   tags: [observability]
   when: >-
-    not (grafana_enabled | bool and ntfy_enabled | bool
-         and grafana_file_provisioning_enabled | bool
+    not (grafana_enable | bool and ntfy_enable | bool
+         and grafana_file_provisioning_enable | bool
          and (grafana_heartbeat_count | int == 3))
   ansible.builtin.file:
     path: "{{ item }}"
@@ -663,7 +663,7 @@
   failed_when: false
   check_mode: false
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - not ansible_check_mode
 
 - name: "Observability | Warn when the Alloy config check reports problems"
@@ -673,7 +673,7 @@
       WARNING: `alloy validate` reported problems; if Alloy crash-loops, this is
       why: {{ (observability_alloy_validate.stdout | default('')) | truncate(500) }}
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - not ansible_check_mode
     - observability_alloy_validate.rc | default(0) != 0
 

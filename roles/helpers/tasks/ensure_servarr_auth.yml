@@ -45,7 +45,7 @@
 
 - name: "Servarr | Require the OIDC identity when OIDC is enabled ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
-  when: servarr_oidc_enabled | default(false) | bool
+  when: servarr_oidc_enable | default(false) | bool
   ansible.builtin.assert:
     that:
       - (servarr_oidc_authority | default('')) | length > 0
@@ -60,7 +60,7 @@
 - name: "Servarr | Decide whether OIDC is already applied ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   when:
-    - servarr_oidc_enabled | default(false) | bool
+    - servarr_oidc_enable | default(false) | bool
     - servarr_auth_configured | bool
   ansible.builtin.set_fact:
     servarr_oidc_applied: >-
@@ -74,7 +74,7 @@
 - name: "Servarr | Require OIDC login ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   when:
-    - servarr_oidc_enabled | default(false) | bool
+    - servarr_oidc_enable | default(false) | bool
     - servarr_auth_configured | bool
     - not (servarr_oidc_applied | default(false) | bool)
   ansible.builtin.uri:
@@ -113,7 +113,7 @@
   when:
     - servarr_auth_configured | bool
     - not (servarr_auth_enforced | bool)
-    - not (servarr_oidc_enabled | default(false) | bool)
+    - not (servarr_oidc_enable | default(false) | bool)
   ansible.builtin.uri:
     url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
     method: PUT

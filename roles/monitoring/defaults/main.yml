@@ -1,6 +1,6 @@
 ---
-monitoring_enabled: false
-node_exporter_enabled: true
+monitoring_enable: false
+node_exporter_enable: true
 node_exporter_collectors:
   - buddyinfo
   - cgroups

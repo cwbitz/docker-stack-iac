@@ -6,7 +6,7 @@
 - name: "Infra | Deploy CrowdSec Security & LAPI"
   ansible.builtin.include_tasks: crowdsec_tasks.yml
   tags: [crowdsec]
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
 
 - name: "Infra | Remove CrowdSec Security & LAPI (disabled)"
   ansible.builtin.include_role:
@@ -15,7 +15,7 @@
   vars:
     infra_stack_name: "crowdsec"
   tags: [crowdsec]
-  when: not crowdsec_enabled | bool
+  when: not crowdsec_enable | bool
 
 - name: "Infra | Deploy Traefik Proxy"
   ansible.builtin.include_tasks: traefik_tasks.yml
@@ -28,7 +28,7 @@
 - name: "Infra | Deploy the CrowdSec web UI"
   ansible.builtin.include_tasks: crowdsec_web_ui_tasks.yml
   tags: [crowdsec_web_ui]
-  when: crowdsec_web_ui_enabled | bool
+  when: crowdsec_web_ui_enable | bool
 
 - name: "Infra | Remove the CrowdSec web UI (disabled)"
   ansible.builtin.include_role:
@@ -38,12 +38,12 @@
     infra_stack_name: "crowdsec-web-ui"
     infra_stack_tag: "crowdsec_web_ui"
   tags: [crowdsec_web_ui]
-  when: not crowdsec_web_ui_enabled | bool
+  when: not crowdsec_web_ui_enable | bool
 
 - name: "Infra | Deploy the CrowdSec blocklist importer"
   ansible.builtin.include_tasks: crowdsec_blocklist_import_tasks.yml
   tags: [crowdsec_blocklist_import]
-  when: crowdsec_blocklist_import_enabled | bool
+  when: crowdsec_blocklist_import_enable | bool
 
 - name: "Infra | Remove the CrowdSec blocklist importer (disabled)"
   ansible.builtin.include_role:
@@ -53,12 +53,12 @@
     infra_stack_name: "crowdsec-blocklist-import"
     infra_stack_tag: "crowdsec_blocklist_import"
   tags: [crowdsec_blocklist_import]
-  when: not crowdsec_blocklist_import_enabled | bool
+  when: not crowdsec_blocklist_import_enable | bool
 
 - name: "Infra | Deploy Homarr Dashboard"
   ansible.builtin.include_tasks: homarr_tasks.yml
   tags: [homarr]
-  when: homarr_enabled
+  when: homarr_enable
 
 - name: "Infra | Remove Homarr Dashboard (disabled)"
   ansible.builtin.include_role:
@@ -67,12 +67,12 @@
   vars:
     infra_stack_name: "homarr"
   tags: [homarr]
-  when: not homarr_enabled
+  when: not homarr_enable
 
 - name: "Infra | Deploy Dockhand Management Panel"
   ansible.builtin.include_tasks: dockhand_tasks.yml
   tags: [dockhand]
-  when: dockhand_enabled
+  when: dockhand_enable
 
 - name: "Infra | Remove Dockhand Management Panel (disabled)"
   ansible.builtin.include_role:
@@ -81,12 +81,12 @@
   vars:
     infra_stack_name: "dockhand"
   tags: [dockhand]
-  when: not dockhand_enabled
+  when: not dockhand_enable
 
 - name: "Infra | Deploy Arcane Management Panel"
   ansible.builtin.include_tasks: arcane_tasks.yml
   tags: [arcane]
-  when: arcane_enabled
+  when: arcane_enable
 
 - name: "Infra | Remove Arcane Management Panel (disabled)"
   ansible.builtin.include_role:
@@ -95,12 +95,12 @@
   vars:
     infra_stack_name: "arcane"
   tags: [arcane]
-  when: not arcane_enabled
+  when: not arcane_enable
 
 - name: "Infra | Deploy NetBird Agent"
   ansible.builtin.include_tasks: netbird_tasks.yml
   tags: [netbird]
-  when: netbird_enabled
+  when: netbird_enable
 
 - name: "Infra | Remove NetBird Agent (disabled)"
   ansible.builtin.include_role:
@@ -109,12 +109,12 @@
   vars:
     infra_stack_name: "netbird"
   tags: [netbird]
-  when: not netbird_enabled
+  when: not netbird_enable
 
 - name: "Infra | Deploy Remnawave Panel"
   ansible.builtin.include_tasks: remnawave_tasks.yml
   tags: [remnawave]
-  when: remnawave_enabled
+  when: remnawave_enable
 
 - name: "Infra | Remove Remnawave Panel (disabled)"
   ansible.builtin.include_role:
@@ -123,7 +123,7 @@
   vars:
     infra_stack_name: "remnawave"
   tags: [remnawave]
-  when: not remnawave_enabled
+  when: not remnawave_enable
 
 - name: "[Infra] Remove the Remnawave host units and script (disabled)"
   ansible.builtin.include_role:
@@ -136,12 +136,12 @@
     host_files:
       - /usr/local/bin/remnawave-cert.sh
   tags: [remnawave]
-  when: not remnawave_enabled
+  when: not remnawave_enable
 
 - name: "Infra | Deploy Sub-Store"
   ansible.builtin.include_tasks: sub_store_tasks.yml
   tags: [sub_store]
-  when: substore_enabled
+  when: substore_enable
 
 - name: "Infra | Remove Sub-Store (disabled)"
   ansible.builtin.include_role:
@@ -150,4 +150,4 @@
   vars:
     infra_stack_name: "sub_store"
   tags: [sub_store]
-  when: not substore_enabled
+  when: not substore_enable

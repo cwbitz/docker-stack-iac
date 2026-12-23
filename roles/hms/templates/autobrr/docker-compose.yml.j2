@@ -13,7 +13,7 @@ services:
       # Path prefix the app is served under (autobrr's baseUrl is a route
       # prefix, not the external URL); the router is mounted at the domain root.
       AUTOBRR__BASE_URL: "/"
-      AUTOBRR__CHECK_FOR_UPDATES: "{{ 'true' if autobrr_update_check_enabled else 'false' }}"
+      AUTOBRR__CHECK_FOR_UPDATES: "{{ 'true' if autobrr_update_check_enable else 'false' }}"
       AUTOBRR__LOG_LEVEL: "INFO"
     labels:
       - "traefik.enable=true"

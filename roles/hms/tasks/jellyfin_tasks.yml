@@ -9,7 +9,7 @@
     gpu_detect_tag: "jellyfin"
     gpu_detect_backend: "{{ (jellyfin_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ jellyfin_hwaccel_device | default('') }}"
-  when: hwaccel_enabled
+  when: hwaccel_enable
 
 - name: "Jellyfin | Ensure the stack directory exists"
   tags: [jellyfin]

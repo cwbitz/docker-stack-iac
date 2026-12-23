@@ -14,7 +14,7 @@ services:
       - "traefik.http.routers.storyteller.entrypoints=websecure"
       - "traefik.http.routers.storyteller.middlewares=chain-private@file"
       - "traefik.http.services.storyteller.loadbalancer.server.port=8001"
-{% if hwaccel_enabled and storyteller_hwaccel is defined and storyteller_hwaccel == 'nvidia' and storyteller_resolved_cuda | default('') | length > 0 %}
+{% if hwaccel_enable and storyteller_hwaccel is defined and storyteller_hwaccel == 'nvidia' and storyteller_resolved_cuda | default('') | length > 0 %}
     deploy:
       resources:
         reservations:
@@ -22,14 +22,14 @@ services:
             - driver: nvidia
               {{ ('device_ids: ' ~ (storyteller_device_ids | to_json)) if (storyteller_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
-{% elif hwaccel_enabled and storyteller_hwaccel is defined and storyteller_hwaccel == 'amd' %}
+{% elif hwaccel_enable and storyteller_hwaccel is defined and storyteller_hwaccel == 'amd' %}
     group_add:
       - "{{ storyteller_video_gid }}"
     devices:
 {% for dev in storyteller_dri_mounts | default([]) %}
       - "{{ dev }}:{{ dev }}"
 {% endfor %}
-{% elif hwaccel_enabled and storyteller_hwaccel is defined and storyteller_hwaccel == 'intel' %}
+{% elif hwaccel_enable and storyteller_hwaccel is defined and storyteller_hwaccel == 'intel' %}
     group_add:
       - "{{ storyteller_render_gid }}"
       - "{{ storyteller_video_gid }}"

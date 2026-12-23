@@ -2,7 +2,7 @@
 - name: "BorgUI | Deploy"
   tags: [borgui]
   ansible.builtin.include_tasks: borgui_tasks.yml
-  when: borgui_enabled | bool
+  when: borgui_enable | bool
 
 - name: "BorgUI | Remove (disabled)"
   tags: [borgui]
@@ -11,4 +11,4 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "borgui"
-  when: not (borgui_enabled | bool)
+  when: not (borgui_enable | bool)

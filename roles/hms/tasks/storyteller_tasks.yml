@@ -21,7 +21,7 @@
     gpu_detect_tag: "storyteller"
     gpu_detect_backend: "{{ (storyteller_hwaccel_backend | default('')) or (hwaccel_backend | default('')) or 'auto' }}"
     gpu_detect_device: "{{ storyteller_hwaccel_device | default('') }}"
-  when: hwaccel_enabled
+  when: hwaccel_enable
 
 - name: "Storyteller | Parse detected CUDA version"
   tags: [storyteller]
@@ -32,7 +32,7 @@
       {{ (storyteller_cuda_version | default('0.0')).split('.')[1] | int
          if ((storyteller_cuda_version | default('0.0')).split('.') | length > 1)
          else 0 }}
-  when: hwaccel_enabled and storyteller_hwaccel is defined
+  when: hwaccel_enable and storyteller_hwaccel is defined
         and storyteller_hwaccel == 'nvidia'
 
 - name: "Storyteller | Resolve CUDA tag variant"
@@ -51,7 +51,7 @@
                           if (storyteller_cuda_major == 11 and storyteller_cuda_minor >= 8)
                           else '')))
       }}
-  when: hwaccel_enabled and storyteller_hwaccel is defined
+  when: hwaccel_enable and storyteller_hwaccel is defined
         and storyteller_hwaccel == 'nvidia'
 
 - name: "Storyteller | Resolve GPU image tag suffix"
@@ -60,11 +60,11 @@
     storyteller_gpu_suffix: >-
       {{
         ('-' ~ storyteller_resolved_cuda)
-        if (hwaccel_enabled and storyteller_hwaccel is defined
+        if (hwaccel_enable and storyteller_hwaccel is defined
             and storyteller_hwaccel == 'nvidia' and storyteller_resolved_cuda | length > 0)
-        else ('-rocm' if (hwaccel_enabled and storyteller_hwaccel
+        else ('-rocm' if (hwaccel_enable and storyteller_hwaccel
             is defined and storyteller_hwaccel == 'amd')
-        else ('-sycl' if (hwaccel_enabled and storyteller_hwaccel
+        else ('-sycl' if (hwaccel_enable and storyteller_hwaccel
             is defined and storyteller_hwaccel == 'intel')
         else ''))
       }}

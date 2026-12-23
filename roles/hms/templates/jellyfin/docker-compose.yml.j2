@@ -15,7 +15,7 @@ services:
       - "traefik.http.routers.jellyfin.entrypoints=websecure"
       - "traefik.http.routers.jellyfin.middlewares=chain-private@file"
       - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
-{% if hwaccel_enabled and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'nvidia' %}
+{% if hwaccel_enable and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'nvidia' %}
     deploy:
       resources:
         reservations:
@@ -23,10 +23,10 @@ services:
             - driver: nvidia
               {{ ('device_ids: ' ~ (jellyfin_device_ids | to_json)) if (jellyfin_device_ids | default([]) | length > 0) else 'count: all' }}
               capabilities: [gpu]
-{% elif hwaccel_enabled and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'amd' %}
+{% elif hwaccel_enable and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'amd' %}
     group_add:
       - "{{ jellyfin_video_gid }}"
-{% elif hwaccel_enabled and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'intel' %}
+{% elif hwaccel_enable and jellyfin_hwaccel is defined and jellyfin_hwaccel == 'intel' %}
     group_add:
       - "{{ jellyfin_render_gid }}"
 {% endif %}
@@ -34,7 +34,7 @@ services:
       - jellyfin_config:/config
       - jellyfin_cache:/cache
       - "{{ media_storage_root }}:/media:ro"
-{% if hwaccel_enabled and jellyfin_hwaccel is defined and jellyfin_hwaccel in ['amd', 'intel'] %}
+{% if hwaccel_enable and jellyfin_hwaccel is defined and jellyfin_hwaccel in ['amd', 'intel'] %}
 {% for dev in jellyfin_dri_mounts | default([]) %}
       - "{{ dev }}:{{ dev }}"
 {% endfor %}

@@ -2,7 +2,7 @@
 - name: "Observability | Deploy the observability stack"
   ansible.builtin.include_tasks: observability_tasks.yml
   tags: [observability, netbird_exporter]
-  when: observability_enabled
+  when: observability_enable
 
 - name: "Observability | Remove the observability stack (disabled)"
   ansible.builtin.include_role:
@@ -11,11 +11,11 @@
   vars:
     infra_stack_name: "observability"
   tags: [observability]
-  when: not observability_enabled
+  when: not observability_enable
 
 - name: "Observability | Deploy the OpenSearch log stack"
   ansible.builtin.include_tasks: opensearch_tasks.yml
-  when: opensearch_enabled | bool
+  when: opensearch_enable | bool
 
 - name: "Observability | Remove the OpenSearch log stack (disabled)"
   ansible.builtin.include_role:
@@ -23,7 +23,7 @@
     tasks_from: teardown_compose_stack
   vars:
     infra_stack_name: "opensearch"
-  when: not (opensearch_enabled | bool)
+  when: not (opensearch_enable | bool)
 
 - name: "[Observability] Remove the host units and scripts (disabled)"
   ansible.builtin.include_role:
@@ -40,4 +40,4 @@
       - /usr/local/bin/grafana-contact-point-heartbeat.sh
       - "{{ default_app_config_root }}/observability/contact-point-test.sh"
   tags: [observability]
-  when: not observability_enabled
+  when: not observability_enable

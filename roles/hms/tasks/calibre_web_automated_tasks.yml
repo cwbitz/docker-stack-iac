@@ -100,7 +100,7 @@
 
 - name: "Calibre-Web-Automated | Read the current OIDC provider row"
   tags: [calibre_web_automated]
-  when: calibre_web_automated_oidc_enabled | bool
+  when: calibre_web_automated_oidc_enable | bool
   ansible.builtin.command:
     argv:
       - docker
@@ -130,7 +130,7 @@
 
 - name: "Calibre-Web-Automated | Fail when the OIDC provider row could not be read"
   tags: [calibre_web_automated]
-  when: calibre_web_automated_oidc_enabled | bool
+  when: calibre_web_automated_oidc_enable | bool
   ansible.builtin.assert:
     that:
       - calibre_oauth_current.rc | default(1) == 0
@@ -143,7 +143,7 @@
 
 - name: "Calibre-Web-Automated | Decide whether the OIDC settings need an update"
   tags: [calibre_web_automated]
-  when: calibre_web_automated_oidc_enabled | bool
+  when: calibre_web_automated_oidc_enable | bool
   ansible.builtin.set_fact:
     calibre_oauth_changed: >-
       {{ ((calibre_oauth_current.stdout | from_json | first) | default({})).get('oauth_client_id', '')
@@ -157,7 +157,7 @@
 - name: "Calibre-Web-Automated | Stop the container before the OIDC DB update"
   tags: [calibre_web_automated]
   when:
-    - calibre_web_automated_oidc_enabled | bool
+    - calibre_web_automated_oidc_enable | bool
     - calibre_oauth_changed | bool
   ansible.builtin.command:
     argv: [docker, stop, calibre_web_automated]
@@ -167,7 +167,7 @@
 - name: "Calibre-Web-Automated | Enable the generic Authentik OIDC provider"
   tags: [calibre_web_automated]
   when:
-    - calibre_web_automated_oidc_enabled | bool
+    - calibre_web_automated_oidc_enable | bool
     - calibre_oauth_changed | bool
   ansible.builtin.command:
     argv:
@@ -209,7 +209,7 @@
   tags: [calibre_web_automated]
   when:
     - not ansible_check_mode
-    - calibre_web_automated_oidc_enabled | bool
+    - calibre_web_automated_oidc_enable | bool
     - calibre_oauth_changed | bool
   ansible.builtin.command:
     argv: [docker, restart, calibre_web_automated]
@@ -220,7 +220,7 @@
   when:
     - not ansible_check_mode
     - calibre_users_seeded is changed
-    - not (calibre_web_automated_oidc_enabled | bool and calibre_oauth_changed | default(false) | bool)
+    - not (calibre_web_automated_oidc_enable | bool and calibre_oauth_changed | default(false) | bool)
   ansible.builtin.command:
     argv: [docker, restart, calibre_web_automated]
   changed_when: true

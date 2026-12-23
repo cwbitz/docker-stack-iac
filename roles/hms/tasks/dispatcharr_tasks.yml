@@ -88,12 +88,12 @@
 
 - name: "Dispatcharr | Ensure the guide source"
   tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
+  when: epg_enable | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_source_tasks.yml
 
 - name: "Dispatcharr | Match the guide to the channels"
   tags: [dispatcharr]
-  when: epg_enabled | default(false) | bool
+  when: epg_enable | default(false) | bool
   ansible.builtin.include_tasks: dispatcharr_epg_match_tasks.yml
 
 

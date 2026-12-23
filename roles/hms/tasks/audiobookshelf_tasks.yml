@@ -35,7 +35,7 @@
 
 - name: "AudioBookShelf | Read the current OIDC settings"
   tags: [audiobookshelf]
-  when: audiobookshelf_oidc_enabled | bool
+  when: audiobookshelf_oidc_enable | bool
   ansible.builtin.command:
     argv:
       - docker
@@ -54,7 +54,7 @@
 
 - name: "AudioBookShelf | Decide whether the OIDC settings need an update"
   tags: [audiobookshelf]
-  when: audiobookshelf_oidc_enabled | bool
+  when: audiobookshelf_oidc_enable | bool
   ansible.builtin.set_fact:
     audiobookshelf_oidc_changed: >-
       {{ ((audiobookshelf_settings.stdout | from_json).authActiveAuthMethods | default([]) | sort)
@@ -72,7 +72,7 @@
 - name: "AudioBookShelf | Stop the container before the OIDC DB update"
   tags: [audiobookshelf]
   when:
-    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_enable | bool
     - audiobookshelf_oidc_changed | bool
   ansible.builtin.command:
     argv: [docker, stop, audiobookshelf]
@@ -82,7 +82,7 @@
 - name: "AudioBookShelf | Enable Authentik OIDC (local login stays)"
   tags: [audiobookshelf]
   when:
-    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_enable | bool
     - audiobookshelf_oidc_changed | bool
   ansible.builtin.command:
     argv:
@@ -119,7 +119,7 @@
 - name: "AudioBookShelf | Restart to apply the OIDC settings"
   tags: [audiobookshelf]
   when:
-    - audiobookshelf_oidc_enabled | bool
+    - audiobookshelf_oidc_enable | bool
     - audiobookshelf_oidc_changed | bool
   ansible.builtin.command:
     argv: [docker, restart, audiobookshelf]

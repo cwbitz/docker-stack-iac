@@ -38,7 +38,7 @@
   register: n8n_tls_check
   changed_when: false
   failed_when: false
-  when: n8n_sandbox_enabled
+  when: n8n_sandbox_enable
 
 - name: "N8n | Generate the sandbox mTLS material"
   tags: [n8n]
@@ -61,14 +61,14 @@
         chown -R sandbox-api:sandbox-api /tls/api && chmod -R a+rX /tls &&
         touch /tls/.bootstrapped
   changed_when: true
-  when: n8n_sandbox_enabled and n8n_tls_check.rc != 0
+  when: n8n_sandbox_enable and n8n_tls_check.rc != 0
 
 - name: "N8n | Ensure the sandbox TLS volume exists"
   tags: [n8n]
   community.docker.docker_volume:
     name: n8n_sandbox_tls
     state: present
-  when: n8n_sandbox_enabled
+  when: n8n_sandbox_enable
 
 - name: "N8n | Seed the environment (startup minimum + user fragments)"
   tags: [n8n]

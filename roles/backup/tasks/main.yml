@@ -3,16 +3,16 @@
   tags: [backup]
   ansible.builtin.set_fact:
     backup_schemes_registered: "{{ ['borgui'] }}"
-    backup_schemes_enabled: >-
-      {{ ['borgui'] if (borgui_enabled | bool) else [] }}
+    backup_schemes_enable: >-
+      {{ ['borgui'] if (borgui_enable | bool) else [] }}
 
 - name: "Backup | No backup scheme enabled"
   tags: [backup]
   ansible.builtin.debug:
     msg: >-
       No backup scheme is enabled. Enable borg-ui in apps.yml
-      (backup.borgui.enabled); its repositories and plans are configured in the UI.
-  when: backup_schemes_enabled | length == 0
+      (backup.borgui.enable); its repositories and plans are configured in the UI.
+  when: backup_schemes_enable | length == 0
 
 - name: "Backup | Deploy backup staging + scheduling"
   ansible.builtin.include_tasks: staging_tasks.yml

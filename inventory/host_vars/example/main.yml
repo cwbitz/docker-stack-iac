@@ -82,7 +82,7 @@ app_config_dir: "stacks"
 # --- Host monitoring: node_exporter -------------------------------------------
 # Deploys the host-side node_exporter (Debian package) and pins it to this host's
 # LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
-monitoring_enabled: false
+monitoring_enable: false
 
 # --- LAN & NetBird topology (per host, not secrets) ---------------------------
 # Container network plan: the four bridge subnets plus the optional physical LAN
@@ -110,7 +110,7 @@ docker_networks:
     dns: ""
 # Drop new lateral connections from the downloaders on the host. Requires a
 # macvlan leg so their own egress does not depend on the bridge.
-downloader_isolation_enabled: false
+downloader_isolation_enable: false
 
 # The NetBird management server the agent joins lives in
 # .config/netbird/config.yml (empty = NetBird Cloud); the netbird exporter reads
@@ -121,7 +121,7 @@ downloader_isolation_enabled: false
 # true enables GPU detection for the GPU-capable apps. auto = detect the backend;
 # a component can pin its own backend/device in apps.yml.
 hwaccel:
-  enabled: false
+  enable: false
   backend: "auto"
 
 # --- Runtime identity & application settings ----------------------------------
@@ -143,4 +143,4 @@ sso_email: "authentik@example.com"
 # file-provisioned (UI read-only); false = no provisioning files, everything
 # lives in Grafana's DB and must be maintained in the UI (the provisioned
 # objects are removed).
-grafana_file_provisioning_enabled: true
+grafana_file_provisioning_enable: true

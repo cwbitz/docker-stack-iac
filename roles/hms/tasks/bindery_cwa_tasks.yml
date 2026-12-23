@@ -41,7 +41,7 @@
 
 - name: "BinderyCWA | Read the API key"
   tags: [bindery_cwa]
-  when: bindery_cwa_oidc_enabled | bool
+  when: bindery_cwa_oidc_enable | bool
   ansible.builtin.command:
     argv:
       - docker
@@ -61,7 +61,7 @@
 
 - name: "BinderyCWA | Read the OIDC providers"
   tags: [bindery_cwa]
-  when: bindery_cwa_oidc_enabled | bool
+  when: bindery_cwa_oidc_enable | bool
   ansible.builtin.uri:
     url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/oidc/providers"
     headers:
@@ -76,7 +76,7 @@
 - name: "BinderyCWA | Configure the Authentik OIDC provider"
   tags: [bindery_cwa]
   when:
-    - bindery_cwa_oidc_enabled | bool
+    - bindery_cwa_oidc_enable | bool
     - (bindery_cwa_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | length) == 0
       or ((bindery_cwa_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('issuer', '')
           != 'https://auth.' ~ domain_name ~ '/application/o/bindery_cwa/')

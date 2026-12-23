@@ -11,7 +11,7 @@
       {{ [{'var': 'vault_crowdsec_traefik_bouncer_key', 'type': 'hex', 'length': 32}]
          + ([{'var': 'vault_crowdsec_blacklist_import_machine_password', 'type': 'hex', 'length': 32},
              {'var': 'vault_crowdsec_blacklist_import_bouncer_key', 'type': 'hex', 'length': 32}]
-            if crowdsec_blocklist_import_enabled | bool else []) }}
+            if crowdsec_blocklist_import_enable | bool else []) }}
 
 - name: "CrowdSec | Ensure the Traefik access log directory exists"
   tags: [crowdsec]
@@ -107,7 +107,7 @@
 
 - name: "CrowdSec | List the LAPI machine accounts"
   tags: [crowdsec]
-  when: (crowdsec_web_ui_enabled | bool) or (crowdsec_blocklist_import_enabled | bool)
+  when: (crowdsec_web_ui_enable | bool) or (crowdsec_blocklist_import_enable | bool)
   community.docker.docker_container_exec:
     container: crowdsec
     argv: ["cscli", "machines", "list", "-o", "json"]
@@ -125,7 +125,7 @@
     fail_msg: >-
       Add vault_crowdsec_webui_machine_password[{{ inventory_hostname }}] (generate
       it with `openssl rand -hex 32`) so the web UI can log in to this LAPI.
-  when: crowdsec_web_ui_enabled | bool
+  when: crowdsec_web_ui_enable | bool
 
 - name: "CrowdSec | Assert every remote LAPI has a machine password"
   tags: [crowdsec]
@@ -139,12 +139,12 @@
   loop: "{{ crowdsec_web_ui_remote_nodes | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
-  when: crowdsec_web_ui_enabled | bool
+  when: crowdsec_web_ui_enable | bool
 
 - name: "CrowdSec | Register the web UI machine account"
   tags: [crowdsec]
   when:
-    - crowdsec_web_ui_enabled | bool
+    - crowdsec_web_ui_enable | bool
     - "'crowdsec-web-ui' not in (crowdsec_machines.stdout | default(''))"
   community.docker.docker_container_exec:
     container: crowdsec
@@ -162,7 +162,7 @@
 - name: "CrowdSec | Register the blocklist importer machine account"
   tags: [crowdsec]
   when:
-    - crowdsec_blocklist_import_enabled | bool
+    - crowdsec_blocklist_import_enable | bool
     - "'crowdsec-blocklist-import' not in (crowdsec_machines.stdout | default(''))"
   community.docker.docker_container_exec:
     container: crowdsec
@@ -208,7 +208,7 @@
   tags: [crowdsec]
   ansible.builtin.set_fact:
     crowdsec_bouncers: >-
-      {{ ['traefik'] + (['blocklist_import'] if crowdsec_blocklist_import_enabled | bool else []) }}
+      {{ ['traefik'] + (['blocklist_import'] if crowdsec_blocklist_import_enable | bool else []) }}
 
 - name: "CrowdSec | Probe every managed key against the LAPI"
   tags: [crowdsec]

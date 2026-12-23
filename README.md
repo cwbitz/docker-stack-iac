@@ -68,7 +68,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `mirrors.docker_ce` — optional Docker CE Debian apt repo root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian`); empty uses `https://download.docker.com/linux/debian` when the preflight installs the pinned Docker CE.
 - `users.admin.name` / `users.admin.uid` / `users.admin.gid` — account name and shared data identity (derived as `data_user` / `data_puid` / `data_pgid`).
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
-- `hwaccel.enabled` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
+- `hwaccel.enable` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
 - `apps.backup.borgui` — the borg-ui backup scheme (the default repository and plan are provisioned through the borg-ui API; the UI is for additional repositories/plans and settings; the passphrase stays in the vault).
 - `apps` — per-host optional component switches (template `host_vars/<hostname>/apps.yml`). Role fallbacks default a missing container entry to enabled; the committed example explicitly sets optional components `enabled: false`.

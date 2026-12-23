@@ -88,7 +88,7 @@ profile-level `quality_definition` is then the one that applies.
 |---|---|---|
 | `quality_profiles[].trash_id` | Guide profile to sync wholesale (qualities, scores, CFs, sizes) | the default choice — preferred over copying the guide into YAML |
 | `quality_profiles[].name` | Profile name; with `trash_id` it may override the guide name | omit it unless the local name must differ; Recyclarr follows the `trash_id`, so renaming later is safe |
-| `reset_unmatched_scores.enabled` | Zero every CF score the config does not manage | `true` on guide-backed profiles: it stops stale scores from accumulating |
+| `reset_unmatched_scores.enable` | Zero every CF score the config does not manage | `true` on guide-backed profiles: it stops stale scores from accumulating |
 | `reset_unmatched_scores.except` / `.except_patterns` | CF names / regex excluded from that reset | use it for CFs you score by hand |
 | `score_set` | Named TRaSH score preset (1080p vs 2160p vs anime) | only with a manual profile; guide profiles carry their own |
 | `min_format_score` | "Minimum Custom Format Score" for new downloads | start at the guide value; raise it to demand better releases |
@@ -97,7 +97,7 @@ profile-level `quality_definition` is then the one that applies.
 | `upgrade.until_quality` | Quality at which upgrading stops | must exist in the profile's qualities; pair it with `until_score` |
 | `upgrade.until_score` | CF score at which upgrading stops | set both so a perfect release does not keep re-downloading |
 | `qualities[]` | Full quality list/group order for the profile | only for a manual profile, or to narrow a guide profile — it **replaces** the list, so include everything you want |
-| `qualities[].enabled` | Allow/disallow a quality | `false` rather than deleting an entry: removing shifts the order and changes cutoff behaviour |
+| `qualities[].enable` | Allow/disallow a quality | `false` rather than deleting an entry: removing shifts the order and changes cutoff behaviour |
 | `quality_sort` | Where specified qualities sort (`top`/`bottom`) | `top` (default) keeps manual search order intuitive; `bottom` only when deliberately placing new qualities under unlisted ones |
 | `quality_definition` (per profile) | Profile-level sizes (Sonarr v5) | set it only when one instance needs different sizes per profile |
 

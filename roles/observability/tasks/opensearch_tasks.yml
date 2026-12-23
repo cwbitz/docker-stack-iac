@@ -7,13 +7,13 @@
     group: "{{ data_user }}"
     mode: "0755"
   loop: >-
-    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if fluent_bit_receiver_enabled | bool else []) }}
+    {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if fluent_bit_receiver_enable | bool else []) }}
 
 - name: "OpenSearch | Inspect the existing DB-IP city database"
   ansible.builtin.stat:
     path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
   register: opensearch_dbip_stat
-  when: fluent_bit_receiver_enabled | bool
+  when: fluent_bit_receiver_enable | bool
 
 - name: "OpenSearch | Download the DB-IP city database"
   ansible.builtin.get_url:
@@ -30,7 +30,7 @@
   delay: 10
   failed_when: false
   when:
-    - fluent_bit_receiver_enabled | bool
+    - fluent_bit_receiver_enable | bool
     - not (ansible_check_mode | default(false))
     - (not (opensearch_dbip_stat.stat.exists | default(false)))
       or ((opensearch_dbip_stat.stat.size | default(0)) | int < opensearch_dbip_min_bytes | int)
@@ -43,7 +43,7 @@
       Downloading the DB-IP city database failed after retries:
       {{ opensearch_dbip_download.msg | default('unknown error') }}
   when:
-    - fluent_bit_receiver_enabled | bool
+    - fluent_bit_receiver_enable | bool
     - not (opensearch_dbip_download.skipped | default(true) | bool)
 
 - name: "OpenSearch | Verify the GeoIP database is not truncated"
@@ -51,7 +51,7 @@
     path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
   register: opensearch_dbip_stat_verified
   when:
-    - fluent_bit_receiver_enabled | bool
+    - fluent_bit_receiver_enable | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Fail when the GeoIP database is too small"
@@ -63,7 +63,7 @@
       the DB-IP city archive should be >= {{ opensearch_dbip_min_bytes }}. Delete the file
       and re-run to download it again.
   when:
-    - fluent_bit_receiver_enabled | bool
+    - fluent_bit_receiver_enable | bool
     - not (ansible_check_mode | default(false))
 
 - name: "OpenSearch | Converge the IDS receiver configuration"
@@ -79,7 +79,7 @@
     seed_config_dest: "{{ opensearch_stack_root }}/fluent-bit.yaml"
     seed_config_file_mode: "0644"
     seed_config_restart_container: "fluent-bit"
-  when: fluent_bit_receiver_enabled | bool
+  when: fluent_bit_receiver_enable | bool
 
 - name: "OpenSearch | Install the IDS receiver Lua script"
   ansible.builtin.copy:
@@ -89,7 +89,7 @@
     group: "{{ data_user }}"
     mode: "0644"
   notify: "Observability | Restart the Suricata receiver"
-  when: fluent_bit_receiver_enabled | bool
+  when: fluent_bit_receiver_enable | bool
 
 - name: "OpenSearch | Deploy the stack"
   ansible.builtin.include_role:
@@ -129,7 +129,7 @@
   retries: 60
   delay: 5
   changed_when: false
-  when: opensearch_dashboards_enabled | bool
+  when: opensearch_dashboards_enable | bool
 
 - name: "OpenSearch | Read the Dashboards advanced settings"
   ansible.builtin.command:
@@ -144,7 +144,7 @@
       - "http://localhost:5601/api/opensearch-dashboards/settings"
   register: opensearch_dashboards_settings
   changed_when: false
-  when: opensearch_dashboards_enabled | bool
+  when: opensearch_dashboards_enable | bool
 
 - name: "OpenSearch | Hide the document meta fields Dashboards cannot render"
   ansible.builtin.command:
@@ -165,7 +165,7 @@
       - '{"changes":{"metaFields":["_source"]}}'
   changed_when: true
   when:
-    - opensearch_dashboards_enabled | bool
+    - opensearch_dashboards_enable | bool
     - (opensearch_dashboards_settings.stdout | default('{}', true) | from_json).get('settings', {}).get('metaFields', {}).get('userValue', []) != ['_source']
 
 - name: "OpenSearch | Install the provisioning assets"
@@ -178,7 +178,7 @@
   loop:
     - provision_ids_dashboard.py
     - provision_suricata.py
-  when: opensearch_dashboards_enabled | bool
+  when: opensearch_dashboards_enable | bool
 
 - name: "OpenSearch | Install the bundled world map countries"
   ansible.builtin.copy:
@@ -187,7 +187,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  when: opensearch_dashboards_enabled | bool
+  when: opensearch_dashboards_enable | bool
 
 - name: "OpenSearch | Provision the dashboards, alerting and anomaly detection"
   ansible.builtin.command:
@@ -223,4 +223,4 @@
   changed_when: >-
     (opensearch_provision.stdout | regex_findall('SUMMARY changed=([0-9]+)')
      | map('int') | sum) > 0
-  when: opensearch_dashboards_enabled | bool
+  when: opensearch_dashboards_enable | bool

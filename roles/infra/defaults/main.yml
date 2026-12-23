@@ -1,30 +1,30 @@
 ---
-homarr_enabled: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('enabled', true) | bool }}"
-homarr_oidc_enabled: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('oidc_enabled', false) | bool }}"
-infra_komga_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('komga', {}).get('oidc_enabled', false) | bool }}"
-infra_netbox_oidc_enabled: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('oidc_enabled', false) | bool }}"
-infra_radarr_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('oidc_enabled', false) | bool }}"
-infra_audiobookshelf_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('oidc_enabled', false) | bool }}"
-infra_immich_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('oidc_enabled', false) | bool }}"
-infra_bindery_abs_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('oidc_enabled', false) | bool }}"
-infra_bindery_cwa_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('oidc_enabled', false) | bool }}"
-infra_calibre_web_automated_oidc_enabled: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('oidc_enabled', false) | bool }}"
-infra_borgui_oidc_enabled: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enabled', false) | bool }}"
-dockhand_enabled: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('enabled', true) | bool }}"
-arcane_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enabled', true) | bool }}"
-netbird_enabled: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('enabled', true) | bool }}"
-remnawave_enabled: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('enabled', true) | bool }}"
-substore_enabled: "{{ (apps | default({})).get('infra', {}).get('substore', {}).get('enabled', true) | bool }}"
-crowdsec_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('enabled', true) | bool }}"
-crowdsec_plugin_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('crowdsec_plugin_enabled', crowdsec_enabled) | bool }}"
-crowdsec_web_ui_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool }}"
+homarr_enable: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('enable', true) | bool }}"
+homarr_oidc_enable: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('oidc_enable', false) | bool }}"
+infra_komga_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('komga', {}).get('oidc_enable', false) | bool }}"
+infra_netbox_oidc_enable: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('oidc_enable', false) | bool }}"
+infra_radarr_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('oidc_enable', false) | bool }}"
+infra_audiobookshelf_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('oidc_enable', false) | bool }}"
+infra_immich_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('oidc_enable', false) | bool }}"
+infra_bindery_abs_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('oidc_enable', false) | bool }}"
+infra_bindery_cwa_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('oidc_enable', false) | bool }}"
+infra_calibre_web_automated_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('oidc_enable', false) | bool }}"
+infra_borgui_oidc_enable: "{{ (apps | default({})).get('backup', {}).get('borgui', {}).get('oidc_enable', false) | bool }}"
+dockhand_enable: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('enable', true) | bool }}"
+arcane_enable: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enable', true) | bool }}"
+netbird_enable: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('enable', true) | bool }}"
+remnawave_enable: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('enable', true) | bool }}"
+substore_enable: "{{ (apps | default({})).get('infra', {}).get('substore', {}).get('enable', true) | bool }}"
+crowdsec_enable: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('enable', true) | bool }}"
+crowdsec_plugin_enable: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('crowdsec_plugin_enable', crowdsec_enable) | bool }}"
+crowdsec_web_ui_enable: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enable', true) | bool }}"
 crowdsec_web_ui_remote_nodes: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('remote_nodes', []) }}"
-crowdsec_web_ui_oidc_enabled: >-
-  {{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enabled', true) | bool
-     and (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enabled', false) | bool }}
-crowdsec_blocklist_import_enabled: >-
-  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enabled', true) | bool
-     and crowdsec_enabled | bool }}
+crowdsec_web_ui_oidc_enable: >-
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('enable', true) | bool
+     and (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('oidc_enable', false) | bool }}
+crowdsec_blocklist_import_enable: >-
+  {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('enable', true) | bool
+     and crowdsec_enable | bool }}
 crowdsec_blocklist_import_preset: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('preset', 'server') }}"
 crowdsec_blocklist_import_interval: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('interval', 3600) }}"
 crowdsec_blocklist_import_max_decisions: "{{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {}).get('max_decisions', 15000) }}"
@@ -32,7 +32,7 @@ crowdsec_blocklist_import_batch_size: "{{ (apps | default({})).get('infra', {}).
 crowdsec_blocklist_import_decision_duration: >-
   {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
      .get('decision_duration', '24h') }}
-ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
+ntfy_enable: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enable', true) | bool }}"
 
 netbird_ip_forwarding: "{{ (apps | default({})).get('infra', {}).get('netbird', {}).get('ip_forwarding', {'v4': True, 'v6': False}) }}"
 
@@ -65,23 +65,23 @@ traefik_api_password_hash: "{{ hash_password_digest | default('') }}"
 authentik_sso_apps:
   - slug: "traefik"
     name: "Traefik"
-    oidc_enabled: true
+    oidc_enable: true
   - slug: "prometheus"
     name: "Prometheus"
     container: "prometheus"
-    oidc_enabled: true
+    oidc_enable: true
   - slug: "pyroscope"
     name: "Pyroscope"
     container: "pyroscope"
-    oidc_enabled: true
+    oidc_enable: true
   - slug: "searxng"
     name: "SearXNG"
     container: "searxng"
-    oidc_enabled: true
+    oidc_enable: true
   - slug: "osd"
     name: "OpenSearch Dashboards"
-    enabled_var: "opensearch_dashboards_enabled"
-    oidc_enabled: true
+    enable_var: "opensearch_dashboards_enable"
+    oidc_enable: true
 
 authentik_forward_auth_token_validity: "days=1"
 
@@ -89,49 +89,49 @@ authentik_oidc_catalog:
   arcane:
     name: "Arcane"
     provider_name: "arcane"
-    oidc_enabled_var: "arcane_oidc_enabled"
+    oidc_enable_var: "arcane_oidc_enable"
     client_id_var: "vault_arcane_oidc_client_id"
     client_secret_var: "vault_arcane_oidc_client_secret"
     redirect_uri: "https://arcane.{{ domain_name }}/auth/oidc/callback"
   grafana:
     name: "Grafana"
     provider_name: "grafana"
-    oidc_enabled_var: "grafana_oidc_enabled"
+    oidc_enable_var: "grafana_oidc_enable"
     client_id_var: "vault_grafana_oauth_client_id"
     client_secret_var: "vault_grafana_oauth_client_secret"
     redirect_uri: "https://grafana.{{ domain_name }}/login/generic_oauth"
   nextcloud:
     name: "Nextcloud"
     provider_name: "nextcloud"
-    oidc_enabled_var: "nextcloud_oidc_enabled"
+    oidc_enable_var: "nextcloud_oidc_enable"
     client_id_var: "vault_nextcloud_oidc_client_id"
     client_secret_var: "vault_nextcloud_oidc_client_secret"
     redirect_uri: "https://nextcloud.{{ domain_name }}/apps/user_oidc/code"
   gitlab:
     name: "GitLab"
     provider_name: "gitlab"
-    oidc_enabled_var: "gitlab_oidc_enabled"
+    oidc_enable_var: "gitlab_oidc_enable"
     client_id_var: "vault_gitlab_oidc_client_id"
     client_secret_var: "vault_gitlab_oidc_client_secret"
     redirect_uri: "https://gitlab.{{ domain_name }}/users/auth/openid_connect/callback"
   crowdsec_web_ui:
     name: "CrowdSec Web UI"
     provider_name: "crowdsec-web-ui"
-    oidc_enabled_var: "crowdsec_web_ui_oidc_enabled"
+    oidc_enable_var: "crowdsec_web_ui_oidc_enable"
     client_id_var: "vault_crowdsec_web_ui_oidc_client_id"
     client_secret_var: "vault_crowdsec_web_ui_oidc_client_secret"
     redirect_uri: "https://crowdsec.{{ domain_name }}/api/auth/oidc/callback"
   borgui:
     name: "Borg UI"
     provider_name: "borgui"
-    oidc_enabled_var: "infra_borgui_oidc_enabled"
+    oidc_enable_var: "infra_borgui_oidc_enable"
     client_id_var: "vault_borgui_oidc_client_id"
     client_secret_var: "vault_borgui_oidc_client_secret"
     redirect_uri: "https://borgui.{{ domain_name }}/api/auth/oidc/callback"
   homarr:
     name: "Homarr"
     provider_name: "homarr"
-    oidc_enabled_var: "homarr_oidc_enabled"
+    oidc_enable_var: "homarr_oidc_enable"
     client_id_var: "vault_homarr_oidc_client_id"
     client_secret_var: "vault_homarr_oidc_client_secret"
     redirect_uri: "https://homarr.{{ domain_name }}/api/auth/callback/oidc"
@@ -139,7 +139,7 @@ authentik_oidc_catalog:
   komga:
     name: "Komga"
     provider_name: "komga"
-    oidc_enabled_var: "infra_komga_oidc_enabled"
+    oidc_enable_var: "infra_komga_oidc_enable"
     client_id_var: "vault_komga_oidc_client_id"
     client_secret_var: "vault_komga_oidc_client_secret"
     redirect_uri: "https://komga.{{ domain_name }}/login/oauth2/code/authentik"
@@ -147,7 +147,7 @@ authentik_oidc_catalog:
   netbox:
     name: "NetBox"
     provider_name: "netbox"
-    oidc_enabled_var: "infra_netbox_oidc_enabled"
+    oidc_enable_var: "infra_netbox_oidc_enable"
     client_id_var: "vault_netbox_oidc_client_id"
     client_secret_var: "vault_netbox_oidc_client_secret"
     redirect_uri: "https://netbox.{{ domain_name }}/oauth/complete/oidc/"
@@ -155,7 +155,7 @@ authentik_oidc_catalog:
   radarr:
     name: "Radarr"
     provider_name: "radarr"
-    oidc_enabled_var: "infra_radarr_oidc_enabled"
+    oidc_enable_var: "infra_radarr_oidc_enable"
     client_id_var: "vault_radarr_oidc_client_id"
     client_secret_var: "vault_radarr_oidc_client_secret"
     redirect_uri: "https://radarr.{{ domain_name }}/signin-oidc"
@@ -163,7 +163,7 @@ authentik_oidc_catalog:
   audiobookshelf:
     name: "Audiobookshelf"
     provider_name: "audiobookshelf"
-    oidc_enabled_var: "infra_audiobookshelf_oidc_enabled"
+    oidc_enable_var: "infra_audiobookshelf_oidc_enable"
     client_id_var: "vault_audiobookshelf_oidc_client_id"
     client_secret_var: "vault_audiobookshelf_oidc_client_secret"
     redirect_uri: "https://audiobookshelf.{{ domain_name }}/auth/openid/callback"
@@ -171,7 +171,7 @@ authentik_oidc_catalog:
   immich:
     name: "Immich"
     provider_name: "immich"
-    oidc_enabled_var: "infra_immich_oidc_enabled"
+    oidc_enable_var: "infra_immich_oidc_enable"
     client_id_var: "vault_immich_oidc_client_id"
     client_secret_var: "vault_immich_oidc_client_secret"
     redirect_uri: "https://immich.{{ domain_name }}/auth/login"
@@ -179,7 +179,7 @@ authentik_oidc_catalog:
   bindery_abs:
     name: "Bindery (Audiobookshelf)"
     provider_name: "bindery-abs"
-    oidc_enabled_var: "infra_bindery_abs_oidc_enabled"
+    oidc_enable_var: "infra_bindery_abs_oidc_enable"
     client_id_var: "vault_bindery_abs_oidc_client_id"
     client_secret_var: "vault_bindery_abs_oidc_client_secret"
     redirect_uri: "https://bindery-abs.{{ domain_name }}/api/v1/auth/oidc/authentik/callback"
@@ -187,7 +187,7 @@ authentik_oidc_catalog:
   bindery_cwa:
     name: "Bindery (Calibre-Web)"
     provider_name: "bindery-cwa"
-    oidc_enabled_var: "infra_bindery_cwa_oidc_enabled"
+    oidc_enable_var: "infra_bindery_cwa_oidc_enable"
     client_id_var: "vault_bindery_cwa_oidc_client_id"
     client_secret_var: "vault_bindery_cwa_oidc_client_secret"
     redirect_uri: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/oidc/authentik/callback"
@@ -195,7 +195,7 @@ authentik_oidc_catalog:
   calibre_web_automated:
     name: "Calibre-Web Automated"
     provider_name: "calibre-web-automated"
-    oidc_enabled_var: "infra_calibre_web_automated_oidc_enabled"
+    oidc_enable_var: "infra_calibre_web_automated_oidc_enable"
     client_id_var: "vault_calibre_web_automated_oidc_client_id"
     client_secret_var: "vault_calibre_web_automated_oidc_client_secret"
     redirect_uri: "https://calibre-web-automated.{{ domain_name }}/login/generic/authorized"
@@ -203,7 +203,7 @@ authentik_oidc_catalog:
   vaultwarden:
     name: "Vaultwarden"
     provider_name: "vaultwarden"
-    oidc_enabled_var: "vaultwarden_oidc_enabled"
+    oidc_enable_var: "vaultwarden_oidc_enable"
     client_id_var: "vault_vaultwarden_oidc_client_id"
     client_secret_var: "vault_vaultwarden_oidc_client_secret"
     redirect_uri: "https://vaultwarden.{{ domain_name }}/identity/connect/oidc-signin"
@@ -229,8 +229,8 @@ remnawave_reality_shortid_count: 3
 remnawave_reality_min_client_ver: "0.0.0"
 remnawave_hy2_port: "20000-20019"
 remnawave_hy2_server_name: ""
-remnawave_hy2_enabled: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
-remnawave_hy2_obfs_enabled: false
+remnawave_hy2_enable: "{{ (remnawave_hy2_server_name | default('') | string | trim) | length > 0 }}"
+remnawave_hy2_obfs_enable: false
 remnawave_hy2_obfs_packet_size: "512-1200"
 remnawave_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/remnawave"
 # Declarative proxy topology, applied through the panel API (optional files).
@@ -239,17 +239,17 @@ remnawave_cert_root: "{{ default_app_config_root }}/remnawave/ssl"
 remnawave_certbot_dir: "{{ default_app_config_root }}/remnawave/certbot"
 remnawave_cert_container_dir: "/var/lib/remnawave/configs/xray/ssl"
 
-authentik_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('telemetry_enabled', false) | bool }}"
-authentik_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('update_check_enabled', true) | bool }}"
-arcane_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('telemetry_enabled', false) | bool }}"
-arcane_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('update_check_enabled', true) | bool }}"
-traefik_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('telemetry_enabled', false) | bool }}"
-traefik_update_check_enabled: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('update_check_enabled', true) | bool }}"
-homarr_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('telemetry_enabled', false) | bool }}"
-crowdsec_telemetry_enabled: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('telemetry_enabled', false) | bool }}"
-crowdsec_blocklist_import_telemetry_enabled: >-
+authentik_telemetry_enable: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('telemetry_enable', false) | bool }}"
+authentik_update_check_enable: "{{ (apps | default({})).get('infra', {}).get('authentik', {}).get('update_check_enable', true) | bool }}"
+arcane_telemetry_enable: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('telemetry_enable', false) | bool }}"
+arcane_update_check_enable: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('update_check_enable', true) | bool }}"
+traefik_telemetry_enable: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('telemetry_enable', false) | bool }}"
+traefik_update_check_enable: "{{ (apps | default({})).get('infra', {}).get('traefik', {}).get('update_check_enable', true) | bool }}"
+homarr_telemetry_enable: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('telemetry_enable', false) | bool }}"
+crowdsec_telemetry_enable: "{{ (apps | default({})).get('infra', {}).get('crowdsec', {}).get('telemetry_enable', false) | bool }}"
+crowdsec_blocklist_import_telemetry_enable: >-
   {{ (apps | default({})).get('infra', {}).get('crowdsec_blocklist_import', {})
-     .get('telemetry_enabled', false) | bool }}
+     .get('telemetry_enable', false) | bool }}
 remnawave_acme_email: "{{ acme_email }}"
 
 # Sub-Store (frontend + backend in one container) backend path.

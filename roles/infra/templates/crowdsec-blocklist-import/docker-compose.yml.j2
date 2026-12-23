@@ -16,7 +16,7 @@ services:
       - BATCH_SIZE={{ crowdsec_blocklist_import_batch_size }}
       - CONSOLIDATE_ALERTS=false
       - METRICS_ENABLED=false
-      - TELEMETRY_ENABLED={{ crowdsec_blocklist_import_telemetry_enabled | bool | lower }}
+      - TELEMETRY_ENABLED={{ crowdsec_blocklist_import_telemetry_enable | bool | lower }}
       - TZ={{ timezone }}
     networks:
       # backend_net: the local LAPI. egress_net: the public feed downloads.

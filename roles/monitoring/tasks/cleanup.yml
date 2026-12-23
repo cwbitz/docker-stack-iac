@@ -10,4 +10,4 @@
   when:
     - (svc_node_exporter ~ '.service') in ansible_facts.services
     - ansible_facts.services[svc_node_exporter ~ '.service'].status | default('') != 'not-found'
-    - not (monitoring_enabled | default(false) | bool) or not (node_exporter_enabled | default(true) | bool)
+    - not (monitoring_enable | default(false) | bool) or not (node_exporter_enable | default(true) | bool)

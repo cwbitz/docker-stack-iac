@@ -31,7 +31,7 @@ http:
         average: 10
         burst: 20
 
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
     auth-crowdsec:
       plugin:
         bouncer:
@@ -42,7 +42,7 @@ http:
           crowdsecLapiKeyFile: /etc/traefik/crowdsec/bouncer_key
 
 {% endif %}
-{% if (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('enabled', true) | bool %}
+{% if (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('enable', true) | bool %}
     strip-audiobookshelf:
       stripPrefix:
         prefixes:
@@ -69,7 +69,7 @@ http:
       chain:
         middlewares:
           - "ip-allowlist-private"
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
           - "auth-crowdsec"
 {% endif %}
           - "secure-headers"
@@ -78,7 +78,7 @@ http:
       chain:
         middlewares:
           - "ip-allowlist-private"
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
           - "auth-crowdsec"
 {% endif %}
           - "auth-authentik"
@@ -87,7 +87,7 @@ http:
     chain-public:
       chain:
         middlewares:
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
           - "auth-crowdsec"
 {% endif %}
           - "secure-headers"
@@ -97,7 +97,7 @@ http:
         middlewares:
           - "ip-allowlist-private"
           - "rate-limit-strict"
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
           - "auth-crowdsec"
 {% endif %}
           - "secure-headers"
@@ -106,7 +106,7 @@ http:
       chain:
         middlewares:
           - "ip-allowlist-physical"
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
           - "auth-crowdsec"
 {% endif %}
           - "secure-headers"

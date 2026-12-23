@@ -2,7 +2,7 @@
 # SDK push endpoint address, and the data directory under the mounted volume.
 # Limits and retention are operator content under .config/pyroscope/.
 analytics:
-  reporting_enabled: {{ pyroscope_telemetry_enabled | bool | lower }}
+  reporting_enabled: {{ pyroscope_telemetry_enable | bool | lower }}
 
 server:
   http_listen_port: 4040

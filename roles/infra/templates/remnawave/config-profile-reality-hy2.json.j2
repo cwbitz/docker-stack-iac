@@ -30,7 +30,7 @@
         "enabled": true,
         "destOverride": ["http", "tls", "quic"]
       }
-    }{% if remnawave_hy2_enabled | bool %},
+    }{% if remnawave_hy2_enable | bool %},
     {
       "tag": "hysteria2",
       "listen": "::",
@@ -55,9 +55,9 @@
               "keyFile": "{{ remnawave_cert_container_dir }}/privkey.pem"
             }
           ]
-        }{% if remnawave_hy2_obfs_enabled | bool or hy2_hop %},
+        }{% if remnawave_hy2_obfs_enable | bool or hy2_hop %},
         "finalmask": {
-{% if remnawave_hy2_obfs_enabled | bool %}
+{% if remnawave_hy2_obfs_enable | bool %}
           "udp": [
             {
               "type": "salamander",
@@ -69,7 +69,7 @@
           ],
 {% endif %}
           "quicParams": {
-{% if remnawave_hy2_obfs_enabled | bool %}
+{% if remnawave_hy2_obfs_enable | bool %}
             "congestion": "bbr"{% if hy2_hop %},{% endif %}
 {% endif %}
 {% if hy2_hop %}
