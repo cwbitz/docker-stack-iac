@@ -9,6 +9,12 @@
   loop: >-
     {{ [opensearch_stack_root] + ([opensearch_geoip_dir] if fluent_bit_receiver_enabled | bool else []) }}
 
+- name: "OpenSearch | Inspect the existing DB-IP city database"
+  ansible.builtin.stat:
+    path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
+  register: opensearch_dbip_stat
+  when: fluent_bit_receiver_enabled | bool
+
 - name: "OpenSearch | Download the DB-IP city database"
   ansible.builtin.get_url:
     url: "{{ opensearch_dbip_url }}"
@@ -18,14 +24,32 @@
     mode: "0644"
     timeout: 120
     force: false
+  register: opensearch_dbip_download
+  until: not (opensearch_dbip_download.failed | default(true))
+  retries: 3
+  delay: 10
+  failed_when: false
   when:
     - fluent_bit_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
+    - (not (opensearch_dbip_stat.stat.exists | default(false)))
+      or ((opensearch_dbip_stat.stat.size | default(0)) | int < opensearch_dbip_min_bytes | int)
 
-- name: "OpenSearch | Assert the GeoIP database is not truncated"
+- name: "OpenSearch | Fail when the DB-IP download failed"
+  ansible.builtin.assert:
+    that:
+      - not (opensearch_dbip_download.failed | default(false))
+    fail_msg: >-
+      Downloading the DB-IP city database failed after retries:
+      {{ opensearch_dbip_download.msg | default('unknown error') }}
+  when:
+    - fluent_bit_receiver_enabled | bool
+    - not (opensearch_dbip_download.skipped | default(true) | bool)
+
+- name: "OpenSearch | Verify the GeoIP database is not truncated"
   ansible.builtin.stat:
     path: "{{ opensearch_geoip_dir }}/dbip-city.mmdb"
-  register: opensearch_dbip_stat
+  register: opensearch_dbip_stat_verified
   when:
     - fluent_bit_receiver_enabled | bool
     - not (ansible_check_mode | default(false))
@@ -33,9 +57,9 @@
 - name: "OpenSearch | Fail when the GeoIP database is too small"
   ansible.builtin.assert:
     that:
-      - opensearch_dbip_stat.stat.size | int >= opensearch_dbip_min_bytes | int
+      - opensearch_dbip_stat_verified.stat.size | int >= opensearch_dbip_min_bytes | int
     fail_msg: >-
-      {{ opensearch_geoip_dir }}/dbip-city.mmdb is {{ opensearch_dbip_stat.stat.size }} bytes;
+      {{ opensearch_geoip_dir }}/dbip-city.mmdb is {{ opensearch_dbip_stat_verified.stat.size }} bytes;
       the DB-IP city archive should be >= {{ opensearch_dbip_min_bytes }}. Delete the file
       and re-run to download it again.
   when:
