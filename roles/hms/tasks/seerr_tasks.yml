@@ -40,6 +40,7 @@
   until: seerr_version_check.stdout | default('', true) | trim in ['true', 'false']
   retries: 30
   delay: 5
+  check_mode: false
   changed_when: false
   when: seerr_enable | bool
 

@@ -2,6 +2,7 @@
 - name: "DispatcharrEPGSchedules | Apply the epg_janitor schedules"
   tags: [dispatcharr]
   when:
+    - not ansible_check_mode
     - "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
   community.docker.docker_container_exec:
     container: dispatcharr

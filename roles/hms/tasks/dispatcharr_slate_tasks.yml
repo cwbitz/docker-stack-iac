@@ -170,6 +170,7 @@
         print(Stream.objects.filter(name='Could Not Dispatch')
               .update(stream_profile=p))
   changed_when: false
+  when: not ansible_check_mode
 
 - name: "DispatcharrSlate | Report the slate"
   tags: [dispatcharr]

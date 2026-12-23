@@ -112,6 +112,7 @@
   retries: 60
   delay: 5
   changed_when: false
+  check_mode: false
 
 - name: "OpenSearch | Wait for the dashboards"
   ansible.builtin.command:
@@ -130,6 +131,7 @@
   delay: 5
   changed_when: false
   when: opensearch_dashboards_enable | bool
+  check_mode: false
 
 - name: "OpenSearch | Read the Dashboards advanced settings"
   ansible.builtin.command:
@@ -145,6 +147,7 @@
   register: opensearch_dashboards_settings
   changed_when: false
   when: opensearch_dashboards_enable | bool
+  check_mode: false
 
 - name: "OpenSearch | Hide the document meta fields Dashboards cannot render"
   ansible.builtin.command:

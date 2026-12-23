@@ -39,6 +39,7 @@
   changed_when: false
   failed_when: false
   when: n8n_sandbox_enable
+  check_mode: false
 
 - name: "N8n | Generate the sandbox mTLS material"
   tags: [n8n]

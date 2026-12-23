@@ -39,6 +39,7 @@
   register: netbird_health
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: "NetBird | Restart a needs-login overlay container"
   ansible.builtin.command: docker restart netbird

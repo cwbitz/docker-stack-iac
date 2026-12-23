@@ -77,6 +77,7 @@
   retries: 60
   delay: 5
   until: sabnzbd_ini_wait.rc == 0
+  check_mode: false
 
 - name: "SABnzbd | Read the persisted host whitelist and local ranges"
   tags: [sabnzbd]
@@ -92,6 +93,7 @@
   register: sabnzbd_ini
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: "SABnzbd | Evaluate which persisted config entries are missing"
   tags: [sabnzbd]

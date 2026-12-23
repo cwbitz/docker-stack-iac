@@ -322,6 +322,7 @@
     status_code: 200
   register: borgui_system_settings
   no_log: true
+  check_mode: false
 
 - name: "BorgUI-API | Configure the Authentik OIDC provider"
   tags: [borgui]

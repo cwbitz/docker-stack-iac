@@ -1070,6 +1070,7 @@
     status_code: [200]
   register: remnawave_keygen
   no_log: true
+  check_mode: false
 
 - name: "[Remnawave] Resolve the node secret"
   tags: [remnawave]

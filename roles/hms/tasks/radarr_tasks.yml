@@ -49,6 +49,7 @@
     status_code: 200
   register: radarr_sso_user
   no_log: true
+  check_mode: false
 
 - name: "Radarr | Record the Authentik SSO subject"
   tags: [radarr]

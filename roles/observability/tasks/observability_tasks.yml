@@ -688,3 +688,4 @@
       - "http://localhost:9090/-/reload"
   changed_when: false
   failed_when: false
+  when: not ansible_check_mode

@@ -42,6 +42,7 @@
   delay: 5
   failed_when: false
   changed_when: false
+  check_mode: false
 
 - name: "Calibre-Web-Automated | Fail when the user table could not be read"
   tags: [calibre_web_automated]
@@ -127,6 +128,7 @@
   delay: 5
   failed_when: false
   changed_when: false
+  check_mode: false
 
 - name: "Calibre-Web-Automated | Fail when the OIDC provider row could not be read"
   tags: [calibre_web_automated]
