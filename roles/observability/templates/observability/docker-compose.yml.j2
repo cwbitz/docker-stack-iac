@@ -130,7 +130,7 @@ services:
     command:
       - "server"
       - "-config.file=/etc/pyroscope/config.yml"
-      - "-usage-stats.enabled={{ pyroscope_telemetry_enabled | bool | lower }}"
+      - "-usage-stats.enabled={{ pyroscope_telemetry_enable | bool | lower }}"
     volumes:
       - pyroscope_data:/var/lib/pyroscope
       - ./pyroscope:/etc/pyroscope:ro
