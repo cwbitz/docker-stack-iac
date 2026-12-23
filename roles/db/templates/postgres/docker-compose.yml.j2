@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_PASSWORD: "${PG_SUPERUSER:?postgres superuser password required}"
       POSTGRES_DB: "postgres"
-      PGDATA: "/var/lib/postgresql/{{ postgres_version.split('.') | first }}/docker"
+      PGDATA: "/var/lib/postgresql/{{ postgres_major_version }}/docker"
     command:
       - "postgres"
       - "-c"

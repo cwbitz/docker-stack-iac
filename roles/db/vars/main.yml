@@ -2,5 +2,7 @@
 # renovate: datasource=docker depName=postgres
 postgres_version: "19.0"
 
+postgres_major_version: "{{ postgres_version.split('.') | first }}"
+
 # renovate: datasource=docker depName=valkey/valkey
 valkey_version: "9.2.2"
