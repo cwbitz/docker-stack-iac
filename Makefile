@@ -45,7 +45,7 @@ TAGS ?=
 TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 
 REFRESH ?=
-HOST_RETURNED_VAULT_KEYS := vault_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
+HOST_RETURNED_VAULT_KEYS := vault_netbox_api_token vault_shumoku_netbox_api_token vault_remnawave_api_token vault_grafana_service_admin_access_token vault_jellyfin_api_key vault_bazarr_api_key vault_sabnzbd_api_key
 
 HELP_TARGETS := install prep edit view rotate \
                 deploy list restore dry-run \
