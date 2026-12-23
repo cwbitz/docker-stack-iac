@@ -189,7 +189,8 @@ apps:
       # the Docker host (e.g. "0bda:0165", "<vendor:product>"). Both device types
       # are USB devices and are matched port-independently in /sys/bus/usb/devices.
       # When non-empty the stack deploys only if at least one listed device is
-      # present (absent => skip with a warning, no error). Empty disables the gate.
+      # present (absent => skip with a warning, no error; an already-running
+      # stack is left running for hotplug recovery). Empty disables the gate.
       usb_devices: []
   hms:
     prowlarr:
