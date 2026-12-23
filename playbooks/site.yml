@@ -394,6 +394,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: db
       tags: [db]

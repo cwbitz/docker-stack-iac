@@ -8,6 +8,88 @@
     group: "{{ data_user }}"
     mode: "0755"
 
+- name: "DB-Postgres | Inspect the data directory layout"
+  tags: [postgres]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - none
+      - --user
+      - "0:0"
+      - -v
+      - "postgres_data:/var/lib/postgresql:ro"
+      - "alpine:{{ alpine_version }}"
+      - sh
+      - -c
+      - |
+        set -eu
+        root=/var/lib/postgresql
+        target="$root/{{ postgres_major_version }}/docker"
+        if [ -f "$target/PG_VERSION" ]; then
+          printf 'target_version=%s\n' "$(cat "$target/PG_VERSION")"
+        else
+          printf 'target_version=\n'
+        fi
+        find "$root" -mindepth 2 -maxdepth 3 -name PG_VERSION ! -path "$target/PG_VERSION" -print 2>/dev/null | sort | while IFS= read -r file; do
+          printf 'legacy=%s|%s\n' "${file%/PG_VERSION}" "$(cat "$file")"
+        done
+  register: postgres_pgdata_probe
+  check_mode: false
+  changed_when: false
+
+- name: "DB-Postgres | Resolve the data directory layout"
+  tags: [postgres]
+  ansible.builtin.set_fact:
+    postgres_pgdata_target_version: >-
+      {{ postgres_pgdata_probe.stdout_lines
+         | select('match', '^target_version=.+')
+         | map('regex_replace', '^target_version=', '')
+         | list | first | default('', true) }}
+    postgres_pgdata_legacy: >-
+      {{ postgres_pgdata_probe.stdout_lines
+         | select('match', '^legacy=')
+         | map('regex_replace', '^legacy=', '')
+         | list }}
+
+- name: "DB-Postgres | Resolve the legacy data directory"
+  tags: [postgres]
+  ansible.builtin.set_fact:
+    postgres_pgdata_legacy_path: >-
+      {{ (postgres_pgdata_legacy | first).split('|', 1)[0]
+         if (postgres_pgdata_legacy | length) == 1 else '' }}
+    postgres_pgdata_legacy_version: >-
+      {{ (postgres_pgdata_legacy | first).split('|', 1)[1]
+         if (postgres_pgdata_legacy | length) == 1 else '' }}
+
+- name: "DB-Postgres | Assert the data directory layout matches the configured major"
+  tags: [postgres]
+  ansible.builtin.assert:
+    that:
+      - (postgres_pgdata_target_version | length) == 0 or postgres_pgdata_target_version == postgres_major_version
+      - (postgres_pgdata_target_version | length) == 0 or (postgres_pgdata_legacy | length) == 0
+      - (postgres_pgdata_legacy | length) <= 1
+      - (postgres_pgdata_legacy | length) == 0 or postgres_pgdata_legacy_version == postgres_major_version
+    fail_msg: >-
+      PostgreSQL data in volume postgres_data does not match the configured
+      major version {{ postgres_major_version }}: target
+      /var/lib/postgresql/{{ postgres_major_version }}/docker has version
+      '{{ postgres_pgdata_target_version }}'; legacy entries:
+      {{ postgres_pgdata_legacy | join(', ') if postgres_pgdata_legacy | length > 0 else 'none' }}.
+      A major-version change needs an explicit data migration (pg_dump/restore
+      or pg_upgrade) and an ambiguous layout needs cleanup; do not start
+      Postgres with an empty data directory.
+    quiet: true
+
+- name: "DB-Postgres | Decide whether the legacy data directory must be moved"
+  tags: [postgres]
+  ansible.builtin.set_fact:
+    postgres_pgdata_migrate: >-
+      {{ (postgres_pgdata_target_version | length) == 0
+         and (postgres_pgdata_legacy | length) == 1 }}
+
 - name: "DB-Postgres | Seed the configuration (startup minimum + user fragments)"
   tags: [postgres]
   ansible.builtin.include_role:
@@ -30,6 +112,71 @@
       - "postgres"
       - "-d"
       - "postgres"
+
+- name: "DB-Postgres | Stop Postgres before moving the data directory"
+  tags: [postgres]
+  when: postgres_pgdata_migrate | bool
+  ansible.builtin.command:
+    argv: ["docker", "stop", "postgres"]
+  changed_when: false
+  failed_when: false
+
+- name: "DB-Postgres | Verify Postgres is stopped before moving the data directory"
+  tags: [postgres]
+  when: postgres_pgdata_migrate | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{' }}.State.Running{{ '}}' }}"
+      - postgres
+  register: postgres_pgdata_running
+  changed_when: false
+  failed_when: false
+
+- name: "DB-Postgres | Fail when Postgres cannot be stopped for the data move"
+  tags: [postgres]
+  when:
+    - postgres_pgdata_migrate | bool
+    - not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - postgres_pgdata_running.rc | default(1) != 0 or postgres_pgdata_running.stdout | default('') | trim == 'false'
+    fail_msg: >-
+      Postgres is still running (or could not be inspected) while its data
+      directory must move; stop it cleanly before deploying.
+    quiet: true
+
+- name: "DB-Postgres | Move the legacy data directory to the configured major path"
+  tags: [postgres]
+  when: postgres_pgdata_migrate | bool
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - none
+      - --user
+      - "0:0"
+      - -v
+      - "postgres_data:/var/lib/postgresql"
+      - "alpine:{{ alpine_version }}"
+      - sh
+      - -eu
+      - -c
+      - |
+        set -eu
+        target=/var/lib/postgresql/{{ postgres_major_version }}/docker
+        legacy="{{ postgres_pgdata_legacy_path }}"
+        test -f "$legacy/PG_VERSION"
+        test ! -e "$target"
+        mkdir -p "$(dirname "$target")"
+        mv "$legacy" "$target"
+        rmdir "$(dirname "$legacy")" 2>/dev/null || true
+        printf 'moved %s -> %s\n' "$legacy" "$target"
+  changed_when: true
 
 - name: "DB-Postgres | Deploy shared Postgres stack"
   tags: [postgres]
