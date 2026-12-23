@@ -13,7 +13,7 @@ One control node, many hosts, zero repeated setup
 
 ## Overview
 
-- **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `iac` automation account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
+- **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `iac` automation account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, then the `users`/`sshd` hardening play.
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
 - **Supported platform**: Debian-family Linux (tested on Debian trixie). The preflight installs or upgrades the pinned Docker Engine + Compose v2 on Debian trixie (and fails fast with manual-install guidance on other distributions when Docker is absent or mismatched). Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
@@ -23,7 +23,7 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All Ansible-facing per-host variables live in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); application-owned files such as Grafana dashboards and alert rules live under `inventory/host_vars/<hostname>/.config/<application>/` (one subdirectory per application, for example `.config/grafana/`; the hidden directory keeps Ansible from reading them as inventory variables). The project-owned baseline — engine range, storage-path derivation, SSH policy and identity wiring, network subnets, shared image pins, derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained). `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All Ansible-facing per-host variables live in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); application-owned files such as Grafana dashboards and alert rules live under `inventory/host_vars/<hostname>/.config/<application>/` (one subdirectory per application, for example `.config/grafana/`; the hidden directory keeps Ansible from reading them as inventory variables). The project-owned baseline — engine range, identity wiring, derived storage paths/subnets, derived mirror prefixes and derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained); shared image pins live in `playbooks/vars/versions.yml` / `roles/helpers/vars/main.yml`, and per-host `sshd`/network policy lives in the host template. `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
@@ -70,8 +70,8 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel.enabled` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
-- `apps.backup.borgui` — the borg-ui backup scheme (its repositories and plans are configured in the UI; the passphrase stays in the vault).
-- `containers` — per-host optional component switches (default off; scaffolded as `host_vars/<hostname>/apps.yml`).
+- `apps.backup.borgui` — the borg-ui backup scheme (the default repository and plan are provisioned through the borg-ui API; the UI is for additional repositories/plans and settings; the passphrase stays in the vault).
+- `apps` — per-host optional component switches (template `host_vars/<hostname>/apps.yml`). Role fallbacks default a missing container entry to enabled; the committed example explicitly sets optional components `enabled: false`.
 
 Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
@@ -120,8 +120,10 @@ Shared credentials (`vault.yml`) are provisioned automatically per host; per-app
 ### Step 1 — Prepare the control node
 
 ```bash
-make install   # also generates the vault password (idempotent)
+make install   # pinned toolchain, collections and control-node dependencies
 ```
+
+The vault password file is created automatically by `make prep` and the deploy targets (not by `make install`).
 
 Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: key paths under `users.<id>.ssh.{public_key,private_key}` and the `admin` account name/uid/gid under `users.admin`; passwords live in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
 
@@ -139,7 +141,7 @@ holds exactly one host: the target resolves it from the inventory. An explicit
 `HOST` always wins, and a multi-host inventory without `HOST` fails with the
 list of choices instead of guessing.
 
-Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy auto-generates and prints them. The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
+Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy generates a value and writes it silently into `vault.yml` (read it with `make print HOST=<hostname>`; Grafana keeps its `admin`/`admin` default with forced change and GitLab's native first-boot credential is `/etc/gitlab/initial_root_password`). The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
 
 ### Step 3 — Deploy
 
@@ -172,7 +174,9 @@ The preflight play validates the running ansible-core engine against the support
 | `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
 | `list` | List the deployed web UI URLs, usernames and password hints (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
-| `scripts/apps/*.sh` | App-scoped helpers: `iptv.sh` (metadata/health/stream-health/countries/playlists/audit-overrides/routing), `grafana.sh`, `bench.sh`, `check-cadence.sh` |
+| `restore` | Restore named volumes + per-DB Postgres + GitLab from a borg-ui archive (`ARCHIVE=latest ONLY=<component\|db\|volume> PASSPHRASE=...`) |
+| `rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate generated vault secrets (or just the named ones), then deploy |
+| `scripts/apps/*.sh` | App-scoped shell helpers: `grafana.sh`, `bench.sh`, `check-cadence.sh`; IPTV Python helpers (`iptv_names.py`, `stream_guard.py`, `build_profile_channels.py`, ...) live under `scripts/` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
 `inventory/knob_schema.yml` expression evaluated against the committed
@@ -186,7 +190,7 @@ Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
-After the run, a user-overridable credential left empty is generated once and written back into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. The one native first-boot credential is not in the vault (GitLab writes `/etc/gitlab/initial_root_password`). Log in and change them:
+After the run, a user-overridable credential left empty is generated once and written silently into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. Exceptions: Grafana keeps `admin`/`admin` until the forced first-login change, GitLab's native first-boot credential is in `/etc/gitlab/initial_root_password` when `vault_gitlab_root_password` is empty (the role applies it only when set), and an empty Grafana admin variable keeps the Grafana default. Log in and change them:
 
 | Component | First-login action |
 |---|---|
@@ -212,7 +216,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 
 ## Versioning & dependency updates
 
-- Container image tags are pinned in role-internal `*_version` vars (`roles/<role>/vars/main.yml`) and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
+- Container image tags are pinned in role-internal `*_version` vars (`roles/<role>/vars/main.yml`, plus shared helper pins in `playbooks/vars/versions.yml` and `roles/helpers/vars/main.yml`) and kept current by Renovate (Mend GitHub App, `renovate.json`); each var carries a `# renovate:` annotation. Stateless/patch updates automerge, while stateful/migration-heavy components require manual review.
 - `ansible-core`/`python`/`ansible-lint` (`.tool-versions`; `ansible-lint` via mise's pipx backend) are tracked the same way, as are the Galaxy collections (`requirements.yml`). Toolchain/CI updates are flagged `review-required`.
 - Releases are cut by release-please from Conventional Commits on `main`; tags are `vX.Y.Z`.
 
@@ -221,7 +225,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 ## Notes
 
 - Only Debian hosts are supported as managed nodes.
-- Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, `macvlan_net`.
+- Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, and `macvlan_net` (only when `docker_networks.macvlan.subnet` is non-empty).
 - SSH defaults (host-key checking enforced, pipelining, ControlPersist) are intentional — do not disable host-key checking.
 - Per-host overrides for manual secrets go into `host_vars/<hostname>/vault.yml`.
 - The shared database containers are `postgres` and `valkey` on `backend_net`; their data lives in the pinned `postgres_data` / `valkey_data` volumes.
