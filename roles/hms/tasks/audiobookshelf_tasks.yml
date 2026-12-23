@@ -67,7 +67,7 @@
          or ((audiobookshelf_settings.stdout | from_json).authOpenIDMatchExistingBy | default('')) != 'email'
          or ((audiobookshelf_settings.stdout | from_json).authOpenIDGroupClaim | default('')) != ''
          or (((audiobookshelf_settings.stdout | from_json).authOpenIDJwksURL | default('', true)) | length == 0)
-         or (((audiobookshelf_settings.stdout | from_json).authOpenIDSubfolderForRedirectURLs | default('missing', true)) != '') }}
+         or (((audiobookshelf_settings.stdout | from_json).authOpenIDSubfolderForRedirectURLs | default('missing')) != '') }}
 
 - name: "AudioBookShelf | Stop the container before the OIDC DB update"
   tags: [audiobookshelf]
