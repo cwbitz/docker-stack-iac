@@ -58,6 +58,7 @@
   register: bindery_cwa_api_key
   changed_when: false
   no_log: true
+  check_mode: false
 
 - name: "BinderyCWA | Read the OIDC providers"
   tags: [bindery_cwa]
@@ -72,6 +73,7 @@
   retries: 20
   delay: 3
   no_log: true
+  check_mode: false
 
 - name: "BinderyCWA | Configure the Authentik OIDC provider"
   tags: [bindery_cwa]

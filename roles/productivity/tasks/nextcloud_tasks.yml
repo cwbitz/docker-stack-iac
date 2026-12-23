@@ -76,6 +76,7 @@
         [ "$before" = "$(sha256sum "$f" | cut -d' ' -f1)" ] || echo CHANGED
   register: nextcloud_db_converge
   changed_when: "'CHANGED' in nextcloud_db_converge.stdout"
+  when: not ansible_check_mode
 
 - name: "Nextcloud | Read the installed apps"
   tags: [nextcloud]
@@ -369,7 +370,7 @@
       - rm
       - -rf
       - /var/www/html/apps/notify_push
-  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Download the notify_push app release"
   tags: [nextcloud]
@@ -407,7 +408,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Remove the notify_push app archive from the container"
   tags: [nextcloud]
@@ -417,7 +418,7 @@
       - rm
       - -f
       - /tmp/notify_push-app.tar.gz
-  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Enable the notify_push app"
   tags: [nextcloud]
@@ -431,7 +432,7 @@
       - notify_push
   register: nextcloud_occ_app_enable_push
   changed_when: "'already' not in nextcloud_occ_app_enable_push.stdout"
-  when: nextcloud_push_enable
+  when: not ansible_check_mode and nextcloud_push_enable
 
 - name: "Nextcloud | Read the notify_push endpoint"
   tags: [nextcloud]
@@ -499,7 +500,7 @@
       - rm
       - -rf
       - /var/www/html/apps/whiteboard
-  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Download the whiteboard app release"
   tags: [nextcloud]
@@ -537,7 +538,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Remove the whiteboard app archive from the container"
   tags: [nextcloud]
@@ -547,7 +548,7 @@
       - rm
       - -f
       - /tmp/whiteboard-app.tar.gz
-  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: not ansible_check_mode and nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Enable the whiteboard app"
   tags: [nextcloud]
@@ -561,7 +562,7 @@
       - whiteboard
   register: nextcloud_occ_app_enable_whiteboard
   changed_when: "'already' not in nextcloud_occ_app_enable_whiteboard.stdout"
-  when: nextcloud_whiteboard_enable
+  when: not ansible_check_mode and nextcloud_whiteboard_enable
 
 - name: "Nextcloud | Read the whiteboard collaboration backend URL"
   tags: [nextcloud]
@@ -679,7 +680,7 @@
       - --no-interaction
   register: nextcloud_occ_allow_local
   changed_when: nextcloud_occ_allow_local.rc == 0
-  when: (nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true']
+  when: not ansible_check_mode and ((nextcloud_cfg_allow_local.stdout | trim) not in ['1', 'true'])
 
 - name: "Nextcloud | Read the Imaginary preview URL"
   tags: [nextcloud]
@@ -788,7 +789,8 @@
       - "app:install"
       - user_oidc
   when: >-
-    nextcloud_oidc_enable | bool
+    not ansible_check_mode
+    and nextcloud_oidc_enable | bool
     and 'user_oidc' not in (nextcloud_app_list.stdout | default(''))
 
 - name: "Nextcloud | Configure the Authentik OIDC provider"
@@ -815,7 +817,9 @@
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
   changed_when: false
   no_log: true
-  when: nextcloud_oidc_enable | bool
+  when:
+    - not ansible_check_mode
+    - nextcloud_oidc_enable | bool
 
 - name: "Nextcloud | Remove the Authentik OIDC provider when OIDC is disabled"
   tags: [nextcloud]
@@ -832,4 +836,6 @@
   register: nextcloud_occ_oidc_delete
   changed_when: nextcloud_occ_oidc_delete.rc == 0
   failed_when: false
-  when: not (nextcloud_oidc_enable | bool)
+  when:
+    - not ansible_check_mode
+    - not (nextcloud_oidc_enable | bool)

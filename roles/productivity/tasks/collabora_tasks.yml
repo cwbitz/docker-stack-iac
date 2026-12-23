@@ -89,7 +89,7 @@
   register: collabora_app_enable
   changed_when: "'already enabled' not in (collabora_app_enable.stdout | default(''))"
   failed_when: false
-  when: collabora_active | bool
+  when: not ansible_check_mode and (collabora_active | bool)
 
 - name: "Collabora | Read the current richdocuments settings"
   tags: [collabora]

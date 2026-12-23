@@ -112,6 +112,7 @@
     container: crowdsec
     argv: ["cscli", "machines", "list", "-o", "json"]
   register: crowdsec_machines
+  check_mode: false
   changed_when: false
   failed_when: false
   no_log: true
@@ -144,6 +145,7 @@
 - name: "CrowdSec | Register the web UI machine account"
   tags: [crowdsec]
   when:
+    - not ansible_check_mode
     - crowdsec_web_ui_enable | bool
     - "'crowdsec-web-ui' not in (crowdsec_machines.stdout | default(''))"
   community.docker.docker_container_exec:
@@ -162,6 +164,7 @@
 - name: "CrowdSec | Register the blocklist importer machine account"
   tags: [crowdsec]
   when:
+    - not ansible_check_mode
     - crowdsec_blocklist_import_enable | bool
     - "'crowdsec-blocklist-import' not in (crowdsec_machines.stdout | default(''))"
   community.docker.docker_container_exec:
@@ -179,6 +182,7 @@
 
 - name: "CrowdSec | Ensure the configured hub collections are installed"
   tags: [crowdsec]
+  when: not ansible_check_mode
   community.docker.docker_container_exec:
     container: crowdsec
     argv:
@@ -196,7 +200,9 @@
 
 - name: "CrowdSec | Warn when the hub collections could not be installed"
   tags: [crowdsec]
-  when: (crowdsec_collections.rc | default(0)) != 0
+  when:
+    - not ansible_check_mode
+    - (crowdsec_collections.rc | default(0)) != 0
   ansible.builtin.debug:
     msg: >-
       cscli could not install the configured collections (hub unreachable:
@@ -242,6 +248,7 @@
   loop_control:
     label: "{{ item }}"
   failed_when: false
+  when: not ansible_check_mode
 
 - name: "CrowdSec | Re-register the bouncers that were dropped
         (a rotated key and a re-created container both leave a record the current
@@ -257,6 +264,7 @@
   loop_control:
     label: "{{ item }}"
   no_log: true
+  when: not ansible_check_mode
 
 - name: "CrowdSec | Inspect the LAPI and the clients that authenticate against it"
   tags: [crowdsec]

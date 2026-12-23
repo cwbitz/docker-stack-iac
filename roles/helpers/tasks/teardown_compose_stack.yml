@@ -54,6 +54,7 @@
   register: teardown_orphan_containers
   changed_when: false
   when: not teardown_compose_file.stat.exists
+  check_mode: false
 
 - name: "ComposeStack | Remove orphaned containers for the disabled stack {{ infra_stack_name }}"
   tags: "{{ infra_stack_tag | default(infra_stack_name) }}"

@@ -51,6 +51,7 @@
       - "select value from settings where key='server-settings';"
   register: audiobookshelf_settings
   changed_when: false
+  check_mode: false
 
 - name: "AudioBookShelf | Decide whether the OIDC settings need an update"
   tags: [audiobookshelf]

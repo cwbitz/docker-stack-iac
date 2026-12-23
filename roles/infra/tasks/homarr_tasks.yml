@@ -47,7 +47,9 @@
   until: homarr_analytics.rc | default(1) == 0
   retries: 30
   delay: 10
-  when: homarr_enable | bool
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
 
 - name: "Homarr | Report the dashboard"
   tags: [homarr]
