@@ -14,8 +14,10 @@ result is the contract — a deviation is a defect to record, not a reason to sk
 
 ### Bootstrap and deploy
 
-- [ ] `make dry-run` on a fresh host exits 0; the `CHANGE_ME_HOST_IP` placeholder
-      is refused with `make prep` named.
+- [ ] `make dry-run` on a host that already runs the pinned Docker exits 0; on a
+      fresh host without Docker it fails with the explicit Docker-missing message
+      pointing at the real deploy; the `CHANGE_ME_HOST_IP` placeholder is refused
+      with `make prep` named.
 - [ ] `make deploy` (its bootstrap step): `iac` created with passwordless sudo
       and the configured keys, Docker Engine and Compose v2 present; a second run
       changes nothing.

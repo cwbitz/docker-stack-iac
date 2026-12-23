@@ -16,7 +16,7 @@ One control node, many hosts, zero repeated setup
 - **Layered, idempotent deploy**: `ansible-playbook playbooks/bootstrap.yml` creates the `iac` automation account once per host, then `ansible-playbook playbooks/site.yml` drives the phases — Docker + networks, shared databases, edge infrastructure, productivity, developer tooling, media (HMS), backups, and a final summary.
 - **Real-hostname inventory**: hosts are addressed by their real hostnames, but `inventory/hosts.yml` and every real `inventory/host_vars/<hostname>/` directory are local-only (gitignored), so the repository never leaks topology.
 - **Control-node only**: the playbook is always driven from the control node and reaches every managed host over SSH — there is no on-box execution mode.
-- **Supported platform**: Debian-family Linux (tested) with Docker Engine + Compose v2 preinstalled. Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
+- **Supported platform**: Debian-family Linux (tested on Debian trixie). The preflight installs or upgrades the pinned Docker Engine + Compose v2 on Debian trixie (and fails fast with manual-install guidance on other distributions when Docker is absent or mismatched). Timezone detection and other cheap probes are kept portable, but non-Debian hosts are best-effort, not promised.
 - **Self-service credentials**: leave a login-password variable empty and the project generates it once and writes it back into `vault.yml` (read it with `make print`); `make list` shows the deployed web UI URLs, usernames and password hints.
 
 ---
@@ -65,6 +65,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `is_test_host` — test-purpose host: `make deploy`/`dry-run` without `HOST` skip it; an explicit `HOST=<name>` still deploys it.
 - `mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
+- `mirrors.docker_ce` — optional Docker CE Debian apt repo root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian`); empty uses `https://download.docker.com/linux/debian` when the preflight installs the pinned Docker CE.
 - `users.admin.name` / `users.admin.uid` / `users.admin.gid` — account name and shared data identity (derived as `data_user` / `data_puid` / `data_pgid`).
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel.enabled` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
@@ -84,7 +85,7 @@ The SSH connection identities live under `users` in `inventory/host_vars/<hostna
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
 - Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected. Every SSH-consuming target runs through the shared `scripts/run-with-ssh-agent.sh`, which retries once on a refused-key failure.
 - Connection credentials: an `iac` or `root` identity (password or key) to bootstrap with; the `iac` password is auto-generated if not supplied.
-- `docker` (Engine + Compose v2 plugin) on each target host — a prerequisite the preflight only checks, never installs (also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash).
+- Managed hosts: the preflight checks the pinned Docker Engine + Compose v2 and, on Debian trixie when `docker_auto_upgrade` is on, installs or upgrades them from the Docker CE repository (`mirrors.docker_ce` overrides the repo root; empty uses `https://download.docker.com/linux/debian`). A host outside Debian trixie must already run the pinned versions. Docker is also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash.
 
 ---
 

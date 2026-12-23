@@ -6,9 +6,11 @@ operator_knob_schema:
   mirrors: >-
     mirrors is not defined
     or ((mirrors is mapping)
-        and ((mirrors.keys() | difference(['apt', 'docker_registry', 'github', 'gitlab']) | length) == 0)
+        and ((mirrors.keys() | difference(['apt', 'docker_ce', 'docker_registry', 'github', 'gitlab']) | length) == 0)
         and ((((mirrors | default({}, true)).apt | default('', true)) | string | trim) == ''
              or (((mirrors | default({}, true)).apt | string) is match('^https?://[^\s]+/debian/?$')))
+        and ((((mirrors | default({}, true)).docker_ce | default('', true)) | string | trim) == ''
+             or (((mirrors | default({}, true)).docker_ce | string) is match('^https?://[^\s]+$')))
         and (((mirrors | default({}, true)).docker_registry | default([])) is sequence)
         and (((mirrors | default({}, true)).docker_registry | default([])) is not string)
         and (((mirrors | default({}, true)).docker_registry | default([])) is not mapping)

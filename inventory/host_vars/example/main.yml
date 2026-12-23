@@ -58,6 +58,10 @@ timezone: ""
 # registry-mirrors; GHCR and GitLab use the image proxies below.
 mirrors:
   apt: ""
+  # Docker CE Debian apt repo root (its key is at <root>/gpg), e.g.
+  # "https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian"; empty keeps
+  # https://download.docker.com/linux/debian.
+  docker_ce: ""
   docker_registry: []
   # A GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
   # "https://gh-proxy.com/", and a GitLab Container Registry mirror host

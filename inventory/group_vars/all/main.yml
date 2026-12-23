@@ -41,6 +41,10 @@ docker_network_macvlan_dns: "{{ (docker_networks | default({})).get('macvlan', {
 github_proxy: "{{ ((mirrors | default({}, true)).github | default('')) }}"
 gitlab_registry_mirror: "{{ ((mirrors | default({}, true)).gitlab | default('')) }}"
 docker_registry_mirrors: "{{ ((mirrors | default({}, true)).docker_registry | default([])) }}"
+docker_ce_apt_base: >-
+  {{ (((mirrors | default({}, true)).docker_ce | default('', true) | string | trim)
+      | regex_replace('/+$', ''))
+     or 'https://download.docker.com/linux/debian' }}
 
 docker_engine_version: "29.10.2"
 docker_compose_version: "5.8.1"
