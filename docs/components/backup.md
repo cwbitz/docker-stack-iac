@@ -39,8 +39,11 @@ the `borgui_data` volume. Repository + plan setup is repeatable through the
 borg-ui REST API (`tasks/borgui_api.yml`); the plan sources are fixed
 (`/staging` + `/dumps`, `roles/backup/vars/main.yml`), while the repository/plan
 knobs live in the role defaults and `borgui_backup_cron` /
-`borgui_api_run_after_configure` are operator knobs. The repository passphrase is
-generated as `vault_borgui_repo_passphrase`.
+`borgui_api_run_after_configure` are operator knobs. When
+`borgui_api_run_after_configure` is true, every deploy intentionally runs the
+staging service and triggers the plan, so that run produces a fresh archive and
+reports changed; the verify-only contract is `changed=0` with the knob false.
+The repository passphrase is generated as `vault_borgui_repo_passphrase`.
 
 borg-ui serves no `/metrics`, so backup freshness is published from its own
 database. The heartbeat is **operator content**: `borgui-heartbeat.sh`,
