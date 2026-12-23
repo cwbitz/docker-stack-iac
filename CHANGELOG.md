@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.1...v1.0.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **db:** derive PGDATA from the PostgreSQL major version ([13b048f](https://github.com/cwbitz/docker-stack-iac/commit/13b048f2c2bad8cda4bb7c35afb389c12b6a72e3))
+* **hms:** isolate downloaders on their pinned macvlan addresses ([cbf7514](https://github.com/cwbitz/docker-stack-iac/commit/cbf75146be2a34684e0d01d0987b64479b08b6f4))
+
 ## [1.0.1](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.0...v1.0.1) (2026-12-23)
 
 
