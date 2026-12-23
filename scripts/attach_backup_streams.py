@@ -141,11 +141,18 @@ def main(argv=None) -> int:
 
     groups: dict[str, list[dict]] = {}
     source_count = 0
+    failed_sources = []
     for provider in providers:
         for source in source_urls(provider["backup_streams"]):
             source_count += 1
-            for channel_key, rows in load_source(
-                    source, set(channels_by_key), name_index).items():
+            try:
+                loaded = load_source(source, set(channels_by_key), name_index)
+            except (urllib.error.URLError, OSError, ValueError) as error:
+                failed_sources.append(source)
+                print(f"attach_backup_streams: skip source {source}: {error}",
+                      file=sys.stderr)
+                continue
+            for channel_key, rows in loaded.items():
                 groups.setdefault(channel_key, []).extend(rows)
 
     by_url = {}
@@ -169,8 +176,8 @@ def main(argv=None) -> int:
     managed = {str(row.get("url") or ""): row for row in streams.values()
                if is_managed(row)}
     desired_urls: set[str] = set()
-    counts = {"sources": source_count, "channels": 0,
-              "attached": 0, "created": 0, "removed": 0}
+    counts = {"sources": source_count, "sources_failed": len(failed_sources),
+              "channels": 0, "attached": 0, "created": 0, "removed": 0}
 
     def create_stream(channel_key: str, tvg_id: str, row: dict) -> dict:
         url = str(row["url"]).strip()
