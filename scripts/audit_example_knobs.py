@@ -47,7 +47,6 @@ REQUIRED = {
 EXTRA = {
     "acme_email",
     "mirrors",
-    "ssh_keys",
     "admin_username",
     "is_test_host",
     "docker_networks",

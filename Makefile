@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-SUPPORTED_MAKE_VARS := ANSIBLE_PYTHON ANSIBLE_VAULT_PASSWORD_FILE ANS_PLAY ARCHIVE CURDIR DEPLOY_ARG DEPLOY_GROUP DEPLOY_HOSTS DEPLOY_LIST EFFECTIVE_HOST FORCE FORCE_PRUNE HELP_TARGETS HOME HOST HOST_ARG HOST_GUARD HOST_LIST HOST_LITERAL_BAD HOST_RETURNED_VAULT_KEYS HOST_SINGLE_GUARD INV INVENTORY_HOST_COUNT IP KEYCHAIN_AGENT KEYCHAIN_ASSET KEYCHAIN_BIN KEYCHAIN_CACHE KEYCHAIN_PIN KEYCHAIN_SHA256 KEYCHAIN_URL KEYCHAIN_VERSION MAKE MAKECMDGOALS MAKEFILE_LIST ONLY PASSPHRASE REFRESH ROTATE_APPLY ROTATE_POSITIONAL ROTATE_SECRETS ROTATE_VAULT_KEYS SECRET SHELL SSHPASS_BIN SSH_AGENT_ENV SSH_AGENT_FORCE SSH_AGENT_KEYS_MAP SSH_AGENT_LOAD_PLAYBOOK SSH_AGENT_PREPARE SSH_AGENT_PROBE SSH_AGENT_RUN TAGS TAGS_ARG VAULT_EXAMPLE VAULT_PASSWORD_HINT comma key mktemp secret v
+SUPPORTED_MAKE_VARS := ANSIBLE_PYTHON ANSIBLE_VAULT_PASSWORD_FILE ANS_PLAY ARCHIVE CURDIR DEPLOY_ARG DEPLOY_GROUP DEPLOY_HOSTS DEPLOY_LIST EFFECTIVE_HOST FORCE FORCE_PRUNE HELP_TARGETS HOME HOST HOST_ARG HOST_GUARD HOST_LIST HOST_LITERAL_BAD HOST_RETURNED_VAULT_KEYS HOST_SINGLE_GUARD INV INVENTORY_HOST_COUNT IP KEYCHAIN_AGENT KEYCHAIN_ASSET KEYCHAIN_BIN KEYCHAIN_CACHE KEYCHAIN_PIN KEYCHAIN_SHA256 KEYCHAIN_URL KEYCHAIN_VERSION MAKE MAKECMDGOALS MAKEFILE_LIST ONLY PASSPHRASE REFRESH ROTATE_APPLY ROTATE_POSITIONAL ROTATE_SECRETS ROTATE_VAULT_KEYS SECRET SHELL SSHPASS_BIN SSH_AGENT_ENV SSH_AGENT_FORCE SSH_AGENT_LOAD_PLAYBOOK SSH_AGENT_PREPARE SSH_AGENT_PROBE SSH_AGENT_RUN TAGS TAGS_ARG VAULT_EXAMPLE VAULT_PASSWORD_HINT comma key mktemp secret v
 UNKNOWN_MAKE_VARS := $(filter-out $(SUPPORTED_MAKE_VARS),$(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $(v))),$(v))))
 ifneq ($(UNKNOWN_MAKE_VARS),)
 $(error unsupported variable(s): $(UNKNOWN_MAKE_VARS))
@@ -101,15 +101,13 @@ KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/n
 
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
-SSH_AGENT_KEYS_MAP ?= ssh_keys
 export SSH_AGENT_ENV
-export SSH_AGENT_KEYS_MAP
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
 export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
 export SSH_AGENT_INVENTORY     := $(INV)
 export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
 
-SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c "import json,os,sys; m=os.environ.get('SSH_AGENT_KEYS_MAP','ssh_keys'); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(p) for h in vs.values() for i in ((h.get(m) or {}).values()) for p in [((i or {}).get('privkey') or '')] if p}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
+SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c "import json,os,sys; vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(p) for h in vs.values() for i in (h.get('users') or {}).values() for p in [(((i or {}).get('ssh') or {}).get('private_key') or '')] if p}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
 
 define SSH_AGENT_PREPARE
 	@set -e; \
