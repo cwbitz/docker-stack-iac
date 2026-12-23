@@ -45,7 +45,9 @@
       ansible.builtin.shell: |
         set -o pipefail
         docker inspect subgen >/dev/null 2>&1 || { echo "GPUBENCH=SKIP:subgen:not deployed"; exit 0; }
-        out="$(docker exec -i subgen python3 - <<'PY'
+        out="$(docker exec -i subgen sh -s <<'SH'
+        if python3 -c 'import torch' >/dev/null 2>&1; then
+          python3 - <<'PY'
         import torch, time
         assert torch.cuda.is_available(), 'torch reports CUDA unavailable'
         N = {{ gpu_bench_matmul_n }}
@@ -59,9 +61,32 @@
         dt = time.time() - t
         print('subgen torch fp16 matmul%d: %.2f TFLOPS (%.1f it/s)' % (N, 2 * N**3 * n / dt / 1e12, n / dt))
         PY
+          exit $?
+        fi
+        test -x /opt/whisper/whisper-cli || { echo "whisper-cli missing"; exit 1; }
+        ls /opt/whisper/libggml-cuda.so >/dev/null 2>&1 || { echo "libggml-cuda missing"; exit 1; }
+        nvidia-smi -L 2>&1 || exit 1
+        M=$(find /subgen/models /cache/models /models -name 'ggml-*.bin' -type f 2>/dev/null | head -1)
+        if [ -z "$M" ]; then echo "SKIP:whisper.cpp CUDA device visible; no ggml model cached"; exit 0; fi
+        python3 - <<'PY'
+        import wave
+        with wave.open('/tmp/gpu_bench.wav', 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes(b'\0\0' * 8000)
+        PY
+        W=$(/opt/whisper/whisper-cli -m "$M" -f /tmp/gpu_bench.wav 2>&1) || { echo "$W" | tail -1; exit 1; }
+        if printf '%s\n' "$W" | grep -qiE 'ggml_cuda_init.*CUDA devices|using CUDA'; then
+          echo "whisper.cpp CUDA $(printf '%s\n' "$W" | grep -iE 'ggml_cuda_init|using CUDA' | head -1)"
+        else
+          echo "whisper.cpp did not select CUDA"; exit 1
+        fi
+        SH
         )"; rc=$?
         if [ "$rc" -eq 0 ]; then
-          echo "GPUBENCH=OK:subgen:$(printf '%s\n' "$out" | tail -1)"
+          case "$(printf '%s\n' "$out" | tail -1)" in
+            SKIP:*) echo "GPUBENCH=SKIP:subgen:$(printf '%s\n' "$out" | tail -1 | sed 's/^SKIP://')" ;;
+            *) echo "GPUBENCH=OK:subgen:$(printf '%s\n' "$out" | tail -1)" ;;
+          esac
         else
           echo "GPUBENCH=FAIL:subgen:$(printf '%s\n' "$out" | tail -1)"
         fi

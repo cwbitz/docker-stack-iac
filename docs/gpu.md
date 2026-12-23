@@ -43,9 +43,10 @@ so remove it first (or run `docker compose up -d --force-recreate <service>` in 
 stack directory). `scripts/apps/bench.sh` exercises the same paths and fails loudly on a
 broken GPU.
 
-Verify with `docker exec jellyfin nvidia-smi -L`, `docker exec subgen python3 -c
-"import torch;print(torch.cuda.is_available())"`, and the `nvidia_smi_*` series on
-the exporter's `/metrics`.
+Verify with `docker exec jellyfin nvidia-smi -L`, `docker exec subgen nvidia-smi -L`
+(the current subgen image runs whisper.cpp CUDA and has no `torch` module; a cached
+`ggml-*.bin` model exercises the compute path via `whisper-cli`), and the
+`nvidia_smi_*` series on the exporter's `/metrics`.
 
 Jellyfin's transcoding settings are managed from
 `inventory/host_vars/<host>/.config/jellyfin/encoding.yml` (merged over the role
