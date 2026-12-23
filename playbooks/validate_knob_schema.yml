@@ -112,19 +112,27 @@
       vars:
         p: "{{ item.key.split('.') }}"
         v: >-
-          {%- set base = example_apps.apps[p[0]][p[1]] -%}
-          {%- if p | length == 3 -%}
-          {{ base[p[2]] }}
-          {%- elif p | length == 4 -%}
-          {{ base[p[2]][p[3]] }}
-          {%- elif p | length == 5 -%}
-          {{ base[p[2]][p[3]][p[4]] }}
-          {%- else -%}
-          {{ base[p[2]][p[3]][p[4]][p[5]] }}
-          {%- endif -%}
+          {{ (example_apps.apps[p[0]][p[1]][p[2]][p[3]][p[4]][p[5]] if p | length > 5
+              else example_apps.apps[p[0]][p[1]][p[2]][p[3]][p[4]] if p | length == 5
+              else example_apps.apps[p[0]][p[1]][p[2]][p[3]] if p | length == 4
+              else example_apps.apps[p[0]][p[1]][p[2]]) }}
       loop: "{{ apps_knob_schema | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+
+    - name: Assert the example mandatory containers carry no enable switch
+      ansible.builtin.assert:
+        that:
+          - >-
+            (((((example_apps.apps | default({}, true)) or {}).get(item.split('.')[0]) or {})
+              .get(item.split('.')[1]) or {}).get('enabled') is none)
+        fail_msg: >-
+          inventory/host_vars/example/apps.yml: {{ item }} is a mandatory
+          container and must not carry an `enabled` switch
+        quiet: true
+      loop: "{{ apps_mandatory }}"
+      loop_control:
+        label: "{{ item }}"
 
     - name: Assert every example container knob is schema-checked
       ansible.builtin.assert:

@@ -55,8 +55,8 @@
       ansible.builtin.assert:
         that:
           - >-
-            ((apps | default({})).get(item.split('.')[0], {})
-             .get(item.split('.')[1], {}) or {}).get('enabled') is none
+            (((((apps | default({}, true)) or {}).get(item.split('.')[0]) or {})
+              .get(item.split('.')[1]) or {}).get('enabled') is none)
         fail_msg: >-
           {{ inventory_hostname }}: apps.yml/{{ item }} is always deployed;
           remove its `enabled` key (only optional containers have a switch)
