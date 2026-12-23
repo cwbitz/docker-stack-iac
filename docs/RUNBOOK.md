@@ -84,10 +84,14 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       vault while an editor is open, `make edit` refuses the save, leaves the
       deploy's keys in place and points at the kept edited text.
 - [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
-- [ ] With `firewall_enabled`: default deny, only the documented public ports open,
-      and the rule set is identical on a re-run.
-- [ ] With `sshd.hardening_enabled`: password login refused, keyed login works, and
-      a broken verification rolls the config back.
+- [ ] Host firewall is out of scope (host supply layer): the deploy creates no
+      firewall rules; if the host-supply firewall is enabled, only the documented
+      public ports are open and its rule set is unchanged by a re-run.
+- [ ] sshd policy from the per-host `sshd` map (`permit_root_login`,
+      `password_authentication`, `kbd_interactive_authentication`): with password
+      auth off, password login is refused, keyed login works, a missing
+      `iac`/`root` key blocks before the drop-in is written, and a broken
+      verification rolls the config back.
 - [ ] A `-vvv` run of the deploy shows no vault value; `docker inspect` reports a
       read-only Docker socket and no unnecessary published ports or capabilities.
 
