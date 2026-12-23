@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.0...v1.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **backup:** avoid a literal boolean comparison in the OIDC guard ([3763fd0](https://github.com/cwbitz/docker-stack-iac/commit/3763fd06bdd4ea78009a22efd17414b9ffcd2d79))
+
 ## 1.0.0 (2026-12-23)
 
 
