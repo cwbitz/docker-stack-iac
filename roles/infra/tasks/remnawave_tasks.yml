@@ -1055,9 +1055,7 @@
   when: (remnawave_nodes_declared | default([]) | length) > 0
   ansible.builtin.set_fact:
     remnawave_nodes_need_secret: >-
-      {{ (remnawave_topology.results[1].json.response
-          | selectattr('isConnected') | list | length) < (remnawave_nodes_declared | length)
-         or ((lookup('vars', remnawave_node_secret_var, default='') | default('', true)) | string | trim | length) == 0 }}
+      {{ ((lookup('vars', remnawave_node_secret_var, default='') | default('', true)) | string | trim | length) == 0 }}
 
 - name: "[Remnawave] Read the panel node key"
   tags: [remnawave]
