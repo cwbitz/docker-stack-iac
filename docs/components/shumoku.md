@@ -53,8 +53,9 @@ API body and ends up in the SQLite data source record; it never appears in the
 compose file, a command line or the repository.
 
 TLS terminates at Traefik, so the container runs with
-`SHUMOKU_SECURE_COOKIES=true` and `SHUMOKU_TRUST_PROXY=true`. Update checks are
-off (`SHUMOKU_UPDATE_CHECK=off`) because the container has no egress network.
+`SHUMOKU_SECURE_COOKIES=true` and `SHUMOKU_TRUST_PROXY=true`. Update checks
+follow `apps.dev.shumoku.update_check_enabled` (default `true`; rendered as
+`SHUMOKU_UPDATE_CHECK`).
 
 ## Provisioning and first login
 

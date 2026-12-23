@@ -30,9 +30,9 @@ browser (Feishin, bookmarks) use `https://<subdomain>.<domain>`.
 |---|---|---|
 | `vault_sonarr_api_key` / `vault_sonarr_4k_api_key` | `vault.yml`, injected as `SONARR__AUTH__APIKEY` | Prowlarr, Seerr, Bazarr, Cleanuparr, Recyclarr |
 | `vault_radarr_api_key` / `vault_radarr_4k_api_key` | same | same |
-| Lidarr / Whisparr API key | their own `/config/config.xml` (`Settings → General → Security`) | Prowlarr, Seerr, Bazarr, Cleanuparr |
-| Prowlarr API key | `Settings → General → API Key` (adopted into `vault_prowlarr_api_key`) | Bindery |
-| SABnzbd **API Key** | `Config → General → Security → API Key` | Sonarr, Radarr, Prowlarr, Cleanuparr, Bindery |
+| Lidarr / Whisparr API key | generated into `vault_lidarr_api_key` / `vault_whisparr_api_key` and injected as `LIDARR__AUTH__APIKEY` / `WHISPARR__AUTH__APIKEY` (UI fields read-only) | Prowlarr, Seerr, Bazarr, Cleanuparr |
+| Prowlarr API key | generated into `vault_prowlarr_api_key` and injected as `PROWLARR__AUTH__APIKEY` | Bindery |
+| SABnzbd **API Key** | app-generated in `/config/sabnzbd.ini` by the deploy and adopted into `vault_sabnzbd_api_key` (`Config → General → Security → API Key` is read-only) | Sonarr, Radarr, Prowlarr, Cleanuparr, Bindery |
 | SABnzbd **NZB Key** | same page | nothing in this stack (add-only integrations) |
 | qBittorrent WebUI user/password | `vault_qbittorrent_admin_password` | Prowlarr, Cleanuparr, Bindery |
 | Jellyfin admin e-mail + password | created in Jellyfin's first-run wizard | Seerr |
@@ -51,7 +51,8 @@ Same host directory, different container paths — this is the most common sourc
 | `<data>/media/music` | navidrome | `/music` (ro) |
 | `<data>/media/nsfw` | subgen | `/media/nsfw` |
 | `<data>/media/books` | calibre-web-automated | `/calibre-library` |
-| `<data>/media/audiobookshelf` | audiobookshelf | `/audiobooks` |
+| `<data>/media/audiobooks` | audiobookshelf | `/audiobooks` |
+| `<data>/media/podcasts` | audiobookshelf | `/podcasts` |
 | `<data>/media/storyteller` | storyteller | `/media/storyteller` |
 | `<data>/downloads` | arr family, bazarr, bindery-*, calibre-web-automated | `/data/downloads` / `/downloads` |
 | `<data>/downloads/cwa-ingest` | calibre-web-automated | `/cwa-book-ingest` |
@@ -304,7 +305,7 @@ different paths. No API key: the hand-off is a file write.
 | API Token | ABS → `Settings → API Keys` |
 
 ABS is driven over HTTP (library lookups, rescan triggers), so it needs a token.
-Files themselves land in `/data/media/audiobookshelf` = ABS `/audiobooks`.
+Files themselves land in `/data/media/audiobooks` = ABS `/audiobooks` (podcasts use `/data/media/podcasts`).
 
 ## 13. Subgen
 
