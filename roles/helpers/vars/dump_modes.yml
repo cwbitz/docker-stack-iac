@@ -40,6 +40,7 @@ backup_named_volumes:
   - traefik_acme
   - arcane_data
   - dockhand_data
+  - homarr_data
   - netbird_config
   - crowdsec_web_ui_data
   - substore_data
