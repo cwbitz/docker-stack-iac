@@ -23,25 +23,24 @@
   tags: [isolation]
   when: downloader_isolation_enabled | bool
   block:
-    - name: "Isolation | Resolve the downloader bridge addresses"
+    - name: "Isolation | Resolve the downloader macvlan addresses"
       ansible.builtin.set_fact:
         downloader_isolation_addresses: >-
-          {{ ([qbittorrent_ingress_ip] if (qbittorrent_enabled | bool) else [])
-             + ([sabnzbd_ingress_ip] if (sabnzbd_enabled | bool
-                                          and (sabnzbd_ingress_ip | default('') | length) > 0)
-                else []) }}
+          {{ ([qbittorrent_macvlan_ip] if (qbittorrent_enabled | bool) else [])
+             + ([sabnzbd_macvlan_ip] if (sabnzbd_enabled | bool) else []) }}
 
-    - name: "Isolation | Require pinned addresses and a macvlan egress"
+    - name: "Isolation | Require pinned macvlan addresses and egress"
       ansible.builtin.assert:
         that:
-          - (not (qbittorrent_enabled | bool)) or (qbittorrent_ingress_ip | length) > 0
-          - (not (sabnzbd_enabled | bool)) or (sabnzbd_ingress_ip | default('') | length) > 0
+          - (not (qbittorrent_enabled | bool)) or (qbittorrent_macvlan_ip | default('', true) | string | trim | length) > 0
+          - (not (sabnzbd_enabled | bool)) or (sabnzbd_macvlan_ip | default('', true) | string | trim | length) > 0
           - (not (qbittorrent_enabled | bool)) or (qbittorrent_use_macvlan | bool)
           - (not (sabnzbd_enabled | bool)) or (sabnzbd_use_macvlan | bool)
         fail_msg: >-
-          downloader_isolation_enabled needs a pinned ingress_ip and a macvlan
-          leg for every enabled downloader; without them the rules also cut DNS
-          and the container's own egress.
+          downloader_isolation_enabled needs a pinned macvlan_ip and
+          use_macvlan enabled for every enabled downloader; without them the
+          rules would target no address (and the containers have no macvlan
+          egress).
         quiet: true
 
     - name: "Isolation | Render the isolation script"

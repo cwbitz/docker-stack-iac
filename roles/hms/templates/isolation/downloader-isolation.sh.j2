@@ -1,6 +1,7 @@
 #!/bin/sh
-# Drop new lateral connections from the downloaders. Their macvlan leg is
-# outside the host, so only the Docker bridge source addresses are filtered.
+# Drop new lateral connections from the downloaders' pinned macvlan addresses
+# on any path that traverses the host stack (macvlan-to-wire traffic itself is
+# outside the host stack and enforced by the VLAN/router policy).
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH

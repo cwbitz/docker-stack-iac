@@ -20,25 +20,28 @@ puts their only physical leg on the DMZ:
   to its parent's own stack), so the DMZ container does not gain the host's
   management plane.
 
-The WebUI stays reachable at its usual hostname: Traefik is on `ingress_net`,
-reaches the container over that bridge, and the `Host(...)` rule and
-`ip-allowlist-private` middleware are unchanged. The UI therefore never travels
-over the DMZ VLAN.
+When `use_macvlan` is enabled the downloader templates attach only
+`macvlan_net`: there is no `ingress_net` leg and no Traefik label block, so the
+WebUI is reachable at its macvlan address (not at a Traefik hostname) and the UI
+travels over the DMZ VLAN, not over the host bridge.
 
 ## What it does not cover
 
-The downloaders also keep a Docker bridge leg (`ingress_net`). That segment lives
-**inside the host kernel**: the switch and the router never see that traffic, so
-no inter-VLAN rule can filter it. A compromised container can reach every peer on
-that bridge and the host's bridge gateway, regardless of its DMZ address.
+In non-macvlan mode the downloaders attach `ingress_net`; that segment lives
+**inside the host kernel**, so the switch and router never see that traffic and
+no inter-VLAN rule can filter it. In macvlan mode the templates are single-homed
+on `macvlan_net` (no `ingress_net`) and the isolation task/script filters the
+pinned `macvlan_ip` addresses for any traffic that reaches the host stack; the
+macvlan wire path itself stays outside host netfilter and is enforced by the
+VLAN and router policy.
 
 `downloader_isolation_enabled` (default `false`) closes that path on the host:
 
-- the downloaders keep only `ingress_net` (no `hms_net`), so the arr apps and
-  Traefik still reach them by container name while the media services are no
-  longer on their segment;
-- each downloader's `ingress_ip` is pinned (`apps.hms.<name>.ingress_ip`) so the
-  rules do not follow a shifting Docker-assigned address;
+- each downloader stays single-homed on its selected network (`ingress_net`
+  normally, or `macvlan_net` in macvlan mode; never both, and no `hms_net`);
+- each downloader's `macvlan_ip` is pinned (`apps.hms.<name>.macvlan_ip`) and
+  the task asserts `use_macvlan` is on with a pinned `macvlan_ip`; the script
+  filters source addresses from those pinned `macvlan_ip` values;
 - the `isolation` task renders `/usr/local/sbin/downloader-isolation.sh` and a
   `downloader-isolation.service` oneshot (`After=`, `Requires=docker.service`,
   enabled at boot, `ExecStop` removes the rules), which owns an iptables chain
@@ -54,9 +57,10 @@ Docker enables `br_netfilter`, so bridged IPv4 traffic reaches the host's
 traffic. The macvlan leg is outside the host stack, so this control deliberately
 does nothing to it — that part is the VLAN and the router's policy.
 
-Both downloaders must have a working macvlan egress before this is enabled (the
-task asserts it): their DNS and their own internet traffic leave through the
-macvlan gateway, otherwise the rules would cut them.
+The isolation task asserts that `use_macvlan` is true and `macvlan_ip` is
+pinned; it does not test DNS or egress reachability.
+Verify that both downloaders' DNS and internet traffic leave through the macvlan
+gateway manually before enabling isolation, otherwise the rules could cut them.
 
 ## Host prerequisites
 
