@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -32,15 +33,20 @@ DEFAULT_BASE = "https://iptv-org.github.io/iptv"
 TVG_ID = re.compile(r'tvg-id="([^"]+)"')
 
 
-def tvg_ids(url: str) -> set[str]:
+def tvg_ids(url: str, attempts: int = 3, timeout: float = 120) -> set[str]:
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            text = response.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as error:
-        sys.exit(f"{url}: HTTP {error.code}")
-    except urllib.error.URLError as error:
-        sys.exit(f"{url}: {error.reason}")
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                text = response.read().decode("utf-8", "replace")
+            break
+        except urllib.error.HTTPError as error:
+            sys.exit(f"{url}: HTTP {error.code}")
+        except urllib.error.URLError as error:
+            if attempt == attempts:
+                sys.exit(f"{url}: {error.reason}")
+            print(f"{url}: {error.reason}; retrying ({attempt}/{attempts})", file=sys.stderr)
+            time.sleep(2 * attempt)
     return {match.group(1).strip() for match in TVG_ID.finditer(text)}
 
 

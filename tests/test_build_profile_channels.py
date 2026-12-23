@@ -72,3 +72,43 @@ def test_empty_intersection_fails(monkeypatch):
 def test_no_dimension_fails():
     with pytest.raises(SystemExit):
         MODULE.selection("p", {}, "https://x")
+
+
+def test_transient_url_error_is_retried(monkeypatch):
+    attempts = []
+    payload = b'tvg-id="a"\n'
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return payload
+
+    def fake_urlopen(request, timeout):
+        attempts.append(timeout)
+        if len(attempts) == 1:
+            raise __import__("urllib.error", fromlist=["URLError"]).URLError("handshake timed out")
+        return Response()
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _: None)
+    assert MODULE.tvg_ids("https://x/test.m3u") == {"a"}
+    assert len(attempts) == 2
+
+
+def test_persistent_url_error_fails_after_retries(monkeypatch):
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(timeout)
+        raise __import__("urllib.error", fromlist=["URLError"]).URLError("still down")
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _: None)
+    with pytest.raises(SystemExit, match="still down"):
+        MODULE.tvg_ids("https://x/test.m3u")
+    assert len(calls) == 3
