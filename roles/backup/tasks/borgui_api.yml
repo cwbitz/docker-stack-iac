@@ -327,7 +327,7 @@
   tags: [borgui]
   when:
     - borgui_oidc_enabled | bool
-    - (borgui_system_settings.json.oidc_enabled | default(false) | bool) != true
+    - not (borgui_system_settings.json.oidc_enabled | default(false) | bool)
       or (borgui_system_settings.json.oidc_client_id | default('')) != vault_borgui_oidc_client_id
       or (borgui_system_settings.json.oidc_discovery_url | default(''))
          != 'https://auth.' ~ domain_name ~ '/application/o/borgui/.well-known/openid-configuration'
