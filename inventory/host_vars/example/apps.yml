@@ -11,10 +11,10 @@
 #
 # Entries are keyed by role (infra/observability/db/productivity/hms/dev/backup).
 # Per-container attributes:
-#   enabled          deploy this container (a missing key defaults to true)
-#   oidc_enabled     also allow Authentik OIDC login (the app's own login stays)
-#   telemetry_enabled     vendor analytics/error reporting (default false)
-#   update_check_enabled  outbound release/version check (default true where
+#   enable          deploy this container (a missing key defaults to true)
+#   oidc_enable     also allow Authentik OIDC login (the app's own login stays)
+#   telemetry_enable     vendor analytics/error reporting (default false)
+#   update_check_enable  outbound release/version check (default true where
 #                    separated from telemetry; changedetection is fixed disabled
 #                    because its version check also sends telemetry and has no
 #                    separate knob in apps.yml)
@@ -27,164 +27,164 @@
 #   mem_limit        ""|"<size>" hard cap for the container (e.g. "4g"); empty
 #                    leaves it unbounded. Set it above the app's observed peak so
 #                    over-eager reclaim hits that container instead of the pool.
-# Family toggles (the family switch must be on first): machine_learning_enabled
-# (immich), sandbox_enabled (n8n), cron_enabled / imaginary_enabled /
-# push_enabled / whiteboard_enabled (nextcloud).
+# Family toggles (the family switch must be on first): machine_learning_enable
+# (immich), sandbox_enable (n8n), cron_enable / imaginary_enable /
+# push_enable / whiteboard_enable (nextcloud).
 #
 # Missing keys/attributes fall back to the defaults, so partial overrides are
-# fine; keep every container you want OFF listed with `enabled: false`.
+# fine; keep every container you want OFF listed with `enable: false`.
 apps:
   infra:
     traefik:
       api_username: "admin"
-      crowdsec_plugin_enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      crowdsec_plugin_enable: false
+      telemetry_enable: false
+      update_check_enable: true
     authentik:
-      telemetry_enabled: false
-      update_check_enabled: true
+      telemetry_enable: false
+      update_check_enable: true
     netbird:
-      enabled: false
+      enable: false
       ip_forwarding: {"v4": true, "v6": false}
     # Homarr v2: UI/DB-configured dashboard (Postgres-backed).
     homarr:
-      enabled: false
-      oidc_enabled: false
-      telemetry_enabled: false
+      enable: false
+      oidc_enable: false
+      telemetry_enable: false
     arcane:
-      enabled: false
-      oidc_enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      enable: false
+      oidc_enable: false
+      telemetry_enable: false
+      update_check_enable: true
     dockhand:
-      enabled: false
+      enable: false
     crowdsec:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     crowdsec_web_ui:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
       remote_nodes: []
     crowdsec_blocklist_import:
-      enabled: false
+      enable: false
       preset: "server"
       interval: 3600
       max_decisions: 15000
       batch_size: 1000
       decision_duration: "24h"
-      telemetry_enabled: false
+      telemetry_enable: false
     remnawave:
-      enabled: false
+      enable: false
       users:
         admin:
           name: "admin"
     # Sub-Store: subscription manager (frontend + backend in one container).
     substore:
-      enabled: false
+      enable: false
   observability:
     opensearch:
-      enabled: false
+      enable: false
       mem_limit: "3g"
       heap_size: "1g"
     opensearch_dashboards:
-      enabled: true
+      enable: true
       mem_limit: "1g"
       refresh_interval_seconds: 300
     fluent_bit:
-      enabled: true
+      enable: true
     cadvisor:
-      enabled: false
+      enable: false
       mem_limit: ""
     blackbox_exporter:
-      enabled: true
+      enable: true
     netbird_exporter:
-      enabled: true
+      enable: true
     nvidia_gpu_exporter:
-      enabled: false
+      enable: false
       backend: exec
     amd_gpu_exporter:
-      enabled: false
+      enable: false
     prometheus:
-      enabled: false
+      enable: false
       mem_limit: ""
       publish_addr: "auto"
       gomemlimit_ratio: 0.7
       retention: "30d"
       retention_size: ""
     loki:
-      enabled: false
+      enable: false
       publish_addr: ""
-      telemetry_enabled: false
+      telemetry_enable: false
     tempo:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     pyroscope:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     alloy:
-      enabled: false
+      enable: false
       syslog_publish: ""
       otlp_publish: ""
-      telemetry_enabled: false
+      telemetry_enable: false
     grafana:
-      enabled: false
-      oidc_enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      enable: false
+      oidc_enable: false
+      telemetry_enable: false
+      update_check_enable: true
       users:
         admin:
           name: "admin"
   db:
   productivity:
     ntfy:
-      enabled: false
+      enable: false
       users:
         admin:
           name: "admin"
     vaultwarden:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     n8n:
-      enabled: false
-      sandbox_enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      enable: false
+      sandbox_enable: false
+      telemetry_enable: false
+      update_check_enable: true
     searxng:
-      enabled: false
+      enable: false
     nextcloud:
-      enabled: false
-      oidc_enabled: false
-      cron_enabled: false
-      imaginary_enabled: false
-      push_enabled: false
-      whiteboard_enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      enable: false
+      oidc_enable: false
+      cron_enable: false
+      imaginary_enable: false
+      push_enable: false
+      whiteboard_enable: false
+      telemetry_enable: false
+      update_check_enable: true
       users:
         admin:
           name: "admin"
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
-      enabled: false
+      enable: false
       users:
         admin:
           name: "admin"
     # Obsidian LiveSync backend (CouchDB).
     obsidian:
-      enabled: false
+      enable: false
       mem_limit: ""
     # Apprise API: notification fan-out gateway (one call -> 150+ providers).
     apprise:
-      enabled: false
+      enable: false
     # Web page change monitoring. Version checks stay disabled (no apps.yml
     # knob): the only switch also sends app_guid/watch_count telemetry.
     changedetection:
-      enabled: false
+      enable: false
     # Internet speed tests on a schedule.
     # Cellular/VoWiFi gateway. Needs USB cellular modem / PC-SC hardware and runs
     # privileged (host devices, network, docker socket), so it is opt-in.
     mdd_sim_gateway:
-      enabled: false
+      enable: false
       # [OPTIONAL] USB vendor:product IDs of the reader and/or cellular modem on
       # the Docker host (e.g. "0bda:0165", "<vendor:product>"). Both device types
       # are USB devices and are matched port-independently in /sys/bus/usb/devices.
@@ -194,83 +194,83 @@ apps:
       usb_devices: []
   hms:
     prowlarr:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     flaresolverr:
-      enabled: false
+      enable: false
     autobrr:
-      enabled: false
-      update_check_enabled: true
+      enable: false
+      update_check_enable: true
     qbittorrent:
-      enabled: false
+      enable: false
       use_macvlan: false
       ingress_ip: ""
       macvlan_ip: ""
       webui_username: "admin"
     sabnzbd:
-      enabled: false
+      enable: false
       use_macvlan: false
       ingress_ip: ""
       macvlan_ip: ""
     sonarr:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     radarr:
-      enabled: false
-      oidc_enabled: false
-      telemetry_enabled: false
+      enable: false
+      oidc_enable: false
+      telemetry_enable: false
     sonarr_4k:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     radarr_4k:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     lidarr:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     whisparr:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     recyclarr:
-      enabled: false
+      enable: false
     bazarr:
-      enabled: false
+      enable: false
     cleanuparr:
-      enabled: false
+      enable: false
     seerr:
-      enabled: false
-      update_check_enabled: true
+      enable: false
+      update_check_enable: true
     jellyfin:
-      enabled: false
+      enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
     navidrome:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     feishin:
-      enabled: false
-      telemetry_enabled: false
+      enable: false
+      telemetry_enable: false
     komga:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     audiobookshelf:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     calibre_web_automated:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     bindery_cwa:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     bindery_abs:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
     subgen:
-      enabled: false
+      enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
     dispatcharr:
-      enabled: false
+      enable: false
       mem_limit: ""
       refresh_on_calendar: ""
       uwsgi_workers: 4
@@ -283,51 +283,51 @@ apps:
       install_plugins: []
       plugins_required: false
     epg:
-      enabled: false
+      enable: false
       sites: ""
       days: 7
       max_connections: 2
       mem_limit: ""
       heap_size: "4g"
     immich:
-      enabled: false
-      oidc_enabled: false
-      machine_learning_enabled: false
+      enable: false
+      oidc_enable: false
+      machine_learning_enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
     kapowarr:
-      enabled: false
+      enable: false
     storyteller:
-      enabled: false
+      enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
   dev:
     gitlab:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
       mem_limit: ""
-      telemetry_enabled: false
+      telemetry_enable: false
     netbox:
-      enabled: false
+      enable: false
       users:
         admin:
           name: "admin"
-      oidc_enabled: false
+      oidc_enable: false
     shumoku:
-      enabled: false
-      update_check_enabled: true
+      enable: false
+      update_check_enable: true
     infisical:
-      enabled: false
-      telemetry_enabled: false
-      update_check_enabled: true
+      enable: false
+      telemetry_enable: false
+      update_check_enable: true
     it_tools:
-      enabled: false
+      enable: false
   backup:
     # borg-ui is the backup backend; its repositories and plans are configured in
     # the UI, and it archives the host-side staging + dump artifacts read-only.
     borgui:
-      enabled: false
-      oidc_enabled: false
+      enable: false
+      oidc_enable: false
       backup_cron: "0 3 * * *"
       api_username: "admin"
       run_after_configure: false

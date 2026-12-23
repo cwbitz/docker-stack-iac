@@ -5,7 +5,7 @@
 topology view from NetBox's REST API. It is its own compose project with its own
 SQLite volume and is available at `https://shumoku.<domain>` (the subdomain is a
 role default, not a per-host knob). It is gated
-on both its own `enabled` switch and `apps.dev.netbox.enabled`; disabling either
+on both its own `enabled` switch and `apps.dev.netbox.enable`; disabling either
 tears the stack down and keeps `shumoku_data`.
 
 ## Architecture
@@ -40,13 +40,13 @@ intentionally absent.
 | Volume | `shumoku_data` (SQLite database, named volume) |
 | NetBox API | `http://netbox:8080` (internal DNS, both containers on `backend_net`) |
 | Administrator | single password, `vault_shumoku_admin_password` |
-| NetBox token | `vault_shumoku_netbox_api_token`, provisioned `write_enabled: false` |
+| NetBox token | `vault_shumoku_netbox_api_token`, provisioned `write_enable: false` |
 
 The administrator password is rendered to the stack directory as
 `shumoku_admin_password` (`0600`, owned by the image's runtime uid/gid `1000`
 because Compose mounts a file secret as a bind mount with its host ownership) and
 mounted as the Compose secret `/run/secrets/shumoku_admin_password`; the server
-hashes it once and never reads it again. The NetBox token is **read-only** (`write_enabled: false`, description
+hashes it once and never reads it again. The NetBox token is **read-only** (`write_enable: false`, description
 `iac shumoku topology (read-only)`) and is provisioned from the NetBox superuser
 on the first run, then stored in the host vault. It is sent only in the Shumoku
 API body and ends up in the SQLite data source record; it never appears in the
@@ -54,7 +54,7 @@ compose file, a command line or the repository.
 
 TLS terminates at Traefik, so the container runs with
 `SHUMOKU_SECURE_COOKIES=true` and `SHUMOKU_TRUST_PROXY=true`. Update checks
-follow `apps.dev.shumoku.update_check_enabled` (default `true`; rendered as
+follow `apps.dev.shumoku.update_check_enable` (default `true`; rendered as
 `SHUMOKU_UPDATE_CHECK`).
 
 ## Provisioning and first login
@@ -119,7 +119,7 @@ password (`make print HOST=<host>` shows the decrypted value), and open
 
 ## Rollback
 
-1. Disable the component (`apps.dev.shumoku.enabled: false`) and deploy the
+1. Disable the component (`apps.dev.shumoku.enable: false`) and deploy the
    `shumoku` tag: the compose project is removed, the Traefik router disappears
    with it, and `shumoku_data` is preserved.
 2. To remove the stored data as well, delete the named volume

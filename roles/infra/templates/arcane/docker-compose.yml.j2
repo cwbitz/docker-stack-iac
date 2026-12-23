@@ -12,12 +12,12 @@ services:
     env_file: .env
     environment:
       - ARCANE_APP_URL=https://arcane.{{ domain_name }}
-      - ARCANE_ANALYTICS_ENABLED={{ arcane_telemetry_enabled | bool | lower }}
-      - ARCANE_UPDATE_CHECK_ENABLED={{ arcane_update_check_enabled | bool | lower }}
+      - ARCANE_ANALYTICS_ENABLED={{ arcane_telemetry_enable | bool | lower }}
+      - ARCANE_UPDATE_CHECK_ENABLED={{ arcane_update_check_enable | bool | lower }}
       - PUID={{ data_puid }}
       - PGID={{ data_pgid }}
       - TZ={{ timezone }}
-{% if arcane_oidc_enabled | bool %}
+{% if arcane_oidc_enable | bool %}
       # App-level SSO alongside the built-in login (route is chain-private@file).
       - ARCANE_OIDC_ENABLED=true
       - ARCANE_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/arcane/

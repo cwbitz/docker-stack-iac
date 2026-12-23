@@ -25,7 +25,7 @@ services:
       - backend_net
       - egress_net
 
-{% if n8n_sandbox_enabled %}
+{% if n8n_sandbox_enable %}
   # ----------------------------------------------------------------------------
   # n8n Assistant sandbox (Preview). n8n never runs Assistant code locally: it asks
   # sandbox-api, which hands work to sandbox-runner-1, a PRIVILEGED
@@ -94,7 +94,7 @@ services:
 volumes:
   n8n_data:
     name: n8n_data
-{% if n8n_sandbox_enabled %}
+{% if n8n_sandbox_enable %}
   sandbox-tls:
     name: n8n_sandbox_tls
     external: true

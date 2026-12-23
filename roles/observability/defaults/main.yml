@@ -1,63 +1,63 @@
 ---
-grafana_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('enabled', true) | bool }}"
-prometheus_enabled: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('enabled', true) | bool }}"
-loki_enabled: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('enabled', true) | bool }}"
-tempo_enabled: "{{ (apps | default({})).get('observability', {}).get('tempo', {}).get('enabled', true) | bool }}"
-pyroscope_enabled: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('enabled', true) | bool }}"
-alloy_enabled: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('enabled', true) | bool }}"
-cadvisor_enabled: "{{ (apps | default({})).get('observability', {}).get('cadvisor', {}).get('enabled', true) | bool }}"
+grafana_enable: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('enable', true) | bool }}"
+prometheus_enable: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('enable', true) | bool }}"
+loki_enable: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('enable', true) | bool }}"
+tempo_enable: "{{ (apps | default({})).get('observability', {}).get('tempo', {}).get('enable', true) | bool }}"
+pyroscope_enable: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('enable', true) | bool }}"
+alloy_enable: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('enable', true) | bool }}"
+cadvisor_enable: "{{ (apps | default({})).get('observability', {}).get('cadvisor', {}).get('enable', true) | bool }}"
 prometheus_mem_limit: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('mem_limit', '') }}"
 cadvisor_mem_limit: "{{ (apps | default({})).get('observability', {}).get('cadvisor', {}).get('mem_limit', '') }}"
-ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
-netbird_exporter_enabled: >-
-  {{ ((apps | default({})).get('observability', {}).get('netbird_exporter', {}).get('enabled', true) | bool)
+ntfy_enable: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enable', true) | bool }}"
+netbird_exporter_enable: >-
+  {{ ((apps | default({})).get('observability', {}).get('netbird_exporter', {}).get('enable', true) | bool)
      and ((vault_netbird_service_admin_access_token | default('', true) | string | trim) | length > 0) }}
-blackbox_exporter_enabled: >-
-  {{ (apps | default({})).get('observability', {}).get('blackbox_exporter', {}).get('enabled', true) | bool }}
+blackbox_exporter_enable: >-
+  {{ (apps | default({})).get('observability', {}).get('blackbox_exporter', {}).get('enable', true) | bool }}
 netbird_exporter_api_url: >-
   {{ (netbird_management_url | default('', true) | string | trim)
      if (netbird_management_url | default('', true) | string | trim) | length > 0
      else 'https://api.netbird.io' }}
 grafana_admin_username: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('users.admin.name', 'admin') }}"
 
-nvidia_gpu_exporter_enabled: >-
+nvidia_gpu_exporter_enable: >-
   {{ (apps | default({})).get('observability', {})
-     .get('nvidia_gpu_exporter', {}).get('enabled', true) | bool }}
+     .get('nvidia_gpu_exporter', {}).get('enable', true) | bool }}
 
 nvidia_gpu_exporter_backend: >-
   {{ (apps | default({})).get('observability', {})
      .get('nvidia_gpu_exporter', {}).get('backend', 'exec')
      | default('exec', true) | string | trim | lower }}
 
-amd_gpu_exporter_enabled: >-
+amd_gpu_exporter_enable: >-
   {{ (apps | default({})).get('observability', {})
-     .get('amd_gpu_exporter', {}).get('enabled', true) | bool }}
+     .get('amd_gpu_exporter', {}).get('enable', true) | bool }}
 
-observability_enabled: >-
-  {{ (grafana_enabled | bool) or (prometheus_enabled | bool)
-     or (loki_enabled | bool) or (tempo_enabled | bool)
-     or (pyroscope_enabled | bool) or (alloy_enabled | bool)
-     or (nvidia_gpu_exporter_enabled | bool) or (amd_gpu_exporter_enabled | bool)
-     or (netbird_exporter_enabled | bool) or (blackbox_exporter_enabled | bool) }}
+observability_enable: >-
+  {{ (grafana_enable | bool) or (prometheus_enable | bool)
+     or (loki_enable | bool) or (tempo_enable | bool)
+     or (pyroscope_enable | bool) or (alloy_enable | bool)
+     or (nvidia_gpu_exporter_enable | bool) or (amd_gpu_exporter_enable | bool)
+     or (netbird_exporter_enable | bool) or (blackbox_exporter_enable | bool) }}
 
 loki_publish_addr: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('publish_addr', '') }}"
 prometheus_publish_addr: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('publish_addr', 'auto') }}"
 alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"
 alloy_otlp_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
 
-grafana_file_provisioning_enabled: true
+grafana_file_provisioning_enable: true
 grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
 prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"
 prometheus_gomemlimit_ratio: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('gomemlimit_ratio', 0.7) }}"
 
-opensearch_enabled: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('enabled', false) | bool }}"
-opensearch_dashboards_enabled: >-
-  {{ opensearch_enabled | bool
-     and (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('enabled', true) | bool }}
-fluent_bit_receiver_enabled: >-
-  {{ opensearch_enabled | bool
-     and (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('enabled', true) | bool }}
+opensearch_enable: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('enable', false) | bool }}"
+opensearch_dashboards_enable: >-
+  {{ opensearch_enable | bool
+     and (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('enable', true) | bool }}
+fluent_bit_receiver_enable: >-
+  {{ opensearch_enable | bool
+     and (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('enable', true) | bool }}
 opensearch_mem_limit: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('mem_limit', '3g') }}"
 opensearch_heap_size: "{{ (apps | default({})).get('observability', {}).get('opensearch', {}).get('heap_size', '1g') }}"
 opensearch_dashboards_mem_limit: >-
@@ -66,12 +66,12 @@ opensearch_dashboards_refresh_interval_seconds: >-
   {{ (apps | default({})).get('observability', {}).get('opensearch_dashboards', {}).get('refresh_interval_seconds') or 300 }}
 fluent_bit_receiver_mem_limit: "{{ (apps | default({})).get('observability', {}).get('fluent_bit', {}).get('mem_limit', '') }}"
 
-grafana_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('telemetry_enabled', false) | bool }}"
-grafana_update_check_enabled: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('update_check_enabled', true) | bool }}"
-loki_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('telemetry_enabled', false) | bool }}"
-tempo_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('tempo', {}).get('telemetry_enabled', false) | bool }}"
-pyroscope_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('telemetry_enabled', false) | bool }}"
-alloy_telemetry_enabled: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('telemetry_enabled', false) | bool }}"
+grafana_telemetry_enable: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('telemetry_enable', false) | bool }}"
+grafana_update_check_enable: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('update_check_enable', true) | bool }}"
+loki_telemetry_enable: "{{ (apps | default({})).get('observability', {}).get('loki', {}).get('telemetry_enable', false) | bool }}"
+tempo_telemetry_enable: "{{ (apps | default({})).get('observability', {}).get('tempo', {}).get('telemetry_enable', false) | bool }}"
+pyroscope_telemetry_enable: "{{ (apps | default({})).get('observability', {}).get('pyroscope', {}).get('telemetry_enable', false) | bool }}"
+alloy_telemetry_enable: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('telemetry_enable', false) | bool }}"
 
 opensearch_ntfy_topic_suricata: >-
   {{ ((lookup('ansible.builtin.file', opensearch_user_config_dir ~ '/alerting.yml',

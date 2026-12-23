@@ -125,10 +125,10 @@
         that:
           - >-
             (((((example_apps.apps | default({}, true)) or {}).get(item.split('.')[0]) or {})
-              .get(item.split('.')[1]) or {}).get('enabled') is none)
+              .get(item.split('.')[1]) or {}).get('enable') is none)
         fail_msg: >-
           inventory/host_vars/example/apps.yml: {{ item }} is a mandatory
-          container and must not carry an `enabled` switch
+          container and must not carry an `enable` switch
         quiet: true
       loop: "{{ apps_mandatory }}"
       loop_control:
@@ -148,8 +148,8 @@
         quiet: true
       vars:
         container_generic_attrs:
-          - enabled
-          - oidc_enabled
+          - enable
+          - oidc_enable
           - mem_limit
           - hwaccel_backend
           - hwaccel_device
@@ -157,9 +157,9 @@
           - use_macvlan
           - ingress_ip
           - macvlan_ip
-          - machine_learning_enabled
-          - sandbox_enabled
-          - cron_enabled
-          - imaginary_enabled
-          - push_enabled
-          - whiteboard_enabled
+          - machine_learning_enable
+          - sandbox_enable
+          - cron_enable
+          - imaginary_enable
+          - push_enable
+          - whiteboard_enable

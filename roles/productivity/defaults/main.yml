@@ -1,38 +1,38 @@
 ---
-vaultwarden_enabled: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('enabled', true) | bool }}"
-n8n_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('enabled', true) | bool }}"
-n8n_sandbox_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enabled', true) | bool }}"
-nextcloud_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('enabled', true) | bool }}"
+vaultwarden_enable: "{{ (apps | default({})).get('productivity', {}).get('vaultwarden', {}).get('enable', true) | bool }}"
+n8n_enable: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('enable', true) | bool }}"
+n8n_sandbox_enable: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('sandbox_enable', true) | bool }}"
+nextcloud_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('enable', true) | bool }}"
 
 nextcloud_trusted_domains:
   - "localhost"
   - "nextcloud.{{ domain_name }}"
   - "nextcloud_app"
 
-nextcloud_cron_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enabled', true) | bool }}"
-nextcloud_imaginary_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enabled', true) | bool }}"
-nextcloud_push_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enabled', true) | bool }}"
+nextcloud_cron_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('cron_enable', true) | bool }}"
+nextcloud_imaginary_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('imaginary_enable', true) | bool }}"
+nextcloud_push_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('push_enable', true) | bool }}"
 
-nextcloud_whiteboard_enabled: >-
+nextcloud_whiteboard_enable: >-
   {{ (apps | default({})).get('productivity', {}).get('nextcloud', {})
-     .get('whiteboard_enabled', true) | bool }}
+     .get('whiteboard_enable', true) | bool }}
 
-obsidian_enabled: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('enabled', true) | bool }}"
+obsidian_enable: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('enable', true) | bool }}"
 obsidian_mem_limit: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
 nextcloud_admin_username: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('users.admin.name', 'admin') }}"
 ntfy_admin_username: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('users.admin.name', 'admin') }}"
-ntfy_enabled: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enabled', true) | bool }}"
-searxng_enabled: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('enabled', true) | bool }}"
-apprise_enabled: "{{ (apps | default({})).get('productivity', {}).get('apprise', {}).get('enabled', true) | bool }}"
+ntfy_enable: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enable', true) | bool }}"
+searxng_enable: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('enable', true) | bool }}"
+apprise_enable: "{{ (apps | default({})).get('productivity', {}).get('apprise', {}).get('enable', true) | bool }}"
 apprise_config_key: "{{ vault_apprise_config_key | default('', true) }}"
-collabora_enabled: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('enabled', true) | bool }}"
+collabora_enable: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('enable', true) | bool }}"
 collabora_subdomain: "collabora"
 collabora_admin_username: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('users.admin.name', 'admin') }}"
 collabora_aliasgroups: "https://nextcloud.{{ domain_name }}:443"
-changedetection_enabled: "{{ (apps | default({})).get('productivity', {}).get('changedetection', {}).get('enabled', true) | bool }}"
+changedetection_enable: "{{ (apps | default({})).get('productivity', {}).get('changedetection', {}).get('enable', true) | bool }}"
 changedetection_subdomain: "changedetection"
 # Comma-separated Ookla server ids; empty = the CLI's nearest-server pick.
-mdd_sim_gateway_enabled: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enabled', true) | bool }}"
+mdd_sim_gateway_enable: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enable', true) | bool }}"
 mdd_sim_gateway_subdomain: "sim-gateway"
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 mdd_sim_gateway_usb_devices: >-
@@ -50,7 +50,7 @@ searxng_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}
 vaultwarden_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/vaultwarden"
 n8n_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/n8n"
 
-n8n_telemetry_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('telemetry_enabled', false) | bool }}"
-n8n_update_check_enabled: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('update_check_enabled', true) | bool }}"
-nextcloud_telemetry_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('telemetry_enabled', false) | bool }}"
-nextcloud_update_check_enabled: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('update_check_enabled', true) | bool }}"
+n8n_telemetry_enable: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('telemetry_enable', false) | bool }}"
+n8n_update_check_enable: "{{ (apps | default({})).get('productivity', {}).get('n8n', {}).get('update_check_enable', true) | bool }}"
+nextcloud_telemetry_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('telemetry_enable', false) | bool }}"
+nextcloud_update_check_enable: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('update_check_enable', true) | bool }}"

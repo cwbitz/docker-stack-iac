@@ -24,7 +24,7 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "2" }
 
-{% if opensearch_dashboards_enabled %}
+{% if opensearch_dashboards_enable %}
   opensearch-dashboards:
     image: {{ ('opensearchproject/opensearch-dashboards:' ~ opensearch_dashboards_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: opensearch-dashboards
@@ -49,7 +49,7 @@ services:
       options: { max-size: "10m", max-file: "2" }
 {% endif %}
 
-{% if fluent_bit_receiver_enabled %}
+{% if fluent_bit_receiver_enable %}
   fluent-bit:
     image: {{ ('fluent/fluent-bit:' ~ fluent_bit_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: fluent-bit

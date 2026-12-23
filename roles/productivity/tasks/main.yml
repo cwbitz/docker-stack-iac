@@ -2,7 +2,7 @@
 - name: "Productivity | Deploy Vaultwarden"
   ansible.builtin.include_tasks: vaultwarden_tasks.yml
   tags: [vaultwarden]
-  when: vaultwarden_enabled
+  when: vaultwarden_enable
 
 - name: "Productivity | Remove Vaultwarden (disabled)"
   ansible.builtin.include_role:
@@ -11,12 +11,12 @@
   vars:
     infra_stack_name: "vaultwarden"
   tags: [vaultwarden]
-  when: not vaultwarden_enabled
+  when: not vaultwarden_enable
 
 - name: "Productivity | Deploy n8n"
   ansible.builtin.include_tasks: n8n_tasks.yml
   tags: [n8n]
-  when: n8n_enabled
+  when: n8n_enable
 
 - name: "Productivity | Remove n8n (disabled)"
   ansible.builtin.include_role:
@@ -25,12 +25,12 @@
   vars:
     infra_stack_name: "n8n"
   tags: [n8n]
-  when: not n8n_enabled
+  when: not n8n_enable
 
 - name: "Productivity | Deploy SearXNG Metasearch"
   ansible.builtin.include_tasks: searxng_tasks.yml
   tags: [searxng]
-  when: searxng_enabled
+  when: searxng_enable
 
 - name: "Productivity | Remove SearXNG Metasearch (disabled)"
   ansible.builtin.include_role:
@@ -39,12 +39,12 @@
   vars:
     infra_stack_name: "searxng"
   tags: [searxng]
-  when: not searxng_enabled
+  when: not searxng_enable
 
 - name: "Productivity | Deploy Nextcloud"
   ansible.builtin.include_tasks: nextcloud_tasks.yml
   tags: [nextcloud]
-  when: nextcloud_enabled
+  when: nextcloud_enable
 
 - name: "Productivity | Remove Nextcloud (disabled)"
   ansible.builtin.include_role:
@@ -53,12 +53,12 @@
   vars:
     infra_stack_name: "nextcloud"
   tags: [nextcloud]
-  when: not nextcloud_enabled
+  when: not nextcloud_enable
 
 - name: "Productivity | Deploy Collabora Online"
   ansible.builtin.include_tasks: collabora_tasks.yml
   tags: [collabora]
-  when: collabora_enabled
+  when: collabora_enable
 
 - name: "Productivity | Remove Collabora Online (disabled)"
   ansible.builtin.include_role:
@@ -67,12 +67,12 @@
   vars:
     infra_stack_name: "collabora"
   tags: [collabora]
-  when: not collabora_enabled
+  when: not collabora_enable
 
 - name: "Productivity | Deploy Obsidian LiveSync (CouchDB)"
   ansible.builtin.include_tasks: obsidian_tasks.yml
   tags: [obsidian]
-  when: obsidian_enabled
+  when: obsidian_enable
 
 - name: "Productivity | Remove Obsidian LiveSync (disabled)"
   ansible.builtin.include_role:
@@ -81,12 +81,12 @@
   vars:
     infra_stack_name: "obsidian"
   tags: [obsidian]
-  when: not obsidian_enabled
+  when: not obsidian_enable
 
 - name: "Productivity | Deploy ntfy"
   ansible.builtin.include_tasks: ntfy_tasks.yml
   tags: [ntfy]
-  when: ntfy_enabled
+  when: ntfy_enable
 
 - name: "Productivity | Remove ntfy (disabled)"
   ansible.builtin.include_role:
@@ -95,12 +95,12 @@
   vars:
     infra_stack_name: "ntfy"
   tags: [ntfy]
-  when: not ntfy_enabled
+  when: not ntfy_enable
 
 - name: "Productivity | Deploy Apprise API"
   ansible.builtin.include_tasks: apprise_tasks.yml
   tags: [apprise]
-  when: apprise_enabled
+  when: apprise_enable
 
 - name: "Productivity | Remove Apprise API (disabled)"
   ansible.builtin.include_role:
@@ -109,12 +109,12 @@
   vars:
     infra_stack_name: "apprise"
   tags: [apprise]
-  when: not apprise_enabled
+  when: not apprise_enable
 
 - name: "Productivity | Deploy changedetection.io"
   ansible.builtin.include_tasks: changedetection_tasks.yml
   tags: [changedetection]
-  when: changedetection_enabled
+  when: changedetection_enable
 
 - name: "Productivity | Remove changedetection.io (disabled)"
   ansible.builtin.include_role:
@@ -123,12 +123,12 @@
   vars:
     infra_stack_name: "changedetection"
   tags: [changedetection]
-  when: not changedetection_enabled
+  when: not changedetection_enable
 
 - name: "Productivity | Deploy MDD Sim Gateway"
   ansible.builtin.include_tasks: mdd_sim_gateway_tasks.yml
   tags: [mdd_sim_gateway]
-  when: mdd_sim_gateway_enabled
+  when: mdd_sim_gateway_enable
 
 - name: "Productivity | Remove MDD Sim Gateway (disabled)"
   ansible.builtin.include_role:
@@ -138,4 +138,4 @@
     infra_stack_name: "mdd_sim_gateway"
     teardown_managed_label: "io.mdd-sim-gateway.managed=true"
   tags: [mdd_sim_gateway]
-  when: not mdd_sim_gateway_enabled
+  when: not mdd_sim_gateway_enable

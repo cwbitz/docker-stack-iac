@@ -1,13 +1,13 @@
 ---
 - name: "HMS | Derive enabled 4K instances"
   ansible.builtin.set_fact:
-    arr_4k_enabled: "{{ arr_4k_instances | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+    arr_4k_enable: "{{ arr_4k_instances | dict2items | selectattr('value.enable') | map(attribute='key') | list }}"
   tags: [hms, sonarr, radarr, sonarr_4k, radarr_4k, recyclarr]
 
 - name: "HMS | Deploy Seerr"
   ansible.builtin.include_tasks: seerr_tasks.yml
   tags: [seerr]
-  when: seerr_enabled
+  when: seerr_enable
 
 - name: "HMS | Remove Seerr (disabled)"
   ansible.builtin.include_role:
@@ -16,12 +16,12 @@
   vars:
     infra_stack_name: "seerr"
   tags: [seerr]
-  when: not seerr_enabled
+  when: not seerr_enable
 
 - name: "HMS | Deploy Radarr"
   ansible.builtin.include_tasks: radarr_tasks.yml
   tags: [radarr]
-  when: radarr_enabled
+  when: radarr_enable
 
 - name: "HMS | Remove Radarr (disabled)"
   ansible.builtin.include_role:
@@ -30,12 +30,12 @@
   vars:
     infra_stack_name: "radarr"
   tags: [radarr]
-  when: not radarr_enabled
+  when: not radarr_enable
 
 - name: "HMS | Deploy Sonarr"
   ansible.builtin.include_tasks: sonarr_tasks.yml
   tags: [sonarr]
-  when: sonarr_enabled
+  when: sonarr_enable
 
 - name: "HMS | Remove Sonarr (disabled)"
   ansible.builtin.include_role:
@@ -44,14 +44,14 @@
   vars:
     infra_stack_name: "sonarr"
   tags: [sonarr]
-  when: not sonarr_enabled
+  when: not sonarr_enable
 
 - name: "HMS | Deploy Sonarr 4K companion"
   ansible.builtin.include_tasks: sonarr_4k_tasks.yml
   tags: [sonarr, sonarr_4k]
   when:
-    - sonarr_enabled
-    - "'sonarr' in arr_4k_enabled"
+    - sonarr_enable
+    - "'sonarr' in arr_4k_enable"
 
 - name: "HMS | Remove Sonarr 4K companion (disabled)"
   ansible.builtin.include_role:
@@ -61,14 +61,14 @@
     infra_stack_name: "sonarr-4k"
     infra_stack_tag: "sonarr_4k"
   tags: [sonarr, sonarr_4k]
-  when: not (sonarr_enabled and 'sonarr' in arr_4k_enabled)
+  when: not (sonarr_enable and 'sonarr' in arr_4k_enable)
 
 - name: "HMS | Deploy Radarr 4K companion"
   ansible.builtin.include_tasks: radarr_4k_tasks.yml
   tags: [radarr, radarr_4k]
   when:
-    - radarr_enabled
-    - "'radarr' in arr_4k_enabled"
+    - radarr_enable
+    - "'radarr' in arr_4k_enable"
 
 - name: "HMS | Remove Radarr 4K companion (disabled)"
   ansible.builtin.include_role:
@@ -78,12 +78,12 @@
     infra_stack_name: "radarr-4k"
     infra_stack_tag: "radarr_4k"
   tags: [radarr, radarr_4k]
-  when: not (radarr_enabled and 'radarr' in arr_4k_enabled)
+  when: not (radarr_enable and 'radarr' in arr_4k_enable)
 
 - name: "HMS | Deploy Whisparr"
   ansible.builtin.include_tasks: whisparr_tasks.yml
   tags: [whisparr]
-  when: whisparr_enabled
+  when: whisparr_enable
 
 - name: "HMS | Remove Whisparr (disabled)"
   ansible.builtin.include_role:
@@ -92,12 +92,12 @@
   vars:
     infra_stack_name: "whisparr"
   tags: [whisparr]
-  when: not whisparr_enabled
+  when: not whisparr_enable
 
 - name: "HMS | Deploy SubGen"
   ansible.builtin.include_tasks: subgen_tasks.yml
   tags: [subgen]
-  when: subgen_enabled
+  when: subgen_enable
 
 - name: "HMS | Remove SubGen (disabled)"
   ansible.builtin.include_role:
@@ -106,12 +106,12 @@
   vars:
     infra_stack_name: "subgen"
   tags: [subgen]
-  when: not subgen_enabled
+  when: not subgen_enable
 
 - name: "HMS | Deploy iptv-org EPG"
   ansible.builtin.include_tasks: epg_tasks.yml
   tags: [epg]
-  when: epg_enabled
+  when: epg_enable
 
 - name: "HMS | Remove iptv-org EPG (disabled)"
   ansible.builtin.include_role:
@@ -120,7 +120,7 @@
   vars:
     infra_stack_name: "epg"
   tags: [epg]
-  when: not epg_enabled
+  when: not epg_enable
 
 - name: "HMS | Remove the guide deduplicator (EPG disabled)"
   ansible.builtin.include_role:
@@ -131,17 +131,17 @@
       - /usr/local/bin/epg-guide-dedupe.py
       - /usr/local/sbin/dispatcharr-epg-sync.py
   tags: [epg]
-  when: not epg_enabled
+  when: not epg_enable
 
 - name: "HMS | Deploy FlareSolverr"
   ansible.builtin.include_tasks: flaresolverr_tasks.yml
   tags: [flaresolverr]
-  when: flaresolverr_enabled
+  when: flaresolverr_enable
 
 - name: "HMS | Deploy Dispatcharr"
   ansible.builtin.include_tasks: dispatcharr_tasks.yml
   tags: [dispatcharr]
-  when: dispatcharr_enabled
+  when: dispatcharr_enable
 
 - name: "HMS | Refresh the EPG list from the imported panel"
   ansible.builtin.command:
@@ -154,14 +154,14 @@
       - --restart
   tags: [dispatcharr, epg]
   when:
-    - epg_enabled
+    - epg_enable
     - not ansible_check_mode
   changed_when: false
 
 - name: "HMS | Deploy the IPTV referer proxy"
   ansible.builtin.include_tasks: nginx_iptv_tasks.yml
   tags: [dispatcharr, nginx_iptv]
-  when: dispatcharr_enabled
+  when: dispatcharr_enable
 
 - name: "HMS | Remove Dispatcharr (disabled)"
   ansible.builtin.include_role:
@@ -170,7 +170,7 @@
   vars:
     infra_stack_name: "dispatcharr"
   tags: [dispatcharr]
-  when: not dispatcharr_enabled
+  when: not dispatcharr_enable
 
 - name: "HMS | Remove the Dispatcharr refresh units (disabled)"
   ansible.builtin.include_role:
@@ -181,7 +181,7 @@
       - dispatcharr-refresh.service
       - dispatcharr-refresh.timer
   tags: [dispatcharr]
-  when: not dispatcharr_enabled
+  when: not dispatcharr_enable
 
 - name: "HMS | Remove the IPTV referer proxy (disabled)"
   ansible.builtin.include_role:
@@ -190,12 +190,12 @@
   vars:
     infra_stack_name: "nginx-iptv"
   tags: [dispatcharr, nginx_iptv]
-  when: not dispatcharr_enabled
+  when: not dispatcharr_enable
 
 - name: "HMS | Deploy Lidarr"
   ansible.builtin.include_tasks: lidarr_tasks.yml
   tags: [lidarr]
-  when: lidarr_enabled
+  when: lidarr_enable
 
 - name: "HMS | Remove Lidarr (disabled)"
   ansible.builtin.include_role:
@@ -204,12 +204,12 @@
   vars:
     infra_stack_name: "lidarr"
   tags: [lidarr]
-  when: not lidarr_enabled
+  when: not lidarr_enable
 
 - name: "HMS | Deploy Prowlarr"
   ansible.builtin.include_tasks: prowlarr_tasks.yml
   tags: [prowlarr]
-  when: prowlarr_enabled
+  when: prowlarr_enable
 
 - name: "HMS | Remove Prowlarr (disabled)"
   ansible.builtin.include_role:
@@ -218,12 +218,12 @@
   vars:
     infra_stack_name: "prowlarr"
   tags: [prowlarr]
-  when: not prowlarr_enabled
+  when: not prowlarr_enable
 
 - name: "HMS | Deploy Autobrr"
   ansible.builtin.include_tasks: autobrr_tasks.yml
   tags: [autobrr]
-  when: autobrr_enabled
+  when: autobrr_enable
 
 - name: "HMS | Remove Autobrr (disabled)"
   ansible.builtin.include_role:
@@ -232,12 +232,12 @@
   vars:
     infra_stack_name: "autobrr"
   tags: [autobrr]
-  when: not autobrr_enabled
+  when: not autobrr_enable
 
 - name: "HMS | Deploy Bazarr"
   ansible.builtin.include_tasks: bazarr_tasks.yml
   tags: [bazarr]
-  when: bazarr_enabled
+  when: bazarr_enable
 
 - name: "HMS | Remove Bazarr (disabled)"
   ansible.builtin.include_role:
@@ -246,14 +246,14 @@
   vars:
     infra_stack_name: "bazarr"
   tags: [bazarr]
-  when: not bazarr_enabled
+  when: not bazarr_enable
 
 - name: "HMS | Deploy Recyclarr"
   ansible.builtin.include_tasks: recyclarr_tasks.yml
   tags: [recyclarr]
   when:
-    - recyclarr_enabled
-    - sonarr_enabled or radarr_enabled
+    - recyclarr_enable
+    - sonarr_enable or radarr_enable
 
 - name: "HMS | Remove Recyclarr (disabled)"
   ansible.builtin.include_role:
@@ -262,12 +262,12 @@
   vars:
     infra_stack_name: "recyclarr"
   tags: [recyclarr]
-  when: not (recyclarr_enabled and (sonarr_enabled or radarr_enabled))
+  when: not (recyclarr_enable and (sonarr_enable or radarr_enable))
 
 - name: "HMS | Deploy Cleanuparr"
   ansible.builtin.include_tasks: cleanuparr_tasks.yml
   tags: [cleanuparr]
-  when: cleanuparr_enabled
+  when: cleanuparr_enable
 
 - name: "HMS | Remove Cleanuparr (disabled)"
   ansible.builtin.include_role:
@@ -276,7 +276,7 @@
   vars:
     infra_stack_name: "cleanuparr"
   tags: [cleanuparr]
-  when: not cleanuparr_enabled
+  when: not cleanuparr_enable
 
 - name: "HMS | Remove FlareSolverr (disabled)"
   ansible.builtin.include_role:
@@ -285,12 +285,12 @@
   vars:
     infra_stack_name: "flaresolverr"
   tags: [flaresolverr]
-  when: not flaresolverr_enabled
+  when: not flaresolverr_enable
 
 - name: "HMS | Deploy qBittorrent"
   ansible.builtin.include_tasks: qbittorrent_tasks.yml
   tags: [qbittorrent]
-  when: qbittorrent_enabled
+  when: qbittorrent_enable
 
 - name: "HMS | Remove qBittorrent (disabled)"
   ansible.builtin.include_role:
@@ -299,12 +299,12 @@
   vars:
     infra_stack_name: "qbittorrent"
   tags: [qbittorrent]
-  when: not qbittorrent_enabled
+  when: not qbittorrent_enable
 
 - name: "HMS | Deploy SABnzbd"
   ansible.builtin.include_tasks: sabnzbd_tasks.yml
   tags: [sabnzbd]
-  when: sabnzbd_enabled
+  when: sabnzbd_enable
 
 - name: "HMS | Remove SABnzbd (disabled)"
   ansible.builtin.include_role:
@@ -313,7 +313,7 @@
   vars:
     infra_stack_name: "sabnzbd"
   tags: [sabnzbd]
-  when: not sabnzbd_enabled
+  when: not sabnzbd_enable
 
 - name: "HMS | Configure the downloader isolation"
   ansible.builtin.include_tasks: isolation_tasks.yml
@@ -322,7 +322,7 @@
 - name: "HMS | Deploy Jellyfin"
   ansible.builtin.include_tasks: jellyfin_tasks.yml
   tags: [jellyfin]
-  when: jellyfin_enabled
+  when: jellyfin_enable
 
 - name: "HMS | Remove Jellyfin (disabled)"
   ansible.builtin.include_role:
@@ -331,12 +331,12 @@
   vars:
     infra_stack_name: "jellyfin"
   tags: [jellyfin]
-  when: not jellyfin_enabled
+  when: not jellyfin_enable
 
 - name: "HMS | Deploy AudioBookShelf"
   ansible.builtin.include_tasks: audiobookshelf_tasks.yml
   tags: [audiobookshelf]
-  when: audiobookshelf_enabled
+  when: audiobookshelf_enable
 
 - name: "HMS | Remove AudioBookShelf (disabled)"
   ansible.builtin.include_role:
@@ -345,12 +345,12 @@
   vars:
     infra_stack_name: "audiobookshelf"
   tags: [audiobookshelf]
-  when: not audiobookshelf_enabled
+  when: not audiobookshelf_enable
 
 - name: "HMS | Deploy Storyteller"
   ansible.builtin.include_tasks: storyteller_tasks.yml
   tags: [storyteller]
-  when: storyteller_enabled
+  when: storyteller_enable
 
 - name: "HMS | Remove Storyteller (disabled)"
   ansible.builtin.include_role:
@@ -359,12 +359,12 @@
   vars:
     infra_stack_name: "storyteller"
   tags: [storyteller]
-  when: not storyteller_enabled
+  when: not storyteller_enable
 
 - name: "HMS | Deploy Calibre-Web-Automated"
   ansible.builtin.include_tasks: calibre_web_automated_tasks.yml
   tags: [calibre_web_automated]
-  when: calibre_web_automated_enabled
+  when: calibre_web_automated_enable
 
 - name: "HMS | Remove Calibre-Web-Automated (disabled)"
   ansible.builtin.include_role:
@@ -373,12 +373,12 @@
   vars:
     infra_stack_name: "calibre_web_automated"
   tags: [calibre_web_automated]
-  when: not calibre_web_automated_enabled
+  when: not calibre_web_automated_enable
 
 - name: "HMS | Deploy Bindery (CWA)"
   ansible.builtin.include_tasks: bindery_cwa_tasks.yml
   tags: [bindery_cwa]
-  when: bindery_cwa_enabled
+  when: bindery_cwa_enable
 
 - name: "HMS | Remove Bindery (CWA) (disabled)"
   ansible.builtin.include_role:
@@ -388,12 +388,12 @@
     infra_stack_name: "bindery-cwa"
     infra_stack_tag: "bindery_cwa"
   tags: [bindery_cwa]
-  when: not bindery_cwa_enabled
+  when: not bindery_cwa_enable
 
 - name: "HMS | Deploy Bindery (ABS)"
   ansible.builtin.include_tasks: bindery_abs_tasks.yml
   tags: [bindery_abs]
-  when: bindery_abs_enabled
+  when: bindery_abs_enable
 
 - name: "HMS | Remove Bindery (ABS) (disabled)"
   ansible.builtin.include_role:
@@ -403,12 +403,12 @@
     infra_stack_name: "bindery-abs"
     infra_stack_tag: "bindery_abs"
   tags: [bindery_abs]
-  when: not bindery_abs_enabled
+  when: not bindery_abs_enable
 
 - name: "HMS | Deploy Kapowarr"
   ansible.builtin.include_tasks: kapowarr_tasks.yml
   tags: [kapowarr]
-  when: kapowarr_enabled
+  when: kapowarr_enable
 
 - name: "HMS | Remove Kapowarr (disabled)"
   ansible.builtin.include_role:
@@ -418,12 +418,12 @@
     infra_stack_name: "kapowarr"
     infra_stack_tag: "kapowarr"
   tags: [kapowarr]
-  when: not kapowarr_enabled
+  when: not kapowarr_enable
 
 - name: "HMS | Deploy Komga"
   ansible.builtin.include_tasks: komga_tasks.yml
   tags: [komga]
-  when: komga_enabled
+  when: komga_enable
 
 - name: "HMS | Remove Komga (disabled)"
   ansible.builtin.include_role:
@@ -432,12 +432,12 @@
   vars:
     infra_stack_name: "komga"
   tags: [komga]
-  when: not komga_enabled
+  when: not komga_enable
 
 - name: "HMS | Deploy Navidrome"
   ansible.builtin.include_tasks: navidrome_tasks.yml
   tags: [navidrome]
-  when: navidrome_enabled
+  when: navidrome_enable
 
 - name: "HMS | Remove Navidrome (disabled)"
   ansible.builtin.include_role:
@@ -446,12 +446,12 @@
   vars:
     infra_stack_name: "navidrome"
   tags: [navidrome]
-  when: not navidrome_enabled
+  when: not navidrome_enable
 
 - name: "HMS | Deploy Feishin"
   ansible.builtin.include_tasks: feishin_tasks.yml
   tags: [feishin]
-  when: feishin_enabled
+  when: feishin_enable
 
 - name: "HMS | Remove Feishin (disabled)"
   ansible.builtin.include_role:
@@ -460,12 +460,12 @@
   vars:
     infra_stack_name: "feishin"
   tags: [feishin]
-  when: not feishin_enabled
+  when: not feishin_enable
 
 - name: "HMS | Deploy Immich"
   ansible.builtin.include_tasks: immich_tasks.yml
   tags: [immich]
-  when: immich_enabled
+  when: immich_enable
 
 - name: "HMS | Remove Immich (disabled)"
   ansible.builtin.include_role:
@@ -474,4 +474,4 @@
   vars:
     infra_stack_name: "immich"
   tags: [immich]
-  when: not immich_enabled
+  when: not immich_enable

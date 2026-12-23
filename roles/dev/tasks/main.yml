@@ -2,7 +2,7 @@
 - name: "Dev | Deploy NetBox"
   ansible.builtin.include_tasks: netbox_tasks.yml
   tags: [netbox]
-  when: netbox_enabled
+  when: netbox_enable
 
 - name: "Dev | Remove NetBox (disabled)"
   ansible.builtin.include_role:
@@ -11,12 +11,12 @@
   vars:
     infra_stack_name: "netbox"
   tags: [netbox]
-  when: not netbox_enabled
+  when: not netbox_enable
 
 - name: "Dev | Deploy Shumoku"
   ansible.builtin.include_tasks: shumoku_tasks.yml
   tags: [shumoku]
-  when: shumoku_enabled
+  when: shumoku_enable
 
 - name: "Dev | Remove Shumoku (disabled)"
   ansible.builtin.include_role:
@@ -25,12 +25,12 @@
   vars:
     infra_stack_name: "shumoku"
   tags: [shumoku]
-  when: not shumoku_enabled
+  when: not shumoku_enable
 
 - name: "Dev | Deploy GitLab CE"
   ansible.builtin.include_tasks: gitlab_tasks.yml
   tags: [gitlab]
-  when: gitlab_enabled
+  when: gitlab_enable
 
 - name: "Dev | Remove GitLab CE (disabled)"
   ansible.builtin.include_role:
@@ -39,12 +39,12 @@
   vars:
     infra_stack_name: "gitlab"
   tags: [gitlab]
-  when: not gitlab_enabled
+  when: not gitlab_enable
 
 - name: "Dev | Deploy Infisical"
   ansible.builtin.include_tasks: infisical_tasks.yml
   tags: [infisical]
-  when: infisical_enabled
+  when: infisical_enable
 
 - name: "Dev | Remove Infisical (disabled)"
   ansible.builtin.include_role:
@@ -53,12 +53,12 @@
   vars:
     infra_stack_name: "infisical"
   tags: [infisical]
-  when: not infisical_enabled
+  when: not infisical_enable
 
 - name: "Dev | Deploy it-tools"
   ansible.builtin.include_tasks: it_tools_tasks.yml
   tags: [it_tools]
-  when: it_tools_enabled
+  when: it_tools_enable
 
 - name: "Dev | Remove it-tools (disabled)"
   ansible.builtin.include_role:
@@ -67,4 +67,4 @@
   vars:
     infra_stack_name: "it_tools"
   tags: [it_tools]
-  when: not it_tools_enabled
+  when: not it_tools_enable

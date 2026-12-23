@@ -1,24 +1,24 @@
-{% if sonarr_enabled or 'sonarr' in arr_4k_enabled %}
+{% if sonarr_enable or 'sonarr' in arr_4k_enable %}
 sonarr:
-{% if sonarr_enabled %}
+{% if sonarr_enable %}
   series_hd:
     base_url: http://sonarr:8989
     api_key: {{ vault_sonarr_api_key }}
 {% endif %}
-{% if 'sonarr' in arr_4k_enabled %}
+{% if 'sonarr' in arr_4k_enable %}
   series_4k:
     base_url: http://sonarr-4k:8989
     api_key: {{ vault_sonarr_4k_api_key }}
 {% endif %}
 {% endif %}
-{% if radarr_enabled or 'radarr' in arr_4k_enabled %}
+{% if radarr_enable or 'radarr' in arr_4k_enable %}
 radarr:
-{% if radarr_enabled %}
+{% if radarr_enable %}
   movies_hd:
     base_url: http://radarr:7878
     api_key: {{ vault_radarr_api_key }}
 {% endif %}
-{% if 'radarr' in arr_4k_enabled %}
+{% if 'radarr' in arr_4k_enable %}
   movies_4k:
     base_url: http://radarr-4k:7878
     api_key: {{ vault_radarr_4k_api_key }}

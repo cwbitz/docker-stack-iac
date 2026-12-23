@@ -29,7 +29,7 @@
 - name: "Collabora | Resolve whether the Nextcloud wiring applies"
   tags: [collabora]
   ansible.builtin.set_fact:
-    collabora_active: "{{ collabora_enabled | bool and nextcloud_enabled | bool }}"
+    collabora_active: "{{ collabora_enable | bool and nextcloud_enable | bool }}"
 
 - name: "Collabora | Set the richdocuments wiring facts"
   tags: [collabora]
@@ -200,4 +200,4 @@
       (admin console user "{{ collabora_admin_username }}", password in
       vault_collabora_admin_password). Nextcloud's richdocuments app points at
       it; open a document in Nextcloud to test.
-  when: collabora_enabled | bool
+  when: collabora_enable | bool

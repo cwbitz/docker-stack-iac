@@ -5,7 +5,7 @@
     that:
       - >-
         (((apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}) | default({}, true)).keys()
-         | difference(['enabled', 'usb_devices']) | length) == 0
+         | difference(['enable', 'usb_devices']) | length) == 0
       - (mdd_sim_gateway_usb_devices | default([], true)) is sequence
       - (mdd_sim_gateway_usb_devices | default([], true)) is not string
       - (mdd_sim_gateway_usb_devices | default([], true)) is not mapping
@@ -13,7 +13,7 @@
         ((mdd_sim_gateway_usb_devices | default([], true)) | map('string') | map('trim')
          | reject('match', '^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}$') | list | length) == 0
     fail_msg: >-
-      apps.productivity.mdd_sim_gateway accepts only enabled (bool) and
+      apps.productivity.mdd_sim_gateway accepts only enable (bool) and
       usb_devices (list of vendor:product IDs such as 0bda:0165); check for
       unknown keys or malformed USB IDs.
     quiet: true

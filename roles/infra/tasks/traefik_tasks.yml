@@ -56,7 +56,7 @@
   retries: 8
   delay: 5
   until: traefik_plugin_archive is succeeded
-  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
+  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enable | bool
 
 - name: "Traefik | Unpack the CrowdSec bouncer plugin source"
   tags: [traefik]
@@ -76,7 +76,7 @@
   args:
     executable: /bin/bash
   changed_when: true
-  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enabled | bool
+  when: traefik_plugin_needs_install | bool and crowdsec_plugin_enable | bool
 
 - name: "Traefik | Validate Cloudflare access to the wildcard zone"
   tags: [traefik]
@@ -210,7 +210,7 @@
         'secure-headers' in
         (traefik_rendered_middlewares.get('chain-public', {}).get('chain', {}).get('middlewares', []))
       - >-
-        (crowdsec_plugin_enabled | bool) ==
+        (crowdsec_plugin_enable | bool) ==
         ('auth-crowdsec' in
          traefik_rendered_middlewares.get('chain-private', {}).get('chain', {}).get('middlewares', []))
       - >-
@@ -223,7 +223,7 @@
       The Traefik middleware fragments under {{ traefik_user_config_dir }}/middlewares/
       override wiring the edge depends on: chain-private must keep the private
       allowlist and secure-headers, chain-public the security headers,
-      auth-crowdsec must follow crowdsec_plugin_enabled, the Authentik
+      auth-crowdsec must follow crowdsec_plugin_enable, the Authentik
       forward-auth address stays pointable, and api-basicauth keeps a user.
     quiet: true
 
@@ -281,4 +281,4 @@
         secret: true
     infra_stack_files: >-
       {{ traefik_stack_files
-         + (traefik_crowdsec_stack_files if crowdsec_plugin_enabled | bool else []) }}
+         + (traefik_crowdsec_stack_files if crowdsec_plugin_enable | bool else []) }}

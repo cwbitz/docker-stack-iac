@@ -6,7 +6,7 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/docker exec dispatcharr python3 /data/import/scripts/dispatcharr_refresh_apply.py
-{% if epg_enabled | default(false) | bool %}
+{% if epg_enable | default(false) | bool %}
 ExecStart=/usr/local/sbin/dispatcharr-epg-sync.py --api-url {{ dispatcharr_api_url }} --channels-xml {{ default_app_config_root }}/epg/channels.xml
 {% endif %}
 TimeoutStartSec=3600

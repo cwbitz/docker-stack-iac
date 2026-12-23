@@ -29,8 +29,8 @@ operator_knob_schema:
   docker_vm_swappiness: >-
     docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
   sshd: "sshd is not defined or sshd is mapping"
-  monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
-  downloader_isolation_enabled: "downloader_isolation_enabled is not defined or downloader_isolation_enabled is boolean"
+  monitoring_enable: "monitoring_enable is not defined or monitoring_enable is boolean"
+  downloader_isolation_enable: "downloader_isolation_enable is not defined or downloader_isolation_enable is boolean"
   domain_name: >-
     (domain_name is not defined or domain_name is string) and (domain_name is defined) and ((domain_name | default('', true) | string | trim |
     length) > 0)
@@ -39,7 +39,7 @@ operator_knob_schema:
   acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
   sso_username: "sso_username is not defined or sso_username is string"
   sso_email: "sso_email is not defined or (sso_email is string and sso_email is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))"
-  grafana_file_provisioning_enabled: "grafana_file_provisioning_enabled is not defined or grafana_file_provisioning_enabled is boolean"
+  grafana_file_provisioning_enable: "grafana_file_provisioning_enable is not defined or grafana_file_provisioning_enable is boolean"
 
 nested_knob_schema:
   users.shape: >-
@@ -111,8 +111,8 @@ nested_knob_schema:
      in ['yes', 'no', 'prohibit-password', 'without-password'])
   hwaccel.shape: >-
     (hwaccel | default({}, true) | length) == 0 or
-    ((hwaccel is mapping) and ((hwaccel.keys() | difference(['enabled', 'backend']) | length) == 0))
-  hwaccel.enabled: "((hwaccel | default({}, true)).get('enabled', false)) is boolean"
+    ((hwaccel is mapping) and ((hwaccel.keys() | difference(['enable', 'backend']) | length) == 0))
+  hwaccel.enable: "((hwaccel | default({}, true)).get('enable', false)) is boolean"
   hwaccel.backend: >-
     (((hwaccel | default({}, true)).get('backend', 'auto') | string)
      in ['auto', 'nvidia', 'amd', 'intel', 'none'])

@@ -56,10 +56,10 @@
         that:
           - >-
             (((((apps | default({}, true)) or {}).get(item.split('.')[0]) or {})
-              .get(item.split('.')[1]) or {}).get('enabled') is none)
+              .get(item.split('.')[1]) or {}).get('enable') is none)
         fail_msg: >-
           {{ inventory_hostname }}: apps.yml/{{ item }} is always deployed;
-          remove its `enabled` key (only optional containers have a switch)
+          remove its `enable` key (only optional containers have a switch)
         quiet: true
       loop: "{{ apps_mandatory }}"
       loop_control:

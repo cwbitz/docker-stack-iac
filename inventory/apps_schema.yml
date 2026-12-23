@@ -10,8 +10,8 @@ apps_knob_schema:
   infra.traefik.api_username:
     var: traefik_api_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  infra.traefik.crowdsec_plugin_enabled:
-    var: crowdsec_plugin_enabled
+  infra.traefik.crowdsec_plugin_enable:
+    var: crowdsec_plugin_enable
     check: "(v | string | trim) == '' or (v is boolean)"
   infra.netbird.ip_forwarding:
     var: netbird_ip_forwarding
@@ -76,35 +76,35 @@ apps_knob_schema:
   productivity.collabora.users.admin.name:
     var: collabora_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
-  infra.homarr.oidc_enabled:
-    var: homarr_oidc_enabled
+  infra.homarr.oidc_enable:
+    var: homarr_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.komga.oidc_enabled:
-    var: komga_oidc_enabled
+  hms.komga.oidc_enable:
+    var: komga_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.radarr.oidc_enabled:
-    var: radarr_oidc_enabled
+  hms.radarr.oidc_enable:
+    var: radarr_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  dev.netbox.oidc_enabled:
-    var: netbox_oidc_enabled
+  dev.netbox.oidc_enable:
+    var: netbox_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.audiobookshelf.oidc_enabled:
-    var: audiobookshelf_oidc_enabled
+  hms.audiobookshelf.oidc_enable:
+    var: audiobookshelf_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.immich.oidc_enabled:
-    var: immich_oidc_enabled
+  hms.immich.oidc_enable:
+    var: immich_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.bindery_abs.oidc_enabled:
-    var: bindery_abs_oidc_enabled
+  hms.bindery_abs.oidc_enable:
+    var: bindery_abs_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.bindery_cwa.oidc_enabled:
-    var: bindery_cwa_oidc_enabled
+  hms.bindery_cwa.oidc_enable:
+    var: bindery_cwa_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.calibre_web_automated.oidc_enabled:
-    var: calibre_web_automated_oidc_enabled
+  hms.calibre_web_automated.oidc_enable:
+    var: calibre_web_automated_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  backup.borgui.oidc_enabled:
-    var: borgui_oidc_enabled
+  backup.borgui.oidc_enable:
+    var: borgui_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
   hms.qbittorrent.webui_username:
     var: qbittorrent_webui_username
@@ -170,112 +170,112 @@ apps_knob_schema:
   backup.borgui.run_after_configure:
     var: borgui_api_run_after_configure
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.traefik.telemetry_enabled:
-    var: traefik_telemetry_enabled
+  infra.traefik.telemetry_enable:
+    var: traefik_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.traefik.update_check_enabled:
-    var: traefik_update_check_enabled
+  infra.traefik.update_check_enable:
+    var: traefik_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.authentik.telemetry_enabled:
-    var: authentik_telemetry_enabled
+  infra.authentik.telemetry_enable:
+    var: authentik_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.authentik.update_check_enabled:
-    var: authentik_update_check_enabled
+  infra.authentik.update_check_enable:
+    var: authentik_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.arcane.telemetry_enabled:
-    var: arcane_telemetry_enabled
+  infra.arcane.telemetry_enable:
+    var: arcane_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.arcane.update_check_enabled:
-    var: arcane_update_check_enabled
+  infra.arcane.update_check_enable:
+    var: arcane_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.homarr.telemetry_enabled:
-    var: homarr_telemetry_enabled
+  infra.homarr.telemetry_enable:
+    var: homarr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.crowdsec.telemetry_enabled:
-    var: crowdsec_telemetry_enabled
+  infra.crowdsec.telemetry_enable:
+    var: crowdsec_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  infra.crowdsec_blocklist_import.telemetry_enabled:
-    var: crowdsec_blocklist_import_telemetry_enabled
+  infra.crowdsec_blocklist_import.telemetry_enable:
+    var: crowdsec_blocklist_import_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.grafana.telemetry_enabled:
-    var: grafana_telemetry_enabled
+  observability.grafana.telemetry_enable:
+    var: grafana_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.grafana.update_check_enabled:
-    var: grafana_update_check_enabled
+  observability.grafana.update_check_enable:
+    var: grafana_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.loki.telemetry_enabled:
-    var: loki_telemetry_enabled
+  observability.loki.telemetry_enable:
+    var: loki_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.tempo.telemetry_enabled:
-    var: tempo_telemetry_enabled
+  observability.tempo.telemetry_enable:
+    var: tempo_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.pyroscope.telemetry_enabled:
-    var: pyroscope_telemetry_enabled
+  observability.pyroscope.telemetry_enable:
+    var: pyroscope_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  observability.alloy.telemetry_enabled:
-    var: alloy_telemetry_enabled
+  observability.alloy.telemetry_enable:
+    var: alloy_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  productivity.n8n.telemetry_enabled:
-    var: n8n_telemetry_enabled
+  productivity.n8n.telemetry_enable:
+    var: n8n_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  productivity.n8n.update_check_enabled:
-    var: n8n_update_check_enabled
+  productivity.n8n.update_check_enable:
+    var: n8n_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  productivity.nextcloud.telemetry_enabled:
-    var: nextcloud_telemetry_enabled
+  productivity.nextcloud.telemetry_enable:
+    var: nextcloud_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  productivity.nextcloud.update_check_enabled:
-    var: nextcloud_update_check_enabled
+  productivity.nextcloud.update_check_enable:
+    var: nextcloud_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  dev.gitlab.telemetry_enabled:
-    var: gitlab_telemetry_enabled
+  dev.gitlab.telemetry_enable:
+    var: gitlab_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  dev.shumoku.update_check_enabled:
-    var: shumoku_update_check_enabled
+  dev.shumoku.update_check_enable:
+    var: shumoku_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  dev.infisical.telemetry_enabled:
-    var: infisical_telemetry_enabled
+  dev.infisical.telemetry_enable:
+    var: infisical_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  dev.infisical.update_check_enabled:
-    var: infisical_update_check_enabled
+  dev.infisical.update_check_enable:
+    var: infisical_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.autobrr.update_check_enabled:
-    var: autobrr_update_check_enabled
+  hms.autobrr.update_check_enable:
+    var: autobrr_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.navidrome.telemetry_enabled:
-    var: navidrome_telemetry_enabled
+  hms.navidrome.telemetry_enable:
+    var: navidrome_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.feishin.telemetry_enabled:
-    var: feishin_telemetry_enabled
+  hms.feishin.telemetry_enable:
+    var: feishin_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.seerr.update_check_enabled:
-    var: seerr_update_check_enabled
+  hms.seerr.update_check_enable:
+    var: seerr_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.sonarr.telemetry_enabled:
-    var: sonarr_telemetry_enabled
+  hms.sonarr.telemetry_enable:
+    var: sonarr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.sonarr_4k.telemetry_enabled:
-    var: sonarr_4k_telemetry_enabled
+  hms.sonarr_4k.telemetry_enable:
+    var: sonarr_4k_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.radarr.telemetry_enabled:
-    var: radarr_telemetry_enabled
+  hms.radarr.telemetry_enable:
+    var: radarr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.radarr_4k.telemetry_enabled:
-    var: radarr_4k_telemetry_enabled
+  hms.radarr_4k.telemetry_enable:
+    var: radarr_4k_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.lidarr.telemetry_enabled:
-    var: lidarr_telemetry_enabled
+  hms.lidarr.telemetry_enable:
+    var: lidarr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.prowlarr.telemetry_enabled:
-    var: prowlarr_telemetry_enabled
+  hms.prowlarr.telemetry_enable:
+    var: prowlarr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
-  hms.whisparr.telemetry_enabled:
-    var: whisparr_telemetry_enabled
+  hms.whisparr.telemetry_enable:
+    var: whisparr_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
 
 # Containers the deploy always runs. They may carry a configuration anchor in
-# apps.yml (traefik does, for its routers), but never an `enabled` switch:
-# a silent `enabled: false` would look like a teardown and do nothing.
+# apps.yml (traefik does, for its routers), but never an `enable` switch:
+# a silent `enable: false` would look like a teardown and do nothing.
 apps_mandatory:
   - infra.socket_proxy
   - infra.traefik

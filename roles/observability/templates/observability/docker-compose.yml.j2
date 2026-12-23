@@ -1,5 +1,5 @@
 services:
-{% if grafana_enabled %}
+{% if grafana_enable %}
   grafana:
     image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: grafana
@@ -8,9 +8,9 @@ services:
       - no-new-privileges:true
     env_file: .env
     environment:
-      - GF_ANALYTICS_REPORTING_ENABLED={{ grafana_telemetry_enabled | bool | lower }}
-      - GF_ANALYTICS_CHECK_FOR_UPDATES={{ grafana_update_check_enabled | bool | lower }}
-      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES={{ grafana_update_check_enabled | bool | lower }}
+      - GF_ANALYTICS_REPORTING_ENABLED={{ grafana_telemetry_enable | bool | lower }}
+      - GF_ANALYTICS_CHECK_FOR_UPDATES={{ grafana_update_check_enable | bool | lower }}
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES={{ grafana_update_check_enable | bool | lower }}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -25,7 +25,7 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 {% endif %}
 
-{% if prometheus_enabled %}
+{% if prometheus_enable %}
   prometheus:
     image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: prometheus
@@ -75,7 +75,7 @@ services:
       - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
 {% endif %}
 
-{% if loki_enabled %}
+{% if loki_enable %}
   loki:
     image: {{ ('grafana/loki:' ~ loki_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: loki
@@ -102,7 +102,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if tempo_enabled %}
+{% if tempo_enable %}
   tempo:
     image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: tempo
@@ -120,7 +120,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if pyroscope_enabled %}
+{% if pyroscope_enable %}
   pyroscope:
     image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: pyroscope
@@ -145,7 +145,7 @@ services:
       - "traefik.http.services.pyroscope.loadbalancer.server.port=4040"
 {% endif %}
 
-{% if alloy_enabled %}
+{% if alloy_enable %}
   alloy:
     image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: alloy
@@ -154,7 +154,7 @@ services:
       - no-new-privileges:true
     command:
       - "run"
-{% if not alloy_telemetry_enabled | bool %}
+{% if not alloy_telemetry_enable | bool %}
       - "--disable-reporting"
 {% endif %}
       - "--server.http.listen-addr=0.0.0.0:12345"
@@ -194,7 +194,7 @@ services:
 {% endif %}
 {% endif %}
 
-{% if nvidia_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'nvidia' %}
+{% if nvidia_gpu_exporter_enable | bool and gpu_hwaccel | default('none') == 'nvidia' %}
   # NVIDIA GPU metrics; included only when enabled AND an NVIDIA backend is detected.
   # NVIDIA runtime, listens on :9835 (scraped by the nvidia-gpu-exporter job).
   nvidia_gpu_exporter:
@@ -225,7 +225,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if amd_gpu_exporter_enabled | bool and gpu_hwaccel | default('none') == 'amd' %}
+{% if amd_gpu_exporter_enable | bool and gpu_hwaccel | default('none') == 'amd' %}
   # AMD GPU metrics (rocm/device-metrics-exporter); included only when enabled AND
   # an AMD backend is detected. Needs /dev/kfd + /dev/dri + /sys; listens on :5000.
   amd_gpu_exporter:
@@ -243,7 +243,7 @@ services:
       - backend_net
 {% endif %}
 
-{% if cadvisor_enabled | bool %}
+{% if cadvisor_enable | bool %}
   cadvisor:
     image: {{ ('ghcr.io/google/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
     container_name: cadvisor

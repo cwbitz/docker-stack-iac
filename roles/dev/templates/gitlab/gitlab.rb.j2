@@ -12,7 +12,7 @@ nginx['listen_port'] = 80
 nginx['listen_https'] = false
 nginx['redirect_http_to_https'] = false
 
-{% if gitlab_oidc_enabled | bool %}
+{% if gitlab_oidc_enable | bool %}
 gitlab_rails['omniauth_enabled'] = true
 gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
 gitlab_rails['omniauth_auto_link_user'] = ['openid_connect']

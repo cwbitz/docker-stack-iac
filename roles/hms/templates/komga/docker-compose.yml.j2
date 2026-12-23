@@ -11,7 +11,7 @@ services:
       TZ: "{{ timezone }}"
       KOMGA_DATABASE_CHECKLOCALFILESYSTEM: "false"
       KOMGA_TASKSDB_CHECKLOCALFILESYSTEM: "false"
-{% if komga_oidc_enabled | bool %}
+{% if komga_oidc_enable | bool %}
       KOMGA_OAUTH2ACCOUNTCREATION: "true"
       KOMGA_OIDCEMAILVERIFICATION: "true"
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUTHENTIK_PROVIDER: "authentik"

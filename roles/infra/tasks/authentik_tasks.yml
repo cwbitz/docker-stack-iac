@@ -151,9 +151,9 @@
   tags: [authentik]
   ansible.builtin.assert:
     that:
-      - (item.get('enabled_var') or '') == '' or (item.get('enabled_var') in vars)
+      - (item.get('enable_var') or '') == '' or (item.get('enable_var') in vars)
     fail_msg: >-
-      {{ item.slug }} gates on the undefined variable {{ item.get('enabled_var') }};
+      {{ item.slug }} gates on the undefined variable {{ item.get('enable_var') }};
       an unknown gate would silently prune the application.
     quiet: true
   loop: "{{ authentik_sso_apps }}"
@@ -166,16 +166,16 @@
     authentik_sso_disabled_containers: >-
       {{ (apps | default({})) | dict2items | map(attribute='value') | map('dict2items')
          | flatten(levels=1)
-         | selectattr('value.enabled', 'defined') | rejectattr('value.enabled')
+         | selectattr('value.enable', 'defined') | rejectattr('value.enable')
          | map(attribute='key') | list }}
   ansible.builtin.set_fact:
     authentik_sso_active: >-
       {{ authentik_sso_active
          + ([item] if (
-              (item.get('oidc_enabled', false) | bool)
+              (item.get('oidc_enable', false) | bool)
               and ((item.get('container') or '') not in authentik_sso_disabled_containers)
-              and (((item.get('enabled_var') or '') | length) == 0
-                   or (lookup('vars', item.get('enabled_var'), default=false) | bool))
+              and (((item.get('enable_var') or '') | length) == 0
+                   or (lookup('vars', item.get('enable_var'), default=false) | bool))
             ) else []) }}
   loop: "{{ authentik_sso_apps }}"
   loop_control:
@@ -471,7 +471,7 @@
   ansible.builtin.set_fact:
     authentik_oidc_active: >-
       {{ authentik_oidc_active | default([])
-         + ([item.key] if (lookup('vars', item.value.oidc_enabled_var, default=false) | bool) else []) }}
+         + ([item.key] if (lookup('vars', item.value.oidc_enable_var, default=false) | bool) else []) }}
   loop: "{{ authentik_oidc_catalog | dict2items }}"
   loop_control:
     label: "{{ item.key }}"

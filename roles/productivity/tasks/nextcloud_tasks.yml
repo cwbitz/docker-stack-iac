@@ -112,7 +112,7 @@
 - name: "Nextcloud | Parse the installed app state"
   tags: [nextcloud]
   ansible.builtin.set_fact:
-    nextcloud_apps_enabled: "{{ (nextcloud_apps.stdout | from_json).get('enabled', {}).keys() | list }}"
+    nextcloud_apps_enable: "{{ (nextcloud_apps.stdout | from_json).get('enabled', {}).keys() | list }}"
     nextcloud_apps_disabled: "{{ (nextcloud_apps.stdout | from_json).get('disabled', {}).keys() | list }}"
 
 - name: "Nextcloud | Disable the telemetry survey client"
@@ -127,8 +127,8 @@
       - survey_client
   when:
     - not ansible_check_mode
-    - not nextcloud_telemetry_enabled | bool
-    - "'survey_client' in nextcloud_apps_enabled"
+    - not nextcloud_telemetry_enable | bool
+    - "'survey_client' in nextcloud_apps_enable"
 
 - name: "Nextcloud | Enable the telemetry survey client"
   tags: [nextcloud]
@@ -142,7 +142,7 @@
       - survey_client
   when:
     - not ansible_check_mode
-    - nextcloud_telemetry_enabled | bool
+    - nextcloud_telemetry_enable | bool
     - "'survey_client' in nextcloud_apps_disabled"
 
 - name: "Nextcloud | Read the update checker setting"
@@ -159,7 +159,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_update_check_enabled is defined
+  when: nextcloud_update_check_enable is defined
 
 - name: "Nextcloud | Converge the update checker setting"
   tags: [nextcloud]
@@ -171,12 +171,12 @@
       - occ
       - config:system:set
       - updatechecker
-      - "--value={{ 'true' if nextcloud_update_check_enabled else 'false' }}"
+      - "--value={{ 'true' if nextcloud_update_check_enable else 'false' }}"
       - --type=boolean
   when:
     - not ansible_check_mode
     - (nextcloud_cfg_updatechecker.stdout | default('', true) | trim | lower)
-      != ('true' if nextcloud_update_check_enabled else 'false')
+      != ('true' if nextcloud_update_check_enable else 'false')
   until: >-
     (nextcloud_occ_updatechecker is defined)
     and (nextcloud_occ_updatechecker.rc is defined)
@@ -199,7 +199,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_cron_enabled
+  when: nextcloud_cron_enable
 
 - name: "Nextcloud | Switch background jobs to the cron sidecar"
   tags: [nextcloud]
@@ -215,7 +215,7 @@
   register: nextcloud_occ_background_jobs
   when:
     - not ansible_check_mode
-    - nextcloud_cron_enabled and (nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
+    - nextcloud_cron_enable and (nextcloud_cfg_background_jobs.stdout | trim) != 'cron'
   until: >-
     (nextcloud_occ_background_jobs is defined)
     and (nextcloud_occ_background_jobs.rc is defined)
@@ -358,7 +358,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_push_enabled
+  when: nextcloud_push_enable
 
 - name: "Nextcloud | Remove an outdated notify_push app directory"
   tags: [nextcloud]
@@ -369,7 +369,7 @@
       - rm
       - -rf
       - /var/www/html/apps/notify_push
-  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Download the notify_push app release"
   tags: [nextcloud]
@@ -383,7 +383,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Copy the notify_push app archive into the container"
   tags: [nextcloud]
@@ -392,7 +392,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/notify_push-{{ notify_push_version }}.tar.gz
       nextcloud_app:/tmp/notify_push-app.tar.gz
-  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "Nextcloud | Extract the notify_push app into the apps directory"
@@ -407,7 +407,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Remove the notify_push app archive from the container"
   tags: [nextcloud]
@@ -417,7 +417,7 @@
       - rm
       - -f
       - /tmp/notify_push-app.tar.gz
-  when: nextcloud_push_enabled and nextcloud_notify_push_app_present.rc | default(1) != 0
+  when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Enable the notify_push app"
   tags: [nextcloud]
@@ -431,7 +431,7 @@
       - notify_push
   register: nextcloud_occ_app_enable_push
   changed_when: "'already' not in nextcloud_occ_app_enable_push.stdout"
-  when: nextcloud_push_enabled
+  when: nextcloud_push_enable
 
 - name: "Nextcloud | Read the notify_push endpoint"
   tags: [nextcloud]
@@ -448,7 +448,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_push_enabled
+  when: nextcloud_push_enable
 
 - name: "Nextcloud | Configure notify_push endpoint"
   tags: [nextcloud]
@@ -464,7 +464,7 @@
   when:
     - not ansible_check_mode
     - >-
-      nextcloud_push_enabled
+      nextcloud_push_enable
       and (nextcloud_cfg_notify_push_endpoint.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/push')
   until: >-
     (nextcloud_occ_notify_push_setup is defined)
@@ -488,7 +488,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enable
 
 - name: "Nextcloud | Remove an outdated whiteboard app directory"
   tags: [nextcloud]
@@ -499,7 +499,7 @@
       - rm
       - -rf
       - /var/www/html/apps/whiteboard
-  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Download the whiteboard app release"
   tags: [nextcloud]
@@ -513,7 +513,7 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
-  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Copy the whiteboard app archive into the container"
   tags: [nextcloud]
@@ -522,7 +522,7 @@
       docker cp
       {{ default_app_config_root }}/nextcloud/whiteboard-{{ whiteboard_version }}.tar.gz
       nextcloud_app:/tmp/whiteboard-app.tar.gz
-  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
   changed_when: true
 
 - name: "Nextcloud | Extract the whiteboard app into the apps directory"
@@ -537,7 +537,7 @@
       - -C
       - /var/www/html/apps
       - --no-same-owner
-  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Remove the whiteboard app archive from the container"
   tags: [nextcloud]
@@ -547,7 +547,7 @@
       - rm
       - -f
       - /tmp/whiteboard-app.tar.gz
-  when: nextcloud_whiteboard_enabled and nextcloud_whiteboard_app_present.rc | default(1) != 0
+  when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Enable the whiteboard app"
   tags: [nextcloud]
@@ -561,7 +561,7 @@
       - whiteboard
   register: nextcloud_occ_app_enable_whiteboard
   changed_when: "'already' not in nextcloud_occ_app_enable_whiteboard.stdout"
-  when: nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enable
 
 - name: "Nextcloud | Read the whiteboard collaboration backend URL"
   tags: [nextcloud]
@@ -578,7 +578,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enable
 
 - name: "Nextcloud | Point whiteboard collaboration at the whiteboard server"
   tags: [nextcloud]
@@ -596,7 +596,7 @@
   when:
     - not ansible_check_mode
     - >-
-      nextcloud_whiteboard_enabled
+      nextcloud_whiteboard_enable
       and (nextcloud_cfg_whiteboard_backend.stdout | trim) != ('https://nextcloud.' ~ domain_name ~ '/whiteboard')
   until: >-
     (nextcloud_occ_whiteboard_backend is defined)
@@ -620,7 +620,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_whiteboard_enabled
+  when: nextcloud_whiteboard_enable
 
   no_log: true
 - name: "Nextcloud | Set whiteboard JWT secret"
@@ -647,7 +647,7 @@
   delay: 10
   when:
     - not ansible_check_mode
-    - nextcloud_whiteboard_enabled and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
+    - nextcloud_whiteboard_enable and (nextcloud_cfg_whiteboard_jwt.stdout | trim) != vault_nextcloud_whiteboard_jwt_secret
 
 - name: "Nextcloud | Read allow_local_remote_servers"
   tags: [nextcloud]
@@ -695,7 +695,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_imaginary_enabled
+  when: nextcloud_imaginary_enable
 
 - name: "Nextcloud | Point preview generation at Imaginary"
   tags: [nextcloud]
@@ -711,7 +711,7 @@
   register: nextcloud_occ_preview_url
   when:
     - not ansible_check_mode
-    - nextcloud_imaginary_enabled and (nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
+    - nextcloud_imaginary_enable and (nextcloud_cfg_preview_url.stdout | trim) != 'http://nextcloud-imaginary:9000'
   until: >-
     (nextcloud_occ_preview_url is defined)
     and (nextcloud_occ_preview_url.rc is defined)
@@ -733,7 +733,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_imaginary_enabled
+  when: nextcloud_imaginary_enable
 
 - name: "Nextcloud | Enable Imaginary preview provider"
   tags: [nextcloud]
@@ -751,7 +751,7 @@
   when:
     - not ansible_check_mode
     - >-
-      nextcloud_imaginary_enabled | bool
+      nextcloud_imaginary_enable | bool
       and ((nextcloud_cfg_preview_providers.stdout | default('')).split('\n')
        | map('trim') | reject('eq', '') | list | first | default(''))
       != 'OC\Preview\Imaginary'
@@ -775,7 +775,7 @@
   check_mode: false
   changed_when: false
   failed_when: false
-  when: nextcloud_oidc_enabled | bool
+  when: nextcloud_oidc_enable | bool
 
 - name: "Nextcloud | Install the user_oidc app"
   tags: [nextcloud]
@@ -788,7 +788,7 @@
       - "app:install"
       - user_oidc
   when: >-
-    nextcloud_oidc_enabled | bool
+    nextcloud_oidc_enable | bool
     and 'user_oidc' not in (nextcloud_app_list.stdout | default(''))
 
 - name: "Nextcloud | Configure the Authentik OIDC provider"
@@ -815,7 +815,7 @@
       NC_OIDC_CLIENT_SECRET: "{{ vault_nextcloud_oidc_client_secret }}"
   changed_when: false
   no_log: true
-  when: nextcloud_oidc_enabled | bool
+  when: nextcloud_oidc_enable | bool
 
 - name: "Nextcloud | Remove the Authentik OIDC provider when OIDC is disabled"
   tags: [nextcloud]
@@ -832,4 +832,4 @@
   register: nextcloud_occ_oidc_delete
   changed_when: nextcloud_occ_oidc_delete.rc == 0
   failed_when: false
-  when: not (nextcloud_oidc_enabled | bool)
+  when: not (nextcloud_oidc_enable | bool)

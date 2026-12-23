@@ -27,9 +27,9 @@ Bind-mounted user data (media/downloads/nextcloud) and rendered compose stacks a
 deliberately **not** backed up.
 
 **borg-ui** (`tasks/borgui_tasks.yml`, `templates/borgui/`, gated on
-`apps.backup.borgui.enabled`) is a web panel with its own scheduler and
+`apps.backup.borgui.enable`) is a web panel with its own scheduler and
 repositories, mounted at `borgui.<domain>` via `chain-private` (built-in login;
-OIDC is UI-configured and gated by `apps.backup.borgui.oidc_enabled`). It
+OIDC is UI-configured and gated by `apps.backup.borgui.oidc_enable`). It
 mounts the staging artifacts read-only (`/staging`, `/dumps`), its repositories rw
 (`/borgui/<host>` on the host at `{{ data_path }}/backups/borgui/<host>`) and a
 transient restore area (`/restore`). Its stack ships a dedicated privileged docker

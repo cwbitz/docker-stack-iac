@@ -41,7 +41,7 @@
 
 - name: "BinderyABS | Read the API key"
   tags: [bindery_abs]
-  when: bindery_abs_oidc_enabled | bool
+  when: bindery_abs_oidc_enable | bool
   ansible.builtin.command:
     argv:
       - docker
@@ -61,7 +61,7 @@
 
 - name: "BinderyABS | Read the OIDC providers"
   tags: [bindery_abs]
-  when: bindery_abs_oidc_enabled | bool
+  when: bindery_abs_oidc_enable | bool
   ansible.builtin.uri:
     url: "https://bindery-abs.{{ domain_name }}/api/v1/auth/oidc/providers"
     headers:
@@ -76,7 +76,7 @@
 - name: "BinderyABS | Configure the Authentik OIDC provider"
   tags: [bindery_abs]
   when:
-    - bindery_abs_oidc_enabled | bool
+    - bindery_abs_oidc_enable | bool
     - (bindery_abs_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | length) == 0
       or ((bindery_abs_providers.json | default([]) | selectattr('id', 'equalto', 'authentik') | list | first).get('issuer', '')
           != 'https://auth.' ~ domain_name ~ '/application/o/bindery_abs/')

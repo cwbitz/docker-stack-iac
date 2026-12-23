@@ -1,10 +1,10 @@
 # observability
 
-`roles/observability/` observability stack (`observability` tag; `main.yml` includes `tasks/observability_tasks.yml`, templates under `templates/observability/`; gated on `observability_enabled`, derived from the stack service toggles in `roles/observability/defaults/main.yml` — cAdvisor is not included in that enabling expression, so a host with only `cadvisor` enabled is treated as disabled). Deployed in Phase 4 after `infra`; it consumes the mandatory `socket_proxy`/`traefik`/`crowdsec` containers and nothing depends on it back. Runs require role context (drive it via the playbook). Single compose project `observability` with Grafana, Prometheus, Loki, Tempo, Pyroscope + Alloy. Every service is independently toggleable via `apps.observability.<service>.enabled` (no dependency graph); the role renders each container's startup minimum and the operator owns the rest of its configuration under `.config/<app>/` (see *Per-host configuration* below), so what is scraped and what Alloy collects is declared in the host's own files. The compose project is torn down only when every service is disabled. Grafana route is `chain-private@file` (allowlist + CrowdSec) with **app-level Authentik OAuth2** (`GF_AUTH_GENERIC_OAUTH_*`) reading client id/secret from `vault.yml` — no forward-auth needed. `prometheus.`/`pyroscope.` routes are `chain-sso@file`; Tempo and Loki have no UI so they are not exposed (Grafana datasources only).  Loki, Prometheus and Alloy's syslog/OTLP receivers are published on `loki_publish_addr` / `prometheus_publish_addr` / `alloy.syslog_publish` / `alloy.otlp_publish`: `auto` binds `0.0.0.0` (every interface — the overlay included — so a re-enrolled NetBird peer or a changed overlay address can never leave a stale bind), a literal address pins the bind, and an empty value publishes no port (a published port needs `ingress_net`). Alloy additionally runs a **syslog receiver** (`alloy_syslog_publish`, RFC3164) for devices that cannot run Alloy — OpenWrt routers forward their logd to it (`openwrt-iac`, tag `monitoring`). The same timeline carries the IDS layer: the `suricata` slice ships EVE JSON with
+`roles/observability/` observability stack (`observability` tag; `main.yml` includes `tasks/observability_tasks.yml`, templates under `templates/observability/`; gated on `observability_enable`, derived from the stack service toggles in `roles/observability/defaults/main.yml` — cAdvisor is not included in that enabling expression, so a host with only `cadvisor` enabled is treated as disabled). Deployed in Phase 4 after `infra`; it consumes the mandatory `socket_proxy`/`traefik`/`crowdsec` containers and nothing depends on it back. Runs require role context (drive it via the playbook). Single compose project `observability` with Grafana, Prometheus, Loki, Tempo, Pyroscope + Alloy. Every service is independently toggleable via `apps.observability.<service>.enable` (no dependency graph); the role renders each container's startup minimum and the operator owns the rest of its configuration under `.config/<app>/` (see *Per-host configuration* below), so what is scraped and what Alloy collects is declared in the host's own files. The compose project is torn down only when every service is disabled. Grafana route is `chain-private@file` (allowlist + CrowdSec) with **app-level Authentik OAuth2** (`GF_AUTH_GENERIC_OAUTH_*`) reading client id/secret from `vault.yml` — no forward-auth needed. `prometheus.`/`pyroscope.` routes are `chain-sso@file`; Tempo and Loki have no UI so they are not exposed (Grafana datasources only).  Loki, Prometheus and Alloy's syslog/OTLP receivers are published on `loki_publish_addr` / `prometheus_publish_addr` / `alloy.syslog_publish` / `alloy.otlp_publish`: `auto` binds `0.0.0.0` (every interface — the overlay included — so a re-enrolled NetBird peer or a changed overlay address can never leave a stale bind), a literal address pins the bind, and an empty value publishes no port (a published port needs `ingress_net`). Alloy additionally runs a **syslog receiver** (`alloy_syslog_publish`, RFC3164) for devices that cannot run Alloy — OpenWrt routers forward their logd to it (`openwrt-iac`, tag `monitoring`). The same timeline carries the IDS layer: the `suricata` slice ships EVE JSON with
 `suricata.forward` into the single collector its `url` names (`format: loki` for
 this Loki, `format: ndjson` for the OpenSearch shipper below), so an alert, the DNS
 query that preceded it (dnsmasq/honk via logd) and a CrowdSec decision are
-three streams under one `host` label and one time axis. Prometheus scrapes directly: `traefik:9100` (metrics entrypoint), `crowdsec:6060` (enabled via `config.yaml.local` override), `alloy:12345` (only when alloy is enabled). The NetBird API exporter is sampled on its own cadence in the operator's job definition (the committed reference uses a 120s interval and 90s timeout): that exporter refetches all nine management-API endpoints on every scrape with no cache and no timeout knob, and that API answers in 1-3 s, so the default 15s/10s pair reads ordinary API latency as a flapping target. Its scrape job is `netbird-exporter`; the API itself is probed separately (see *Probes* below). Host OS metrics come from a node_exporter deployed by **`roles/monitoring`** (`monitoring_enabled`; Debian package + systemd unit, listen address pinned to the host's LAN address `ansible_host:9100` — the central Prometheus runs on this host, so no overlay address and no boot-wait is involved) or, if that knob is off, left to the **host supply layer** (e.g. cloud-init). `node_exporter_collectors` lists the collector toggles the role enables on top of the package defaults (defaults: buddyinfo, cgroups, drm, ethtool, interrupts, ksmd, lnstat, logind, mountstats, perf, processes, qdisc, softirqs, sysctl, tcpstat, wifi, xfrm, zoneinfo — every toggle whose collector reports success as the `prometheus` user, which is what fills the interrupts, process and TCP-socket panels); collector flags already present in `/etc/default/prometheus-node-exporter` are replaced by this list, other flags are preserved. The node-exporter scrape job (`job="node-exporter"` / `instance=<hostname>`, the host's own name matching the NetBird peer name and the log `host` label) is operator config in `.config/prometheus/prometheus.yml`; the role does not probe or auto-add a target. Extra node_exporters on other nodes are scraped by Prometheus **file_sd** from the per-host `targets.d/node-*.yml` files under `.config/prometheus/`, so adding a node needs no template change. Every job scrapes at `prometheus_scrape_interval` (15s), which the Grafana Prometheus datasource declares as `timeInterval`; agent-pushed series must arrive at the same cadence, because Grafana derives `$__rate_interval` from that interval and a slower stream leaves the `rate()` panels empty. `scripts/apps/check-cadence.sh` measures the real cadence per instance from Prometheus (`count_over_time(up[5m])`) and fails when one is slower than twice the declared interval (the point where a rate window holds a single sample). Alloy collects docker logs via `DOCKER_HOST=tcp://socket_proxy:2375` + host `/var/log` (ro) → Loki, forwards OTLP traces → Tempo, and (when Pyroscope and Alloy are both enabled) scrapes the stack's own Go services' pprof endpoints and remote-writes them to Pyroscope (`pyroscope.scrape` → `pyroscope.write`), so the host profiles its central stack out of the box; applications on other nodes push profiles directly to `pyroscope:4040` over the overlay instead. When `apps.observability.nvidia_gpu_exporter.enabled` is on AND `hwaccel_enabled` is on AND `gpu_detect` resolves an NVIDIA backend, the stack also runs `utkuozdemir/nvidia_gpu_exporter` (GPU metrics, `:9835`, NVIDIA device reservation), scraped by the `nvidia-gpu-exporter` job. `apps.observability.nvidia_gpu_exporter.backend` selects how it reads the driver: `exec` (default) runs `nvidia-smi`, `nvml` reads the driver library directly and adds XID errors, the energy counter, PCIe throughput and MIG instances (one image serves both backends). Conversely, when `apps.observability.amd_gpu_exporter.enabled` and `gpu_detect` resolves an AMD backend, it runs `rocm/device-metrics-exporter` (GPU metrics, `:5000`, `/dev/kfd` + `/dev/dri` + `/sys`), scraped by the `amd-gpu-exporter` job. Each exporter is included only for its detected backend, so a host runs at most one.
+three streams under one `host` label and one time axis. Prometheus scrapes directly: `traefik:9100` (metrics entrypoint), `crowdsec:6060` (enabled via `config.yaml.local` override), `alloy:12345` (only when alloy is enabled). The NetBird API exporter is sampled on its own cadence in the operator's job definition (the committed reference uses a 120s interval and 90s timeout): that exporter refetches all nine management-API endpoints on every scrape with no cache and no timeout knob, and that API answers in 1-3 s, so the default 15s/10s pair reads ordinary API latency as a flapping target. Its scrape job is `netbird-exporter`; the API itself is probed separately (see *Probes* below). Host OS metrics come from a node_exporter deployed by **`roles/monitoring`** (`monitoring_enable`; Debian package + systemd unit, listen address pinned to the host's LAN address `ansible_host:9100` — the central Prometheus runs on this host, so no overlay address and no boot-wait is involved) or, if that knob is off, left to the **host supply layer** (e.g. cloud-init). `node_exporter_collectors` lists the collector toggles the role enables on top of the package defaults (defaults: buddyinfo, cgroups, drm, ethtool, interrupts, ksmd, lnstat, logind, mountstats, perf, processes, qdisc, softirqs, sysctl, tcpstat, wifi, xfrm, zoneinfo — every toggle whose collector reports success as the `prometheus` user, which is what fills the interrupts, process and TCP-socket panels); collector flags already present in `/etc/default/prometheus-node-exporter` are replaced by this list, other flags are preserved. The node-exporter scrape job (`job="node-exporter"` / `instance=<hostname>`, the host's own name matching the NetBird peer name and the log `host` label) is operator config in `.config/prometheus/prometheus.yml`; the role does not probe or auto-add a target. Extra node_exporters on other nodes are scraped by Prometheus **file_sd** from the per-host `targets.d/node-*.yml` files under `.config/prometheus/`, so adding a node needs no template change. Every job scrapes at `prometheus_scrape_interval` (15s), which the Grafana Prometheus datasource declares as `timeInterval`; agent-pushed series must arrive at the same cadence, because Grafana derives `$__rate_interval` from that interval and a slower stream leaves the `rate()` panels empty. `scripts/apps/check-cadence.sh` measures the real cadence per instance from Prometheus (`count_over_time(up[5m])`) and fails when one is slower than twice the declared interval (the point where a rate window holds a single sample). Alloy collects docker logs via `DOCKER_HOST=tcp://socket_proxy:2375` + host `/var/log` (ro) → Loki, forwards OTLP traces → Tempo, and (when Pyroscope and Alloy are both enabled) scrapes the stack's own Go services' pprof endpoints and remote-writes them to Pyroscope (`pyroscope.scrape` → `pyroscope.write`), so the host profiles its central stack out of the box; applications on other nodes push profiles directly to `pyroscope:4040` over the overlay instead. When `apps.observability.nvidia_gpu_exporter.enable` is on AND `hwaccel_enable` is on AND `gpu_detect` resolves an NVIDIA backend, the stack also runs `utkuozdemir/nvidia_gpu_exporter` (GPU metrics, `:9835`, NVIDIA device reservation), scraped by the `nvidia-gpu-exporter` job. `apps.observability.nvidia_gpu_exporter.backend` selects how it reads the driver: `exec` (default) runs `nvidia-smi`, `nvml` reads the driver library directly and adds XID errors, the energy counter, PCIe throughput and MIG instances (one image serves both backends). Conversely, when `apps.observability.amd_gpu_exporter.enable` and `gpu_detect` resolves an AMD backend, it runs `rocm/device-metrics-exporter` (GPU metrics, `:5000`, `/dev/kfd` + `/dev/dri` + `/sys`), scraped by the `amd-gpu-exporter` job. Each exporter is included only for its detected backend, so a host runs at most one.
 
 
 `Disk predicted full` extrapolates the last six hours of
@@ -24,15 +24,15 @@ adding another host with a different budget is a copy of that rule with its
 
 ## OpenSearch / IDS log stack
 
-A second compose project in the same role: `opensearch_tasks.yml` (templates under `templates/opensearch/`, assets under `files/opensearch/`). It is independent of `observability_enabled` — its own project, its own teardown — and is removed by `teardown_compose_stack` when the host disables it. Three independently switchable containers, each its own `apps.observability.*` entry:
+A second compose project in the same role: `opensearch_tasks.yml` (templates under `templates/opensearch/`, assets under `files/opensearch/`). It is independent of `observability_enable` — its own project, its own teardown — and is removed by `teardown_compose_stack` when the host disables it. Three independently switchable containers, each its own `apps.observability.*` entry:
 
 | Entry | Container / service | Role |
 |---|---|---|
 | `opensearch` | `opensearch` | Single-node cluster (security plugin off, `backend_net` only) that stores the daily `suricata-<date>` index; `heap_size` sets the JVM heap and `mem_limit` caps the container. |
-| `opensearch_dashboards` | `opensearch-dashboards` | OpenSearch Dashboards at `osd.<domain>` behind `chain-private@file` + `auth-authentik@file`; its Authentik forward-auth application rides `opensearch_dashboards_enabled`, so disabling the container also removes its route and SSO application. `refresh_interval_seconds` sets the provisioned dashboard's auto-refresh interval (default `300`, minimum `5`). |
+| `opensearch_dashboards` | `opensearch-dashboards` | OpenSearch Dashboards at `osd.<domain>` behind `chain-private@file` + `auth-authentik@file`; its Authentik forward-auth application rides `opensearch_dashboards_enable`, so disabling the container also removes its route and SSO application. `refresh_interval_seconds` sets the provisioned dashboard's auto-refresh interval (default `300`, minimum `5`). |
 | `fluent_bit` | `fluent-bit` | The Fluent Bit receiver: NDJSON over HTTP on `opensearch.<domain>` and RFC3164 syslog on UDP 5515, Lua-normalised and GeoIP-enriched from the DB-IP database, one document per Suricata EVE record and one `suricata-*` index per day. `mem_limit` caps it. |
 
-`opensearch_dashboards` and `fluent_bit` require `opensearch.enabled` (no cluster, no clients); both default to `true`. The cluster itself defaults to `false` because the stack is heavy. The stack directory, the containers and the volume live under the `opensearch` names.
+`opensearch_dashboards` and `fluent_bit` require `opensearch.enable` (no cluster, no clients); both default to `true`. The cluster itself defaults to `false` because the stack is heavy. The stack directory, the containers and the volume live under the `opensearch` names.
 
 **Memory sizing.** `heap_size` (default `1g`) is the JVM `-Xms`/`-Xmx`; the process keeps roughly another 1 GiB of anonymous memory off-heap (metaspace, code cache, Netty direct buffers and the plugin thread stacks, which scale with the host's core count). `mem_limit` (default `3g`) has to cover the heap *plus* that off-heap footprint plus reclaim headroom: a cap sized close to the heap alone leaves the container pinned at its ceiling and trips the `infra-container-memory` alert even though the heap itself has spare room. Raise `mem_limit` together with `heap_size`, and keep the heap at or below 31g (the JVM cannot use a larger compressed-oops heap).
 
@@ -76,7 +76,7 @@ that single tag, so `TAGS=tempo`/`TAGS=loki` select nothing).
 | Component | Role-rendered minimum (official example) | Operator content in `.config/<app>/` |
 |---|---|---|
 | Prometheus | `global` (the declared scrape/evaluation cadence the dashboards derive `$__rate_interval` from) | `*.yml` merged over it: every `scrape_configs` job, `rule_files`, `targets.d/*.yml` files, `rules/*.yml` |
-| Loki | `auth_enabled`, the HTTP port, filesystem storage under `/loki`, the tsdb/v13 schema | `*.yml` merged: retention, limits, compactor |
+| Loki | `auth_enable`, the HTTP port, filesystem storage under `/loki`, the tsdb/v13 schema | `*.yml` merged: retention, limits, compactor |
 | Tempo | the HTTP port, the OTLP receivers, local trace storage | `*.yml` merged: metrics generator, overrides, reporting |
 | Pyroscope | the HTTP port, the data directory | `*.yml` merged: limits, retention |
 | Alloy | an empty configuration (the directory just has to exist) | `*.alloy` files: every pipeline (docker/journal logs, Traefik log, syslog receiver, OTLP into Tempo, self-scrape into Pyroscope) |
@@ -110,8 +110,8 @@ lives in `inventory/host_vars/example/.config/grafana/alerting/rules.yml`). Cont
 points and notification policies are per-host files too
 (`inventory/host_vars/<hostname>/.config/grafana/alerting/contact-points.yml`,
 `.../notification-policies.yml`): the role copies these files whenever
-`grafana_file_provisioning_enabled` is true; only the deletion of the built-in
-`empty` contact point is gated on `ntfy_enabled` (the copied files are not removed
+`grafana_file_provisioning_enable` is true; only the deletion of the built-in
+`empty` contact point is gated on `ntfy_enable` (the copied files are not removed
 when ntfy is disabled). When the
 rule file changes the role restarts Grafana so it is re-read. The rules cover
 target health, disk and inode capacity (usage and growth prediction),
@@ -155,7 +155,7 @@ Traefik's own `traefik_tls_certs_not_after` and therefore only sees certificates
 this edge serves; the probe metric covers targets outside it.
 
 Container-level metrics come from the privileged `cadvisor` container
-(`apps.observability.cadvisor.enabled`, image pinned by `cadvisor_version`,
+(`apps.observability.cadvisor.enable`, image pinned by `cadvisor_version`,
 scraped by the `cadvisor` job); its three rules read `container_*` series, so a
 stopped container shows up as a gap rather than a silence. Collection is scoped
 to what the container panels and rules read: `housekeeping_interval` is 15s (the
@@ -205,7 +205,7 @@ template, so alerts still arrive.
 
 `Watchdog` is the pipeline heartbeat only, so it is routed to
 `ntfy-heartbeat` with a weekly repeat instead of the normal interval. When
-`ntfy_enabled` is off the operator contact-point/notification-policy files are
+`ntfy_enable` is off the operator contact-point/notification-policy files are
 still copied when file provisioning is on, but Grafana's built-in `empty` contact
 point is deleted and the ntfy wiring is removed so an unrouted alert cannot vanish.
 
@@ -337,13 +337,13 @@ rest of `host_vars/<hostname>/`.
 
 Datasources (with their correlations and signal links), dashboards, alert rules,
 contact points and notification policies are copied from per-host
-`.config/grafana/` files when `grafana_file_provisioning_enabled` is true; the
+`.config/grafana/` files when `grafana_file_provisioning_enable` is true; the
 `GF_*` environment is rendered by the role. Contact-point/notification-policy
 files are copied whenever provisioning is on; only the built-in `empty` receiver
-deletion is gated on `ntfy_enabled`. The dashboard file provider sets
+deletion is gated on `ntfy_enable`. The dashboard file provider sets
 `allowUiUpdates: false`, so UI edits to those dashboards are not persisted.
 
-`grafana_file_provisioning_enabled` (default `true`) controls the whole
+`grafana_file_provisioning_enable` (default `true`) controls the whole
 file-provisioning layer. Setting it to `false` removes every provisioning file
 (datasources, dashboards, alert rules, contact points, notification policies) and
 restarts Grafana, so all of those objects are then owned by Grafana's database and
@@ -397,35 +397,35 @@ pings, error reporting and update checks. The application switches are
 per-container `apps.yml` knobs, validated by `inventory/apps_schema.yml` and
 derived in the owning role's `defaults/`:
 
-- `apps.<role>.<app>.telemetry_enabled` — vendor analytics/error reporting,
+- `apps.<role>.<app>.telemetry_enable` — vendor analytics/error reporting,
   default `false`.
-- `apps.<role>.<app>.update_check_enabled` — outbound release/version check,
+- `apps.<role>.<app>.update_check_enable` — outbound release/version check,
   default `true` where the application separates it from telemetry.
 
 | Containers | `apps.yml` knobs | Rendered control |
 |---|---|---|
-| `grafana` | `observability.grafana.telemetry_enabled`, `update_check_enabled` | `GF_ANALYTICS_REPORTING_ENABLED`, `GF_ANALYTICS_CHECK_FOR_UPDATES`, `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES` |
-| `loki` | `observability.loki.telemetry_enabled` | `analytics.reporting_enabled` in the role template |
-| `tempo` | `observability.tempo.telemetry_enabled` | `usage_report.reporting_enabled` in the role template |
-| `pyroscope` | `observability.pyroscope.telemetry_enabled` | `analytics.reporting_enabled` in the role template and `-usage-stats.enabled` |
-| `alloy` | `observability.alloy.telemetry_enabled` | `--disable-reporting` omitted when enabled |
-| `infisical`, `infisical_redis` | `dev.infisical.telemetry_enabled`, `update_check_enabled` | `TELEMETRY_ENABLED`, `DISABLE_UPDATE_CHECK` |
-| `authentik_server`, `authentik_worker` | `infra.authentik.telemetry_enabled`, `update_check_enabled` | `AUTHENTIK_DISABLE_STARTUP_ANALYTICS`, `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_DISABLE_UPDATE_CHECK` |
-| `arcane` | `infra.arcane.telemetry_enabled`, `update_check_enabled` | `ARCANE_ANALYTICS_ENABLED`, `ARCANE_UPDATE_CHECK_ENABLED` |
-| `traefik` | `infra.traefik.telemetry_enabled`, `update_check_enabled` | `global.sendAnonymousUsage`, `global.checkNewVersion` in the role template |
-| `n8n` | `productivity.n8n.telemetry_enabled`, `update_check_enabled` | `N8N_DIAGNOSTICS_ENABLED`, `N8N_VERSION_NOTIFICATIONS_ENABLED` |
-| `gitlab` | `dev.gitlab.telemetry_enabled` | `gitlab_rails['usage_ping_enabled']` in the role template |
+| `grafana` | `observability.grafana.telemetry_enable`, `update_check_enable` | `GF_ANALYTICS_REPORTING_ENABLED`, `GF_ANALYTICS_CHECK_FOR_UPDATES`, `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES` |
+| `loki` | `observability.loki.telemetry_enable` | `analytics.reporting_enable` in the role template |
+| `tempo` | `observability.tempo.telemetry_enable` | `usage_report.reporting_enable` in the role template |
+| `pyroscope` | `observability.pyroscope.telemetry_enable` | `analytics.reporting_enable` in the role template and `-usage-stats.enable` |
+| `alloy` | `observability.alloy.telemetry_enable` | `--disable-reporting` omitted when enabled |
+| `infisical`, `infisical_redis` | `dev.infisical.telemetry_enable`, `update_check_enable` | `TELEMETRY_ENABLED`, `DISABLE_UPDATE_CHECK` |
+| `authentik_server`, `authentik_worker` | `infra.authentik.telemetry_enable`, `update_check_enable` | `AUTHENTIK_DISABLE_STARTUP_ANALYTICS`, `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_DISABLE_UPDATE_CHECK` |
+| `arcane` | `infra.arcane.telemetry_enable`, `update_check_enable` | `ARCANE_ANALYTICS_ENABLED`, `ARCANE_UPDATE_CHECK_ENABLED` |
+| `traefik` | `infra.traefik.telemetry_enable`, `update_check_enable` | `global.sendAnonymousUsage`, `global.checkNewVersion` in the role template |
+| `n8n` | `productivity.n8n.telemetry_enable`, `update_check_enable` | `N8N_DIAGNOSTICS_ENABLED`, `N8N_VERSION_NOTIFICATIONS_ENABLED` |
+| `gitlab` | `dev.gitlab.telemetry_enable` | `gitlab_rails['usage_ping_enable']` in the role template |
 | `changedetection` | none — fixed `DISABLE_VERSION_CHECK=true` | not an `apps.yml` knob: its only version-check switch also submits `app_guid`/`watch_count` telemetry, so update checks stay disabled while telemetry is off |
-| `homarr` | `infra.homarr.telemetry_enabled` | analytics `serverSetting.analytics.enableGeneral` converged in the shared Postgres; Homarr has no environment switch and `NO_EXTERNAL_CONNECTION` would also block integrations |
-| `navidrome` | `hms.navidrome.telemetry_enabled` | `ND_ENABLEINSIGHTSCOLLECTOR` |
-| `feishin` | `hms.feishin.telemetry_enabled` | `ANALYTICS_DISABLED` |
-| `sonarr`, `sonarr-4k`, `radarr`, `radarr-4k`, `lidarr`, `prowlarr`, `whisparr` | `hms.<app>.telemetry_enabled` | `<APP>__LOG__ANALYTICSENABLED` |
-| `nextcloud_app`, `nextcloud_cron` | `productivity.nextcloud.telemetry_enabled`, `update_check_enabled` | `survey_client` app and system `updatechecker` converged through `occ`; Nextcloud has no env switch for either |
-| `crowdsec_blocklist_import` | `infra.crowdsec_blocklist_import.telemetry_enabled` | `TELEMETRY_ENABLED` |
-| `crowdsec` | `infra.crowdsec.telemetry_enabled` | `api.server.disable_usage_metrics_export` in the role base of `.config/crowdsec/config.yaml.local` (merged under the operator fragment) |
-| `seerr` | `hms.seerr.update_check_enabled` | `main.versionCheck` in the Seerr settings volume, converged by the role and restarted only when it changes |
-| `shumoku` | `dev.shumoku.update_check_enabled` | `SHUMOKU_UPDATE_CHECK` |
-| `autobrr` | `hms.autobrr.update_check_enabled` | `AUTOBRR__CHECK_FOR_UPDATES` |
+| `homarr` | `infra.homarr.telemetry_enable` | analytics `serverSetting.analytics.enableGeneral` converged in the shared Postgres; Homarr has no environment switch and `NO_EXTERNAL_CONNECTION` would also block integrations |
+| `navidrome` | `hms.navidrome.telemetry_enable` | `ND_ENABLEINSIGHTSCOLLECTOR` |
+| `feishin` | `hms.feishin.telemetry_enable` | `ANALYTICS_DISABLED` |
+| `sonarr`, `sonarr-4k`, `radarr`, `radarr-4k`, `lidarr`, `prowlarr`, `whisparr` | `hms.<app>.telemetry_enable` | `<APP>__LOG__ANALYTICSENABLED` |
+| `nextcloud_app`, `nextcloud_cron` | `productivity.nextcloud.telemetry_enable`, `update_check_enable` | `survey_client` app and system `updatechecker` converged through `occ`; Nextcloud has no env switch for either |
+| `crowdsec_blocklist_import` | `infra.crowdsec_blocklist_import.telemetry_enable` | `TELEMETRY_ENABLED` |
+| `crowdsec` | `infra.crowdsec.telemetry_enable` | `api.server.disable_usage_metrics_export` in the role base of `.config/crowdsec/config.yaml.local` (merged under the operator fragment) |
+| `seerr` | `hms.seerr.update_check_enable` | `main.versionCheck` in the Seerr settings volume, converged by the role and restarted only when it changes |
+| `shumoku` | `dev.shumoku.update_check_enable` | `SHUMOKU_UPDATE_CHECK` |
+| `autobrr` | `hms.autobrr.update_check_enable` | `AUTOBRR__CHECK_FOR_UPDATES` |
 
 The defaults keep the privacy-first baseline: telemetry off for every app that
 exposes a control, independent update checks on, and Changedetection version

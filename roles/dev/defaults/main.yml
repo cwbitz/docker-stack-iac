@@ -1,15 +1,15 @@
 ---
-netbox_enabled: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('enabled', true) | bool }}"
-netbox_oidc_enabled: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('oidc_enabled', false) | bool }}"
-gitlab_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('enabled', true) | bool }}"
+netbox_enable: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('enable', true) | bool }}"
+netbox_oidc_enable: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('oidc_enable', false) | bool }}"
+gitlab_enable: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('enable', true) | bool }}"
 gitlab_mem_limit: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('mem_limit', '') }}"
-infisical_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enabled', true) | bool }}"
-it_tools_enabled: "{{ (apps | default({})).get('dev', {}).get('it_tools', {}).get('enabled', false) | bool }}"
+infisical_enable: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enable', true) | bool }}"
+it_tools_enable: "{{ (apps | default({})).get('dev', {}).get('it_tools', {}).get('enable', false) | bool }}"
 netbox_admin_username: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('users.admin.name', 'admin') }}"
 netbox_url: "https://netbox.{{ domain_name }}"
-shumoku_enabled: >-
-  {{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('enabled', true) | bool
-     and netbox_enabled | bool }}
+shumoku_enable: >-
+  {{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('enable', true) | bool
+     and netbox_enable | bool }}
 shumoku_subdomain: "shumoku"
 # Per-host NetBox desired topology applied through the REST API.
 netbox_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/netbox"
@@ -21,7 +21,7 @@ gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/
 # Per-host Infisical Redis content (`*.conf` appended after the required minimum).
 infisical_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/infisical"
 
-infisical_telemetry_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('telemetry_enabled', false) | bool }}"
-infisical_update_check_enabled: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('update_check_enabled', true) | bool }}"
-gitlab_telemetry_enabled: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('telemetry_enabled', false) | bool }}"
-shumoku_update_check_enabled: "{{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('update_check_enabled', true) | bool }}"
+infisical_telemetry_enable: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('telemetry_enable', false) | bool }}"
+infisical_update_check_enable: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('update_check_enable', true) | bool }}"
+gitlab_telemetry_enable: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('telemetry_enable', false) | bool }}"
+shumoku_update_check_enable: "{{ (apps | default({})).get('dev', {}).get('shumoku', {}).get('update_check_enable', true) | bool }}"

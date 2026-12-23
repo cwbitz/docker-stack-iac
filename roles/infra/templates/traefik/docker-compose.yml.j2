@@ -20,7 +20,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic:/etc/traefik/dynamic:ro
-{% if crowdsec_plugin_enabled | bool %}
+{% if crowdsec_plugin_enable | bool %}
       - ./crowdsec_bouncer_key:/etc/traefik/crowdsec/bouncer_key:ro
       - ./plugins-local:/plugins-local:ro
 {% endif %}

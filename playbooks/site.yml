@@ -310,11 +310,11 @@
     - name: "Preflight | Reject a switch on a mandatory container"
       ansible.builtin.assert:
         that:
-          - not (item.value.enabled is defined)
+          - not (item.value.enable is defined)
         fail_msg: >-
-          The mandatory container '{{ item.key }}' must not carry `enabled`:
+          The mandatory container '{{ item.key }}' must not carry `enable`:
           socket_proxy/traefik/authentik and postgres/valkey are always
-          deployed. Use `enabled: false` only for optional containers.
+          deployed. Use `enable: false` only for optional containers.
         quiet: true
       loop: >-
         {{ (apps | default({})) | dict2items | map(attribute='value')
@@ -391,8 +391,8 @@
         tasks_from: cleanup
       tags: [monitoring]
       when: >-
-        not (monitoring_enabled | default(false) | bool)
-        or not (node_exporter_enabled | default(true) | bool)
+        not (monitoring_enable | default(false) | bool)
+        or not (node_exporter_enable | default(true) | bool)
 
 - name: Deploy productivity stacks
   hosts: all

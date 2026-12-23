@@ -1,7 +1,7 @@
 ---
 - name: "Isolation | Remove the isolation unit when disabled"
   tags: [isolation]
-  when: not (downloader_isolation_enabled | bool)
+  when: not (downloader_isolation_enable | bool)
   block:
     - name: "Isolation | Stop the isolation unit"
       ansible.builtin.systemd_service:
@@ -21,23 +21,23 @@
 
 - name: "Isolation | Apply the isolation policy"
   tags: [isolation]
-  when: downloader_isolation_enabled | bool
+  when: downloader_isolation_enable | bool
   block:
     - name: "Isolation | Resolve the downloader macvlan addresses"
       ansible.builtin.set_fact:
         downloader_isolation_addresses: >-
-          {{ ([qbittorrent_macvlan_ip] if (qbittorrent_enabled | bool) else [])
-             + ([sabnzbd_macvlan_ip] if (sabnzbd_enabled | bool) else []) }}
+          {{ ([qbittorrent_macvlan_ip] if (qbittorrent_enable | bool) else [])
+             + ([sabnzbd_macvlan_ip] if (sabnzbd_enable | bool) else []) }}
 
     - name: "Isolation | Require pinned macvlan addresses and egress"
       ansible.builtin.assert:
         that:
-          - (not (qbittorrent_enabled | bool)) or (qbittorrent_macvlan_ip | default('', true) | string | trim | length) > 0
-          - (not (sabnzbd_enabled | bool)) or (sabnzbd_macvlan_ip | default('', true) | string | trim | length) > 0
-          - (not (qbittorrent_enabled | bool)) or (qbittorrent_use_macvlan | bool)
-          - (not (sabnzbd_enabled | bool)) or (sabnzbd_use_macvlan | bool)
+          - (not (qbittorrent_enable | bool)) or (qbittorrent_macvlan_ip | default('', true) | string | trim | length) > 0
+          - (not (sabnzbd_enable | bool)) or (sabnzbd_macvlan_ip | default('', true) | string | trim | length) > 0
+          - (not (qbittorrent_enable | bool)) or (qbittorrent_use_macvlan | bool)
+          - (not (sabnzbd_enable | bool)) or (sabnzbd_use_macvlan | bool)
         fail_msg: >-
-          downloader_isolation_enabled needs a pinned macvlan_ip and
+          downloader_isolation_enable needs a pinned macvlan_ip and
           use_macvlan enabled for every enabled downloader; without them the
           rules would target no address (and the containers have no macvlan
           egress).

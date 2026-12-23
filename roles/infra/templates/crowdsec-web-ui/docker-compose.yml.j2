@@ -1,4 +1,4 @@
-{% set remote_offset = 1 if crowdsec_enabled | bool else 0 %}
+{% set remote_offset = 1 if crowdsec_enable | bool else 0 %}
 services:
   crowdsec_web_ui:
     image: {{ ('ghcr.io/theduffman85/crowdsec-web-ui:' ~ crowdsec_web_ui_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
@@ -8,7 +8,7 @@ services:
       - no-new-privileges:true
     env_file: .env
     environment:
-{% if crowdsec_enabled | bool %}
+{% if crowdsec_enable | bool %}
       - CONFIG_INSTANCES_0_ID=central
       - CONFIG_INSTANCES_0_NAME={{ inventory_hostname }}
       - CONFIG_INSTANCES_0_LAPI_URL=http://crowdsec:8080
@@ -32,7 +32,7 @@ services:
       - CONFIG_CROWDSEC_SYNC_RECONCILE_WINDOW=15m
       - CONFIG_CROWDSEC_SYNC_ALERT_SYNC_MIN_CHUNK=1m
       - CONFIG_STORAGE_QUERY_TIMEOUT=60s
-{% if crowdsec_web_ui_oidc_enabled | bool %}
+{% if crowdsec_web_ui_oidc_enable | bool %}
       - CONFIG_AUTH_OIDC_ISSUER_URL=https://auth.{{ domain_name }}/application/o/crowdsec_web_ui/
       - CONFIG_AUTH_OIDC_SCOPE=openid profile email
       - CONFIG_AUTH_OIDC_GROUPS_CLAIM=groups

@@ -85,7 +85,7 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       deploy's keys in place and points at the kept edited text.
 - [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
 - [ ] Host firewall is out of scope (host supply layer): apart from the opt-in
-      downloader-isolation chain (`downloader_isolation_enabled`), the deploy
+      downloader-isolation chain (`downloader_isolation_enable`), the deploy
       creates no firewall rules; if the host-supply firewall is enabled, only the
       documented public ports are open and its rule set is unchanged by a re-run.
 - [ ] sshd policy from the per-host `sshd` map (`permit_root_login`,

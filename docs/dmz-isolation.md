@@ -35,7 +35,7 @@ pinned `macvlan_ip` addresses for any traffic that reaches the host stack; the
 macvlan wire path itself stays outside host netfilter and is enforced by the
 VLAN and router policy.
 
-`downloader_isolation_enabled` (default `false`) closes that path on the host:
+`downloader_isolation_enable` (default `false`) closes that path on the host:
 
 - each downloader stays single-homed on its selected network (`ingress_net`
   normally, or `macvlan_net` in macvlan mode; never both, and no `hms_net`);
@@ -89,6 +89,6 @@ gateway, `REACH` only for the DMZ default gateway and the internet. From the arr
 container the downloader's `:8080` must still answer, and Traefik must still
 serve the UI.
 
-Rollback: set `downloader_isolation_enabled: false` and re-run the `isolation`
+Rollback: set `downloader_isolation_enable: false` and re-run the `isolation`
 tag (the unit is stopped, its `ExecStop` removes the rules, then the script and
 unit are deleted).

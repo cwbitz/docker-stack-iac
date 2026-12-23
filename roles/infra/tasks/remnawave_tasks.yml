@@ -64,7 +64,7 @@
   no_log: true
 - name: "[Remnawave] Provide the Hysteria2 obfuscation password"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   ansible.builtin.include_role:
     name: helpers
     tasks_from: ensure_admin_secret
@@ -76,7 +76,7 @@
   tags: [remnawave]
   ansible.builtin.set_fact:
     remnawave_hy2_obfs_password: >-
-      {{ admin_secret | default('', true) if remnawave_hy2_enabled | bool else '' }}
+      {{ admin_secret | default('', true) if remnawave_hy2_enable | bool else '' }}
 
   no_log: true
 - name: "[Remnawave] Look for the topology file"
@@ -111,10 +111,10 @@
       {{ remnawave_reality_raw.min_client_ver | default(remnawave_reality_min_client_ver) }}
     remnawave_hy2_port: "{{ remnawave_hy2_raw.port | default(remnawave_hy2_port) }}"
     remnawave_hy2_server_name: "{{ remnawave_hy2_raw.server_name | default(remnawave_hy2_server_name) }}"
-    remnawave_hy2_obfs_enabled: "{{ remnawave_hy2_raw.obfs_enabled | default(remnawave_hy2_obfs_enabled) }}"
+    remnawave_hy2_obfs_enable: "{{ remnawave_hy2_raw.obfs_enable | default(remnawave_hy2_obfs_enable) }}"
     remnawave_hy2_obfs_packet_size: >-
       {{ remnawave_hy2_raw.obfs_packet_size | default(remnawave_hy2_obfs_packet_size) }}
-    remnawave_hy2_enabled: >-
+    remnawave_hy2_enable: >-
       {{ (remnawave_hy2_raw.server_name | default(remnawave_hy2_server_name, true)
           | string | trim) | length > 0 }}
 
@@ -124,7 +124,7 @@
     msg: >-
       Hysteria2 is disabled (remnawave_hy2_server_name is empty): the HY2
       inbound is omitted from the Config Profile and no TLS certificate is issued.
-  when: not (remnawave_hy2_enabled | bool)
+  when: not (remnawave_hy2_enable | bool)
 
 - name: "[Remnawave] Read the vault for the REALITY shortIds"
   tags: [remnawave]
@@ -377,7 +377,7 @@
 
 - name: "[Remnawave] Validate Cloudflare access to the HY2 zone"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   vars:
     dns_zone_api_token: "{{ vault_cloudflare_api_token | default('', true) }}"
     dns_zone_hostnames:
@@ -390,7 +390,7 @@
 
 - name: "[Remnawave] Render the Cloudflare ACME credentials"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   ansible.builtin.template:
     src: "remnawave/cloudflare.ini.j2"
     dest: "{{ remnawave_certbot_dir }}/cloudflare.ini"
@@ -401,7 +401,7 @@
 
 - name: "[Remnawave] Install the certificate renewal script"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert.sh.j2"
     dest: /usr/local/bin/remnawave-cert.sh
@@ -413,7 +413,7 @@
   tags: [remnawave]
   when:
     - not ansible_check_mode
-    - remnawave_hy2_enabled | bool
+    - remnawave_hy2_enable | bool
   ansible.builtin.command:
     argv: ["/usr/local/bin/remnawave-cert.sh"]
   register: remnawave_cert_run
@@ -424,7 +424,7 @@
 
 - name: "[Remnawave] Install the certificate renewal systemd service"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert-renew.service.j2"
     dest: /etc/systemd/system/remnawave-cert-renew.service
@@ -434,7 +434,7 @@
 
 - name: "[Remnawave] Install the certificate renewal systemd timer"
   tags: [remnawave]
-  when: remnawave_hy2_enabled | bool
+  when: remnawave_hy2_enable | bool
   ansible.builtin.template:
     src: "remnawave/remnawave-cert-renew.timer.j2"
     dest: /etc/systemd/system/remnawave-cert-renew.timer
@@ -446,7 +446,7 @@
   tags: [remnawave]
   when:
     - not ansible_check_mode
-    - remnawave_hy2_enabled | bool
+    - remnawave_hy2_enable | bool
   ansible.builtin.systemd:
     name: remnawave-cert-renew.timer
     enabled: true
@@ -464,7 +464,7 @@
       - remnawave-cert-renew.timer
     host_files:
       - /usr/local/bin/remnawave-cert.sh
-  when: not (remnawave_hy2_enabled | bool)
+  when: not (remnawave_hy2_enable | bool)
 
 - name: "[Remnawave] Render the managed Config Profile config"
   tags: [remnawave]
