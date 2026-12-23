@@ -22,7 +22,7 @@ ansible_ssh_private_key_file: "{{ (((users | default({}, true)).iac | default({}
 ansible_become: true
 ansible_ssh_common_args: "{{ ssh_common_args }}"
 
-data_user: "{{ (users | default({}, true)).get('admin', {}).get('name', '') }}"
+data_user: "{{ (users | default({}, true)).get('admin', {}).get('username', '') }}"
 data_puid: "{{ (users | default({}, true)).get('admin', {}).get('uid', 5000) }}"
 data_pgid: "{{ (users | default({}, true)).get('admin', {}).get('gid', 5000) }}"
 media_storage_root: "{{ data_path }}/{{ media_dir | default('media') }}"

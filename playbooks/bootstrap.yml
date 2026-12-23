@@ -62,7 +62,7 @@
           {% for id in probe_identities %}
           PROBE_{{ id | upper }}_USER={{ ('iac' if id == 'iac' else 'root') | quote }}
           PROBE_{{ id | upper }}_PW={{ hostvars[probe_host]['users_' ~ id ~ '_pam_password'] | quote }}
-          PROBE_{{ id | upper }}_KEY={{ hostvars[probe_host].users[id].ssh.private_key | quote }}
+          PROBE_{{ id | upper }}_KEY={{ ((hostvars[probe_host].users | default({}, true)).get(id, {}).get('ssh', {}).get('private_key', '')) | quote }}
           {% endfor %}
           PROBE_IDENTITIES={{ probe_identities | map('upper') | join(' ') | quote }}
         dest: "{{ probe_credentials_dir }}/{{ probe_host }}.env"
@@ -184,9 +184,9 @@
                if (probe_result.stdout | trim | lower) == 'iac'
                else hostvars[probe_result.probe_host].users_root_pam_password }}
           key: >-
-            {{ hostvars[probe_result.probe_host].users.iac.ssh.private_key
+            {{ ((hostvars[probe_result.probe_host].users | default({}, true)).get('iac', {}).get('ssh', {}).get('private_key', ''))
                if (probe_result.stdout | trim | lower) == 'iac'
-               else hostvars[probe_result.probe_host].users.root.ssh.private_key }}
+               else ((hostvars[probe_result.probe_host].users | default({}, true)).get('root', {}).get('ssh', {}).get('private_key', '')) }}
           common_args: "-o PreferredAuthentications=password,publickey"
           become: "{{ (probe_result.stdout | trim | lower) == 'iac' }}"
       changed_when: false

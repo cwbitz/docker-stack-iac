@@ -1,5 +1,5 @@
 # Subscription users (end users), distinct from the panel administrator
-# (`users.admin.name` stays in apps.yml). Upserted by `username`: missing users
+# (`users.admin.username` stays in apps.yml). Upserted by `username`: missing users
 # are created, declared fields that drifted are patched, undeclared fields are
 # left alone and users are never deleted.
 #

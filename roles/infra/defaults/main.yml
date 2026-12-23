@@ -213,7 +213,7 @@ authentik_oidc_catalog:
 homarr_subdomain: "homarr"
 remnawave_subdomain: "remnawave"
 remnawave_subscription_subdomain: "remnasub"
-remnawave_admin_username: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('users.admin.name', 'admin') }}"
+remnawave_admin_username: "{{ (apps | default({})).get('infra', {}).get('remnawave', {}).get('users.admin.username', 'admin') }}"
 remnawave_api_token_name: "subscription-page"
 remnawave_api_token_expires_days: 3650
 remnawave_subscribers_config: "{{ remnawave_user_config_dir }}/subscribers.yml"

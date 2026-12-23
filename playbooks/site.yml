@@ -90,6 +90,33 @@
   gather_facts: false
   tags: [always]
   tasks:
+    - name: "Preflight | Look up the admin account"
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ users.admin.username }}"
+        fail_key: false
+      register: preflight_admin_lookup
+      check_mode: false
+      tags: [always]
+
+    - name: "Preflight | Resolve the admin account uid/gid"
+      ansible.builtin.set_fact:
+        preflight_admin_entry: >-
+          {{ (((preflight_admin_lookup.ansible_facts | default({})).getent_passwd
+              | default({})).get(users.admin.username) or []) }}
+      tags: [always]
+
+    - name: "Preflight | Resolve the shared data identity to PUID/PGID"
+      ansible.builtin.set_fact:
+        data_user: "{{ users.admin.username }}"
+        data_puid: >-
+          {{ (users.admin.uid if users.admin.uid is defined
+              else (preflight_admin_entry[1] | default(5000, true))) | int }}
+        data_pgid: >-
+          {{ (users.admin.gid if users.admin.gid is defined
+              else (preflight_admin_entry[2] | default(5000, true))) | int }}
+      tags: [always]
+
     - name: "Preflight | Check Docker Engine and Compose v2 plugin"
       ansible.builtin.command:
         argv:
