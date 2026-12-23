@@ -83,7 +83,7 @@
         N = {{ gpu_bench_matmul_n }}
         def vi(n): return helper.make_tensor_value_info(n, TensorProto.FLOAT16, [N, N])
         node = helper.make_node('MatMul', ['A', 'B'], ['C'])
-        model = helper.make_model(helper.make_graph([node], 'mm', [vi('A'), vi('B')], [vi('C')]), opset_imports=[helper.make_opsetid('', 17)])
+        model = helper.make_model(helper.make_graph([node], 'mm', [vi('A'), vi('B')], [vi('C')]), opset_imports=[helper.make_opsetid('', 17)], ir_version=13)
         onnx.save(model, '/tmp/gpu_bench_mm.onnx')
         sess = ort.InferenceSession('/tmp/gpu_bench_mm.onnx', providers=['CUDAExecutionProvider'])
         assert 'CUDAExecutionProvider' in sess.get_providers(), 'CUDA EP not active (fell back to %s)' % sess.get_providers()
