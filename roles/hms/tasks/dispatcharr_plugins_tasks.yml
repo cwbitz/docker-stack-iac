@@ -113,6 +113,21 @@
   loop_control:
     label: "{{ item }}"
 
+- name: "DispatcharrPlugins | Resolve the plugins that need a release manifest"
+  tags: [dispatcharr]
+  ansible.builtin.set_fact:
+    dispatcharr_plugin_entries_pending: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for entry in dispatcharr_plugin_entries -%}
+      {%-   set pin = dispatcharr_plugin_versions[entry.key] | default('', true) | string -%}
+      {%-   if (not (entry.installed | default(false) | bool))
+             or ((entry.installed_version | default('', true) | string) != pin) -%}
+      {%-     set _ = ns.items.append(entry) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items }}
+  no_log: true
+
 - name: "DispatcharrPlugins | Fail when a plugin entry lacks a release manifest URL"
   tags: [dispatcharr]
   ansible.builtin.assert:
@@ -122,12 +137,13 @@
     fail_msg: >-
       Plugin '{{ item.key }}' has no manifest_url in the repository data;
       cannot resolve a pinned release.
-  loop: "{{ dispatcharr_plugin_entries }}"
+  loop: "{{ dispatcharr_plugin_entries_pending | default([]) }}"
   loop_control:
     label: "{{ item.key }}"
 
 - name: "DispatcharrPlugins | Fetch the per-plugin release manifests"
   tags: [dispatcharr]
+  when: (dispatcharr_plugin_entries_pending | default([]) | length) > 0
   ansible.builtin.uri:
     url: "{{ dispatcharr_api_url }}/api/plugins/repos/plugin-detail/"
     method: POST
@@ -138,10 +154,14 @@
       manifest_url: "{{ item.manifest_url }}"
     validate_certs: true
     status_code: [200]
-  loop: "{{ dispatcharr_plugin_entries }}"
+  loop: "{{ dispatcharr_plugin_entries_pending | default([]) }}"
   loop_control:
     label: "{{ item.key }}"
   register: dispatcharr_plugin_manifests
+  until: (dispatcharr_plugin_manifests.status | default(0)) == 200
+  retries: 5
+  delay: 5
+  failed_when: false
   check_mode: false
   no_log: true
 
@@ -149,11 +169,11 @@
   tags: [dispatcharr]
   ansible.builtin.assert:
     that:
-      - item.json.signature_verified | default(false) | bool
+      - (item.json | default({}, true)).get('signature_verified', false) | bool
     fail_msg: >-
       The release manifest for plugin '{{ item.item.key }}' could not be
       signature-verified; refusing to install from it.
-  loop: "{{ dispatcharr_plugin_manifests.results }}"
+  loop: "{{ dispatcharr_plugin_manifests.results | default([]) }}"
   loop_control:
     label: "{{ item.item.key }}"
   no_log: true
@@ -168,7 +188,7 @@
       Version '{{ dispatcharr_plugin_versions[item.item.key] | default('') }}'
       pinned for plugin '{{ item.item.key }}' is not in its release manifest.
       Pick an exact published version.
-  loop: "{{ dispatcharr_plugin_manifests.results }}"
+  loop: "{{ dispatcharr_plugin_manifests.results | default([]) }}"
   loop_control:
     label: "{{ item.item.key }}"
   no_log: true
@@ -178,7 +198,7 @@
   ansible.builtin.set_fact:
     dispatcharr_plugins_to_install: >-
       {%- set ns = namespace(items=[]) -%}
-      {%- for result in dispatcharr_plugin_manifests.results -%}
+      {%- for result in (dispatcharr_plugin_manifests.results | default([])) -%}
       {%-   set key = result.item.key -%}
       {%-   set pin = dispatcharr_plugin_versions[key] -%}
       {%-   set release = result.json.manifest.versions | selectattr('version', 'equalto', pin) | first -%}
@@ -233,17 +253,17 @@
     (dispatcharr_plugin_installs.results is defined)
     and ((dispatcharr_plugin_installs.results
           | selectattr('status', 'defined')
-          | rejectattr('status', 'in', [200, 201]) | list | length) > 0)
+          | rejectattr('status', 'in', [200, 201, 504, -1]) | list | length) > 0)
   ansible.builtin.fail:
     msg: >-
       Dispatcharr rejected the install of
       {{ dispatcharr_plugin_installs.results
          | selectattr('status', 'defined')
-         | rejectattr('status', 'in', [200, 201])
+         | rejectattr('status', 'in', [200, 201, 504, -1])
          | map(attribute='item.key') | join(', ') }}
       (HTTP {{ dispatcharr_plugin_installs.results
                 | selectattr('status', 'defined')
-                | rejectattr('status', 'in', [200, 201])
+                | rejectattr('status', 'in', [200, 201, 504, -1])
                 | map(attribute='status') | join(', ') }}).
       Run `docker logs dispatcharr` for the exact reason (checksum, version or
       repository error).
@@ -272,8 +292,31 @@
     validate_certs: true
     status_code: [200]
   register: dispatcharr_plugins_installed
+  until: >-
+    (dispatcharr_plugins_installed.status | default(0)) == 200
+    and (((dispatcharr_plugins_declared | default([]))
+          | difference(dispatcharr_plugins_installed.json.plugins | default([])
+                        | map(attribute='key') | map('regex_replace', '-', '_') | list)) | length) == 0
+  retries: 30
+  delay: 5
+  failed_when: false
   check_mode: false
   no_log: true
+
+- name: "DispatcharrPlugins | Fail when a listed plugin is not installed"
+  tags: [dispatcharr]
+  ansible.builtin.assert:
+    that:
+      - (dispatcharr_plugins_declared
+         | difference(dispatcharr_plugins_installed.json.plugins | default([])
+                       | map(attribute='key') | map('regex_replace', '-', '_') | list) | length) == 0
+    fail_msg: >-
+      Missing Dispatcharr plugins after the install step:
+      {{ (dispatcharr_plugins_declared
+          | difference(dispatcharr_plugins_installed.json.plugins | default([])
+                        | map(attribute='key') | map('regex_replace', '-', '_') | list) | join(', ')) }}.
+      A timed-out install (HTTP 504) can finish asynchronously; check the
+      Dispatcharr container log for the plugin install error.
 
 - name: "DispatcharrPlugins | Normalize the installed plugin keys"
   tags: [dispatcharr]
