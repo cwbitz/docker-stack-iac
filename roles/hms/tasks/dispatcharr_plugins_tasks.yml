@@ -453,23 +453,6 @@
     label: "{{ item.key }}"
   no_log: true
 
-- name: "DispatcharrPlugins | Validate the epg_janitor settings"
-  tags: [dispatcharr]
-  when: "'epg_janitor' in (dispatcharr_install_plugins | default([], true))"
-  ansible.builtin.uri:
-    url: "{{ dispatcharr_api_url }}/api/plugins/plugins/{{ dispatcharr_plugin_api_keys.epg_janitor | default('epg-janitor') }}/run/"
-    method: POST
-    headers: "{{ dispatcharr_api_headers }}"
-    body_format: json
-    body:
-      action: validate_settings
-      params: {}
-    validate_certs: true
-    status_code: [200]
-    timeout: 120
-  changed_when: false
-  no_log: true
-
 - name: "DispatcharrPlugins | Report the applied plugin settings"
   tags: [dispatcharr]
   ansible.builtin.debug:
