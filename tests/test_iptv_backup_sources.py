@@ -97,6 +97,50 @@ def test_json_source_keeps_only_known_tvg_ids(tmp_path):
         "http://example.com/a.m3u8"]
 
 
+def test_remote_source_retries_a_transient_url_error(monkeypatch):
+    attempts = []
+    payload = b"#EXTM3U\n"
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return payload
+
+    def fake_urlopen(request, timeout):
+        attempts.append(timeout)
+        if len(attempts) == 1:
+            raise __import__("urllib.error", fromlist=["URLError"]).URLError("SSL EOF")
+        return Response()
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _: None)
+    assert MODULE.read_source("https://example.com/streams.m3u") == "#EXTM3U\n"
+    assert len(attempts) == 2
+
+
+def test_remote_source_fails_after_retries(monkeypatch):
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(timeout)
+        raise __import__("urllib.error", fromlist=["URLError"]).URLError("still down")
+
+    monkeypatch.setattr(MODULE.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(MODULE.time, "sleep", lambda _: None)
+    try:
+        MODULE.read_source("https://example.com/streams.m3u")
+    except Exception as error:
+        assert "still down" in str(error)
+    else:
+        raise AssertionError("expected the final URLError to propagate")
+    assert len(calls) == 3
+
+
 def test_name_normalization_matches_cctv_aliases():
     assert MODULE.normalize_name("[CN] CCTV-10") == "cctv10"
     assert MODULE.normalize_name("CCTV10") == "cctv10"

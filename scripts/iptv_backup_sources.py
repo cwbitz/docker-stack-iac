@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import json
 import re
+import sys
+import time
 import unicodedata
+import urllib.error
 import urllib.request
 
 from iptv_names import base_name
@@ -24,11 +27,21 @@ QUALITY = re.compile(r"\((\d+[pi])\)")
 NAME_STRIP = re.compile(r"[\[\]\(\)\s_\-.,/]+")
 
 
-def read_source(source: str) -> str:
+def read_source(source: str, attempts: int = 3, timeout: float = 60) -> str:
     if source.startswith(("http://", "https://")):
         request = urllib.request.Request(source, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(request, timeout=180) as response:
-            return response.read().decode("utf-8", "replace")
+        for attempt in range(1, attempts + 1):
+            try:
+                with urllib.request.urlopen(request, timeout=timeout) as response:
+                    return response.read().decode("utf-8", "replace")
+            except urllib.error.HTTPError:
+                raise
+            except urllib.error.URLError as error:
+                if attempt == attempts:
+                    raise
+                print(f"{source}: {error.reason}; retrying ({attempt}/{attempts})",
+                      file=sys.stderr)
+                time.sleep(2 * attempt)
     with open(source, encoding="utf-8") as handle:
         return handle.read()
 
