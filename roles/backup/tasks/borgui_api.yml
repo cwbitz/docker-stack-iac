@@ -37,20 +37,35 @@
   no_log: true
   check_mode: false
 
-- name: "BorgUI-API | Fail when TOTP or a password change is pending"
-  tags: [borgui]
-  ansible.builtin.assert:
-    that:
-      - not (borgui_api_login.json.totp_required | default(false))
-      - not (borgui_api_login.json.must_change_password | default(false))
-    fail_msg: >-
-      borg-ui login returned totp_required or must_change_password; complete that
-      out-of-band (or fix the admin credential) before API automation.
-
 - name: "BorgUI-API | Record the access token"
   tags: [borgui]
   ansible.builtin.set_fact:
     borgui_api_token: "{{ borgui_api_login.json.access_token }}"
+  no_log: true
+
+- name: "BorgUI-API | Fail when TOTP is pending or no token was issued"
+  tags: [borgui]
+  ansible.builtin.assert:
+    that:
+      - not (borgui_api_login.json.totp_required | default(false))
+      - (borgui_api_token | default('', true) | length) > 0
+    fail_msg: >-
+      borg-ui login returned totp_required or no access_token; complete TOTP
+      out-of-band (or fix the admin credential) before API automation.
+
+- name: "BorgUI-API | Accept the configured initial admin password"
+  tags: [borgui]
+  when:
+    - not ansible_check_mode
+    - borgui_api_login.json.must_change_password | default(false) | bool
+  ansible.builtin.uri:
+    url: "{{ borgui_api_base_url }}/api/auth/password-setup/skip"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ borgui_api_token }}"
+    status_code: [200]
+  register: borgui_api_password_setup_skip
+  changed_when: true
   no_log: true
 
 - name: "BorgUI-API | List repositories"
