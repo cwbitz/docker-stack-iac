@@ -47,6 +47,7 @@
   ansible.builtin.file:
     path: "{{ dispatcharr_import_stage }}/config/channel-numbers.json"
     state: absent
+  changed_when: false
 
 - name: "DispatcharrSources | Read the stable channel-number map"
   tags: [dispatcharr]

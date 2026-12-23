@@ -9,4 +9,5 @@
     ansible_ssh_private_key_file: "{{ ((ssh_keys | default({}, true)).iac | default({}, true)).privkey | default('', true) }}"
     ansible_ssh_common_args: "-o PreferredAuthentications=publickey,password"
     ansible_become_password: "{{ vault_user_iac_pam_password | default('', true) }}"
+  changed_when: false
   no_log: true

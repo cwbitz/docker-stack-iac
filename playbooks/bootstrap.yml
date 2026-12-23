@@ -67,6 +67,7 @@
           PROBE_IDENTITIES={{ probe_identities | map('upper') | join(' ') | quote }}
         dest: "{{ probe_credentials_dir }}/{{ probe_host }}.env"
         mode: "0600"
+      changed_when: false
       loop: "{{ groups['docker_hosts'] | default([]) }}"
       loop_control:
         loop_var: probe_host
@@ -188,6 +189,7 @@
                else hostvars[probe_result.probe_host].users.root.ssh.private_key }}
           common_args: "-o PreferredAuthentications=password,publickey"
           become: "{{ (probe_result.stdout | trim | lower) == 'iac' }}"
+      changed_when: false
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
         loop_var: probe_result
