@@ -19,6 +19,85 @@
   vars:
     infra_stack_name: "calibre_web_automated"
 
+- name: "Calibre-Web-Automated | Read the user count"
+  tags: [calibre_web_automated]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "calibre_web_automated_config:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/app.db"
+      - "select count(*) from user;"
+  register: calibre_users_count
+  until: >-
+    (calibre_users_count.rc | default(1)) == 0
+    and (calibre_users_count.stdout | default('', true) | trim is match('^[0-9]+$'))
+  retries: 30
+  delay: 5
+  failed_when: false
+  changed_when: false
+
+- name: "Calibre-Web-Automated | Fail when the user table could not be read"
+  tags: [calibre_web_automated]
+  ansible.builtin.assert:
+    that:
+      - calibre_users_count.rc | default(1) == 0
+      - calibre_users_count.stdout | default('', true) | trim is match('^[0-9]+$')
+    fail_msg: >-
+      Calibre-Web-Automated's app.db user table was not ready
+      (rc={{ calibre_users_count.rc | default('?') }}); check `docker logs
+      calibre_web_automated` for first-boot initialization errors.
+    quiet: true
+
+- name: "Calibre-Web-Automated | Ensure the default admin and anonymous users exist"
+  tags: [calibre_web_automated]
+  when:
+    - not ansible_check_mode
+    - (calibre_users_count.stdout | trim | int) == 0
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - calibre_web_automated
+      - python3
+      - "-"
+    stdin: |
+      import sqlite3
+      import sys
+
+      sys.path.insert(0, "/app/calibre-web-automated")
+      from cps import constants
+      from werkzeug.security import generate_password_hash
+
+      db = sqlite3.connect("/config/app.db")
+      if db.execute("select count(*) from user").fetchone()[0] == 0:
+          db.execute(
+              "insert into user (name, email, role, password) values (?, ?, ?, ?)",
+              ("Guest", "no@email", constants.ROLE_ANONYMOUS, ""),
+          )
+          db.execute(
+              "insert into user (name, email, role, password, sidebar_view) "
+              "values (?, ?, ?, ?, ?)",
+              (
+                  "admin",
+                  "admin@example.org",
+                  constants.ADMIN_USER_ROLES,
+                  generate_password_hash(constants.DEFAULT_PASSWORD),
+                  constants.ADMIN_USER_SIDEBAR,
+              ),
+          )
+          db.commit()
+  register: calibre_users_seeded
+  changed_when: true
+  no_log: true
+
 - name: "Calibre-Web-Automated | Read the current OIDC provider row"
   tags: [calibre_web_automated]
   when: calibre_web_automated_oidc_enabled | bool
@@ -41,7 +120,26 @@
         (select config_login_type from settings) as login_type
         from oauthProvider where provider_name='generic';
   register: calibre_oauth_current
+  until: >-
+    (calibre_oauth_current.rc | default(1)) == 0
+    and (calibre_oauth_current.stdout | default('', true) | trim is match('^\[.*\]$'))
+  retries: 30
+  delay: 5
+  failed_when: false
   changed_when: false
+
+- name: "Calibre-Web-Automated | Fail when the OIDC provider row could not be read"
+  tags: [calibre_web_automated]
+  when: calibre_web_automated_oidc_enabled | bool
+  ansible.builtin.assert:
+    that:
+      - calibre_oauth_current.rc | default(1) == 0
+      - calibre_oauth_current.stdout | default('', true) | trim is match('^\[.*\]$')
+    fail_msg: >-
+      Calibre-Web-Automated's app.db was not ready for the OIDC provider read
+      (rc={{ calibre_oauth_current.rc | default('?') }}); check `docker logs
+      calibre_web_automated` for first-boot initialization errors.
+    quiet: true
 
 - name: "Calibre-Web-Automated | Decide whether the OIDC settings need an update"
   tags: [calibre_web_automated]
@@ -110,8 +208,19 @@
 - name: "Calibre-Web-Automated | Restart to apply the OIDC settings"
   tags: [calibre_web_automated]
   when:
+    - not ansible_check_mode
     - calibre_web_automated_oidc_enabled | bool
     - calibre_oauth_changed | bool
+  ansible.builtin.command:
+    argv: [docker, restart, calibre_web_automated]
+  changed_when: true
+
+- name: "Calibre-Web-Automated | Restart after seeding the default users"
+  tags: [calibre_web_automated]
+  when:
+    - not ansible_check_mode
+    - calibre_users_seeded is changed
+    - not (calibre_web_automated_oidc_enabled | bool and calibre_oauth_changed | default(false) | bool)
   ansible.builtin.command:
     argv: [docker, restart, calibre_web_automated]
   changed_when: true
