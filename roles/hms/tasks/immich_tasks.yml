@@ -84,7 +84,23 @@
       - -Atc
       - "select coalesce(value::jsonb->'oauth', 'null') from system_metadata where key='system-config';"
   register: immich_oauth_current
+  until: (immich_oauth_current.rc | default(1)) == 0
+  retries: 30
+  delay: 5
+  failed_when: false
   changed_when: false
+
+- name: "Immich | Fail when the OAuth settings could not be read"
+  tags: [immich]
+  when: immich_oidc_enabled | bool
+  ansible.builtin.assert:
+    that:
+      - immich_oauth_current.rc | default(1) == 0
+    fail_msg: >-
+      Immich's system_metadata table was not ready for the OAuth read
+      (rc={{ immich_oauth_current.rc | default('?') }}); check `docker logs
+      immich_server` for first-boot migration errors.
+    quiet: true
 
 - name: "Immich | Decide whether the OAuth settings need an update"
   tags: [immich]
@@ -137,9 +153,11 @@
       - immich
   args:
     stdin: >-
-      update system_metadata
-      set value = jsonb_set(value, '{oauth}', '{{ immich_oauth_desired | to_json }}'::jsonb)
-      where key='system-config';
+      insert into system_metadata (key, value)
+      values ('system-config',
+              jsonb_build_object('oauth', '{{ immich_oauth_desired | to_json | replace("'", "''") }}'::jsonb))
+      on conflict (key) do update
+      set value = jsonb_set(system_metadata.value, '{oauth}', excluded.value->'oauth', true);
   changed_when: true
   no_log: true
 
