@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.1](https://github.com/cwbitz/docker-stack-iac/compare/v2.0.0...v2.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bootstrap:** read admin username in public key specs ([#7](https://github.com/cwbitz/docker-stack-iac/issues/7)) ([b59f09c](https://github.com/cwbitz/docker-stack-iac/commit/b59f09c163c580472f1a4ff71f90affb0f7f478a))
+* **db:** migrate the Postgres data directory safely ([#9](https://github.com/cwbitz/docker-stack-iac/issues/9)) ([7465703](https://github.com/cwbitz/docker-stack-iac/commit/74657038e569c827ac2690942b3c49a563639954))
+* **netbox:** disable pooling so DB restarts recover cleanly ([#10](https://github.com/cwbitz/docker-stack-iac/issues/10)) ([31e5a9f](https://github.com/cwbitz/docker-stack-iac/commit/31e5a9fe561b32324b09119de4e428d85c17f966))
+* **roles:** make dry-run check mode safe ([#8](https://github.com/cwbitz/docker-stack-iac/issues/8)) ([15cce40](https://github.com/cwbitz/docker-stack-iac/commit/15cce409502767d7adf4a0dcbd36e3608c881c30))
+
 ## [2.0.0](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.2...v2.0.0) (2026-12-23)
 
 
