@@ -4,6 +4,7 @@
   ansible.builtin.set_fact:
     nginx_iptv_map_path: >-
       {{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/nginx-iptv/referers.yml
+    nginx_iptv_conf_path: "{{ default_app_config_root }}/nginx-iptv/conf.d/default.conf"
     nginx_iptv_map: {}
 
 - name: "NginxIptv | Check the referer map"
@@ -57,6 +58,16 @@
   loop_control:
     label: "{{ item.id | default('?') }}"
 
+- name: "NginxIptv | Read the current proxy configuration checksum"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.stat:
+    path: "{{ nginx_iptv_conf_path }}"
+    checksum_algorithm: sha256
+  register: nginx_iptv_conf_before
+
 - name: "NginxIptv | Deploy the referer proxy"
   tags: [dispatcharr, nginx_iptv]
   when:
@@ -75,12 +86,24 @@
         dest: conf.d/default.conf
         mode: "0644"
 
+- name: "NginxIptv | Read the rendered proxy configuration checksum"
+  tags: [dispatcharr, nginx_iptv]
+  when:
+    - nginx_iptv_map_stat.stat.exists
+    - nginx_iptv_map.mappings | default([]) | length > 0
+  ansible.builtin.stat:
+    path: "{{ nginx_iptv_conf_path }}"
+    checksum_algorithm: sha256
+  register: nginx_iptv_conf_after
+
 - name: "NginxIptv | Reload nginx after the config render"
   tags: [dispatcharr, nginx_iptv]
   when:
     - nginx_iptv_map_stat.stat.exists
     - nginx_iptv_map.mappings | default([]) | length > 0
     - not ansible_check_mode
+    - (nginx_iptv_conf_before.stat.checksum | default('')) !=
+      (nginx_iptv_conf_after.stat.checksum | default(''))
   community.docker.docker_container_exec:
     container: nginx-iptv
     command: nginx -s reload
