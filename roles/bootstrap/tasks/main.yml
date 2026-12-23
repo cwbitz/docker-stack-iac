@@ -172,7 +172,7 @@
       {%-   set ident_ssh = ident.ssh | default({}, true) -%}
       {%-   set pubkey_path = ident_ssh.public_key | default('', true) -%}
       {%-   if (pubkey_path | string | trim) | length > 0 -%}
-      {%-     set user_name = 'root' if id == 'root' else ('iac' if id == 'iac' else ident.name) -%}
+      {%-     set user_name = 'root' if id == 'root' else ('iac' if id == 'iac' else (ident.username | default('', true) | string | trim)) -%}
       {%-     set ns.specs = ns.specs + [{'id': id, 'user': user_name, 'path': pubkey_path}] -%}
       {%-   endif -%}
       {%- endfor -%}
