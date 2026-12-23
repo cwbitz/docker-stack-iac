@@ -126,6 +126,7 @@ def test_refuses_a_save_when_the_vault_changed_while_editing(tmp_path, run_pytho
     assert path.read_text().endswith('vault_written_by_a_deploy: "x"\n')
     kept = [line.rsplit(" ", 1)[-1] for line in result.stderr.splitlines() if "kept at" in line]
     assert kept, result.stderr
+    assert kept[0].startswith(str(tmp_path)), kept[0]
     assert "vault_new" in open(kept[0], encoding="utf-8").read()
 
 

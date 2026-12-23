@@ -104,7 +104,9 @@ def main(argv=None):
         print(f"could not decrypt {path}", file=sys.stderr)
         return rc
 
-    handle, plain = tempfile.mkstemp(prefix="vault-edit-", suffix=".yml")
+    handle, plain = tempfile.mkstemp(
+        dir=os.path.dirname(path), prefix="vault-edit-", suffix=".yml"
+    )
     with os.fdopen(handle, "wb") as out:
         out.write(original)
 
