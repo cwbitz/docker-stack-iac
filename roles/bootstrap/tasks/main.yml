@@ -25,12 +25,36 @@
     bootstrap_hostname_short: "{{ bootstrap_hostname.stdout.split('.') | first }}"
   when: bootstrap_hostname_lookup.rc | default(1) != 0
 
+- name: "Bootstrap | Check whether the iac account already exists"
+  ansible.builtin.getent:
+    database: passwd
+    key: iac
+    fail_key: false
+  register: bootstrap_iac_lookup
+
+- name: "Bootstrap | Check whether the admin account already exists"
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ users.admin.username }}"
+    fail_key: false
+  register: bootstrap_admin_lookup
+
+- name: "Bootstrap | Record whether the iac and admin accounts already exist"
+  ansible.builtin.set_fact:
+    bootstrap_iac_exists: >-
+      {{ 'iac' in (bootstrap_iac_lookup.ansible_facts.getent_passwd | default({})) }}
+    bootstrap_admin_exists: >-
+      {{ users.admin.username in
+         (bootstrap_admin_lookup.ansible_facts.getent_passwd | default({})) }}
+
 - name: "Bootstrap | Resolve the probed identity and service account"
   ansible.builtin.set_fact:
     bootstrap_service_user: "iac"
     bootstrap_service_connected: >-
       {{ (probe_identity | default('')) | lower == 'iac' }}
-    bootstrap_use_key: "{{ users.iac.ssh.public_key | default('', true) | length > 0 }}"
+    bootstrap_use_key: >-
+      {{ (((users | default({}, true)).get('iac', {}) | default({}, true)).ssh
+          | default({}, true)).public_key | default('', true) | string | trim | length > 0 }}
 
 - name: "Bootstrap | Provision the persisted iac password (no key supplied)"
   ansible.builtin.include_role:
@@ -43,13 +67,17 @@
       - var: vault_user_iac_pam_password
         type: hex
         length: 24
-  when: not (bootstrap_use_key | bool)
+  when:
+    - not (bootstrap_use_key | bool)
+    - not (bootstrap_iac_exists | bool)
 
 - name: "Bootstrap | Ensure the iac service group exists"
   ansible.builtin.group:
     name: "{{ bootstrap_service_user }}"
     gid: "{{ iac_gid }}"
-  when: not (bootstrap_service_connected | bool)
+  when:
+    - not (bootstrap_service_connected | bool)
+    - not (bootstrap_iac_exists | bool)
 
 - name: "Bootstrap | Stop the iac user's lingering sessions (uid change)"
   ansible.builtin.command:
@@ -59,7 +87,9 @@
       - "{{ bootstrap_service_user }}"
   changed_when: false
   failed_when: false
-  when: not (bootstrap_service_connected | bool)
+  when:
+    - not (bootstrap_service_connected | bool)
+    - not (bootstrap_iac_exists | bool)
 
 - name: "Bootstrap | Ensure the iac service account exists"
   ansible.builtin.user:
@@ -73,7 +103,9 @@
          if not (bootstrap_use_key | bool) else omit }}
     update_password: on_create
   no_log: true
-  when: not (bootstrap_service_connected | bool)
+  when:
+    - not (bootstrap_service_connected | bool)
+    - not (bootstrap_iac_exists | bool)
 
 - name: "Bootstrap | Align the iac home ownership with its uid/gid"
   ansible.builtin.file:
@@ -82,16 +114,17 @@
     owner: "{{ bootstrap_service_user }}"
     group: "{{ bootstrap_service_user }}"
     recurse: true
-  when: not (bootstrap_service_connected | bool)
+  when:
+    - not (bootstrap_service_connected | bool)
+    - not (bootstrap_iac_exists | bool)
 
 - name: "Bootstrap | Resolve the admin identity settings"
   ansible.builtin.set_fact:
     bootstrap_admin: >-
-      {{ {'user': users.admin.name,
-          'password': users_admin_pam_password | default('', true),
-          'pubkey': users.admin.ssh.public_key | default('', true)} }}
+      {{ {'user': users.admin.username,
+          'password': users_admin_pam_password | default('', true)} }}
   no_log: true
-- name: "Bootstrap | Provision the admin password (none supplied)"
+- name: "Bootstrap | Provision the admin password (account absent, none supplied)"
   ansible.builtin.include_role:
     name: helpers
     tasks_from: dispatch_secrets
@@ -102,12 +135,14 @@
       - var: vault_user_admin_pam_password
         type: hex
         length: 24
+  when: not (bootstrap_admin_exists | bool)
 
 - name: "Bootstrap | Ensure the admin primary group exists"
   ansible.builtin.group:
     name: "{{ bootstrap_admin.user }}"
     gid: "{{ users.admin.gid | default(5000, true) }}"
   when:
+    - not (bootstrap_admin_exists | bool)
     - bootstrap_admin.user != 'root'
     - bootstrap_admin.user != bootstrap_service_user
 
@@ -125,6 +160,7 @@
     update_password: on_create
   no_log: true
   when:
+    - not (bootstrap_admin_exists | bool)
     - bootstrap_admin.user != 'root'
     - bootstrap_admin.user != bootstrap_service_user
 
@@ -133,9 +169,11 @@
     bootstrap_pubkey_specs: >-
       {%- set ns = namespace(specs=[]) -%}
       {%- for id, ident in users.items() -%}
-      {%-   if (ident.ssh.public_key | default('') | string | trim) | length > 0 -%}
+      {%-   set ident_ssh = ident.ssh | default({}, true) -%}
+      {%-   set pubkey_path = ident_ssh.public_key | default('', true) -%}
+      {%-   if (pubkey_path | string | trim) | length > 0 -%}
       {%-     set user_name = 'root' if id == 'root' else ('iac' if id == 'iac' else ident.name) -%}
-      {%-     set ns.specs = ns.specs + [{'id': id, 'user': user_name, 'path': ident.ssh.public_key}] -%}
+      {%-     set ns.specs = ns.specs + [{'id': id, 'user': user_name, 'path': pubkey_path}] -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ ns.specs }}

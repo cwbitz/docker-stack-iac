@@ -28,16 +28,15 @@ users:
       public_key: ""
       private_key: ""
   admin:
-    name: operator
+    username: operator
     uid: 5000
     gid: 5000
-    ssh:
-      public_key: ""
 
 # --- Accounts & data identity -------------------------------------------------
-# The `admin` account is always created (it always gets a password; its key is
-# additional). The admin identity owns app data: its uid/gid are the shared data
-# identity (PUID/PGID) the containers run as.
+# The admin account is normally provisioned by the host supply layer
+# (proxmox-iac cloud-init); when it already exists, docker-stack-iac skips
+# creating it. Its name/uid/gid here are the shared data identity (PUID/PGID)
+# the containers run as and must match the host.
 
 # --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
 # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or

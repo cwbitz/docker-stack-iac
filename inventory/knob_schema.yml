@@ -46,21 +46,23 @@ nested_knob_schema:
     (users | default({}, true) | length) == 0 or
     ((users is mapping)
      and ((users.keys() | difference(['root', 'iac', 'admin']) | length) == 0)
-     and (users.root is mapping)
-     and (users.iac is mapping)
-     and (users.admin is mapping))
+     and ((((users | default({}, true)).get('root') | default({}, true)) is mapping))
+     and ((users | default({}, true)).get('iac') is mapping)
+     and ((users | default({}, true)).get('admin') is mapping))
   users.root_attrs: >-
     (users | default({}, true) | length) == 0
-    or ((users.root | default({}, true) | dict2items | rejectattr('key', 'in', ['ssh']) | list | length) == 0)
+    or ((((users | default({}, true)).get('root') | default({}, true)) | dict2items
+         | rejectattr('key', 'in', ['ssh']) | list | length) == 0)
   users.iac_attrs: >-
     (users | default({}, true) | length) == 0
-    or ((users.iac | default({}, true) | dict2items | rejectattr('key', 'in', ['ssh']) | list | length) == 0)
+    or (((users | default({}, true)).get('iac') | default({}, true)) | dict2items
+         | rejectattr('key', 'in', ['ssh']) | list | length) == 0
   users.admin_attrs: >-
     (users | default({}, true) | length) == 0
-    or ((users.admin | default({}, true) | dict2items
-         | rejectattr('key', 'in', ['name', 'ssh', 'uid', 'gid']) | list | length) == 0)
-  users.admin.name: >-
-    (((users | default({}, true)).get('admin', {}).get('name', 'admin') | string) is match('^[a-z_][a-z0-9_-]*$'))
+    or ((((users | default({}, true)).get('admin') | default({}, true)) | dict2items
+         | rejectattr('key', 'in', ['username', 'uid', 'gid']) | list | length) == 0)
+  users.admin.username: >-
+    (((users | default({}, true)).get('admin', {}).get('username', 'admin') | string) is match('^[a-z_][a-z0-9_-]*$'))
   users.admin.uid: >-
     (((users | default({}, true)).get('admin', {}).get('uid', 5000) | string) is match('^[0-9]+$'))
     and (((users | default({}, true)).get('admin', {}).get('uid', 5000) | int) <= 65535)

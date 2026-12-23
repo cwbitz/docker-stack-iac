@@ -77,7 +77,7 @@ apps:
       enable: false
       users:
         admin:
-          name: "admin"
+          username: "admin"
     # Sub-Store: subscription manager (frontend + backend in one container).
     substore:
       enable: false
@@ -133,14 +133,14 @@ apps:
       update_check_enable: true
       users:
         admin:
-          name: "admin"
+          username: "admin"
   db:
   productivity:
     ntfy:
       enable: false
       users:
         admin:
-          name: "admin"
+          username: "admin"
     vaultwarden:
       enable: false
       oidc_enable: false
@@ -162,13 +162,13 @@ apps:
       update_check_enable: true
       users:
         admin:
-          name: "admin"
+          username: "admin"
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
       enable: false
       users:
         admin:
-          name: "admin"
+          username: "admin"
     # Obsidian LiveSync backend (CouchDB).
     obsidian:
       enable: false
@@ -311,7 +311,7 @@ apps:
       enable: false
       users:
         admin:
-          name: "admin"
+          username: "admin"
       oidc_enable: false
     shumoku:
       enable: false

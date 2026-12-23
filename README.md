@@ -30,7 +30,7 @@ Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in
 | Variable | Purpose |
 |---|---|
 | `vault_user_iac_pam_password` / `users.iac.ssh.public_key` / `users.iac.ssh.private_key` | Steady-state `iac` automation account (name fixed, shared by every IaC tool); key-first, password generated into `vault.yml` only when no key is set (private key path explicit) |
-| `vault_user_admin_pam_password` / `users.admin.name` / `users.admin.uid` / `users.admin.gid` / `users.admin.ssh.public_key` | Human admin and shared data identity; always created (always given a password for console login and sudo) |
+| `vault_user_admin_pam_password` / `users.admin.username` / `users.admin.uid` / `users.admin.gid` | Human admin and shared data identity; expected from the host supply layer (proxmox-iac); creation is skipped when the account already exists |
 | `vault_user_root_pam_password` / `users.root.ssh.public_key` / `users.root.ssh.private_key` | Fallback bootstrap identity (user is always root) |
 | `vault_cloudflare_api_token` | Cloudflare DNS-01 token for automated TLS |
 
@@ -66,7 +66,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 - `is_test_host` — test-purpose host: `make deploy`/`dry-run` without `HOST` skip it; an explicit `HOST=<name>` still deploys it.
 - `mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
 - `mirrors.docker_ce` — optional Docker CE Debian apt repo root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian`); empty uses `https://download.docker.com/linux/debian` when the preflight installs the pinned Docker CE.
-- `users.admin.name` / `users.admin.uid` / `users.admin.gid` — account name and shared data identity (derived as `data_user` / `data_puid` / `data_pgid`).
+- `users.admin.username` / `users.admin.uid` / `users.admin.gid` — account name and shared data identity (derived as `data_user` / `data_puid` / `data_pgid`; must match the host account provisioned by the supply layer).
 - `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
 - `hwaccel.enable` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
 - `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
@@ -76,7 +76,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
 
-The SSH connection identities live under `users` in `inventory/host_vars/<hostname>/main.yml`; secrets stay in the per-host vault. `make deploy` (its bootstrap step) probes `[iac, root]`, creates/repairs the `iac` automation account (unless already connected as it), always creates/repairs the `admin` account, and `root` always exists.
+The SSH connection identities live under `users` in `inventory/host_vars/<hostname>/main.yml`; secrets stay in the per-host vault. `make deploy` (its bootstrap step) probes `[iac, root]`, creates/repairs the `iac` automation account (unless already connected as it), creates/repairs the `admin` account only when it is absent (hosts provisioned by proxmox-iac already have it), and `root` always exists.
 
 ### Control-node prerequisites
 
@@ -125,7 +125,7 @@ make install   # pinned toolchain, collections and control-node dependencies
 
 The vault password file is created automatically by `make prep` and the deploy targets (not by `make install`).
 
-Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: key paths under `users.<id>.ssh.{public_key,private_key}` and the `admin` account name/uid/gid under `users.admin`; passwords live in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set).
+Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: key paths under `users.<id>.ssh.{public_key,private_key}` and the `admin` account name/uid/gid under `users.admin`; passwords live in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set; `root` and `admin` optional ssh blocks may be omitted).
 
 ### Step 2 — Scaffold the host, then configure the vault
 

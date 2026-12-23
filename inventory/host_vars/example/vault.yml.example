@@ -25,9 +25,10 @@
 # Steady-state automation account (key-first); the account name is fixed.
 vault_user_iac_pam_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
 
-# Human admin and shared data identity account; always created and always given
-# a password (generated when empty) for console login and sudo.
-vault_user_admin_pam_password: "CHANGE_ME_ADMIN_PASSWORD"      # empty => generated into vault.yml
+# Human admin and shared data identity account. Only used when the account is
+# absent and docker-stack-iac must create it; a host whose supply layer
+# (proxmox-iac) already provisioned admin needs no value here.
+vault_user_admin_pam_password: ""      # empty => generated into vault.yml when the admin account is absent
 
 # Fallback bootstrap identity (user is always root).
 vault_user_root_pam_password: "CHANGE_ME_ROOT_PASSWORD"
