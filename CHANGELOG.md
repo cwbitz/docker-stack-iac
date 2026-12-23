@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.2...v2.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **users:** migrate admin account schema and make bootstrap idempotent
+* **config:** standardize project enable switches to enable
+
+### Features
+
+* **users:** migrate admin account schema and make bootstrap idempotent ([cddd5fe](https://github.com/cwbitz/docker-stack-iac/commit/cddd5fee984a5446e963bf76542696a223950fc7))
+
+
+### Code Refactoring
+
+* **config:** standardize project enable switches to enable ([72366c1](https://github.com/cwbitz/docker-stack-iac/commit/72366c1f431fa81880239ed87fd7b1bb82b24e3f))
+
 ## [1.0.2](https://github.com/cwbitz/docker-stack-iac/compare/v1.0.1...v1.0.2) (2026-12-23)
 
 
