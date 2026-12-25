@@ -1,6 +1,6 @@
 services:
   it_tools:
-    image: {{ ('corentinth/it-tools:' ~ it_tools_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('corentinth/it-tools:' ~ it_tools_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: it_tools
     restart: unless-stopped
     security_opt:

@@ -153,12 +153,20 @@
       - seed_config_yaml.providers.docker.endpoint | default('') == 'tcp://socket_proxy:2375'
       - seed_config_yaml.providers.file.directory | default('') == '/etc/traefik/dynamic'
       - seed_config_yaml.certificatesResolvers.cloudflare.acme.email | default('') | length > 0
+      - >-
+        seed_config_yaml.entryPoints.websecure.http.tls.certResolver | default('') == 'cloudflare'
+      - >-
+        seed_config_yaml.entryPoints.websecure.http.tls.domains | default([])
+        | selectattr('main', 'equalto', '*.' ~ domain_name) | list | length > 0
+      - >-
+        seed_config_yaml.certificatesResolvers.cloudflare.acme.email | default('') == acme_email
     fail_msg: >-
       The Traefik static fragments under {{ traefik_user_config_dir }} override
       wiring the edge depends on: the web/websecure entrypoints (:80/:443), the
       docker provider through socket_proxy, the dynamic file provider directory
-      (/etc/traefik/dynamic), and the Cloudflare ACME resolver must all stay
-      declared.
+      (/etc/traefik/dynamic), the Cloudflare ACME resolver (with the wildcard
+      domain for {{ domain_name }} and acme_email), and the provider settings
+      must all stay declared.
     quiet: true
 
 - name: "Traefik | Seed the per-host dynamic configuration"
@@ -173,8 +181,50 @@
     seed_config_fragments_glob: "{{ traefik_user_config_dir }}/dynamic/*.yml"
     seed_config_dest: "{{ default_app_config_root }}/traefik/dynamic"
     seed_config_prune: true
-    seed_config_exclude: ["middlewares.yml", "tls.yml"]
+    seed_config_exclude: ["middlewares.yml", "tls.yml", "internal_hosts.yml"]
     seed_config_prune_pattern: "*.yml"
+
+- name: "Traefik | Resolve the managed internal-host routers"
+  tags: [traefik]
+  ansible.builtin.set_fact:
+    traefik_macvlan_hosts: >-
+      {%- set ns = namespace(items=[]) -%}
+      {%- for role_name, entries in (apps | default({}, true)).items() -%}
+      {%-   if entries is mapping -%}
+      {%-     for name, cfg in entries.items() -%}
+      {%-       if cfg is mapping
+                and (cfg.get('enable', true) | bool)
+                and (cfg.get('use_macvlan', false) | bool)
+                and name in traefik_macvlan_router_ports -%}
+      {%-         set ip = cfg.get('macvlan_ip', '') | default('', true) | string | trim -%}
+      {%-         if ip | length > 0 -%}
+      {%-           set ns.items = ns.items + [{'name': name,
+                                               'subdomain': name,
+                                               'macvlan_ip': ip,
+                                               'port': traefik_macvlan_router_ports[name]}] -%}
+      {%-         endif -%}
+      {%-       endif -%}
+      {%-     endfor -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.items | unique(attribute='name') | list }}
+
+- name: "Traefik | Seed the managed internal-host routers"
+  tags: [traefik]
+  when: traefik_macvlan_hosts | length > 0
+  ansible.builtin.template:
+    src: traefik/dynamic/internal_hosts.yml.j2
+    dest: "{{ default_app_config_root }}/traefik/dynamic/internal_hosts.yml"
+    owner: "{{ data_user }}"
+    group: "{{ data_user }}"
+    mode: "0644"
+
+- name: "Traefik | Remove the managed internal-host routers when none are active"
+  tags: [traefik]
+  when: traefik_macvlan_hosts | length == 0
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/traefik/dynamic/internal_hosts.yml"
+    state: absent
 
 - name: "Traefik | Seed the dynamic middlewares (startup minimum + user fragments)"
   tags: [traefik]

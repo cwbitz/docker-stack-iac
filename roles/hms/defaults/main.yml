@@ -1,23 +1,38 @@
 ---
 qbittorrent_enable: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('enable', true) | bool }}"
 sabnzbd_enable: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('enable', true) | bool }}"
+sabnzbd_admin_username: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 prowlarr_enable: "{{ (apps | default({})).get('hms', {}).get('prowlarr', {}).get('enable', true) | bool }}"
+prowlarr_admin_username: "{{ (apps | default({})).get('hms', {}).get('prowlarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 flaresolverr_enable: "{{ (apps | default({})).get('hms', {}).get('flaresolverr', {}).get('enable', true) | bool }}"
 jellyfin_enable: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('enable', true) | bool }}"
 bazarr_enable: "{{ (apps | default({})).get('hms', {}).get('bazarr', {}).get('enable', true) | bool }}"
+bazarr_admin_username: "{{ (apps | default({})).get('hms', {}).get('bazarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 recyclarr_enable: "{{ (apps | default({})).get('hms', {}).get('recyclarr', {}).get('enable', true) | bool }}"
 cleanuparr_enable: "{{ (apps | default({})).get('hms', {}).get('cleanuparr', {}).get('enable', true) | bool }}"
+cleanuparr_admin_username: "{{ (apps | default({})).get('hms', {}).get('cleanuparr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 seerr_enable: "{{ (apps | default({})).get('hms', {}).get('seerr', {}).get('enable', true) | bool }}"
 radarr_enable: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('enable', true) | bool }}"
+radarr_admin_username: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 radarr_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('oidc_enable', false) | bool }}"
+radarr_4k_admin_username: >-
+  {{ (apps | default({})).get('hms', {}).get('radarr_4k', {})
+     .get('users', {}).get('admin', {}).get('username', 'admin') }}
 sonarr_enable: "{{ (apps | default({})).get('hms', {}).get('sonarr', {}).get('enable', true) | bool }}"
+sonarr_admin_username: "{{ (apps | default({})).get('hms', {}).get('sonarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+sonarr_4k_admin_username: >-
+  {{ (apps | default({})).get('hms', {}).get('sonarr_4k', {})
+     .get('users', {}).get('admin', {}).get('username', 'admin') }}
 komga_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('komga', {}).get('oidc_enable', false) | bool }}"
 audiobookshelf_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('oidc_enable', false) | bool }}"
 immich_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('oidc_enable', false) | bool }}"
 bindery_abs_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('oidc_enable', false) | bool }}"
 bindery_cwa_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('oidc_enable', false) | bool }}"
+bindery_abs_admin_username: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+bindery_cwa_admin_username: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 calibre_web_automated_oidc_enable: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('oidc_enable', false) | bool }}"
 whisparr_enable: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).get('enable', true) | bool }}"
+whisparr_admin_username: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 subgen_enable: "{{ (apps | default({})).get('hms', {}).get('subgen', {}).get('enable', true) | bool }}"
 dispatcharr_enable: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('enable', true) | bool }}"
 dispatcharr_mem_limit: "{{ (apps | default({})).get('hms', {}).get('dispatcharr', {}).get('mem_limit', '') }}"
@@ -39,7 +54,7 @@ recyclarr_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname 
 qbittorrent_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/qbittorrent"
 sabnzbd_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/sabnzbd"
 jellyfin_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/jellyfin"
-jellyfin_admin_username: "admin"
+jellyfin_admin_username: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 
 # Jellyfin encoding settings (config/config/encoding.xml in the config volume).
 # The hardware block follows the backend gpu_detect selected for this host; the
@@ -100,18 +115,26 @@ dispatcharr_epg_source_name: "epg"
 dispatcharr_epg_source_url: "http://epg:3000/guide.xml"
 dispatcharr_epg_source_interval: 6
 lidarr_enable: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('enable', true) | bool }}"
+lidarr_admin_username: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 navidrome_enable: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('enable', true) | bool }}"
+navidrome_admin_username: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 feishin_enable: "{{ (apps | default({})).get('hms', {}).get('feishin', {}).get('enable', true) | bool }}"
 bindery_cwa_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('enable', true) | bool }}"
 calibre_web_automated_enable: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('enable', true) | bool }}"
+calibre_web_automated_admin_username: >-
+  {{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {})
+     .get('users', {}).get('admin', {}).get('username', 'admin') }}
 bindery_abs_enable: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('enable', true) | bool }}"
 kapowarr_enable: "{{ (apps | default({})).get('hms', {}).get('kapowarr', {}).get('enable', true) | bool }}"
 komga_enable: "{{ (apps | default({})).get('hms', {}).get('komga', {}).get('enable', true) | bool }}"
 komga_subdomain: "komga"
 autobrr_enable: "{{ (apps | default({})).get('hms', {}).get('autobrr', {}).get('enable', true) | bool }}"
+autobrr_admin_username: "{{ (apps | default({})).get('hms', {}).get('autobrr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 autobrr_subdomain: "autobrr"
 audiobookshelf_enable: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('enable', true) | bool }}"
+audiobookshelf_admin_username: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 storyteller_enable: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('enable', true) | bool }}"
+storyteller_admin_username: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
 immich_enable: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('enable', true) | bool }}"
 immich_ml_enable: "{{ (apps | default({})).get('hms', {}).get('immich', {}).get('machine_learning_enable', true) | bool }}"
 jellyfin_hwaccel_backend: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('hwaccel_backend', '') }}"
@@ -146,7 +169,6 @@ qbittorrent_macvlan_ip: "{{ (apps | default({})).get('hms', {}).get('qbittorrent
 qbittorrent_webui_address: "{{ qbittorrent_macvlan_ip if qbittorrent_use_macvlan | bool else qbittorrent_ingress_ip }}"
 qbittorrent_dns: "{{ (docker_network_macvlan_dns | default('', true)) or (docker_network_macvlan_gateway | default('', true)) }}"
 qbittorrent_webui_username: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
-downloader_isolation_enable: false
 
 arr_4k_instances:
   sonarr:

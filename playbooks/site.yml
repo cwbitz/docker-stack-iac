@@ -461,6 +461,19 @@
     - role: backup
       tags: [backup]
 
+- name: Synchronize the Homarr dashboard
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Homarr | Synchronize apps and integrations"
+      tags: [homarr]
+      ansible.builtin.include_role:
+        name: infra
+        tasks_from: homarr_sync
+      when: >-
+        (apps | default({})).get('infra', {}).get('homarr', {}).get('enable', true) | bool
+
 - name: Harden SSH
   hosts: all
   become: true

@@ -4,7 +4,7 @@
     that:
       - ansible_os_family == 'Debian'
     fail_msg: >-
-      monitoring is Debian-family only (apt). Set monitoring_enable: false on
+      monitoring is Debian-family only (apt). Set monitoring.enable: false on
       unsupported hosts.
   when: monitoring_enable | default(false) | bool
 
@@ -36,10 +36,10 @@
          | reject('match', '^--web\.listen-address=')
          | reject('match', '^--(no-)?collector\.[a-z0-9_-]+$')
          | list
-         | union(['--web.listen-address=' ~ (ansible_host | default(inventory_hostname))
-                  ~ ':' ~ (node_exporter_port | string)])
+         | union(['--web.listen-address=' ~ node_exporter_listen])
          | union(node_exporter_collectors | default([])
                  | map('regex_replace', '^(.*)$', '--collector.\1') | list)
+         | union(node_exporter_extra_args | default([]) | map('string') | list)
          | sort
          | join(' ') }}
   when:
@@ -94,12 +94,15 @@
 - name: "Monitoring | Fail when the pinned address is not bound"
   ansible.builtin.assert:
     that:
-      - monitoring_listen.stdout is search((ansible_host | default(inventory_hostname)) ~ ':' ~ (node_exporter_port | string))
+      - monitoring_listen.stdout is search(node_exporter_listen | regex_escape)
     fail_msg: >-
       {{ node_exporter_conf }} pins the listen address to
-      {{ ansible_host | default(inventory_hostname) }}:{{ node_exporter_port }},
+      {{ node_exporter_listen }},
       but that address is not bound (ss -lnt shows:
-      {{ monitoring_listen.stdout_lines | default([]) | select('search', ':9100') | join(', ') | default('nothing on :9100') }}).
+      {{ monitoring_listen.stdout_lines | default([])
+         | select('search', ':' ~ (node_exporter_port | string))
+         | join(', ')
+         | default('nothing on :' ~ node_exporter_port) }}).
       Check the package's EnvironmentFile/ARGS handling on this host.
   when:
     - monitoring_enable | default(false) | bool

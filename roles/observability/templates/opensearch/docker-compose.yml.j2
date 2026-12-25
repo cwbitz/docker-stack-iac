@@ -1,6 +1,6 @@
 services:
   opensearch:
-    image: {{ ('opensearchproject/opensearch:' ~ opensearch_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('opensearchproject/opensearch:' ~ opensearch_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: opensearch
     restart: unless-stopped
     environment:
@@ -26,7 +26,7 @@ services:
 
 {% if opensearch_dashboards_enable %}
   opensearch-dashboards:
-    image: {{ ('opensearchproject/opensearch-dashboards:' ~ opensearch_dashboards_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('opensearchproject/opensearch-dashboards:' ~ opensearch_dashboards_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: opensearch-dashboards
     restart: unless-stopped
     environment:
@@ -51,7 +51,7 @@ services:
 
 {% if fluent_bit_receiver_enable %}
   fluent-bit:
-    image: {{ ('fluent/fluent-bit:' ~ fluent_bit_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('fluent/fluent-bit:' ~ fluent_bit_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: fluent-bit
     restart: unless-stopped
     command: ["-c", "/fluent-bit/etc/fluent-bit.yaml"]

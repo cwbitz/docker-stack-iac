@@ -1,0 +1,106 @@
+---
+- name: "MacvlanIsolation | Remove the isolation unit when disabled"
+  tags: [macvlan_isolation]
+  when: not (macvlan_isolation | bool)
+  block:
+    - name: "MacvlanIsolation | Stop the isolation unit"
+      tags: [macvlan_isolation]
+      ansible.builtin.systemd_service:
+        name: "{{ macvlan_isolation_unit }}"
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "MacvlanIsolation | Remove the isolation unit and script"
+      tags: [macvlan_isolation]
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/systemd/system/{{ macvlan_isolation_unit }}"
+        - "{{ macvlan_isolation_script }}"
+      notify: "Docker | Reload systemd"
+
+- name: "MacvlanIsolation | Apply the isolation policy"
+  tags: [macvlan_isolation]
+  when: macvlan_isolation | bool
+  block:
+    - name: "MacvlanIsolation | Resolve the enabled macvlan container addresses"
+      tags: [macvlan_isolation]
+      ansible.builtin.set_fact:
+        macvlan_isolation_targets: >-
+          {%- set ns = namespace(addresses_v4=[], addresses_v6=[], missing=[]) -%}
+          {%- for role_name, entries in (apps | default({}, true)).items() -%}
+          {%-   if entries is mapping -%}
+          {%-     for container_name, cfg in entries.items() -%}
+          {%-       if cfg is mapping
+                    and (cfg.get('enable', true) | bool)
+                    and (cfg.get('use_macvlan', false) | bool) -%}
+          {%-         set ip = cfg.get('macvlan_ip', '') | default('', true) | string | trim -%}
+          {%-         if ip | length > 0 -%}
+          {%-           if ':' in ip -%}
+          {%-             set ns.addresses_v6 = ns.addresses_v6 + [ip] -%}
+          {%-           else -%}
+          {%-             set ns.addresses_v4 = ns.addresses_v4 + [ip] -%}
+          {%-           endif -%}
+          {%-         else -%}
+          {%-           set ns.missing = ns.missing + [role_name ~ '.' ~ container_name] -%}
+          {%-         endif -%}
+          {%-       endif -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ {'addresses_v4': ns.addresses_v4 | unique | list,
+              'addresses_v6': ns.addresses_v6 | unique | list,
+              'missing': ns.missing} }}
+
+    - name: "MacvlanIsolation | Require a pinned macvlan_ip for every enabled macvlan container"
+      tags: [macvlan_isolation]
+      ansible.builtin.assert:
+        that:
+          - (macvlan_isolation_targets.missing | default([]) | length) == 0
+        fail_msg: >-
+          docker.macvlan_isolation is enabled but these enabled containers set
+          use_macvlan without a pinned macvlan_ip:
+          {{ macvlan_isolation_targets.missing | default([]) | join(', ') }}.
+          Pin apps.<role>.<container>.macvlan_ip or disable the container.
+        quiet: true
+
+    - name: "MacvlanIsolation | Set the resolved macvlan addresses"
+      tags: [macvlan_isolation]
+      ansible.builtin.set_fact:
+        macvlan_isolation_addresses_v4: "{{ macvlan_isolation_targets.addresses_v4 }}"
+        macvlan_isolation_addresses_v6: "{{ macvlan_isolation_targets.addresses_v6 }}"
+
+    - name: "MacvlanIsolation | Render the isolation script"
+      tags: [macvlan_isolation]
+      ansible.builtin.template:
+        src: macvlan-isolation.sh.j2
+        dest: "{{ macvlan_isolation_script }}"
+        owner: root
+        group: root
+        mode: "0750"
+      register: macvlan_isolation_script_file
+
+    - name: "MacvlanIsolation | Render the isolation unit"
+      tags: [macvlan_isolation]
+      ansible.builtin.template:
+        src: macvlan-isolation.service.j2
+        dest: "/etc/systemd/system/{{ macvlan_isolation_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: macvlan_isolation_unit_file
+
+    - name: "MacvlanIsolation | Enable and start the isolation unit"
+      tags: [macvlan_isolation]
+      when: not ansible_check_mode
+      ansible.builtin.systemd_service:
+        name: "{{ macvlan_isolation_unit }}"
+        enabled: true
+        daemon_reload: "{{ macvlan_isolation_unit_file.changed }}"
+        state: >-
+          {{ 'restarted'
+             if (macvlan_isolation_script_file.changed | default(false)
+                 or macvlan_isolation_unit_file.changed | default(false))
+             else 'started' }}

@@ -11,275 +11,224 @@
       traefik:
         path: /dashboard/
         user: "-"
-        password: "SSO; no local password"
-        note: "trailing slash required"
+        password: "SSO (forward-auth); no local login"
       authentik_server:
         path: /if/admin/
         user: akadmin
         password: "vault_authentik_admin_password"
-        note: "initial setup at /if/flow/initial-setup/"
       arcane:
         path: /
-        user: arcane
-        password: "arcane-admin (default)"
-        note: "forces a password change on first login"
+        user: "{{ (apps | default({})).get('infra', {}).get('arcane', {}).get('users', {}).get('admin', {}).get('username', 'arcane') }}"
+        password: "vault_arcane_admin_password"
       dockhand:
         path: /
-        user: "<app-level login>"
-        password: "app-level login"
-        note: ""
+        user: "{{ (apps | default({})).get('infra', {}).get('dockhand', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_dockhand_admin_password"
       remnawave:
         path: /
         user: "{{ remnawave_admin_username | default('admin') }}"
         password: "vault_remnawave_admin_password"
-        note: ""
       crowdsec_web_ui:
         path: /
-        user: "<first-run admin>"
-        password: "first-run admin + TOTP"
-        note: "aggregates the configured LAPIs"
+        user: "{{ (apps | default({})).get('infra', {}).get('crowdsec_web_ui', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_crowdsec_web_ui_admin_password"
       homarr:
         path: /
-        user: "-"
-        password: "first-run admin"
-        note: "configure SSO in the UI"
+        user: "{{ (apps | default({})).get('infra', {}).get('homarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_homarr_admin_password"
       grafana:
         path: /login
-        user: admin
+        user: "{{ (apps | default({})).get('observability', {}).get('grafana', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
         password: "vault_grafana_admin_password (default admin/admin)"
-        note: "UI forces a password change on first login"
       prometheus:
         path: /
         user: "-"
-        password: "SSO; no local password"
-        note: "SSO"
+        password: "SSO (forward-auth); no local login"
       pyroscope:
         path: /
         user: "-"
-        password: "SSO; no local password"
-        note: "SSO"
+        password: "SSO (forward-auth); no local login"
       opensearch-dashboards:
         path: /
         user: "-"
-        password: "SSO; no local password"
-        note: "OpenSearch Dashboards; SSO"
+        password: "SSO (forward-auth); no local login"
       vaultwarden:
         path: /admin
         user: "-"
         password: "vault_vaultwarden_admin_password"
-        note: "admin token, not the user vault"
       n8n:
-        path: /setup
-        user: "<owner email>"
-        password: "first-run owner signup"
-        note: ""
+        path: /
+        user: "{{ app_admin_email }}"
+        password: "vault_n8n_admin_password"
       searxng:
         path: /
         user: "-"
-        password: "SSO; no local password"
-        note: "SSO"
+        password: "SSO (forward-auth); no local login"
       sub_store:
         path: /
         user: "-"
         password: "-"
-        note: ""
       nextcloud_app:
         name: nextcloud
         path: /
-        user: admin
+        user: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
         password: "vault_nextcloud_admin_password"
-        note: ""
       collabora:
         path: /
-        user: admin
+        user: "{{ (apps | default({})).get('productivity', {}).get('collabora', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
         password: "vault_collabora_admin_password"
-        note: "Nextcloud office backend"
       obsidian_couchdb:
         path: /_utils/
         user: admin
         password: "vault_obsidian_couchdb_password"
-        note: "CouchDB Fauxton"
       ntfy:
         path: /
         user: admin
         password: "vault_ntfy_admin_password"
-        note: ""
       apprise:
         path: /
         user: "-"
         password: "-"
-        note: "notification fan-out gateway"
       netbox:
         path: /
-        user: admin
+        user: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
         password: "vault_netbox_superuser_password"
-        note: ""
       shumoku:
         path: /
         user: "-"
         password: "vault_shumoku_admin_password"
-        note: "single administrator password, no username"
       gitlab:
         path: /
         user: root
-        password: "/etc/gitlab/initial_root_password"
-        note: "change it in the web UI after first login"
+        password: "vault_gitlab_root_password"
       infisical:
         path: /
-        user: "<first signup>"
-        password: "first signup"
-        note: ""
+        user: "{{ app_admin_email }}"
+        password: "vault_infisical_admin_password"
       it_tools:
         path: /
         user: "-"
         password: "-"
-        note: "stateless; LAN/VPN only"
       seerr:
         path: /
-        user: "<first-run wizard>"
-        password: "first-run wizard"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('users', {}).get('admin', {}).get('username', 'admin') }} (Jellyfin)"
+        password: "vault_jellyfin_admin_password"
       jellyfin:
         path: /web/
-        user: "<first-run wizard>"
-        password: "first-run wizard"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('jellyfin', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_jellyfin_admin_password"
       immich_server:
         name: immich
         path: /
-        user: "<first signup>"
-        password: "first signup"
-        note: "first user becomes admin"
+        user: "{{ app_admin_email }}"
+        password: "vault_immich_admin_password"
       audiobookshelf:
         path: /
-        user: "<first-run setup>"
-        password: "first-run setup"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('audiobookshelf', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_audiobookshelf_admin_password"
       navidrome:
         path: /
-        user: "<first-run setup>"
-        password: "first-run setup"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('navidrome', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_navidrome_admin_password"
       calibre_web_automated:
         path: /
-        user: admin
-        password: "admin123 (default)"
-        note: "change on first login"
+        user: "{{ (apps | default({})).get('hms', {}).get('calibre_web_automated', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_calibre_web_automated_admin_password"
       sabnzbd:
         path: /sabnzbd
-        user: "-"
-        password: "-"
-        note: "default url_base"
+        user: "{{ (apps | default({})).get('hms', {}).get('sabnzbd', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_sabnzbd_admin_password"
       qbittorrent:
         path: /
-        user: admin
+        user: "{{ (apps | default({})).get('hms', {}).get('qbittorrent', {}).get('webui_username', 'admin') }}"
         password: "vault_qbittorrent_admin_password"
-        note: ""
       sonarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('sonarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_sonarr_admin_password"
       sonarr-4k:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('sonarr_4k', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_sonarr_4k_admin_password"
       radarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('radarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: >-
+          {{ "OIDC SSO; local admin retained in vault_radarr_admin_password"
+             if (apps | default({})).get('hms', {}).get('radarr', {}).get('oidc_enable', false) | bool
+             else "vault_radarr_admin_password" }}
       radarr-4k:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('radarr_4k', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_radarr_4k_admin_password"
       lidarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('lidarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_lidarr_admin_password"
       whisparr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('whisparr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_whisparr_admin_password"
       prowlarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('prowlarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_prowlarr_admin_password"
       autobrr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: "IRC announce automation; sends releases to the download clients"
+        user: "{{ (apps | default({})).get('hms', {}).get('autobrr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_autobrr_admin_password"
       bazarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('bazarr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_bazarr_admin_password"
       cleanuparr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('cleanuparr', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_cleanuparr_admin_password"
       storyteller:
         path: /
-        user: "-"
-        password: "-"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('storyteller', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_storyteller_admin_password"
       dispatcharr:
         path: /
-        user: "<first-run setup>"
+        user: admin
         password: "vault_dispatcharr_admin_password"
-        note: ""
       epg:
         path: /
         user: "-"
         password: "-"
-        note: "XMLTV guide; add http://epg:3000/guide.xml in Dispatcharr"
       bindery-cwa:
         path: /
-        user: "-"
-        password: "-"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('bindery_cwa', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_bindery_cwa_admin_password"
       bindery-abs:
         path: /
-        user: "-"
-        password: "-"
-        note: ""
+        user: "{{ (apps | default({})).get('hms', {}).get('bindery_abs', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_bindery_abs_admin_password"
       feishin:
         path: /
         user: "-"
         password: "-"
-        note: "points to navidrome"
       komga:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: "comic/manga library at media/comics"
+        user: "{{ app_admin_email }}"
+        password: "vault_komga_admin_password"
       kapowarr:
         path: /
-        user: "<first-run create>"
-        password: "first-run create"
-        note: "comic downloader"
+        user: "-"
+        password: "-"
       changedetection:
         path: /
-        user: "<set a password in Settings>"
-        password: "set one in Settings"
-        note: "no login until a password is set"
+        user: "-"
+        password: "vault_changedetection_password"
       mdd-sim-gateway-control:
         path: /
-        user: "<first visit creates admin>"
-        password: "first visit creates admin"
-        note: "cellular lines need USB modem/PC-SC hardware"
+        user: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+        password: "vault_mdd_sim_gateway_admin_password"
       borgui:
         path: /
         user: admin
         password: "vault_borgui_admin_password"
-        note: "borg-ui panel; own scheduler"
   tasks:
     - name: "List | Verify the managed host is reachable"
       ansible.builtin.ping:
@@ -345,8 +294,7 @@
                      'container': meta.get('name') | default(entry.container, true),
                      'url': 'https://' ~ entry.host ~ (meta.get('path') | default('/')),
                      'username': user_var if user_var | length > 0 else meta.get('user') | default('-', true),
-                     'password': meta.get('password') | default('-', true),
-                     'remark': meta.get('note') | default('', true) }] -%}
+                     'password': meta.get('password') | default('-', true) }] -%}
           {%-   endif -%}
           {%- endfor -%}
           {{ ns.rows | sort(attribute='container', case_sensitive=false) }}
@@ -356,8 +304,8 @@
       ansible.builtin.set_fact:
         list_lines: >-
           {%- set rows = list_rows -%}
-          {%- set cols = ['container', 'url', 'username', 'password', 'remark'] -%}
-          {%- set titles = {'container': 'Container', 'url': 'URL', 'username': 'Username', 'password': 'Password', 'remark': 'Remark'} -%}
+          {%- set cols = ['container', 'url', 'username', 'password'] -%}
+          {%- set titles = {'container': 'Container', 'url': 'URL', 'username': 'Username', 'password': 'Password'} -%}
           {%- set ns = namespace(widths={}) -%}
           {%- for c in cols -%}
           {%-   set _ = ns.widths.update({c: ([titles[c] | length] + (rows | map(attribute=c) | map('length') | list)) | max}) -%}

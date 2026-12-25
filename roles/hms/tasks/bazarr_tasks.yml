@@ -1,4 +1,12 @@
 ---
+- name: "Bazarr | Provide the WebUI administrator password"
+  tags: [bazarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_bazarr_admin_password"
+
 - name: "Bazarr | Deploy Bazarr stack"
   tags: [bazarr]
   ansible.builtin.include_role:
@@ -6,6 +14,168 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "bazarr"
+
+- name: "Bazarr | Wait for the config file to appear"
+  tags: [bazarr]
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - bazarr
+      - test
+      - -f
+      - /config/config/config.yaml
+  register: bazarr_config_wait
+  changed_when: false
+  failed_when: false
+  retries: 60
+  delay: 5
+  until: bazarr_config_wait.rc == 0
+  check_mode: false
+
+- name: "Bazarr | Check the WebUI authentication state"
+  tags: [bazarr]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: bazarr
+    argv:
+      - python3
+      - "-"
+    env:
+      BAZARR_ADMIN_USERNAME: "{{ bazarr_admin_username | default('admin', true) }}"
+      BAZARR_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      import hashlib
+      import os
+      import re
+
+      path = "/config/config/config.yaml"
+      lines = open(path, encoding="utf-8").read().splitlines()
+      values = {}
+      in_auth = False
+      for line in lines:
+          if line and not line[0].isspace() and ":" in line:
+              in_auth = line.split(":", 1)[0].strip() == "auth"
+              continue
+          if in_auth:
+              match = re.match(r"^\s+([a-z_]+):\s*(.*?)\s*$", line)
+              if match:
+                  values[match.group(1)] = match.group(2).strip().strip("'\"")
+      username = os.environ["BAZARR_ADMIN_USERNAME"]
+      password_hash = hashlib.md5(os.environ["BAZARR_ADMIN_PASSWORD"].encode("utf-8")).hexdigest()
+      if (
+          values.get("type") == "form"
+          and values.get("username") == username
+          and values.get("password") == password_hash
+      ):
+          print("RESULT unchanged")
+      else:
+          print("RESULT needs")
+  register: bazarr_auth_state
+  until: "'RESULT' in (bazarr_auth_state.stdout | default(''))"
+  retries: 30
+  delay: 5
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Bazarr | Fail when the authentication state could not be read"
+  tags: [bazarr]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (bazarr_auth_state.stdout | default(''))"
+    fail_msg: >-
+      Bazarr's config.yaml was not ready for the authentication check;
+      check the bazarr container logs.
+    quiet: true
+
+- name: "Bazarr | Apply the WebUI authentication settings"
+  tags: [bazarr]
+  when:
+    - not ansible_check_mode
+    - "'RESULT needs' in (bazarr_auth_state.stdout | default(''))"
+  block:
+    - name: "Bazarr | Stop the container before the config update"
+      tags: [bazarr]
+      ansible.builtin.command:
+        argv: [docker, stop, bazarr]
+      changed_when: false
+      failed_when: false
+
+    - name: "Bazarr | Write the WebUI authentication settings"
+      tags: [bazarr]
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - -i
+          - --entrypoint
+          - python3
+          - -v
+          - "bazarr_config:/config"
+          - -e
+          - BAZARR_ADMIN_USERNAME
+          - -e
+          - BAZARR_ADMIN_PASSWORD
+          - >-
+            {{ ('ghcr.io/linuxserver/bazarr:' ~ bazarr_version)
+               | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
+          - "-"
+        stdin: |
+          import hashlib
+          import json
+          import os
+          import re
+
+          path = "/config/config/config.yaml"
+          username = os.environ["BAZARR_ADMIN_USERNAME"]
+          password_hash = hashlib.md5(os.environ["BAZARR_ADMIN_PASSWORD"].encode("utf-8")).hexdigest()
+          desired = {
+              "type": "form",
+              "username": json.dumps(username),
+              "password": f"'{password_hash}'",
+          }
+          lines = open(path, encoding="utf-8").read().splitlines()
+          out = []
+          in_auth = False
+          seen = set()
+          for line in lines:
+              if line and not line[0].isspace() and ":" in line:
+                  if in_auth:
+                      for key in ("type", "username", "password"):
+                          if key not in seen:
+                              out.append(f"  {key}: {desired[key]}")
+                  in_auth = line.split(":", 1)[0].strip() == "auth"
+                  out.append(line)
+                  continue
+              if in_auth:
+                  match = re.match(r"^(\s+)([a-z_]+):\s*", line)
+                  if match and match.group(2) in desired:
+                      key = match.group(2)
+                      out.append(f"  {key}: {desired[key]}")
+                      seen.add(key)
+                      continue
+              out.append(line)
+          if in_auth:
+              for key in ("type", "username", "password"):
+                  if key not in seen:
+                      out.append(f"  {key}: {desired[key]}")
+          with open(path, "w", encoding="utf-8") as handle:
+              handle.write("\n".join(out) + "\n")
+      environment:
+        BAZARR_ADMIN_USERNAME: "{{ bazarr_admin_username | default('admin', true) }}"
+        BAZARR_ADMIN_PASSWORD: "{{ admin_secret }}"
+      changed_when: true
+      no_log: true
+
+    - name: "Bazarr | Start the container with the updated config"
+      tags: [bazarr]
+      ansible.builtin.command:
+        argv: [docker, start, bazarr]
+      changed_when: true
 
 - name: "Bazarr | Adopt the API key into the vault"
   tags: [bazarr]

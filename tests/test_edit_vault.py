@@ -201,3 +201,38 @@ def test_missing_vault_is_a_usage_error(tmp_path, run_python):
 
     assert result.returncode == 2
     assert "no such vault file" in result.stderr
+
+
+def test_sectioned_vault_keeps_sections_when_edited(tmp_path, run_python, write_file):
+    vault_bin, editor = setup_tools(tmp_path, write_file, EDIT_WITH_TEXT)
+    vault = vault_file(
+        tmp_path,
+        write_file,
+        "---\n"
+        "# ==============================================================================\n"
+        "# 1. Operator Credentials\n"
+        "# ==============================================================================\n"
+        'vault_zeta: "z"\n'
+        "# ==============================================================================\n"
+        "# 2. Service & Integration Credentials\n"
+        "# ==============================================================================\n"
+        'vault_alpha: "a"\n',
+    )
+    edited = vault.read_text()[len(MARKER):] + 'vault_middle: "m"\n'
+
+    result = run_python(
+        "edit_vault.py",
+        vault,
+        "--ansible-vault",
+        vault_bin,
+        "--editor",
+        editor,
+        env={"FAKE_EDIT_TEXT": edited},
+    )
+
+    assert result.returncode == 0, result.stderr
+    content = vault.read_text()
+    assert "# 1. Operator Credentials" in content
+    assert "# 2. Service & Integration Credentials" in content
+    assert content.index("vault_zeta") < content.index("# 2. Service & Integration Credentials")
+    assert content.index("vault_alpha") < content.index('vault_middle: "m"')

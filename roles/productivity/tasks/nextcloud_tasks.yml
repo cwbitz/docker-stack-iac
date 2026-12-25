@@ -384,6 +384,11 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
+    timeout: 60
+  register: nextcloud_notify_push_download
+  until: nextcloud_notify_push_download is succeeded
+  retries: 3
+  delay: 5
   when: nextcloud_push_enable and nextcloud_notify_push_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Copy the notify_push app archive into the container"
@@ -514,6 +519,11 @@
     owner: "{{ data_user }}"
     group: "{{ data_user }}"
     mode: "0644"
+    timeout: 60
+  register: nextcloud_whiteboard_download
+  until: nextcloud_whiteboard_download is succeeded
+  retries: 3
+  delay: 5
   when: nextcloud_whiteboard_enable and nextcloud_whiteboard_app_present.rc | default(1) != 0
 
 - name: "Nextcloud | Copy the whiteboard app archive into the container"
@@ -839,3 +849,230 @@
   when:
     - not ansible_check_mode
     - not (nextcloud_oidc_enable | bool)
+
+- name: "Nextcloud | Resolve whether the Homarr integration is enabled"
+  tags: [nextcloud]
+  ansible.builtin.set_fact:
+    nextcloud_homarr_enable: >-
+      {{ nextcloud_enable | bool
+         and ((apps | default({})).get('infra', {}).get('homarr', {}).get('enable', true) | bool) }}
+
+- name: "Nextcloud | Inspect the dedicated Homarr user"
+  tags: [nextcloud]
+  when: nextcloud_homarr_enable | bool
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "user:info"
+      - "{{ nextcloud_homarr_username }}"
+      - --output=json
+  register: nextcloud_homarr_user_lookup
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "Nextcloud | Resolve the dedicated Homarr user state"
+  tags: [nextcloud]
+  when: nextcloud_homarr_enable | bool
+  ansible.builtin.set_fact:
+    nextcloud_homarr_user_exists: "{{ (nextcloud_homarr_user_lookup.rc | default(1)) == 0 }}"
+    nextcloud_homarr_user_groups: >-
+      {{ ((nextcloud_homarr_user_lookup.stdout | default('{}', true)) | from_json).get('groups', [])
+         if (nextcloud_homarr_user_lookup.rc | default(1)) == 0 else [] }}
+  no_log: true
+
+- name: "Nextcloud | Provision the dedicated Homarr user and app password"
+  tags: [nextcloud]
+  when:
+    - nextcloud_homarr_enable | bool
+    - not ansible_check_mode
+    - (vault_nextcloud_homarr_app_password | default('', true) | string | trim | length) == 0
+  block:
+    - name: "Nextcloud | Provide the dedicated Homarr user login password"
+      tags: [nextcloud]
+      when: not (nextcloud_homarr_user_exists | bool)
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: ensure_admin_secret
+      vars:
+        admin_secret_var: "vault_nextcloud_homarr_user_password"
+
+    - name: "Nextcloud | Set the dedicated Homarr user login password fact"
+      tags: [nextcloud]
+      ansible.builtin.set_fact:
+        nextcloud_homarr_user_password: >-
+          {{ admin_secret if not (nextcloud_homarr_user_exists | bool)
+             else (vault_nextcloud_homarr_user_password | default('', true)) }}
+      no_log: true
+
+    - name: "Nextcloud | Require the existing dedicated Homarr user login password"
+      tags: [nextcloud]
+      when: nextcloud_homarr_user_exists | bool
+      ansible.builtin.assert:
+        that:
+          - (nextcloud_homarr_user_password | default('', true) | string | trim | length) > 0
+        fail_msg: >-
+          The dedicated Nextcloud user {{ nextcloud_homarr_username }} already
+          exists, but vault_nextcloud_homarr_user_password is empty. Set it to
+          that account's current login password (or reset the account password
+          to the vault value), or create an app password in Nextcloud Settings
+          -> Security for {{ nextcloud_homarr_username }} and store it in
+          vault_nextcloud_homarr_app_password, then re-run.
+        quiet: true
+
+    - name: "Nextcloud | Create the dedicated Homarr user"
+      tags: [nextcloud]
+      when: not (nextcloud_homarr_user_exists | bool)
+      community.docker.docker_container_exec:
+        container: nextcloud_app
+        user: "{{ data_puid }}:{{ data_pgid }}"
+        argv:
+          - php
+          - occ
+          - "user:add"
+          - "{{ nextcloud_homarr_username }}"
+          - --password-from-env
+          - --display-name=Homarr
+        env:
+          NC_PASS: "{{ nextcloud_homarr_user_password }}"
+      register: nextcloud_homarr_user_create
+      failed_when: false
+      changed_when: (nextcloud_homarr_user_create.rc | default(1)) == 0
+      no_log: true
+
+    - name: "Nextcloud | Fail when the dedicated Homarr user could not be created"
+      tags: [nextcloud]
+      when: not (nextcloud_homarr_user_exists | bool)
+      ansible.builtin.assert:
+        that:
+          - (nextcloud_homarr_user_create.rc | default(1)) == 0
+        fail_msg: >-
+          Nextcloud could not create the dedicated user
+          {{ nextcloud_homarr_username }}
+          ({{ (nextcloud_homarr_user_create.stdout | default('no response')) | trim }});
+          check the nextcloud_app container logs and the account UID.
+        quiet: true
+
+    - name: "Nextcloud | Create the Homarr app password for the dedicated user"
+      tags: [nextcloud]
+      community.docker.docker_container_exec:
+        container: nextcloud_app
+        user: "{{ data_puid }}:{{ data_pgid }}"
+        argv:
+          - php
+          - occ
+          - "user:auth-tokens:add"
+          - "{{ nextcloud_homarr_username }}"
+          - --password-from-env
+          - "--name=homarr"
+        env:
+          NC_PASS: "{{ nextcloud_homarr_user_password }}"
+      register: nextcloud_homarr_app_password_create
+      failed_when: false
+      changed_when: (nextcloud_homarr_app_password_create.rc | default(1)) == 0
+      no_log: true
+
+    - name: "Nextcloud | Fail when the Homarr app password could not be created"
+      tags: [nextcloud]
+      ansible.builtin.assert:
+        that:
+          - (nextcloud_homarr_app_password_create.rc | default(1)) == 0
+          - >-
+            (nextcloud_homarr_app_password_create.stdout | default('')
+             | regex_findall('app password:[^A-Za-z0-9]*([A-Za-z0-9]+)')
+             | first | default('', true)) | length > 0
+        fail_msg: >-
+          Nextcloud did not create the Homarr app password for
+          {{ nextcloud_homarr_username }}
+          ({{ (nextcloud_homarr_app_password_create.stdout | default('no response')) | trim }});
+          verify vault_nextcloud_homarr_user_password matches the account login,
+          or create an app password in Nextcloud Settings -> Security and store
+          it in vault_nextcloud_homarr_app_password.
+        quiet: true
+
+    - name: "Nextcloud | Store the Homarr app password in the vault"
+      tags: [nextcloud]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "nextcloud"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_nextcloud_homarr_app_password"
+        secret_store_value: >-
+          {{ nextcloud_homarr_app_password_create.stdout
+             | regex_search('app password:[^A-Za-z0-9]*([A-Za-z0-9]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
+
+    - name: "Nextcloud | Expose the Homarr app password for the dashboard sync"
+      tags: [nextcloud]
+      ansible.builtin.set_fact:
+        vault_nextcloud_homarr_app_password: >-
+          {{ nextcloud_homarr_app_password_create.stdout
+             | regex_search('app password:[^A-Za-z0-9]*([A-Za-z0-9]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
+
+- name: "Nextcloud | Read the dedicated Homarr user state after provisioning"
+  tags: [nextcloud]
+  when:
+    - nextcloud_homarr_enable | bool
+    - not ansible_check_mode
+    - (vault_nextcloud_homarr_app_password | default('', true) | string | trim | length) > 0
+  community.docker.docker_container_exec:
+    container: nextcloud_app
+    user: "{{ data_puid }}:{{ data_pgid }}"
+    argv:
+      - php
+      - occ
+      - "user:info"
+      - "{{ nextcloud_homarr_username }}"
+      - --output=json
+  register: nextcloud_homarr_user_verify
+  until: (nextcloud_homarr_user_verify.rc | default(1)) == 0
+  retries: 12
+  delay: 5
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "Nextcloud | Resolve the dedicated Homarr user state after provisioning"
+  tags: [nextcloud]
+  when:
+    - nextcloud_homarr_enable | bool
+    - not ansible_check_mode
+    - (vault_nextcloud_homarr_app_password | default('', true) | string | trim | length) > 0
+  ansible.builtin.set_fact:
+    nextcloud_homarr_verified_groups: >-
+      {{ ((nextcloud_homarr_user_verify.stdout | default('{}', true)) | from_json).get('groups', [])
+         if (nextcloud_homarr_user_verify.rc | default(1)) == 0 else [] }}
+    nextcloud_homarr_verified_enabled: >-
+      {{ (((nextcloud_homarr_user_verify.stdout | default('{}', true)) | from_json).get('enabled', false) | bool)
+         if (nextcloud_homarr_user_verify.rc | default(1)) == 0 else false }}
+  no_log: true
+
+- name: "Nextcloud | Assert the dedicated Homarr user is present, enabled and non-admin"
+  tags: [nextcloud]
+  when:
+    - nextcloud_homarr_enable | bool
+    - not ansible_check_mode
+    - (vault_nextcloud_homarr_app_password | default('', true) | string | trim | length) > 0
+  ansible.builtin.assert:
+    that:
+      - (nextcloud_homarr_user_verify.rc | default(1)) == 0
+      - "'admin' not in (nextcloud_homarr_verified_groups | default([]))"
+      - nextcloud_homarr_verified_enabled | default(false) | bool
+    fail_msg: >-
+      Dedicated Nextcloud user {{ nextcloud_homarr_username }} is missing,
+      disabled or still in the admin group. Ensure it exists as a regular
+      non-admin user. If it is missing and vault_nextcloud_homarr_app_password was
+      created by an older revision for the admin account, clear
+      vault_nextcloud_homarr_app_password and re-run so the deploy creates the
+      dedicated user and its app password.
+    quiet: true

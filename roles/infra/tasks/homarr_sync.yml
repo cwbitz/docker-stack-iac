@@ -1,0 +1,166 @@
+---
+- name: "Homarr | Resolve the synchronization API key"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_api_key_value: "{{ homarr_api_key | default(vault_homarr_api_key | default('', true), true) }}"
+  no_log: true
+
+- name: "Homarr | Synchronize the dashboard catalog"
+  tags: [homarr]
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - (homarr_api_key_value | default('', true) | string | trim | length) > 0
+  block:
+    - name: "Homarr | Read the current apps"
+      tags: [homarr]
+      ansible.builtin.uri:
+        url: "{{ homarr_api_base_url }}/api/trpc/app.all"
+        method: GET
+        headers:
+          ApiKey: "{{ homarr_api_key_value }}"
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: homarr_sync_apps
+      until: homarr_sync_apps.status | default(0) == 200
+      retries: 30
+      delay: 5
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: "Homarr | Read the current integrations"
+      tags: [homarr]
+      ansible.builtin.uri:
+        url: "{{ homarr_api_base_url }}/api/trpc/integration.all"
+        method: GET
+        headers:
+          ApiKey: "{{ homarr_api_key_value }}"
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: homarr_sync_integrations
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: "Homarr | Resolve the existing app and integration names"
+      tags: [homarr]
+      ansible.builtin.set_fact:
+        homarr_existing_app_names: "{{ homarr_sync_apps.json.result.data.json | default([]) | map(attribute='name') | list }}"
+        homarr_existing_integration_names: "{{ homarr_sync_integrations.json.result.data.json | default([]) | map(attribute='name') | list }}"
+      no_log: true
+
+    - name: "Homarr | Create the missing dashboard apps"
+      tags: [homarr]
+      ansible.builtin.uri:
+        url: "{{ homarr_api_base_url }}/api/trpc/app.create"
+        method: POST
+        headers:
+          ApiKey: "{{ homarr_api_key_value }}"
+        body_format: json
+        body:
+          json:
+            name: "{{ item.name }}"
+            description: ""
+            iconUrl: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@master/{{ item.icon }}"
+            href: "{{ item.href }}"
+            pingUrl: ""
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: homarr_app_create
+      loop: "{{ homarr_catalog }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: >-
+        (homarr_app_create.status | default(0)) == 200
+        and (homarr_app_create.json | default({}, true)).get('result', {}).get('data', {}).get('json', {}).get('id') is not none
+      failed_when: false
+      no_log: true
+      when:
+        - (apps | default({})).get(item.role, {}).get(item.app, {}).get('enable', true) | bool
+        - item.name not in homarr_existing_app_names
+
+    - name: "Homarr | Read the apps after creation"
+      tags: [homarr]
+      ansible.builtin.uri:
+        url: "{{ homarr_api_base_url }}/api/trpc/app.all"
+        method: GET
+        headers:
+          ApiKey: "{{ homarr_api_key_value }}"
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: homarr_sync_apps_final
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: "Homarr | Create the missing integrations"
+      tags: [homarr]
+      ansible.builtin.uri:
+        url: "{{ homarr_api_base_url }}/api/trpc/integration.create"
+        method: POST
+        headers:
+          ApiKey: "{{ homarr_api_key_value }}"
+        body_format: json
+        body:
+          json:
+            name: "{{ item.name }}"
+            url: "{{ item.integration.url }}"
+            externalUrl: "{{ item.href }}"
+            kind: "{{ item.integration.kind }}"
+            secrets: "{{ item.integration.secrets | default([]) }}"
+            attemptSearchEngineCreation: false
+            app:
+              id: >-
+                {{ ((homarr_sync_apps_final.json.result.data.json | default([])
+                     | selectattr('name', 'equalto', item.name)
+                     | map(attribute='id') | list | first) | default('', true)) }}
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: homarr_integration_create
+      loop: "{{ homarr_catalog }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: >-
+        (homarr_integration_create.status | default(0)) == 200
+        and (homarr_integration_create.json | default({}, true)).get('result', {}).get('data', {}).get('json', {}).get('integration') is not none
+      failed_when: false
+      no_log: true
+      when:
+        - item.integration is defined
+        - (apps | default({})).get(item.role, {}).get(item.app, {}).get('enable', true) | bool
+        - item.name not in homarr_existing_integration_names
+        - item.integration.gate | default(true) | bool
+        - (homarr_sync_apps_final.json.result.data.json | default([])
+           | selectattr('name', 'equalto', item.name) | list | length) > 0
+
+    - name: "Homarr | Collect the failed app creations"
+      tags: [homarr]
+      ansible.builtin.set_fact:
+        homarr_app_sync_failures: >-
+          {{ homarr_app_create.results | default([])
+             | rejectattr('skipped', 'defined')
+             | selectattr('changed', 'equalto', false)
+             | map(attribute='item.name') | list }}
+        homarr_integration_sync_failures: >-
+          {{ homarr_integration_create.results | default([])
+             | rejectattr('skipped', 'defined')
+             | selectattr('changed', 'equalto', false)
+             | map(attribute='item.name') | list }}
+
+    - name: "Homarr | Report apps and integrations that could not be synchronized"
+      tags: [homarr]
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: Homarr could not create or validate:
+          {{ (homarr_app_sync_failures + homarr_integration_sync_failures) | join(', ') }}.
+          The deploy continues without these entries; verify the app API keys,
+          the integration Service URLs and network reachability, then re-run.
+      when: >-
+        (homarr_app_sync_failures | default([]) | length)
+        + (homarr_integration_sync_failures | default([]) | length) > 0

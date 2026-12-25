@@ -1,6 +1,6 @@
 services:
   shumoku:
-    image: {{ ('ghcr.io/konoe-akitoshi/shumoku:' ~ shumoku_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/konoe-akitoshi/shumoku:' ~ shumoku_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: shumoku
     restart: unless-stopped
     init: true

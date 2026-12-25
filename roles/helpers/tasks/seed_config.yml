@@ -142,9 +142,12 @@
     - (seed_config_format | default('yaml')) == 'yaml'
   ansible.builtin.set_fact:
     seed_config_yaml: >-
-      {{ seed_config_yaml | combine(lookup('ansible.builtin.file', item) | from_yaml | default({}, true),
-                                    recursive=True,
-                                    list_merge=seed_config_list_merge | default('append_rp')) }}
+      {{ seed_config_yaml | combine(
+           (lookup('ansible.builtin.template', item)
+            if (seed_config_render_fragments | default(false) | bool)
+            else lookup('ansible.builtin.file', item)) | from_yaml | default({}, true),
+           recursive=True,
+           list_merge=seed_config_list_merge | default('append_rp')) }}
   loop: "{{ seed_config_fragments | default([]) }}"
   loop_control:
     label: "{{ item | basename }}"

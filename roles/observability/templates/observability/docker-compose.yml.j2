@@ -1,7 +1,7 @@
 services:
 {% if grafana_enable %}
   grafana:
-    image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('grafana/grafana:' ~ grafana_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: grafana
     restart: unless-stopped
     security_opt:
@@ -27,7 +27,7 @@ services:
 
 {% if prometheus_enable %}
   prometheus:
-    image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/prometheus/prometheus:' ~ prometheus_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: prometheus
     restart: unless-stopped
 {% if prometheus_mem_limit | default('', true) | string | trim | length > 0 %}
@@ -77,7 +77,7 @@ services:
 
 {% if loki_enable %}
   loki:
-    image: {{ ('grafana/loki:' ~ loki_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('grafana/loki:' ~ loki_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: loki
     restart: unless-stopped
     security_opt:
@@ -104,7 +104,7 @@ services:
 
 {% if tempo_enable %}
   tempo:
-    image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('grafana/tempo:' ~ tempo_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: tempo
     restart: unless-stopped
     security_opt:
@@ -122,7 +122,7 @@ services:
 
 {% if pyroscope_enable %}
   pyroscope:
-    image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('grafana/pyroscope:' ~ pyroscope_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: pyroscope
     restart: unless-stopped
     security_opt:
@@ -147,7 +147,7 @@ services:
 
 {% if alloy_enable %}
   alloy:
-    image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('grafana/alloy:' ~ alloy_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: alloy
     restart: unless-stopped
     security_opt:
@@ -198,7 +198,7 @@ services:
   # NVIDIA GPU metrics; included only when enabled AND an NVIDIA backend is detected.
   # NVIDIA runtime, listens on :9835 (scraped by the nvidia-gpu-exporter job).
   nvidia_gpu_exporter:
-    image: {{ ('ghcr.io/utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/utkuozdemir/nvidia_gpu_exporter:' ~ nvidia_gpu_exporter_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: nvidia_gpu_exporter
     restart: unless-stopped
     security_opt:
@@ -229,7 +229,7 @@ services:
   # AMD GPU metrics (rocm/device-metrics-exporter); included only when enabled AND
   # an AMD backend is detected. Needs /dev/kfd + /dev/dri + /sys; listens on :5000.
   amd_gpu_exporter:
-    image: {{ ('rocm/device-metrics-exporter:' ~ amd_gpu_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('rocm/device-metrics-exporter:' ~ amd_gpu_exporter_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: amd_gpu_exporter
     restart: unless-stopped
     security_opt:
@@ -245,7 +245,7 @@ services:
 
 {% if cadvisor_enable | bool %}
   cadvisor:
-    image: {{ ('ghcr.io/google/cadvisor:' ~ cadvisor_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/google/cadvisor:' ~ cadvisor_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: cadvisor
     restart: unless-stopped
 {% if cadvisor_mem_limit | default('', true) | string | trim | length > 0 %}

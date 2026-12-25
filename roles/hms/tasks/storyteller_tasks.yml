@@ -87,6 +87,20 @@
         type: "base64"
         length: 48
 
+- name: "Storyteller | Provide the initial administrator password"
+  tags: [storyteller]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_storyteller_admin_password"
+
+- name: "Storyteller | Set the initial administrator password fact"
+  tags: [storyteller]
+  ansible.builtin.set_fact:
+    storyteller_admin_password: "{{ admin_secret }}"
+  no_log: true
+
 - name: "Storyteller | Deploy Storyteller stack"
   tags: [storyteller]
   ansible.builtin.include_role:
@@ -99,3 +113,202 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Storyteller | Wait for the database and read the user count"
+  tags: [storyteller]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: storyteller
+    argv:
+      - gosu
+      - storyteller
+      - sqlite3
+      - /data/storyteller.db
+      - "select count(*) from user;"
+  register: storyteller_user_count
+  until: >-
+    (storyteller_user_count.rc | default(1)) == 0
+    and (storyteller_user_count.stdout | default('', true) | trim) is match('^[0-9]+$')
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "Storyteller | Fail when the user count could not be read"
+  tags: [storyteller]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (storyteller_user_count.rc | default(1)) == 0
+      - (storyteller_user_count.stdout | default('', true) | trim) is match('^[0-9]+$')
+    fail_msg: >-
+      Storyteller's database was not ready at /data/storyteller.db
+      (rc={{ storyteller_user_count.rc | default('?') }}); check
+      `docker logs storyteller`.
+    quiet: true
+
+- name: "Storyteller | Validate the initial administrator inputs"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  ansible.builtin.assert:
+    that:
+      - (storyteller_admin_username | default('', true) | string | trim | length) > 0
+      - (app_admin_email | default('', true) | string | trim | length) > 0
+      - (storyteller_admin_password | default('', true) | string | trim | length) > 0
+    fail_msg: >-
+      Storyteller requires a non-empty administrator username, email
+      (app_admin_email) and vault_storyteller_admin_password before creating
+      the first account.
+    quiet: true
+
+- name: "Storyteller | Generate the initial administrator identifiers and salt"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  ansible.builtin.set_fact:
+    storyteller_admin_salt: >-
+      {{ lookup('ansible.builtin.password', '/dev/null chars=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 length=16') }}
+    storyteller_admin_permission_uuid: >-
+      {{ lookup('ansible.builtin.password', '/dev/null chars=0123456789abcdef length=32')
+         | regex_replace('^(.{8})(.{4})(.{4})(.{4})(.{12})$', '\1-\2-\3-\4-\5') }}
+    storyteller_admin_user_uuid: >-
+      {{ lookup('ansible.builtin.password', '/dev/null chars=0123456789abcdef length=32')
+         | regex_replace('^(.{8})(.{4})(.{4})(.{4})(.{12})$', '\1-\2-\3-\4-\5') }}
+  no_log: true
+
+- name: "Storyteller | Hash the initial administrator password"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  community.docker.docker_container_exec:
+    container: storyteller
+    argv:
+      - gosu
+      - storyteller
+      - argon2
+      - "{{ storyteller_admin_salt }}"
+      - -id
+      - -t
+      - "3"
+      - -m
+      - "16"
+      - -p
+      - "4"
+      - -e
+    stdin: "{{ storyteller_admin_password }}"
+    stdin_add_newline: false
+  register: storyteller_admin_hash
+  until: >-
+    (storyteller_admin_hash.rc | default(1)) == 0
+    and (storyteller_admin_hash.stdout | default('', true) | trim) is match('^\$argon2id\$')
+  retries: 15
+  delay: 2
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Storyteller | Fail when the administrator password could not be hashed"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  ansible.builtin.assert:
+    that:
+      - (storyteller_admin_hash.rc | default(1)) == 0
+      - (storyteller_admin_hash.stdout | default('', true) | trim) is match('^\$argon2id\$')
+    fail_msg: >-
+      Storyteller's argon2 tool did not produce a password hash
+      (rc={{ storyteller_admin_hash.rc | default('?') }}); check the
+      storyteller container.
+    quiet: true
+  no_log: true
+
+- name: "Storyteller | Create the initial local administrator"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  community.docker.docker_container_exec:
+    container: storyteller
+    argv:
+      - gosu
+      - storyteller
+      - sqlite3
+      - -bail
+      - /data/storyteller.db
+    stdin: |
+      PRAGMA busy_timeout = 5000;
+      BEGIN IMMEDIATE;
+      INSERT INTO user_permission (
+        uuid, book_create, book_read, book_process, book_download, book_list,
+        user_create, user_list, user_read, user_delete, settings_update,
+        book_delete, book_update, invite_list, invite_delete, user_update,
+        collection_create, user_password_reset
+      )
+      SELECT '{{ storyteller_admin_permission_uuid }}', 1, 1, 1, 1, 1,
+             1, 1, 1, 1, 1,
+             1, 1, 1, 1, 1,
+             1, 1
+      WHERE NOT EXISTS (SELECT 1 FROM user);
+      INSERT INTO user (
+        id, user_permission_uuid, username, email, name, hashed_password
+      )
+      SELECT '{{ storyteller_admin_user_uuid }}', '{{ storyteller_admin_permission_uuid }}',
+             '{{ storyteller_admin_username | default('admin', true) | string | trim | lower | replace("'", "''") }}',
+             '{{ app_admin_email | default('', true) | string | trim | replace("'", "''") }}',
+             'Administrator',
+             '{{ storyteller_admin_hash.stdout | default('', true) | trim | replace("'", "''") }}'
+      WHERE NOT EXISTS (SELECT 1 FROM user)
+        AND EXISTS (SELECT 1 FROM user_permission WHERE uuid = '{{ storyteller_admin_permission_uuid }}');
+      COMMIT;
+  register: storyteller_admin_insert
+  failed_when: false
+  changed_when: (storyteller_admin_insert.rc | default(1)) == 0
+  no_log: true
+
+- name: "Storyteller | Verify the initial local administrator"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  community.docker.docker_container_exec:
+    container: storyteller
+    argv:
+      - gosu
+      - storyteller
+      - sqlite3
+      - /data/storyteller.db
+      - "select count(*) from user;"
+  register: storyteller_user_count_after
+  until: >-
+    (storyteller_user_count_after.rc | default(1)) == 0
+    and (storyteller_user_count_after.stdout | default('', true) | trim) == '1'
+  retries: 15
+  delay: 2
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Storyteller | Fail when the initial administrator could not be created"
+  tags: [storyteller]
+  when:
+    - not ansible_check_mode
+    - (storyteller_user_count.stdout | default('', true) | trim) == '0'
+  ansible.builtin.assert:
+    that:
+      - (storyteller_admin_insert.rc | default(1)) == 0
+      - (storyteller_user_count_after.rc | default(1)) == 0
+      - (storyteller_user_count_after.stdout | default('', true) | trim) == '1'
+    fail_msg: >-
+      Storyteller did not accept the initial administrator insert
+      (rc={{ storyteller_admin_insert.rc | default('?') }},
+      users={{ storyteller_user_count_after.stdout | default('?') | trim }});
+      check `docker logs storyteller`.
+    quiet: true
+  no_log: true

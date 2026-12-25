@@ -24,6 +24,14 @@
         type: "base64"
         length: 32
 
+- name: "Radarr4k | Provide the WebUI administrator password"
+  tags: [radarr, radarr_4k]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_radarr_4k_admin_password"
+
 - name: "Radarr4k | Deploy Radarr 4K stack"
   tags: [radarr, radarr_4k]
   ansible.builtin.include_role:
@@ -47,4 +55,6 @@
     servarr_container: "radarr-4k"
     servarr_api_url: "https://radarr-4k.{{ domain_name }}"
     servarr_api_key: "{{ vault_radarr_4k_api_key }}"
+    servarr_admin_username: "{{ radarr_4k_admin_username }}"
+    servarr_admin_password: "{{ admin_secret }}"
     servarr_tag: ["radarr", "radarr_4k"]

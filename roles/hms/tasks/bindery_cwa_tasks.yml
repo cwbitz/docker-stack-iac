@@ -30,6 +30,20 @@
     - "{{ downloads_storage_root }}/{{ bindery_instances['cwa'].downloads_subdir }}"
     - "{{ media_storage_root }}/{{ bindery_instances['cwa'].library_subdir }}"
 
+- name: "BinderyCwa | Provide the initial local administrator password"
+  tags: [bindery_cwa]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_bindery_cwa_admin_password"
+
+- name: "BinderyCwa | Set the local administrator password fact"
+  tags: [bindery_cwa]
+  ansible.builtin.set_fact:
+    bindery_cwa_admin_password: "{{ admin_secret }}"
+  no_log: true
+
 - name: "BinderyCwa | Deploy Bindery (CWA) stack"
   tags: [bindery_cwa]
   ansible.builtin.include_role:
@@ -39,9 +53,70 @@
     infra_stack_name: "bindery-cwa"
     infra_stack_tag: "bindery_cwa"
 
-- name: "BinderyCWA | Read the API key"
+- name: "BinderyCwa | Provision the Homarr API key"
   tags: [bindery_cwa]
-  when: bindery_cwa_oidc_enable | bool
+  when:
+    - not ansible_check_mode
+    - (vault_bindery_cwa_homarr_api_key | default('', true) | string | trim | length) == 0
+  block:
+    - name: "BinderyCwa | Read the Homarr API key from the configuration database"
+      tags: [bindery_cwa]
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --user
+          - "0:0"
+          - -v
+          - "{{ bindery_instances['cwa'].config_volume }}:/config"
+          - "{{ sqlite_version }}"
+          - sqlite3
+          - "/config/bindery.db"
+          - "select value from settings where key='auth.api_key';"
+      register: bindery_cwa_homarr_key_read
+      until: >-
+        (bindery_cwa_homarr_key_read.rc | default(1)) == 0
+        and (bindery_cwa_homarr_key_read.stdout | default('', true) | trim | length) > 0
+      retries: 30
+      delay: 5
+      failed_when: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: "BinderyCwa | Fail when the Homarr API key could not be read"
+      tags: [bindery_cwa]
+      ansible.builtin.assert:
+        that:
+          - (bindery_cwa_homarr_key_read.rc | default(1)) == 0
+          - (bindery_cwa_homarr_key_read.stdout | default('', true) | trim | length) > 0
+        fail_msg: >-
+          BinderyCWA did not expose its API key from bindery.db; check the
+          BinderyCWA container logs and the config volume.
+        quiet: true
+
+    - name: "BinderyCwa | Store the Homarr API key in the vault"
+      tags: [bindery_cwa]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "bindery-cwa"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_bindery_cwa_homarr_api_key"
+        secret_store_value: "{{ bindery_cwa_homarr_key_read.stdout | trim }}"
+      no_log: true
+
+    - name: "BinderyCwa | Expose the Homarr API key for the dashboard sync"
+      tags: [bindery_cwa]
+      ansible.builtin.set_fact:
+        vault_bindery_cwa_homarr_api_key: "{{ bindery_cwa_homarr_key_read.stdout | trim }}"
+      no_log: true
+
+- name: "BinderyCwa | Read the API key"
+  tags: [bindery_cwa]
+  when: not ansible_check_mode or bindery_cwa_oidc_enable | bool
   ansible.builtin.command:
     argv:
       - docker
@@ -56,9 +131,261 @@
       - "/config/bindery.db"
       - "select value from settings where key='auth.api_key';"
   register: bindery_cwa_api_key
+  until: >-
+    (bindery_cwa_api_key.rc | default(1)) == 0
+    and (bindery_cwa_api_key.stdout | default('', true) | trim | length) > 0
+  retries: 30
+  delay: 5
+  failed_when: false
   changed_when: false
   no_log: true
   check_mode: false
+
+- name: "BinderyCwa | Fail when the API key could not be read"
+  tags: [bindery_cwa]
+  when: not ansible_check_mode or bindery_cwa_oidc_enable | bool
+  ansible.builtin.assert:
+    that:
+      - (bindery_cwa_api_key.rc | default(1)) == 0
+      - (bindery_cwa_api_key.stdout | default('', true) | trim | length) > 0
+    fail_msg: >-
+      BinderyCwa did not expose its API key from bindery.db; check the
+      bindery_cwa container logs and the config volume.
+    quiet: true
+
+- name: "BinderyCwa | Read the authentication status"
+  tags: [bindery_cwa]
+  when: not ansible_check_mode
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/status"
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: bindery_cwa_auth_status
+  until: (bindery_cwa_auth_status.status | default(0)) == 200
+  retries: 30
+  delay: 5
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "BinderyCwa | Fail when the authentication status could not be read"
+  tags: [bindery_cwa]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (bindery_cwa_auth_status.status | default(0)) == 200
+    fail_msg: >-
+      BinderyCwa did not answer its authentication status endpoint
+      (HTTP {{ bindery_cwa_auth_status.status | default('no response') }});
+      check `docker logs bindery_cwa`.
+    quiet: true
+
+- name: "BinderyCwa | Provision the first local administrator"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - bindery_cwa_auth_status.json.setupRequired | default(false) | bool
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/setup"
+    method: POST
+    body_format: json
+    body:
+      username: "{{ bindery_cwa_admin_username }}"
+      password: "{{ bindery_cwa_admin_password }}"
+    status_code: [200, 409]
+    validate_certs: true
+  register: bindery_cwa_admin_setup
+  failed_when: false
+  changed_when: bindery_cwa_admin_setup.status | default(0) == 200
+  no_log: true
+
+- name: "BinderyCwa | Fail when the first local administrator could not be created"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - bindery_cwa_auth_status.json.setupRequired | default(false) | bool
+  ansible.builtin.assert:
+    that:
+      - bindery_cwa_admin_setup.status | default(0) in [200, 409]
+    fail_msg: >-
+      BinderyCwa rejected the first administrator setup
+      (HTTP {{ bindery_cwa_admin_setup.status | default('no response') }},
+      {{ bindery_cwa_admin_setup.json.error | default('') }}); ensure local
+      authentication is enabled and check `docker logs bindery_cwa`.
+    quiet: true
+
+- name: "BinderyCwa | List the local accounts"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/users"
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: bindery_cwa_users_lookup
+  until: (bindery_cwa_users_lookup.status | default(0)) == 200
+  retries: 30
+  delay: 5
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "BinderyCwa | Fail when the local accounts could not be read"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+  ansible.builtin.assert:
+    that:
+      - (bindery_cwa_users_lookup.status | default(0)) == 200
+      - bindery_cwa_users_lookup.json is sequence
+    fail_msg: >-
+      BinderyCwa could not list its local accounts
+      (HTTP {{ bindery_cwa_users_lookup.status | default('no response') }});
+      verify vault_bindery_cwa_homarr_api_key / auth.api_key and check
+      `docker logs bindery_cwa`.
+    quiet: true
+
+- name: "BinderyCwa | Check whether the named local administrator has a password"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "0:0"
+      - -v
+      - "{{ bindery_instances['cwa'].config_volume }}:/config"
+      - "{{ sqlite_version }}"
+      - sqlite3
+      - "/config/bindery.db"
+      - >-
+        select count(*) from users where
+        username='{{ bindery_cwa_admin_username | string | trim | replace("'", "''") }}'
+        and password_hash <> '';
+  register: bindery_cwa_admin_password_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "BinderyCwa | Fail when the local administrator password state could not be read"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+  ansible.builtin.assert:
+    that:
+      - (bindery_cwa_admin_password_count.rc | default(1)) == 0
+      - (bindery_cwa_admin_password_count.stdout | default('', true) | trim) in ['0', '1']
+    fail_msg: >-
+      BinderyCwa could not read the local administrator state from bindery.db
+      (rc={{ bindery_cwa_admin_password_count.rc | default('?') }}); check the
+      bindery_cwa container logs and config volume.
+    quiet: true
+
+- name: "BinderyCwa | Decide whether the existing local administrator needs a password"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+  ansible.builtin.set_fact:
+    bindery_cwa_admin_existing: >-
+      {{ bindery_cwa_users_lookup.json | default([])
+         | selectattr('username', 'equalto', bindery_cwa_admin_username) | list | first | default({}, true) }}
+    bindery_cwa_admin_needs_password: >-
+      {{ (bindery_cwa_admin_password_count.stdout | default('0', true) | trim) == '0'
+         and (bindery_cwa_users_lookup.json | default([])
+              | selectattr('username', 'equalto', bindery_cwa_admin_username) | list | length) > 0 }}
+  no_log: true
+
+- name: "BinderyCwa | Set the local administrator password on an existing account"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+    - bindery_cwa_admin_needs_password | default(false) | bool
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/users/{{ bindery_cwa_admin_existing.id }}/reset-password"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    body_format: json
+    body:
+      password: "{{ bindery_cwa_admin_password }}"
+    status_code: [200]
+    validate_certs: true
+  changed_when: true
+  no_log: true
+
+- name: "BinderyCwa | Ensure the local administrator has the admin role"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+    - (bindery_cwa_admin_existing.role | default('admin')) != 'admin'
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/users/{{ bindery_cwa_admin_existing.id }}/role"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    body_format: json
+    body:
+      role: "admin"
+    status_code: [200]
+    validate_certs: true
+  changed_when: true
+  no_log: true
+
+- name: "BinderyCwa | Create the local administrator when absent"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+    - (bindery_cwa_users_lookup.json | default([]) | selectattr('username', 'equalto', bindery_cwa_admin_username) | list | length) == 0
+  ansible.builtin.uri:
+    url: "https://bindery-cwa.{{ domain_name }}/api/v1/auth/users"
+    method: POST
+    headers:
+      X-Api-Key: "{{ bindery_cwa_api_key.stdout | trim }}"
+    body_format: json
+    body:
+      username: "{{ bindery_cwa_admin_username }}"
+      password: "{{ bindery_cwa_admin_password }}"
+      role: "admin"
+    status_code: [201, 409]
+    validate_certs: true
+  register: bindery_cwa_admin_create
+  failed_when: false
+  changed_when: bindery_cwa_admin_create.status | default(0) == 201
+  no_log: true
+
+- name: "BinderyCwa | Fail when the local administrator could not be created"
+  tags: [bindery_cwa]
+  when:
+    - not ansible_check_mode
+    - not (bindery_cwa_auth_status.json.setupRequired | default(false) | bool)
+    - (bindery_cwa_users_lookup.json | default([]) | selectattr('username', 'equalto', bindery_cwa_admin_username) | list | length) == 0
+  ansible.builtin.assert:
+    that:
+      - bindery_cwa_admin_create.status | default(0) in [201, 409]
+    fail_msg: >-
+      BinderyCwa rejected the local administrator creation
+      (HTTP {{ bindery_cwa_admin_create.status | default('no response') }},
+      {{ bindery_cwa_admin_create.json.error | default('') }}); ensure local
+      authentication is enabled and check `docker logs bindery_cwa`.
+    quiet: true
 
 - name: "BinderyCWA | Read the OIDC providers"
   tags: [bindery_cwa]

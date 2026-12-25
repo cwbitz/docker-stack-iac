@@ -5,7 +5,13 @@
     that:
       - >-
         (((apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}) | default({}, true)).keys()
-         | difference(['enable', 'usb_devices']) | length) == 0
+         | difference(['enable', 'usb_devices', 'users']) | length) == 0
+      - >-
+        (((apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('users', {}) | default({}, true)).keys()
+         | difference(['admin']) | length) == 0
+      - >-
+        (((apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('users', {}).get('admin', {}) | default({}, true)).keys()
+         | difference(['username']) | length) == 0
       - (mdd_sim_gateway_usb_devices | default([], true)) is sequence
       - (mdd_sim_gateway_usb_devices | default([], true)) is not string
       - (mdd_sim_gateway_usb_devices | default([], true)) is not mapping
@@ -13,9 +19,9 @@
         ((mdd_sim_gateway_usb_devices | default([], true)) | map('string') | map('trim')
          | reject('match', '^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}$') | list | length) == 0
     fail_msg: >-
-      apps.productivity.mdd_sim_gateway accepts only enable (bool) and
-      usb_devices (list of vendor:product IDs such as 0bda:0165); check for
-      unknown keys or malformed USB IDs.
+      apps.productivity.mdd_sim_gateway accepts only enable (bool), usb_devices
+      (list of vendor:product IDs such as 0bda:0165) and users.admin.username;
+      check for unknown keys or malformed USB IDs.
     quiet: true
 
 - name: "MDD | Normalize the configured USB device IDs"
@@ -93,6 +99,15 @@
     mode: "0700"
   when: mdd_sim_gateway_usb_gate_ok | default(true) | bool
 
+- name: "MDD | Provide the initial administrator password"
+  tags: [mdd_sim_gateway]
+  when: mdd_sim_gateway_usb_gate_ok | default(true) | bool
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_mdd_sim_gateway_admin_password"
+
 - name: "MDD | Deploy the MDD Sim Gateway stack"
   tags: [mdd_sim_gateway]
   ansible.builtin.include_role:
@@ -101,3 +116,45 @@
   vars:
     infra_stack_name: "mdd_sim_gateway"
   when: mdd_sim_gateway_usb_gate_ok | default(true) | bool
+
+- name: "MDD | Provision the first administrator"
+  tags: [mdd_sim_gateway]
+  when:
+    - not ansible_check_mode
+    - mdd_sim_gateway_usb_gate_ok | default(true) | bool
+  community.docker.docker_container_exec:
+    container: mdd-sim-gateway-control
+    argv:
+      - curl
+      - -sk
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "https://127.0.0.1:8443/api/auth/setup"
+    stdin: "{{ {'username': mdd_sim_gateway_admin_username | default('admin', true) | trim, 'password': admin_secret} | to_json }}"
+  register: mdd_admin_provision
+  until: (mdd_admin_provision.stdout | default('') | trim) in ['200', '409']
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: (mdd_admin_provision.stdout | default('') | trim) == '200'
+  no_log: true
+
+- name: "MDD | Fail when the first administrator could not be provisioned"
+  tags: [mdd_sim_gateway]
+  when:
+    - not ansible_check_mode
+    - mdd_sim_gateway_usb_gate_ok | default(true) | bool
+  ansible.builtin.assert:
+    that:
+      - (mdd_admin_provision.stdout | default('') | trim) in ['200', '409']
+    fail_msg: >-
+      MDD did not answer the administrator setup request
+      (HTTP {{ mdd_admin_provision.stdout | default('no response') | trim }});
+      check the mdd-sim-gateway-control container logs.
+    quiet: true

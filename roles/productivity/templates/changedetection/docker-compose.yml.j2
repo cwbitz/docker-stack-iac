@@ -1,12 +1,13 @@
 ---
 services:
   changedetection:
-    image: {{ ('ghcr.io/dgtlmoon/changedetection.io:' ~ changedetection_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/dgtlmoon/changedetection.io:' ~ changedetection_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: changedetection
     restart: unless-stopped
     stop_grace_period: 10s
     security_opt:
       - no-new-privileges:true
+    env_file: .env
     environment:
       TZ: "{{ timezone }}"
       BASE_URL: "https://{{ changedetection_subdomain }}.{{ domain_name }}"

@@ -1,6 +1,6 @@
 services:
   kapowarr:
-    image: {{ ('mrcas/kapowarr:' ~ kapowarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('mrcas/kapowarr:' ~ kapowarr_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: kapowarr
     restart: unless-stopped
     security_opt:

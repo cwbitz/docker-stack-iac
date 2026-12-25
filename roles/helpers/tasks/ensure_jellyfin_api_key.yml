@@ -118,3 +118,10 @@
     secret_store_file: "vault.yml"
     secret_store_var: "{{ jellyfin_api_key_var }}"
     secret_store_value: "{{ jellyfin_api_created_key }}"
+
+- name: "JellyfinApi | Expose the created key for later tasks"
+  tags: "{{ jellyfin_api_tag | default('jellyfin') }}"
+  ansible.builtin.set_fact:
+    "{{ jellyfin_api_key_var }}": "{{ jellyfin_api_created_key }}"
+  no_log: true
+  when: not (jellyfin_api_key_present | bool)

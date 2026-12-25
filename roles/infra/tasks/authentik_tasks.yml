@@ -338,8 +338,17 @@
 
   no_log: true
 
-- name: "Authentik | Extend the forward-auth session lifetime"
+- name: "Authentik | Align existing forward-auth providers"
   tags: [authentik]
+  vars:
+    authentik_provider_external_host: "https://{{ item.name }}.{{ domain_name }}"
+    authentik_provider_redirect_uris:
+      - matching_mode: "strict"
+        redirect_uri_type: "authorization"
+        url: "{{ authentik_provider_external_host }}/outpost.goauthentik.io/callback?X-authentik-auth-callback=true"
+      - matching_mode: "strict"
+        redirect_uri_type: "authorization"
+        url: "{{ authentik_provider_external_host }}?X-authentik-auth-callback=true"
   ansible.builtin.uri:
     url: "https://auth.{{ domain_name }}/api/v3/providers/proxy/{{ item.pk }}/"
     method: PATCH
@@ -348,18 +357,30 @@
     validate_certs: true
     body_format: json
     body:
-      mode: "{{ item.mode }}"
+      name: "{{ item.name }}"
+      authorization_flow: "{{ authentik_authorization_flow }}"
+      invalidation_flow: "{{ authentik_invalidation_flow }}"
+      external_host: "{{ authentik_provider_external_host }}"
       internal_host: "{{ item.internal_host | default('') }}"
+      mode: "forward_single"
       access_token_validity: "{{ authentik_forward_auth_token_validity }}"
     status_code: [200]
   loop: >-
     {{ (authentik_providers_final | default({}, true)).get('json', {}).get('results', [])
        | selectattr('name', 'in', authentik_sso_active | map(attribute='slug') | list)
-       | rejectattr('access_token_validity', 'equalto', authentik_forward_auth_token_validity)
        | list }}
   loop_control:
     label: "{{ item.name }}"
-  when: authentik_sso_active | length > 0
+  when:
+    - authentik_sso_active | length > 0
+    - >-
+      (item.external_host | default('') | string | trim) != ('https://' ~ item.name ~ '.' ~ domain_name)
+      or (item.mode | default('') | string) != 'forward_single'
+      or (item.access_token_validity | default('') | string) != (authentik_forward_auth_token_validity | string)
+      or (item.authorization_flow | default('') | string) != (authentik_authorization_flow | string)
+      or (item.invalidation_flow | default('') | string) != (authentik_invalidation_flow | string)
+      or ((item.redirect_uris | default([]) | map(attribute='url') | sort)
+          != (authentik_provider_redirect_uris | map(attribute='url') | sort))
   changed_when: true
   no_log: true
 

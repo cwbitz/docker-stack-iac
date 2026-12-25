@@ -19,7 +19,10 @@ nextcloud_whiteboard_enable: >-
 
 obsidian_enable: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('enable', true) | bool }}"
 obsidian_mem_limit: "{{ (apps | default({})).get('productivity', {}).get('obsidian', {}).get('mem_limit', '') }}"
-nextcloud_admin_username: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('users.admin.username', 'admin') }}"
+nextcloud_admin_username: "{{ (apps | default({})).get('productivity', {}).get('nextcloud', {}).get('users', {}).get('admin', {}).get('username', 'admin') }}"
+nextcloud_homarr_username: >-
+  {{ (apps | default({})).get('productivity', {}).get('nextcloud', {})
+     .get('users', {}).get('homarr', {}).get('username', 'homarr') }}
 ntfy_admin_username: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('users.admin.username', 'admin') }}"
 ntfy_enable: "{{ (apps | default({})).get('productivity', {}).get('ntfy', {}).get('enable', true) | bool }}"
 searxng_enable: "{{ (apps | default({})).get('productivity', {}).get('searxng', {}).get('enable', true) | bool }}"
@@ -34,6 +37,9 @@ changedetection_subdomain: "changedetection"
 # Comma-separated Ookla server ids; empty = the CLI's nearest-server pick.
 mdd_sim_gateway_enable: "{{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {}).get('enable', true) | bool }}"
 mdd_sim_gateway_subdomain: "sim-gateway"
+mdd_sim_gateway_admin_username: >-
+  {{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {})
+     .get('users', {}).get('admin', {}).get('username', 'admin') }}
 mdd_sim_gateway_data_path: "{{ data_path }}/mdd-sim-gateway"
 mdd_sim_gateway_usb_devices: >-
   {{ (apps | default({})).get('productivity', {}).get('mdd_sim_gateway', {})

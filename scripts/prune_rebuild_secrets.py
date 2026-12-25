@@ -33,7 +33,7 @@ from argparse import ArgumentParser
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sort_vault_keys import line_bag, sort_text, split_blocks  # noqa: E402
+from sort_vault_keys import line_bag, remove_key_blocks, split_blocks, split_sections  # noqa: E402
 
 VAULT_MARKER = b"$ANSIBLE_VAULT"
 
@@ -143,8 +143,14 @@ def main(argv=None):
         return 1
 
     content = original_text if original_text.endswith("\n") else original_text + "\n"
-    header, blocks = split_blocks(content)
-    present = [key for key in keys if any(key == name for name, _ in blocks)]
+    keys_in_vault = set()
+    sectioned = split_sections(content)
+    if sectioned is not None:
+        for _, _, _, blocks in sectioned[1]:
+            keys_in_vault.update(name for name, _ in blocks)
+    else:
+        keys_in_vault.update(name for name, _ in split_blocks(content)[1])
+    present = [key for key in keys if key in keys_in_vault]
     if not present:
         print(f"nothing to prune in {path}")
         return 0
@@ -158,9 +164,7 @@ def main(argv=None):
         print(f"refusing to prune {path}: it changed while being read", file=sys.stderr)
         return 1
 
-    kept = [(name, block) for name, block in blocks if name not in present]
-    pruned_text = "".join(header + [line for _, block in sorted(kept, key=lambda item: item[0]) for line in block])
-    removed_text = "".join(line for name, block in blocks if name in present for line in block)
+    pruned_text, removed_text = remove_key_blocks(content, present)
     if sorted(line_bag(pruned_text) + line_bag(removed_text)) != line_bag(content):
         print("refusing to prune: the remaining text does not round-trip", file=sys.stderr)
         return 1

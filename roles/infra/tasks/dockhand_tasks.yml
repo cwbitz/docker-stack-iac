@@ -1,4 +1,12 @@
 ---
+- name: "Dockhand | Provide the initial administrator password"
+  tags: [dockhand]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_dockhand_admin_password"
+
 - name: "Dockhand | Deploy Dockhand container management panel"
   tags: [dockhand]
   ansible.builtin.include_role:
@@ -6,3 +14,79 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "dockhand"
+
+- name: "Dockhand | Provision the first administrator and enable authentication"
+  tags: [dockhand]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: dockhand
+    argv:
+      - node
+      - "-"
+    env:
+      DOCKHAND_ADMIN_USERNAME: "{{ dockhand_admin_username | default('admin', true) }}"
+      DOCKHAND_ADMIN_EMAIL: "{{ app_admin_email }}"
+      DOCKHAND_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      (async () => {
+        const base = 'http://127.0.0.1:3000';
+        let res = await fetch(base + '/api/auth/settings');
+        if (res.status === 401) {
+          console.log('RESULT existing');
+          return;
+        }
+        if (!res.ok) {
+          console.log('ERROR settings ' + res.status);
+          process.exit(1);
+        }
+        const settings = await res.json();
+        if (settings?.authEnabled) {
+          console.log('RESULT existing');
+          return;
+        }
+        res = await fetch(base + '/api/users', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            username: process.env.DOCKHAND_ADMIN_USERNAME,
+            email: process.env.DOCKHAND_ADMIN_EMAIL,
+            password: process.env.DOCKHAND_ADMIN_PASSWORD,
+            displayName: 'Admin',
+          }),
+        });
+        if (![201, 409].includes(res.status)) {
+          console.log('ERROR create ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        res = await fetch(base + '/api/auth/settings', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ authEnabled: true, defaultProvider: 'local' }),
+        });
+        if (!res.ok) {
+          console.log('ERROR enable ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        console.log('RESULT created');
+      })();
+  register: dockhand_admin_provision
+  until: "'RESULT' in (dockhand_admin_provision.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (dockhand_admin_provision.stdout | default(''))"
+  no_log: true
+
+- name: "Dockhand | Fail when the first administrator could not be provisioned"
+  tags: [dockhand]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (dockhand_admin_provision.stdout | default(''))"
+    fail_msg: >-
+      Dockhand did not answer the administrator setup request
+      ({{ (dockhand_admin_provision.stdout | default('no response')) | trim }});
+      check the dockhand container logs.
+    quiet: true

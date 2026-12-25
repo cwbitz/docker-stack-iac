@@ -32,3 +32,15 @@ Two supported paths:
 - Local accounts: enable `SIGNUPS_ALLOWED` for self-registration, or keep
   `INVITATIONS_ALLOWED` and configure SMTP so an invite email lets the invitee
   set their own master password.
+
+## Browser extension URI matching
+
+Every service is a subdomain of the same base domain, so `remnawave.<domain>`
+and `dispatcharr.<domain>` share the registrable base domain `<domain>`.
+Bitwarden clients default to **Base domain** URI matching, which treats all of
+those subdomains as one site: a login saved for `https://remnawave.<domain>`
+matches `https://dispatcharr.<domain>`, so the extension offers **Update**
+instead of **Save**. The comparison is client-side (DNS/IP is never consulted);
+fix it in the client under **Settings → Autofill → Default URI match detection
+→ Host**, or per URI via the gear icon next to the item's Website field. Set it
+in every browser profile/extension that uses the vault.

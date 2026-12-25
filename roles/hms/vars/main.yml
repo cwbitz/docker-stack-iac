@@ -101,6 +101,3 @@ qbittorrent_migration_version: 12
 epg_version: "sha256:f03b79e0e6e27d94e5234bd38a33fe4fc53234b12c73ad8bfd304a6f1eef8492"
 epg_guide_max_age_hours: 48
 epg_guide_min_coverage: 0.75
-
-downloader_isolation_script: "/usr/local/sbin/downloader-isolation.sh"
-downloader_isolation_unit: "downloader-isolation.service"

@@ -9,6 +9,32 @@ apt_lock_timeout: 900
 
 ssh_common_args: "-o PreferredAuthentications=publickey,password -o NumberOfPasswordPrompts=1"
 
+system_cfg: "{{ system | default({}, true) }}"
+storage_cfg: "{{ storage | default({}, true) }}"
+docker_cfg: "{{ docker | default({}, true) }}"
+hardware_cfg: "{{ hardware | default({}, true) }}"
+gpu_cfg: "{{ hardware_cfg.get('gpu', {}) | default({}, true) }}"
+application_cfg: "{{ application | default({}, true) }}"
+
+timezone: "{{ system_cfg.get('timezone', '') | default('', true) | string | trim }}"
+mirrors: "{{ system_cfg.get('mirrors', {}) | default({}, true) }}"
+
+data_path: "{{ storage_cfg.get('data_path', '/mnt/data') }}"
+media_dir: "{{ storage_cfg.get('media_dir', 'media') }}"
+downloads_dir: "{{ storage_cfg.get('downloads_dir', 'downloads') }}"
+app_config_dir: "{{ storage_cfg.get('app_config_dir', 'stacks') }}"
+
+docker_vm_swappiness: "{{ docker_cfg.get('vm_swappiness', 10) | int }}"
+docker_networks: "{{ docker_cfg.get('networks', {}) | default({}, true) }}"
+macvlan_isolation: "{{ docker_cfg.get('macvlan_isolation', false) | bool }}"
+
+domain_name: "{{ application_cfg.get('domain_name', '') | default('', true) | string | trim }}"
+app_admin_email: "{{ application_cfg.get('app_admin_email', '') | default('', true) | string | trim }}"
+acme_email: "{{ application_cfg.get('acme_email', '') | default('', true) | string | trim }}"
+sso_username: "{{ application_cfg.get('sso_username', 'authentik') | default('authentik', true) | string | trim }}"
+sso_email: "{{ application_cfg.get('sso_email', '') | default('', true) | string | trim }}"
+grafana_file_provisioning_enable: "{{ application_cfg.get('grafana_file_provisioning_enable', true) | bool }}"
+
 sso_identity:
   username: "{{ sso_username | default('authentik', true) }}"
   email: "{{ sso_email | default(app_admin_email | default('', true), true) }}"
@@ -39,6 +65,7 @@ docker_network_macvlan_parent: "{{ (docker_networks | default({})).get('macvlan'
 docker_network_macvlan_dns: "{{ (docker_networks | default({})).get('macvlan', {}).get('dns', '') }}"
 
 github_proxy: "{{ ((mirrors | default({}, true)).github | default('')) }}"
+ghcr_registry_mirror: "{{ ((mirrors | default({}, true)).ghcr | default('')) }}"
 gitlab_registry_mirror: "{{ ((mirrors | default({}, true)).gitlab | default('')) }}"
 docker_registry_mirrors: "{{ ((mirrors | default({}, true)).docker_registry | default([])) }}"
 docker_ce_apt_base: >-
@@ -56,15 +83,13 @@ docker_buildx_package_version: "{{ docker_buildx_version }}-1~debian.13~trixie"
 docker_compose_package_version: "{{ docker_compose_version }}-1~debian.13~trixie"
 docker_auto_upgrade: true
 
-hwaccel_enable: "{{ (hwaccel | default({})).get('enable', false) | bool }}"
-hwaccel_backend: "{{ (hwaccel | default({})).get('backend', 'auto') }}"
+hwaccel_enable: "{{ gpu_cfg.get('enable', false) | bool }}"
+hwaccel_backend: "{{ gpu_cfg.get('backend', 'auto') }}"
 
 netbird_management_url: >-
   {{ ((lookup('ansible.builtin.file',
              inventory_dir ~ '/host_vars/' ~ inventory_hostname ~ '/.config/netbird/config.yml',
              errors='ignore') | default('', true) | from_yaml | default({}, true)).get('management_url', '')) }}
-
-sshd_permit_root_login: "{{ (sshd | default({})).get('permit_root_login', 'no') }}"
 
 arcane_oidc_enable: >-
   {{ (apps | default({})).get('infra', {}).get('arcane', {}).get('enable', true) | bool
@@ -88,3 +113,5 @@ borgui_oidc_enable: >-
 users_root_pam_password: "{{ vault_user_root_pam_password | default('', true) }}"
 users_admin_pam_password: "{{ vault_user_admin_pam_password | default('', true) }}"
 users_iac_pam_password: "{{ vault_user_iac_pam_password | default('', true) }}"
+users_admin_pam_salt: "{{ ((inventory_hostname ~ ':admin') | hash('sha256'))[:16] }}"
+users_iac_pam_salt: "{{ ((inventory_hostname ~ ':iac') | hash('sha256'))[:16] }}"

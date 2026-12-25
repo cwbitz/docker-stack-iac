@@ -17,6 +17,17 @@
       - var: "vault_infisical_redis_password"
         type: "base64"
         length: 32
+      - var: "vault_infisical_setup_token"
+        type: "hex"
+        length: 16
+
+- name: "Infisical | Provide the initial superadmin password"
+  tags: [infisical]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_infisical_admin_password"
 
 - name: "Infisical | Ensure the stack directory exists"
   tags: [infisical]
@@ -56,3 +67,66 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Infisical | Bootstrap the instance superadmin"
+  tags: [infisical]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: infisical
+    argv:
+      - node
+      - "-"
+    env:
+      INFISICAL_ADMIN_EMAIL: "{{ app_admin_email }}"
+      INFISICAL_ADMIN_PASSWORD: "{{ admin_secret }}"
+      INFISICAL_SETUP_TOKEN: "{{ vault_infisical_setup_token }}"
+      INFISICAL_ORGANIZATION: "{{ domain_name }}"
+    stdin: |
+      (async () => {
+        const base = 'http://127.0.0.1:8080/api/v1';
+        let res = await fetch(base + '/admin/config');
+        if (!res.ok) {
+          console.log('ERROR config ' + res.status);
+          process.exit(1);
+        }
+        const config = await res.json();
+        if (config?.config?.initialized) {
+          console.log('RESULT existing');
+          return;
+        }
+        res = await fetch(base + '/admin/bootstrap', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: process.env.INFISICAL_ADMIN_EMAIL,
+            password: process.env.INFISICAL_ADMIN_PASSWORD,
+            organization: process.env.INFISICAL_ORGANIZATION,
+            setupToken: process.env.INFISICAL_SETUP_TOKEN,
+          }),
+        });
+        if (!res.ok) {
+          console.log('ERROR bootstrap ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        console.log('RESULT created');
+      })();
+  register: infisical_admin_bootstrap
+  until: "'RESULT' in (infisical_admin_bootstrap.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (infisical_admin_bootstrap.stdout | default(''))"
+  no_log: true
+
+- name: "Infisical | Fail when the superadmin could not be bootstrapped"
+  tags: [infisical]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (infisical_admin_bootstrap.stdout | default(''))"
+    fail_msg: >-
+      Infisical did not answer the bootstrap request
+      ({{ (infisical_admin_bootstrap.stdout | default('no response')) | trim }});
+      check the infisical container logs.
+    quiet: true

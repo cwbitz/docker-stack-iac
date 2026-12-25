@@ -87,7 +87,7 @@ scrape_configs:
   - targets:
     - https://traefik/
     labels:
-      instance: grafana.example.com
+      instance: "grafana.{{ domain_name }}"
       source: local
   relabel_configs:
   - source_labels: [__address__]
@@ -102,7 +102,7 @@ scrape_configs:
   - targets:
     - https://traefik/
     labels:
-      instance: traefik.example.com
+      instance: "traefik.{{ domain_name }}"
       source: local
   relabel_configs:
   - source_labels: [__address__]
@@ -117,7 +117,7 @@ scrape_configs:
   - targets:
     - https://traefik/
     labels:
-      instance: prometheus.example.com
+      instance: "prometheus.{{ domain_name }}"
       source: local
   relabel_configs:
   - source_labels: [__address__]

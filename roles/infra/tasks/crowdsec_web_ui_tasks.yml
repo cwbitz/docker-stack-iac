@@ -23,6 +23,40 @@
   loop_control:
     label: "{{ item.name }}"
 
+- name: "CrowdSecWebUI | Assert the retention window covers the history lookback"
+  tags: [crowdsec_web_ui]
+  ansible.builtin.assert:
+    that:
+      - crowdsec_web_ui_retention_ms | int >= crowdsec_web_ui_lookback_ms | int
+    fail_msg: >-
+      apps.infra.crowdsec_web_ui.retention ({{ crowdsec_web_ui_retention }}) must
+      not be shorter than apps.infra.crowdsec_web_ui.lookback ({{ crowdsec_web_ui_lookback }});
+      the retention cleanup would otherwise delete history the web UI is syncing.
+    quiet: true
+  vars:
+    crowdsec_web_ui_duration_unit_ms:
+      m: 60000
+      h: 3600000
+      d: 86400000
+    crowdsec_web_ui_retention_ms: >-
+      {{ (crowdsec_web_ui_retention | trim)[:-1] | int *
+         crowdsec_web_ui_duration_unit_ms[(crowdsec_web_ui_retention | trim)[-1]] }}
+    crowdsec_web_ui_lookback_ms: >-
+      {{ (crowdsec_web_ui_lookback | trim)[:-1] | int *
+         crowdsec_web_ui_duration_unit_ms[(crowdsec_web_ui_lookback | trim)[-1]] }}
+
+- name: "CrowdSecWebUI | Provide the initial administrator password"
+  tags: [crowdsec_web_ui]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_crowdsec_web_ui_admin_password"
+    admin_secret_command:
+      - sh
+      - -c
+      - "printf 'Aa1%s' \"$(openssl rand -hex 16)\""
+
 - name: "CrowdSecWebUI | Deploy the CrowdSec web UI"
   tags: [crowdsec_web_ui]
   ansible.builtin.include_role:
@@ -36,3 +70,71 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "CrowdSecWebUI | Provision the first administrator"
+  tags: [crowdsec_web_ui]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: crowdsec_web_ui
+    argv:
+      - node
+      - "-"
+    env:
+      CROWDSEC_WEB_UI_ADMIN_USERNAME: "{{ crowdsec_web_ui_admin_username | default('admin', true) }}"
+      CROWDSEC_WEB_UI_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      (async () => {
+        const base = 'http://127.0.0.1:3000/api/auth';
+        let res = await fetch(base + '/status');
+        if (!res.ok) {
+          console.log('ERROR status ' + res.status);
+          process.exit(1);
+        }
+        const status = await res.json();
+        if (!status?.setupRequired) {
+          console.log('RESULT existing');
+          return;
+        }
+        res = await fetch(base + '/setup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            username: process.env.CROWDSEC_WEB_UI_ADMIN_USERNAME,
+            password: process.env.CROWDSEC_WEB_UI_ADMIN_PASSWORD,
+          }),
+        });
+        if (res.status === 400) {
+          const body = await res.text();
+          if (body.includes('Setup already completed')) {
+            console.log('RESULT existing');
+            return;
+          }
+          console.log('ERROR setup 400 ' + body.slice(0, 300));
+          process.exit(1);
+        }
+        if (!res.ok) {
+          console.log('ERROR setup ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        console.log('RESULT created');
+      })();
+  register: crowdsec_web_ui_admin_provision
+  until: "'RESULT' in (crowdsec_web_ui_admin_provision.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (crowdsec_web_ui_admin_provision.stdout | default(''))"
+  no_log: true
+
+- name: "CrowdSecWebUI | Fail when the first administrator could not be provisioned"
+  tags: [crowdsec_web_ui]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (crowdsec_web_ui_admin_provision.stdout | default(''))"
+    fail_msg: >-
+      CrowdSec Web UI did not answer the setup request
+      ({{ (crowdsec_web_ui_admin_provision.stdout | default('no response')) | trim }});
+      check the crowdsec_web_ui container logs.
+    quiet: true

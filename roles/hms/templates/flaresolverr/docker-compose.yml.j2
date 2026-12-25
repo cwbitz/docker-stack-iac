@@ -1,6 +1,6 @@
 services:
   flaresolverr:
-    image: {{ ('ghcr.io/flaresolverr/flaresolverr:' ~ flaresolverr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/flaresolverr/flaresolverr:' ~ flaresolverr_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: flaresolverr
     restart: unless-stopped
     security_opt:

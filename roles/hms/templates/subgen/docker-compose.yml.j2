@@ -1,6 +1,6 @@
 services:
   subgen:
-    image: {{ ('mccloud/subgen:' ~ ('amd' if (hwaccel_enable and subgen_hwaccel is defined and subgen_hwaccel == 'amd') else subgen_version)) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('mccloud/subgen:' ~ ('amd' if (hwaccel_enable and subgen_hwaccel is defined and subgen_hwaccel == 'amd') else subgen_version)) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: subgen
     restart: unless-stopped
     security_opt:

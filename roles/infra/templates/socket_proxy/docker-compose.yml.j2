@@ -1,6 +1,6 @@
 services:
   socket_proxy:
-    image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ socket_proxy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ socket_proxy_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: socket_proxy
     restart: unless-stopped
     read_only: true

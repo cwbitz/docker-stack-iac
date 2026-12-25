@@ -18,7 +18,3 @@ docker_daemon_managed: >-
                  if (docker_registry_mirrors | default([]) | length > 0) else {}))
     )
   }}
-
-# Page reclaim policy for container workloads: page cache is cheap to drop (the
-# nightly backup streams through it), a swapped working set costs page-in later.
-docker_vm_swappiness: 10

@@ -39,9 +39,9 @@
       login that still works afterwards: the `iac` automation account public key
       (users.iac.ssh.public_key), or — for a root-administered host —
       root's public key (users.root.ssh.public_key) with
-      sshd.permit_root_login=prohibit-password. Set one and run
+      system.sshd.permit_root_login=prohibit-password. Set one and run
       `make deploy` to authorize it, or set
-      sshd.password_authentication=true to keep password login.
+      system.sshd.password_authentication=true to keep password login.
   when: not sshd_password_authentication | bool
 
 - name: "SSHD | Read the current drop-in (for the rollback)"

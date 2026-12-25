@@ -47,6 +47,16 @@
       no_log: true
       changed_when: false
 
+    - name: "VaultWrite | Format the plaintext into the vault sections"
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/../scripts/format_vault.py"
+          - "{{ write_vault_tmp.path }}"
+          - "{{ write_vault_template | default(inventory_dir ~ '/host_vars/example/vault.yml.example') }}"
+      changed_when: false
+      no_log: true
+
     - name: "VaultWrite | Encrypt into the vault file"
       ansible.builtin.command:
         argv:

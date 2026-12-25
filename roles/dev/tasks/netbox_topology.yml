@@ -8,9 +8,42 @@
   become: false
   check_mode: false
 
+- name: "NetBox | Locate the declared topology template"
+  tags: [netbox]
+  ansible.builtin.stat:
+    path: "{{ netbox_user_config_dir }}/topology.yml.j2"
+  register: netbox_topology_template
+  delegate_to: localhost
+  become: false
+  check_mode: false
+
+- name: "NetBox | Reject an ambiguous topology source"
+  tags: [netbox]
+  ansible.builtin.assert:
+    that:
+      - not ((netbox_topology_file.stat.exists | default(false))
+             and (netbox_topology_template.stat.exists | default(false)))
+    fail_msg: >-
+      Both {{ netbox_user_config_dir }}/topology.yml and topology.yml.j2 exist.
+      Keep exactly one source: topology.yml (literal) or topology.yml.j2
+      (rendered with inventory variables).
+    quiet: true
+
+- name: "NetBox | Resolve the declared topology source"
+  tags: [netbox]
+  ansible.builtin.set_fact:
+    netbox_topology_declared: >-
+      {{ (netbox_topology_file.stat.exists | default(false))
+         or (netbox_topology_template.stat.exists | default(false)) }}
+    netbox_topology_is_template: "{{ netbox_topology_template.stat.exists | default(false) }}"
+    netbox_topology_source: >-
+      {{ (netbox_user_config_dir ~ '/topology.yml.j2')
+         if (netbox_topology_template.stat.exists | default(false))
+         else (netbox_user_config_dir ~ '/topology.yml') }}
+
 - name: "NetBox | Reconcile the topology when it is declared"
   tags: [netbox]
-  when: netbox_topology_file.stat.exists | default(false)
+  when: netbox_topology_declared | default(false) | bool
   block:
     - name: "NetBox | Read the stored API token"
       tags: [netbox]
@@ -26,7 +59,7 @@
         validate_certs: true
       register: netbox_topology_login
       until: netbox_topology_login.status | default(0) == 200
-      retries: 30
+      retries: 120
       delay: 5
       check_mode: false
 
@@ -115,6 +148,38 @@
           changed_when: false
           check_mode: false
 
+        - name: "NetBox | Resolve the topology input file"
+          tags: [netbox]
+          ansible.builtin.set_fact:
+            netbox_topology_input: "{{ netbox_topology_source }}"
+
+        - name: "NetBox | Render the declared topology template"
+          tags: [netbox]
+          when: netbox_topology_is_template | bool
+          block:
+            - name: "NetBox | Create a temporary rendered topology file"
+              tags: [netbox]
+              ansible.builtin.tempfile:
+                state: file
+                suffix: ".netbox-topology.yml"
+              register: netbox_topology_rendered
+              changed_when: false
+              check_mode: false
+
+            - name: "NetBox | Render the topology template"
+              tags: [netbox]
+              ansible.builtin.template:
+                src: "{{ netbox_topology_source }}"
+                dest: "{{ netbox_topology_rendered.path }}"
+                mode: "0600"
+              changed_when: false
+              check_mode: false
+
+            - name: "NetBox | Use the rendered topology file"
+              tags: [netbox]
+              ansible.builtin.set_fact:
+                netbox_topology_input: "{{ netbox_topology_rendered.path }}"
+
         - name: "NetBox | Build the reconciler arguments"
           tags: [netbox]
           ansible.builtin.set_fact:
@@ -124,7 +189,7 @@
               - "--base-url"
               - "{{ netbox_url }}"
               - "--file"
-              - "{{ netbox_user_config_dir }}/topology.yml"
+              - "{{ netbox_topology_input }}"
               - "--token-file"
               - "{{ netbox_topology_token_file.path }}"
 
@@ -147,5 +212,16 @@
           when:
             - netbox_topology_token_file is defined
             - netbox_topology_token_file.path is defined
+          changed_when: false
+          check_mode: false
+
+        - name: "NetBox | Remove the temporary rendered topology file"
+          tags: [netbox]
+          ansible.builtin.file:
+            path: "{{ netbox_topology_rendered.path }}"
+            state: absent
+          when:
+            - netbox_topology_rendered is defined
+            - netbox_topology_rendered.path is defined
           changed_when: false
           check_mode: false

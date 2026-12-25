@@ -21,6 +21,14 @@
         type: "base64"
         length: 36
 
+- name: "Immich | Provide the initial administrator password"
+  tags: [immich]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_immich_admin_password"
+
 - name: "Immich | Detect host GPU for machine-learning acceleration"
   tags: [immich, gpu_detect]
   ansible.builtin.include_role:
@@ -67,6 +75,184 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Immich | Provision the first administrator"
+  tags: [immich]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: immich_server
+    argv:
+      - node
+      - "-"
+    env:
+      IMMICH_ADMIN_EMAIL: "{{ app_admin_email }}"
+      IMMICH_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      (async () => {
+        const base = 'http://127.0.0.1:2283/api';
+        let res = await fetch(base + '/server/config');
+        if (!res.ok) {
+          console.log('ERROR config ' + res.status);
+          process.exit(1);
+        }
+        const config = await res.json();
+        if (config?.isInitialized) {
+          console.log('RESULT existing');
+          return;
+        }
+        res = await fetch(base + '/auth/admin-sign-up', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: process.env.IMMICH_ADMIN_EMAIL,
+            name: 'Admin',
+            password: process.env.IMMICH_ADMIN_PASSWORD,
+          }),
+        });
+        if (!res.ok) {
+          console.log('ERROR signup ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        console.log('RESULT created');
+      })();
+  register: immich_admin_provision
+  until: "'RESULT' in (immich_admin_provision.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (immich_admin_provision.stdout | default(''))"
+  no_log: true
+
+- name: "Immich | Fail when the first administrator could not be provisioned"
+  tags: [immich]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (immich_admin_provision.stdout | default(''))"
+    fail_msg: >-
+      Immich did not answer the administrator sign-up request
+      ({{ (immich_admin_provision.stdout | default('no response')) | trim }});
+      check the immich_server container logs.
+    quiet: true
+
+- name: "Immich | Provision the Homarr API key"
+  tags: [immich]
+  when:
+    - not ansible_check_mode
+    - (vault_immich_homarr_api_key | default('', true) | string | trim | length) == 0
+  block:
+    - name: "Immich | Create the Homarr API key"
+      tags: [immich]
+      community.docker.docker_container_exec:
+        container: immich_server
+        argv:
+          - node
+          - "-"
+        env:
+          IMMICH_ADMIN_EMAIL: "{{ app_admin_email }}"
+          IMMICH_ADMIN_PASSWORD: "{{ admin_secret }}"
+          IMMICH_HOMARR_KEY_NAME: "homarr"
+        stdin: |
+          (async () => {
+            const base = 'http://127.0.0.1:2283/api';
+            let res = await fetch(base + '/auth/login', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                email: process.env.IMMICH_ADMIN_EMAIL,
+                password: process.env.IMMICH_ADMIN_PASSWORD,
+              }),
+            });
+            if (!res.ok) {
+              console.log('ERROR login ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const { accessToken } = await res.json();
+            const headers = { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
+            res = await fetch(base + '/api-keys', { headers });
+            if (!res.ok) {
+              console.log('ERROR list ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const keys = await res.json();
+            for (const key of keys) {
+              if (key.name !== process.env.IMMICH_HOMARR_KEY_NAME) continue;
+              const removed = await fetch(base + '/api-keys/' + key.id, { method: 'DELETE', headers });
+              if (!removed.ok) {
+                console.log('ERROR delete ' + removed.status);
+                process.exit(1);
+              }
+            }
+            const permissions = [
+              'album.read',
+              'album.statistics',
+              'asset.read',
+              'asset.view',
+              'asset.download',
+              'asset.statistics',
+              'user.read',
+              'server.statistics',
+              'server.about',
+            ];
+            res = await fetch(base + '/api-keys', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ name: process.env.IMMICH_HOMARR_KEY_NAME, permissions }),
+            });
+            if (!res.ok) {
+              console.log('ERROR create ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const created = await res.json();
+            const secret = created.secret || created.apiKey;
+            if (!secret) {
+              console.log('ERROR create returned no secret');
+              process.exit(1);
+            }
+            console.log('RESULT_KEY:' + secret);
+          })();
+      register: immich_homarr_key
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: "Immich | Fail when the Homarr API key could not be created"
+      tags: [immich]
+      ansible.builtin.assert:
+        that:
+          - "'RESULT_KEY:' in (immich_homarr_key.stdout | default(''))"
+        fail_msg: >-
+          Immich did not create the Homarr API key
+          ({{ (immich_homarr_key.stdout | default('no response')) | trim }});
+          check vault_immich_admin_password against the local administrator
+          login or create a key in Immich User Settings -> API Keys and store it
+          in vault_immich_homarr_api_key.
+        quiet: true
+
+    - name: "Immich | Store the Homarr API key in the vault"
+      tags: [immich]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "immich"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_immich_homarr_api_key"
+        secret_store_value: >-
+          {{ immich_homarr_key.stdout
+             | regex_search('RESULT_KEY:([^\s]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
+
+    - name: "Immich | Expose the Homarr API key for the dashboard sync"
+      tags: [immich]
+      ansible.builtin.set_fact:
+        vault_immich_homarr_api_key: >-
+          {{ immich_homarr_key.stdout
+             | regex_search('RESULT_KEY:([^\s]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
 
 - name: "Immich | Read the current OAuth settings"
   tags: [immich]

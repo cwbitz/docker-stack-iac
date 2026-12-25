@@ -1,6 +1,6 @@
 services:
   borgui:
-    image: {{ ('ainullcode/borg-ui:' ~ borgui_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ainullcode/borg-ui:' ~ borgui_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: borgui
     restart: unless-stopped
     security_opt:
@@ -29,7 +29,7 @@ services:
   # Dedicated privileged socket proxy for borg-ui: only the container read +
   # lifecycle/exec its Docker hook scripts need; internal backend_net, never published.
   borgui_socket_proxy:
-    image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ socket_proxy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/tecnativa/docker-socket-proxy:' ~ socket_proxy_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: borgui_socket_proxy
     restart: unless-stopped
     read_only: true

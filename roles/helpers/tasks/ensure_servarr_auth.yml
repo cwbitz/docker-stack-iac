@@ -25,6 +25,89 @@
       (HTTP {{ servarr_auth_current.status | default('no response') }}); check
       the instance's API key in the vault.
 
+- name: "Servarr | Require administrator bootstrap credentials ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.assert:
+    that:
+      - (servarr_admin_username | default('', true) | string | trim) | length > 0
+      - (servarr_admin_password | default('', true) | string | trim) | length > 0
+    fail_msg: >-
+      ensure_servarr_auth requires servarr_admin_username and
+      servarr_admin_password for {{ servarr_container }}.
+    quiet: true
+
+- name: "Servarr | Probe the desired administrator login ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      username: "{{ servarr_admin_username }}"
+      password: "{{ servarr_admin_password }}"
+      rememberMe: false
+    follow_redirects: all
+    validate_certs: true
+    status_code: [200, 302, 401]
+  register: servarr_admin_login
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: "Servarr | Decide whether administrator credentials need provisioning ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  ansible.builtin.set_fact:
+    servarr_admin_login_ok: >-
+      {{ (servarr_admin_login.status | default(0)) in [200, 302]
+         and ((servarr_admin_login.url | default('') | string) | regex_search('/login')) is none }}
+    servarr_admin_provision_needed: >-
+      {{ not ((servarr_admin_login.status | default(0)) in [200, 302]
+              and ((servarr_admin_login.url | default('') | string) | regex_search('/login')) is none)
+         and ((servarr_auth_current.json.authenticationMethod | default('none') | string) | lower) != 'oidc' }}
+  no_log: true
+
+- name: "Servarr | Provision the administrator credentials ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when: servarr_admin_provision_needed | bool
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ servarr_api_key }}"
+    body_format: json
+    body: >-
+      {{ servarr_auth_current.json
+         | combine({'authenticationMethod': 'forms',
+                    'authenticationRequired': 'enabled',
+                    'username': servarr_admin_username,
+                    'password': servarr_admin_password,
+                    'passwordConfirmation': servarr_admin_password}) }}
+    validate_certs: true
+    status_code: [200, 202]
+  register: servarr_admin_provision
+  changed_when: true
+  no_log: true
+
+- name: "Servarr | Refresh the authentication config after provisioning ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when: (servarr_admin_provision.status | default(0)) in [200, 202]
+  ansible.builtin.uri:
+    url: "{{ servarr_api_url }}/api/{{ servarr_api_version | default('v3') }}/config/host"
+    headers:
+      X-Api-Key: "{{ servarr_api_key }}"
+    validate_certs: true
+    status_code: [200]
+  register: servarr_auth_refreshed
+  check_mode: false
+  no_log: true
+
+- name: "Servarr | Update the authentication config fact after provisioning ({{ servarr_container }})"
+  tags: "{{ servarr_tag | default(servarr_container) }}"
+  when: (servarr_admin_provision.status | default(0)) in [200, 202]
+  ansible.builtin.set_fact:
+    servarr_auth_current: "{{ servarr_auth_refreshed }}"
+  no_log: true
+
 - name: "Servarr | Decide whether the app is already configured ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
   ansible.builtin.set_fact:
@@ -33,15 +116,6 @@
     servarr_auth_enforced: >-
       {{ ((servarr_auth_current.json.authenticationMethod | default('none') | string) | lower) == 'forms'
          and ((servarr_auth_current.json.authenticationRequired | default('') | string) | lower) == 'enabled' }}
-
-- name: "Servarr | Keep the first-run setup open ({{ servarr_container }})"
-  tags: "{{ servarr_tag | default(servarr_container) }}"
-  ansible.builtin.debug:
-    msg: >-
-      [{{ servarr_container }}] is not configured yet (authenticationMethod=none);
-      leaving it open so the first-run wizard can create the admin user. Complete
-      the setup in the Web UI — the Forms login is enforced on a later deploy.
-  when: not (servarr_auth_configured | bool)
 
 - name: "Servarr | Require the OIDC identity when OIDC is enabled ({{ servarr_container }})"
   tags: "{{ servarr_tag | default(servarr_container) }}"
@@ -84,7 +158,9 @@
       X-Api-Key: "{{ servarr_api_key }}"
     body_format: json
     body: >-
-      {{ servarr_auth_current.json
+      {{ (servarr_auth_current.json | dict2items
+          | rejectattr('key', 'in', ['username', 'password', 'passwordConfirmation'])
+          | items2dict)
          | combine({'authenticationMethod': 'oidc',
                     'authenticationRequired': 'enabled',
                     'oidcAuthority': servarr_oidc_authority,
@@ -121,9 +197,14 @@
       X-Api-Key: "{{ servarr_api_key }}"
     body_format: json
     body: >-
-      {{ servarr_auth_current.json
+      {{ (servarr_auth_current.json | dict2items
+          | rejectattr('key', 'in', ['username', 'password', 'passwordConfirmation'])
+          | items2dict)
          | combine({'authenticationMethod': 'forms',
-                    'authenticationRequired': 'enabled'}) }}
+                    'authenticationRequired': 'enabled',
+                    'username': servarr_admin_username,
+                    'password': servarr_admin_password,
+                    'passwordConfirmation': servarr_admin_password}) }}
     validate_certs: true
     status_code: [200, 202]
   changed_when: true

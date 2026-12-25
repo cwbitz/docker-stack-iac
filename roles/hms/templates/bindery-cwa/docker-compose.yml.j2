@@ -1,6 +1,6 @@
 services:
   bindery-cwa:
-    image: {{ ('ghcr.io/vavallee/bindery:' ~ bindery_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/vavallee/bindery:' ~ bindery_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: bindery-cwa
     restart: unless-stopped
     user: "{{ data_puid }}:{{ data_pgid }}"
@@ -10,6 +10,8 @@ services:
       TZ: "{{ timezone }}"
       BINDERY_PORT: "{{ bindery_instances['cwa'].container_port }}"
       BINDERY_OIDC_REDIRECT_BASE_URL: "https://bindery-cwa.{{ domain_name }}"
+      BINDERY_LOCAL_AUTH_ENABLED: "true"
+      BINDERY_OIDC_DEFAULT_ROLE: "user"
       BINDERY_DATA_DIR: /config
       BINDERY_DOWNLOAD_DIR: "/data/downloads/{{ bindery_instances['cwa'].downloads_subdir }}"
       BINDERY_LIBRARY_DIR: "/data/media/{{ bindery_instances['cwa'].library_subdir }}"

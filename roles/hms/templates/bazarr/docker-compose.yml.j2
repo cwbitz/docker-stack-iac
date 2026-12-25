@@ -1,6 +1,6 @@
 services:
   bazarr:
-    image: {{ ('ghcr.io/linuxserver/bazarr:' ~ bazarr_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/linuxserver/bazarr:' ~ bazarr_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: bazarr
     restart: unless-stopped
     security_opt:

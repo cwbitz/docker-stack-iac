@@ -1,0 +1,500 @@
+---
+- name: "Homarr | Read the onboarding step"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/onboard.currentStep"
+    method: GET
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_onboarding_state
+  until: homarr_onboarding_state.status | default(0) == 200
+  retries: 60
+  delay: 5
+  check_mode: false
+  changed_when: false
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+
+- name: "Homarr | Resolve the onboarding step"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_initial_step: "{{ homarr_onboarding_state.json.result.data.json.current | default('unknown') }}"
+    homarr_step: "{{ homarr_onboarding_state.json.result.data.json.current | default('unknown') }}"
+    homarr_admin_password: "{{ vault_homarr_admin_password | default('', true) }}"
+    homarr_api_key: "{{ vault_homarr_api_key | default('', true) }}"
+    homarr_session_cookie: ""
+    homarr_session_cookie_name: ""
+    homarr_csrf_cookie_name: ""
+    homarr_claim_cookie: ""
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+
+- name: "Homarr | Assert the onboarding step is recognized"
+  tags: [homarr]
+  ansible.builtin.assert:
+    that:
+      - homarr_step in ['start', 'user', 'group', 'setup', 'finish']
+    fail_msg: >-
+      Homarr returned an unknown onboarding step
+      ({{ homarr_step }}); check the homarr container logs.
+    quiet: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+
+- name: "Homarr | Provision the initial administrator password"
+  tags: [homarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_homarr_admin_password"
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_initial_step != 'finish'
+
+- name: "Homarr | Set the administrator password fact"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_admin_password: "{{ admin_secret }}"
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_initial_step != 'finish'
+
+- name: "Homarr | Validate the administrator credentials"
+  tags: [homarr]
+  ansible.builtin.assert:
+    that:
+      - (homarr_admin_username | default('', true) | string | trim | length) >= 3
+      - (homarr_admin_username | default('', true) | string | trim | length) <= 255
+      - (homarr_admin_password | default('', true) | string | length) >= 8
+      - (homarr_admin_password | default('', true) | string | length) <= 255
+    fail_msg: >-
+      Homarr requires an administrator username of 3-255 characters and a
+      password of 8-255 characters; check apps.infra.homarr.users.admin.username
+      and vault_homarr_admin_password.
+    quiet: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_initial_step != 'finish'
+
+- name: "Homarr | Claim the onboarding session"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/onboarding/claim"
+    method: POST
+    status_code: [200, 403, 409, 423]
+    return_content: true
+    validate_certs: true
+  register: homarr_claim
+  failed_when: false
+  changed_when: homarr_claim.status | default(0) == 200
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step in ['start', 'user']
+
+- name: "Homarr | Fail when the onboarding session is locked or unavailable"
+  tags: [homarr]
+  ansible.builtin.assert:
+    that:
+      - homarr_claim.status | default(0) == 200
+    fail_msg: >-
+      Homarr onboarding claim failed (HTTP {{ homarr_claim.status | default('no response') }},
+      {{ homarr_claim.json.code | default('unknown') }}); another browser may hold
+      the onboarding claim (locked for up to four hours), or the instance is
+      already managed. Complete or release the onboarding session and re-run.
+    quiet: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step in ['start', 'user']
+
+- name: "Homarr | Resolve the onboarding claim cookie"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_claim_cookie: >-
+      {{ (homarr_claim.set_cookie | default('')
+          | regex_search('homarr-onboarding-claim=([^;]+)', '\1')
+          | default([], true) | first | default('', true)) }}
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step in ['start', 'user']
+
+- name: "Homarr | Advance the onboarding from the welcome step"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/onboard.nextStep"
+    method: POST
+    headers:
+      Cookie: "homarr-onboarding-claim={{ homarr_claim_cookie }}"
+    body_format: json
+    body: {}
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_next_step
+  changed_when: true
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'start'
+
+- name: "Homarr | Set the onboarding step to the administrator form"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_step: "user"
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'start'
+
+- name: "Homarr | Create the initial local administrator"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/user.initUser"
+    method: POST
+    headers:
+      Cookie: "homarr-onboarding-claim={{ homarr_claim_cookie }}"
+    body_format: json
+    body:
+      json:
+        username: "{{ homarr_admin_username | trim | lower }}"
+        password: "{{ homarr_admin_password }}"
+        confirmPassword: "{{ homarr_admin_password }}"
+        email: "{{ app_admin_email | default('', true) }}"
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_user_init
+  changed_when: true
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'user'
+
+- name: "Homarr | Read the onboarding step after the administrator creation"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/onboard.currentStep"
+    method: GET
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_onboarding_after_user
+  check_mode: false
+  changed_when: false
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_initial_step in ['start', 'user']
+
+- name: "Homarr | Resolve the onboarding step after the administrator creation"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_step: "{{ homarr_onboarding_after_user.json.result.data.json.current | default('unknown') }}"
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_initial_step in ['start', 'user']
+
+- name: "Homarr | Read the login CSRF token"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/auth/csrf"
+    method: GET
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_csrf
+  check_mode: false
+  changed_when: false
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - >-
+      (homarr_initial_step != 'finish')
+      or (((homarr_api_key | default('', true) | string | trim) | length == 0)
+          and ((homarr_admin_password | default('', true) | string | trim) | length > 0))
+
+- name: "Homarr | Resolve the login CSRF cookie"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_csrf_cookie_name: >-
+      {{ (homarr_csrf.set_cookie | default('')
+          | regex_search('((?:__Host-|__Secure-)?homarr\.csrf-token)=', '\1')
+          | default([], true) | first | default('homarr.csrf-token', true)) }}
+    homarr_csrf_cookie: >-
+      {{ (homarr_csrf.set_cookie | default('')
+          | regex_search('(?:__Host-|__Secure-)?homarr\.csrf-token=([^;,]+)', '\1')
+          | default([], true) | first | default('', true)) }}
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_csrf is defined
+    - homarr_csrf.set_cookie is defined
+
+- name: "Homarr | Sign in the local administrator"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/auth/callback/credentials"
+    method: POST
+    headers:
+      Cookie: "{{ homarr_csrf_cookie_name }}={{ homarr_csrf_cookie }}"
+      X-Auth-Return-Redirect: "1"
+    body_format: form-urlencoded
+    body:
+      csrfToken: "{{ homarr_csrf.json.csrfToken }}"
+      name: "{{ homarr_admin_username | trim | lower }}"
+      password: "{{ homarr_admin_password }}"
+      callbackUrl: "{{ homarr_api_base_url }}"
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_login
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_csrf is defined
+    - homarr_csrf.set_cookie is defined
+
+- name: "Homarr | Resolve the login session cookie"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_session_cookie_name: >-
+      {{ (homarr_login.set_cookie | default('')
+          | regex_search('((?:__Host-|__Secure-)?homarr\.session-token)=', '\1')
+          | default([], true) | first | default('homarr.session-token', true)) }}
+    homarr_session_cookie: >-
+      {{ (homarr_login.set_cookie | default('')
+          | regex_search('(?:__Host-|__Secure-)?homarr\.session-token=([^;]+)', '\1')
+          | default([], true) | first | default('', true)) }}
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_login is defined
+
+- name: "Homarr | Fail when a required administrator sign-in failed"
+  tags: [homarr]
+  ansible.builtin.assert:
+    that:
+      - >-
+        (homarr_session_cookie | default('', true) | length) > 0
+        and (homarr_session_cookie_name | default('', true) | length) > 0
+    fail_msg: >-
+      Homarr administrator sign-in failed for
+      {{ homarr_admin_username | trim | lower }}; verify that
+      vault_homarr_admin_password matches the existing local account. The
+      deploy does not reset Homarr passwords automatically.
+    quiet: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - >-
+      (homarr_initial_step != 'finish')
+      or (((homarr_api_key | default('', true) | string | trim) | length == 0)
+          and ((vault_homarr_admin_password | default('', true) | string | trim) | length > 0))
+
+- name: "Homarr | Register the external administrator group"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/group.createInitialExternalGroup"
+    method: POST
+    headers:
+      Cookie: "{{ homarr_session_cookie_name }}={{ homarr_session_cookie }}"
+    body_format: json
+    body:
+      json:
+        name: >-
+          {{ (((sso_identity | default({}, true)).groups | default(['app-users'], true)) | first) | default('app-users', true) }}
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_external_group
+  changed_when: true
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'group'
+
+- name: "Homarr | Set the onboarding step to setup"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_step: "setup"
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'group'
+
+- name: "Homarr | Complete the onboarding setup"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/onboard.completeSetup"
+    method: POST
+    headers:
+      Cookie: "{{ homarr_session_cookie_name }}={{ homarr_session_cookie }}"
+    body_format: json
+    body:
+      json:
+        server:
+          defaultLocale: "en"
+          defaultColorScheme: "auto"
+          themeId: "default"
+          analyticsEnabled: "{{ homarr_telemetry_enable | bool }}"
+        board:
+          name: "Dashboard"
+          layoutPreset: "balanced"
+          leftSidebar: false
+          rightSidebar: false
+        integrations: []
+        apps: []
+        selectedIntegrationIds: []
+        selectedAppIds: []
+        selectedDockerSourceIds: []
+        selectedWidgetKinds: []
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_setup_complete
+  changed_when: true
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'setup'
+
+- name: "Homarr | Set the onboarding step to finish"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_step: "finish"
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_step == 'setup'
+
+- name: "Homarr | Create the synchronization API key"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/apiKeys.create"
+    method: POST
+    headers:
+      Cookie: "{{ homarr_session_cookie_name }}={{ homarr_session_cookie }}"
+    body_format: json
+    body:
+      json:
+        readOnly: false
+    status_code: [200]
+    return_content: true
+    validate_certs: true
+  register: homarr_api_key_create
+  changed_when: true
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - ((homarr_api_key | default('', true) | string | trim) | length) == 0
+    - (homarr_session_cookie | default('', true) | length) > 0
+
+- name: "Homarr | Store the synchronization API key in the encrypted vault"
+  tags: [homarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: store_secret
+  vars:
+    secret_store_component: "homarr"
+    secret_store_file: "vault.yml"
+    secret_store_var: "vault_homarr_api_key"
+    secret_store_value: "{{ homarr_api_key_create.json.result.data.json.apiKey | default('', true) }}"
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_api_key_create is defined
+    - homarr_api_key_create.status | default(0) == 200
+    - (homarr_api_key_create.json.result.data.json.apiKey | default('', true) | length) > 0
+
+- name: "Homarr | Set the synchronization API key fact"
+  tags: [homarr]
+  ansible.builtin.set_fact:
+    homarr_api_key: "{{ homarr_api_key_create.json.result.data.json.apiKey }}"
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_api_key_create is defined
+    - homarr_api_key_create.status | default(0) == 200
+    - (homarr_api_key_create.json.result.data.json.apiKey | default('', true) | length) > 0
+
+- name: "Homarr | Verify the synchronization API key"
+  tags: [homarr]
+  ansible.builtin.uri:
+    url: "{{ homarr_api_base_url }}/api/trpc/integration.all"
+    method: GET
+    headers:
+      ApiKey: "{{ homarr_api_key }}"
+    status_code: [200, 401]
+    return_content: true
+    validate_certs: true
+  register: homarr_api_key_check
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - (homarr_api_key | default('', true) | string | trim | length) > 0
+
+- name: "Homarr | Fail when the synchronization API key is rejected"
+  tags: [homarr]
+  ansible.builtin.assert:
+    that:
+      - homarr_api_key_check.status | default(0) == 200
+    fail_msg: >-
+      Homarr rejected vault_homarr_api_key (HTTP
+      {{ homarr_api_key_check.status | default('no response') }}). Clear
+      vault_homarr_api_key and set vault_homarr_admin_password to the current
+      local administrator password (or create a key in Management -> Tools -> API
+      and store it in vault_homarr_api_key), then re-run.
+    quiet: true
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - homarr_api_key_check is defined
+    - homarr_api_key_check.status is defined
+
+- name: "Homarr | Warn when dashboard synchronization needs credentials"
+  tags: [homarr]
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: Homarr onboarding is already complete and no usable
+      synchronization API key is available. Set vault_homarr_admin_password to
+      the current local administrator password (or create a key in
+      Management -> Tools -> API and store it in vault_homarr_api_key) to enable
+      automatic apps and integrations; the deploy continues without syncing.
+  when:
+    - homarr_enable | bool
+    - not ansible_check_mode
+    - (homarr_api_key | default('', true) | string | trim | length) == 0
