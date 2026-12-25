@@ -11,6 +11,14 @@
     - "{{ media_storage_root }}/audiobooks"
     - "{{ media_storage_root }}/podcasts"
 
+- name: "AudioBookShelf | Provide the initial administrator password"
+  tags: [audiobookshelf]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_audiobookshelf_admin_password"
+
 - name: "AudioBookShelf | Own the config volumes by the data identity"
   tags: [audiobookshelf]
   community.docker.docker_container:
@@ -32,6 +40,178 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "audiobookshelf"
+
+- name: "AudioBookShelf | Provision the first administrator"
+  tags: [audiobookshelf]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: audiobookshelf
+    argv:
+      - node
+      - "-"
+    env:
+      ABS_ADMIN_USERNAME: "{{ audiobookshelf_admin_username | default('admin', true) }}"
+      ABS_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      (async () => {
+        const base = 'http://127.0.0.1:80';
+        let res = await fetch(base + '/status');
+        if (!res.ok) {
+          console.log('ERROR status ' + res.status);
+          process.exit(1);
+        }
+        const status = await res.json();
+        if (status?.isInit) {
+          console.log('RESULT existing');
+          return;
+        }
+        res = await fetch(base + '/init', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            newRoot: {
+              username: process.env.ABS_ADMIN_USERNAME,
+              password: process.env.ABS_ADMIN_PASSWORD,
+            },
+          }),
+        });
+        if (!res.ok) {
+          console.log('ERROR init ' + res.status + ' ' + (await res.text()).slice(0, 300));
+          process.exit(1);
+        }
+        await res.text();
+        console.log('RESULT created');
+      })();
+  register: audiobookshelf_admin_provision
+  until: "'RESULT' in (audiobookshelf_admin_provision.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (audiobookshelf_admin_provision.stdout | default(''))"
+  no_log: true
+
+- name: "AudioBookShelf | Fail when the first administrator could not be provisioned"
+  tags: [audiobookshelf]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (audiobookshelf_admin_provision.stdout | default(''))"
+    fail_msg: >-
+      AudioBookShelf did not answer the initialization request
+      ({{ (audiobookshelf_admin_provision.stdout | default('no response')) | trim }});
+      check the audiobookshelf container logs.
+    quiet: true
+
+- name: "AudioBookShelf | Provision the Homarr API key"
+  tags: [audiobookshelf]
+  when:
+    - not ansible_check_mode
+    - (vault_audiobookshelf_homarr_api_key | default('', true) | string | trim | length) == 0
+  block:
+    - name: "AudioBookShelf | Create the Homarr API key"
+      tags: [audiobookshelf]
+      community.docker.docker_container_exec:
+        container: audiobookshelf
+        argv:
+          - node
+          - "-"
+        env:
+          ABS_ADMIN_USERNAME: "{{ audiobookshelf_admin_username | default('admin', true) }}"
+          ABS_ADMIN_PASSWORD: "{{ admin_secret }}"
+        stdin: |
+          (async () => {
+            const base = 'http://127.0.0.1:80';
+            let res = await fetch(base + '/login', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                username: process.env.ABS_ADMIN_USERNAME,
+                password: process.env.ABS_ADMIN_PASSWORD,
+              }),
+            });
+            if (!res.ok) {
+              console.log('ERROR login ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const login = await res.json();
+            const accessToken = login?.user?.accessToken;
+            const userId = login?.user?.id;
+            if (!accessToken || !userId) {
+              console.log('ERROR login response missing user token');
+              process.exit(1);
+            }
+            const headers = { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
+            res = await fetch(base + '/api/api-keys', { headers });
+            if (!res.ok) {
+              console.log('ERROR list ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const existing = await res.json();
+            for (const key of existing?.apiKeys || []) {
+              if (key.name !== 'homarr') continue;
+              const removed = await fetch(base + '/api/api-keys/' + key.id, { method: 'DELETE', headers });
+              if (!removed.ok && removed.status !== 404) {
+                console.log('ERROR delete ' + removed.status);
+                process.exit(1);
+              }
+            }
+            res = await fetch(base + '/api/api-keys', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ name: 'homarr', userId, isActive: true }),
+            });
+            if (!res.ok) {
+              console.log('ERROR create ' + res.status + ' ' + (await res.text()).slice(0, 300));
+              process.exit(1);
+            }
+            const created = await res.json();
+            const secret = created?.apiKey?.apiKey;
+            if (!secret) {
+              console.log('ERROR create returned no key');
+              process.exit(1);
+            }
+            console.log('RESULT_KEY:' + secret);
+          })();
+      register: audiobookshelf_homarr_key
+      failed_when: false
+      changed_when: "'RESULT_KEY:' in (audiobookshelf_homarr_key.stdout | default(''))"
+      no_log: true
+
+    - name: "AudioBookShelf | Fail when the Homarr API key could not be created"
+      tags: [audiobookshelf]
+      ansible.builtin.assert:
+        that:
+          - "'RESULT_KEY:' in (audiobookshelf_homarr_key.stdout | default(''))"
+        fail_msg: >-
+          AudioBookShelf did not create the Homarr API key
+          ({{ (audiobookshelf_homarr_key.stdout | default('no response')) | trim }});
+          check vault_audiobookshelf_admin_password or create an API key in
+          AudioBookShelf and store it in vault_audiobookshelf_homarr_api_key.
+        quiet: true
+
+    - name: "AudioBookShelf | Store the Homarr API key in the vault"
+      tags: [audiobookshelf]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "audiobookshelf"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_audiobookshelf_homarr_api_key"
+        secret_store_value: >-
+          {{ audiobookshelf_homarr_key.stdout
+             | regex_search('RESULT_KEY:([^\s]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
+
+    - name: "AudioBookShelf | Expose the Homarr API key for the dashboard sync"
+      tags: [audiobookshelf]
+      ansible.builtin.set_fact:
+        vault_audiobookshelf_homarr_api_key: >-
+          {{ audiobookshelf_homarr_key.stdout
+             | regex_search('RESULT_KEY:([^\s]+)', '\1')
+             | default([], true) | first | default('', true) }}
+      no_log: true
 
 - name: "AudioBookShelf | Read the current OIDC settings"
   tags: [audiobookshelf]

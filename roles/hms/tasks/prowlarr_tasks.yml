@@ -12,6 +12,14 @@
         type: "base64"
         length: 32
 
+- name: "Prowlarr | Provide the WebUI administrator password"
+  tags: [prowlarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_prowlarr_admin_password"
+
 - name: "Prowlarr | Deploy Prowlarr stack"
   tags: [prowlarr]
   ansible.builtin.include_role:
@@ -24,3 +32,17 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Prowlarr | Require the Forms WebUI login"
+  tags: [prowlarr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_servarr_auth
+  vars:
+    servarr_container: "prowlarr"
+    servarr_api_url: "https://prowlarr.{{ domain_name }}"
+    servarr_api_key: "{{ vault_prowlarr_api_key }}"
+    servarr_api_version: "v1"
+    servarr_admin_username: "{{ prowlarr_admin_username }}"
+    servarr_admin_password: "{{ admin_secret }}"
+    servarr_tag: "prowlarr"

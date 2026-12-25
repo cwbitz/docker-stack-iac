@@ -20,8 +20,14 @@ was removed from the netbox-docker image and now lives in the third-party
 updates or deletes). This project therefore applies its own desired state:
 
 - **File**: `inventory/host_vars/<host>/.config/netbox/topology.yml`
-  (template: `inventory/host_vars/example/.config/netbox/topology.yml`).
-  It is operator-owned, gitignored for real hosts, and yamllint-excluded.
+  (template: `inventory/host_vars/example/.config/netbox/topology.yml`),
+  or `topology.yml.j2` when the file should be rendered with inventory
+  variables (for example `dns_name: app-1.{{ domain_name }}`) before it reaches
+  the reconciler. Only one of the two may exist. The `.j2` source is rendered
+  to a temporary file on the control node and removed after the run; the
+  rendered output is never stored in the repository or the host config. Keep
+  external zones and operator data as literals. Both files are operator-owned,
+  gitignored for real hosts, and yamllint-excluded.
 - **Applier**: `roles/dev/tasks/netbox_topology.yml` calls
   `scripts/netbox_topology.py` over the NetBox REST API after the stack is
   deployed. It only writes data; it requires no plugin and no image build.
@@ -109,8 +115,7 @@ rotated implicitly). On the first topology run the role provisions a token
 through `/api/users/tokens/provision/` using the superuser password, composes
 the `nbt_<key>.<token>` value and stores it as `vault_netbox_api_token`.
 
-A lost or revoked token is not rotated automatically: delete
-`vault_netbox_api_token` from the host vault and re-run the netbox tag. Deleting
+A lost or revoked token is rotated with `make rotate vault_netbox_api_token HOST=<host>` (its policy is `delete-redeploy`, so the deploy provisions a new token), or by deleting `vault_netbox_api_token` from the host vault and re-running the netbox tag. Deleting
 the pepper invalidates every existing v2 token in that NetBox database. If the
 superuser password was changed in the web UI, update
 `vault_netbox_superuser_password` before the first topology run, because the

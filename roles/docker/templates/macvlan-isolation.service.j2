@@ -1,0 +1,13 @@
+[Unit]
+Description=Macvlan isolation (drop new lateral connections from macvlan containers)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{ macvlan_isolation_script }} apply
+ExecStop={{ macvlan_isolation_script }} remove
+
+[Install]
+WantedBy=multi-user.target

@@ -2,44 +2,12 @@
 operator_knob_schema:
   is_test_host: "is_test_host is not defined or is_test_host is boolean"
   users: "users is mapping"
-  timezone: "timezone is not defined or timezone is string or timezone is number"
-  mirrors: >-
-    mirrors is not defined
-    or ((mirrors is mapping)
-        and ((mirrors.keys() | difference(['apt', 'docker_ce', 'docker_registry', 'github', 'gitlab']) | length) == 0)
-        and ((((mirrors | default({}, true)).apt | default('', true)) | string | trim) == ''
-             or (((mirrors | default({}, true)).apt | string) is match('^https?://[^\s]+/debian/?$')))
-        and ((((mirrors | default({}, true)).docker_ce | default('', true)) | string | trim) == ''
-             or (((mirrors | default({}, true)).docker_ce | string) is match('^https?://[^\s]+$')))
-        and (((mirrors | default({}, true)).docker_registry | default([])) is sequence)
-        and (((mirrors | default({}, true)).docker_registry | default([])) is not string)
-        and (((mirrors | default({}, true)).docker_registry | default([])) is not mapping)
-        and ((((mirrors | default({}, true)).github | default('')) | string | trim) == ''
-             or (((mirrors | default({}, true)).github | string) is match('^https?://[^\s]+$')))
-        and ((((mirrors | default({}, true)).gitlab | default('')) | string | trim) == ''
-             or (((mirrors | default({}, true)).gitlab | string) is match('^[A-Za-z0-9._:-]+(/[^\s]*)?$'))))
-  data_path: >-
-    (data_path is not defined or data_path is string) and (data_path is defined) and ((data_path | default('', true) | string | trim | length) >
-    0)
-  media_dir: "media_dir is not defined or media_dir is string"
-  downloads_dir: "downloads_dir is not defined or downloads_dir is string"
-  app_config_dir: "app_config_dir is not defined or app_config_dir is string"
-  hwaccel: "hwaccel is not defined or hwaccel is mapping"
-  docker_networks: "docker_networks is not defined or docker_networks is mapping"
-  docker_vm_swappiness: >-
-    docker_vm_swappiness is not defined or ((docker_vm_swappiness | string) is match('^(0|[1-9][0-9]?|100)$'))
-  sshd: "sshd is not defined or sshd is mapping"
-  monitoring_enable: "monitoring_enable is not defined or monitoring_enable is boolean"
-  downloader_isolation_enable: "downloader_isolation_enable is not defined or downloader_isolation_enable is boolean"
-  domain_name: >-
-    (domain_name is not defined or domain_name is string) and (domain_name is defined) and ((domain_name | default('', true) | string | trim |
-    length) > 0)
-  app_admin_email: >-
-    (app_admin_email | default('', true) | string | trim) == '' or (app_admin_email | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
-  acme_email: "(acme_email | default('', true) | string | trim) == '' or (acme_email | string) is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
-  sso_username: "sso_username is not defined or sso_username is string"
-  sso_email: "sso_email is not defined or (sso_email is string and sso_email is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))"
-  grafana_file_provisioning_enable: "grafana_file_provisioning_enable is not defined or grafana_file_provisioning_enable is boolean"
+  system: "system is not defined or system is mapping"
+  storage: "storage is not defined or storage is mapping"
+  docker: "docker is not defined or docker is mapping"
+  monitoring: "monitoring is not defined or monitoring is mapping"
+  hardware: "hardware is not defined or hardware is mapping"
+  application: "application is not defined or application is mapping"
 
 nested_knob_schema:
   users.shape: >-
@@ -69,55 +37,185 @@ nested_knob_schema:
   users.admin.gid: >-
     (((users | default({}, true)).get('admin', {}).get('gid', 5000) | string) is match('^[0-9]+$'))
     and (((users | default({}, true)).get('admin', {}).get('gid', 5000) | int) <= 65535)
-  docker_networks.shape: >-
-    (docker_networks | default({}, true) | length) == 0 or
-    ((docker_networks is mapping)
-     and ((docker_networks.keys() | difference(['ingress', 'backend', 'hms', 'egress', 'macvlan']) | length) == 0)
-     and ((docker_networks.values() | select('mapping') | list | length) == (docker_networks.values() | list | length)))
-  docker_networks.bridge_attrs: >-
-    (docker_networks | default({}, true) | length) == 0 or
-    ((docker_networks | dict2items | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
-      | map('dict2items') | flatten(levels=1)
-      | rejectattr('key', 'in', ['subnet']) | list | length) == 0)
-  docker_networks.bridge_subnets: >-
-    (docker_networks | default({}, true) | length) == 0 or
-    ((docker_networks | dict2items | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
-      | map(attribute='subnet', default='') | reject('eq', '')
-      | reject('match', '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$') | list | length) == 0)
-  docker_networks.macvlan_attrs: >-
-    ((docker_networks | default({}, true)).get('macvlan', {}) | dict2items
-     | rejectattr('key', 'in', ['subnet', 'gateway', 'parent', 'dns']) | list | length) == 0
-  docker_networks.macvlan.subnet: >-
-    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string | trim) == ''
-    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string)
-        is match('^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
-  docker_networks.macvlan.gateway: >-
-    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string | trim) == ''
-    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string)
-        is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
-  docker_networks.macvlan.parent: >-
-    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string | trim) == ''
-    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string)
-        is match('^[A-Za-z0-9_.:-]+$'))
-  docker_networks.macvlan.dns: >-
-    (((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string | trim) == ''
-    or ((((docker_networks | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string)
-        is match('^[0-9a-fA-F:.]+$'))
-  sshd.shape: >-
-    (sshd | default({}, true) | length) == 0 or
-    ((sshd is mapping) and ((sshd.keys() | difference(['permit_root_login', 'password_authentication', 'kbd_interactive_authentication']) | length) == 0))
-  sshd.password_authentication: "((sshd | default({}, true)).get('password_authentication', false)) is boolean"
-  sshd.kbd_interactive_authentication: "((sshd | default({}, true)).get('kbd_interactive_authentication', false)) is boolean"
-  sshd.permit_root_login: >-
-    (((sshd | default({}, true)).get('permit_root_login', 'no') | string)
+
+  system.shape: >-
+    (system | default({}, true) | length) == 0 or
+    ((system is mapping)
+     and ((system.keys() | difference(['timezone', 'sshd', 'mirrors']) | length) == 0))
+  system.timezone: >-
+    ((system | default({}, true)).get('timezone', '') is string
+     or (system | default({}, true)).get('timezone', '') is number)
+  system.sshd.shape: >-
+    (((system | default({}, true)).get('sshd') | default({}, true)) | length) == 0 or
+    ((((system | default({}, true)).get('sshd') | default({}, true)) is mapping)
+     and ((((system | default({}, true)).get('sshd') | default({}, true)).keys()
+           | difference(['permit_root_login', 'password_authentication', 'kbd_interactive_authentication']) | length) == 0))
+  system.sshd.password_authentication: >-
+    (((system | default({}, true)).get('sshd') | default({}, true)).get('password_authentication', false)) is boolean
+  system.sshd.kbd_interactive_authentication: >-
+    (((system | default({}, true)).get('sshd') | default({}, true)).get('kbd_interactive_authentication', false)) is boolean
+  system.sshd.permit_root_login: >-
+    ((((system | default({}, true)).get('sshd') | default({}, true)).get('permit_root_login', 'no') | string)
      in ['yes', 'no', 'prohibit-password', 'without-password'])
-  hwaccel.shape: >-
-    (hwaccel | default({}, true) | length) == 0 or
-    ((hwaccel is mapping) and ((hwaccel.keys() | difference(['enable', 'backend']) | length) == 0))
-  hwaccel.enable: "((hwaccel | default({}, true)).get('enable', false)) is boolean"
-  hwaccel.backend: >-
-    (((hwaccel | default({}, true)).get('backend', 'auto') | string)
-     in ['auto', 'nvidia', 'amd', 'intel', 'none'])
+  system.mirrors.shape: >-
+    (((system | default({}, true)).get('mirrors') | default({}, true)) | length) == 0 or
+    ((((system | default({}, true)).get('mirrors') | default({}, true)) is mapping)
+     and ((((system | default({}, true)).get('mirrors') | default({}, true)).keys()
+           | difference(['apt', 'docker_ce', 'docker_registry', 'github', 'ghcr', 'gitlab']) | length) == 0))
+  system.mirrors.apt: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('apt', '') | default('', true) | string | trim) == '')
+    or ((((system | default({}, true)).get('mirrors') | default({}, true)).get('apt') | string) is match('^https?://[^\s]+/debian/?$'))
+  system.mirrors.docker_ce: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('docker_ce', '') | default('', true) | string | trim) == '')
+    or ((((system | default({}, true)).get('mirrors') | default({}, true)).get('docker_ce') | string) is match('^https?://[^\s]+$'))
+  system.mirrors.docker_registry: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('docker_registry', [])) is sequence)
+    and not ((((system | default({}, true)).get('mirrors') | default({}, true)).get('docker_registry', [])) is string)
+    and not ((((system | default({}, true)).get('mirrors') | default({}, true)).get('docker_registry', [])) is mapping)
+  system.mirrors.ghcr: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('ghcr', '') | default('', true) | string | trim) == '')
+    or ((((system | default({}, true)).get('mirrors') | default({}, true)).get('ghcr') | string) is match('^([a-z]+://)?[A-Za-z0-9._:-]+(/[^\s]*)?$'))
+  system.mirrors.github: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('github', '') | default('', true) | string | trim) == '')
+    or ((((system | default({}, true)).get('mirrors') | default({}, true)).get('github') | string) is match('^https?://[^\s]+$'))
+  system.mirrors.gitlab: >-
+    ((((system | default({}, true)).get('mirrors') | default({}, true)).get('gitlab', '') | default('', true) | string | trim) == '')
+    or ((((system | default({}, true)).get('mirrors') | default({}, true)).get('gitlab') | string) is match('^[A-Za-z0-9._:-]+(/[^\s]*)?$'))
+
+  storage.shape: >-
+    storage is defined and storage is mapping
+    and ((storage.keys() | difference(['data_path', 'media_dir', 'downloads_dir', 'app_config_dir']) | length) == 0)
+  storage.data_path: >-
+    ((storage | default({}, true)).get('data_path', '') is string)
+    and (((storage | default({}, true)).get('data_path', '') | string | trim | length) > 0)
+  storage.media_dir: "((storage | default({}, true)).get('media_dir', '') | default('', true)) is string"
+  storage.downloads_dir: "((storage | default({}, true)).get('downloads_dir', '') | default('', true)) is string"
+  storage.app_config_dir: "((storage | default({}, true)).get('app_config_dir', '') | default('', true)) is string"
+
+  docker.shape: >-
+    (docker | default({}, true) | length) == 0 or
+    ((docker is mapping)
+     and ((docker.keys() | difference(['vm_swappiness', 'networks', 'macvlan_isolation']) | length) == 0))
+  docker.vm_swappiness: >-
+    (((docker | default({}, true)).get('vm_swappiness', 10) | string) is match('^(0|[1-9][0-9]?|100)$'))
+  docker.macvlan_isolation: >-
+    (((docker | default({}, true)).get('macvlan_isolation', false)) is boolean)
+  docker.networks.shape: >-
+    (((docker | default({}, true)).get('networks') | default({}, true)) | length) == 0 or
+    ((((docker | default({}, true)).get('networks') | default({}, true)) is mapping)
+     and ((((docker | default({}, true)).get('networks') | default({}, true)).keys()
+           | difference(['ingress', 'backend', 'hms', 'egress', 'macvlan']) | length) == 0)
+     and ((((docker | default({}, true)).get('networks') | default({}, true)).values()
+           | select('mapping') | list | length)
+          == (((docker | default({}, true)).get('networks') | default({}, true)).values() | list | length)))
+  docker.networks.bridge_attrs: >-
+    (((docker | default({}, true)).get('networks') | default({}, true)) | length) == 0 or
+    ((((docker | default({}, true)).get('networks') | default({}, true)) | dict2items
+       | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
+       | map('dict2items') | flatten(levels=1)
+       | rejectattr('key', 'in', ['subnet']) | list | length) == 0)
+  docker.networks.bridge_subnets: >-
+    (((docker | default({}, true)).get('networks') | default({}, true)) | length) == 0 or
+    ((((docker | default({}, true)).get('networks') | default({}, true)) | dict2items
+       | rejectattr('key', 'eq', 'macvlan') | map(attribute='value')
+       | map(attribute='subnet', default='') | reject('eq', '')
+       | reject('match', '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$') | list | length) == 0)
+  docker.networks.macvlan_attrs: >-
+    ((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | dict2items
+      | rejectattr('key', 'in', ['subnet', 'gateway', 'parent', 'dns']) | list | length) == 0)
+  docker.networks.macvlan.subnet: >-
+    (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string | trim) == '')
+    or (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('subnet', '') | string) is match('^(?:[0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'))
+  docker.networks.macvlan.gateway: >-
+    (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string | trim) == '')
+    or (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('gateway', '') | string) is match('^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$'))
+  docker.networks.macvlan.parent: >-
+    (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string | trim) == '')
+    or (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('parent', '') | string) is match('^[A-Za-z0-9_.:-]+$'))
+  docker.networks.macvlan.dns: >-
+    (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string | trim) == '')
+    or (((((docker | default({}, true)).get('networks') | default({}, true)).get('macvlan', {}) | default({}, true)).get('dns', '') | string) is match('^[0-9a-fA-F:.]+$'))
+
+  monitoring.shape: >-
+    (monitoring | default({}, true) | length) == 0 or
+    ((monitoring is mapping)
+     and ((monitoring.keys() | difference(['enable', 'node_exporter']) | length) == 0))
+  monitoring.enable: "((monitoring | default({}, true)).get('enable', false)) is boolean"
+  monitoring.node_exporter.shape: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)) | length) == 0 or
+    ((((monitoring | default({}, true)).get('node_exporter') | default({}, true)) is mapping)
+     and ((((monitoring | default({}, true)).get('node_exporter') | default({}, true)).keys()
+           | difference(['enable', 'listen_address', 'port', 'collectors', 'extra_args']) | length) == 0))
+  monitoring.node_exporter.enable: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('enable', true)) is boolean
+  monitoring.node_exporter.listen_address: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('listen_address', '') | string | trim) == ''
+    or (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('listen_address') is string
+        and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('listen_address') | trim)
+            is match('^[A-Za-z0-9:.%-]+$'))
+  monitoring.node_exporter.port: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('port', 9100) | string) is match('^[0-9]+$')
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('port', 9100) | int) >= 1
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('port', 9100) | int) <= 65535
+  monitoring.node_exporter.collectors: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('collectors', [])) is sequence
+    and not (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('collectors', []) is string)
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('collectors', [])
+         | map('string') | reject('match', '^[a-z0-9_]+$') | list | length) == 0
+  monitoring.node_exporter.extra_args: >-
+    (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('extra_args', [])) is sequence
+    and not (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('extra_args', []) is string)
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('extra_args', [])
+         | map('string')
+         | reject('match', '^--[A-Za-z0-9_./:@=,+-]+$')
+         | list | length) == 0
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('extra_args', [])
+         | map('string')
+         | select('match', '^--web\.listen-address(=|$)')
+         | list | length) == 0
+    and (((monitoring | default({}, true)).get('node_exporter') | default({}, true)).get('extra_args', [])
+         | map('string')
+         | select('match', '^--(no-)?collector\.')
+         | list | length) == 0
+
+  hardware.shape: >-
+    (hardware | default({}, true) | length) == 0 or
+    ((hardware is mapping)
+     and ((hardware.keys() | difference(['gpu']) | length) == 0))
+  hardware.gpu.shape: >-
+    (((hardware | default({}, true)).get('gpu') | default({}, true)) | length) == 0 or
+    ((((hardware | default({}, true)).get('gpu') | default({}, true)) is mapping)
+     and ((((hardware | default({}, true)).get('gpu') | default({}, true)).keys()
+           | difference(['enable', 'backend']) | length) == 0))
+  hardware.gpu.enable: >-
+    (((hardware | default({}, true)).get('gpu') | default({}, true)).get('enable', false)) is boolean
+  hardware.gpu.backend: >-
+    (((hardware | default({}, true)).get('gpu') | default({}, true)).get('backend', 'auto')
+     | string) in ['auto', 'nvidia', 'amd', 'intel', 'none']
+
+  application.shape: >-
+    (application | default({}, true) | length) == 0 or
+    ((application is mapping)
+     and ((application.keys()
+           | difference(['domain_name', 'app_admin_email', 'acme_email', 'sso_username', 'sso_email', 'grafana_file_provisioning_enable'])
+           | length) == 0))
+  application.domain_name: >-
+    ((application | default({}, true)).get('domain_name', '') is string)
+    and (((application | default({}, true)).get('domain_name', '') | string | trim | length) > 0)
+  application.app_admin_email: >-
+    (((application | default({}, true)).get('app_admin_email', '') | default('', true) | string | trim) == '')
+    or ((((application | default({}, true)).get('app_admin_email') | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')))
+  application.acme_email: >-
+    (((application | default({}, true)).get('acme_email', '') | default('', true) | string | trim) == '')
+    or ((((application | default({}, true)).get('acme_email') | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')))
+  application.sso_username: >-
+    ((application | default({}, true)).get('sso_username', 'authentik') | default('authentik', true)) is string
+  application.sso_email: >-
+    (((application | default({}, true)).get('sso_email', '') | default('', true) | string | trim) == '')
+    or ((((application | default({}, true)).get('sso_email') | string) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')))
+  application.grafana_file_provisioning_enable: >-
+    (((application | default({}, true)).get('grafana_file_provisioning_enable', true)) is boolean)
+
   # Read from .config/netbird/config.yml (management_url); the agent and the
   # exporter consume it.
   netbird_management_url: >-

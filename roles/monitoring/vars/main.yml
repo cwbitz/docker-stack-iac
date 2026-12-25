@@ -1,5 +1,4 @@
 ---
 pkg_node_exporter: "prometheus-node-exporter"
 svc_node_exporter: "prometheus-node-exporter"
-node_exporter_port: 9100
 node_exporter_conf: "/etc/default/prometheus-node-exporter"

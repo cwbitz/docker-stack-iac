@@ -1,4 +1,12 @@
 ---
+- name: "Cleanuparr | Provide the initial administrator password"
+  tags: [cleanuparr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_cleanuparr_admin_password"
+
 - name: "Cleanuparr | Deploy Cleanuparr stack"
   tags: [cleanuparr]
   ansible.builtin.include_role:
@@ -6,3 +14,73 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "cleanuparr"
+
+- name: "Cleanuparr | Provision the initial administrator"
+  tags: [cleanuparr]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: cleanuparr
+    argv:
+      - python3
+      - "-"
+    env:
+      CLEANUPARR_ADMIN_USERNAME: "{{ cleanuparr_admin_username | default('admin', true) }}"
+      CLEANUPARR_ADMIN_PASSWORD: "{{ admin_secret }}"
+    stdin: |
+      import json
+      import os
+      import urllib.error
+      import urllib.request
+
+      base = 'http://127.0.0.1:11011'
+
+      def call(method, path, payload=None):
+          data = None if payload is None else json.dumps(payload).encode()
+          headers = {'Content-Type': 'application/json'} if data is not None else {}
+          req = urllib.request.Request(base + path, method=method, data=data, headers=headers)
+          try:
+              with urllib.request.urlopen(req, timeout=10) as res:
+                  return res.status, res.read().decode('utf-8', 'replace')
+          except urllib.error.HTTPError as err:
+              return err.code, err.read().decode('utf-8', 'replace')
+
+      status, body = call('GET', '/api/auth/status')
+      if status != 200:
+          print('ERROR status', status, body[:200])
+          raise SystemExit(1)
+      if json.loads(body).get('setupCompleted'):
+          print('RESULT existing')
+          raise SystemExit(0)
+
+      status, body = call('POST', '/api/auth/setup/account', {
+          'username': os.environ['CLEANUPARR_ADMIN_USERNAME'],
+          'password': os.environ['CLEANUPARR_ADMIN_PASSWORD'],
+      })
+      if status not in (201, 409):
+          print('ERROR account', status, body[:200])
+          raise SystemExit(1)
+
+      status, body = call('POST', '/api/auth/setup/complete')
+      if status not in (200, 403):
+          print('ERROR complete', status, body[:200])
+          raise SystemExit(1)
+      print('RESULT created')
+  register: cleanuparr_admin_provision
+  until: "'RESULT' in (cleanuparr_admin_provision.stdout | default(''))"
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: "'RESULT created' in (cleanuparr_admin_provision.stdout | default(''))"
+  no_log: true
+
+- name: "Cleanuparr | Fail when the initial administrator could not be provisioned"
+  tags: [cleanuparr]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - "'RESULT' in (cleanuparr_admin_provision.stdout | default(''))"
+    fail_msg: >-
+      Cleanuparr did not answer the setup request
+      ({{ (cleanuparr_admin_provision.stdout | default('no response')) | trim }});
+      check the cleanuparr container logs.
+    quiet: true

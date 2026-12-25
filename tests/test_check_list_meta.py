@@ -19,7 +19,6 @@ vars:
         path: /
         user: admin
         password: "-"
-        note: ""
 """
 
 IN_SYNC = """---
@@ -29,12 +28,10 @@ vars:
         path: /
         user: admin
         password: "-"
-        note: ""
       b:
         path: /
         user: admin
         password: "-"
-        note: ""
 """
 
 COMPOSE = """services:

@@ -18,6 +18,10 @@ is_test_host: false
 # and live here; passwords stay in vault.yml.
 # `make deploy` (its bootstrap step) probes [iac, root] and uses the first that
 # works; `iac` is a fixed account name.
+# The admin account is normally provisioned by the host supply layer
+# (proxmox-iac cloud-init); when it already exists, docker-stack-iac skips
+# creating it. Its name/uid/gid here are the shared data identity (PUID/PGID)
+# the containers run as and must match the host.
 users:
   root:
     ssh:
@@ -32,114 +36,140 @@ users:
     uid: 5000
     gid: 5000
 
-# --- Accounts & data identity -------------------------------------------------
-# The admin account is normally provisioned by the host supply layer
-# (proxmox-iac cloud-init); when it already exists, docker-stack-iac skips
-# creating it. Its name/uid/gid here are the shared data identity (PUID/PGID)
-# the containers run as and must match the host.
-
-# --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
-# Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
-# root when permit_root_login allows it); the role verifies and rolls back.
-sshd:
-  permit_root_login: "no"
-  password_authentication: false
-  kbd_interactive_authentication: false
-
-# --- Host basics: timezone ----------------------------------------------------
-# Empty timezone = resolve the host's IANA timezone once and reuse it (containers
-# do NOT inherit the host timezone). A different value is written to the host.
-timezone: ""
-
-# --- Container engine: mirrors & page reclaim ---------------------------------
-# All mirrors default to empty (direct). <mirrors.apt> is the Debian suite root
-# (the security suite derives from it); Docker Hub uses the daemon
-# registry-mirrors; GHCR and GitLab use the image proxies below.
-mirrors:
-  apt: ""
-  # Docker CE Debian apt repo root (its key is at <root>/gpg), e.g.
-  # "https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian"; empty keeps
-  # https://download.docker.com/linux/debian.
-  docker_ce: ""
-  docker_registry: []
-  # A GitHub / GHCR proxy (also prepended to GitHub release/raw URLs), e.g.
-  # "https://gh-proxy.com/", and a GitLab Container Registry mirror host
-  # (replaces registry.gitlab.com), e.g. "glcr.example.net".
-  github: ""
-  gitlab: ""
-# vm.swappiness of the managed host (0-100): low keeps container working sets
-# resident and reclaims page cache first, which suits a batch/backup workload.
-docker_vm_swappiness: 10
+# --- Host system: timezone, SSH hardening, mirrors ---------------------------
+system:
+  # Empty timezone = resolve the host's IANA timezone once and reuse it
+  # (containers do NOT inherit the host timezone). A different value is written
+  # to the host.
+  timezone: ""
+  # Opt-in key-only SSH. Enable it only once a keyed login works for `iac` (or
+  # root when permit_root_login allows it); the role verifies and rolls back.
+  sshd:
+    permit_root_login: "no"
+    password_authentication: false
+    kbd_interactive_authentication: false
+  # All mirrors default to empty (direct). apt is the Debian suite root (the
+  # security suite derives from it); Docker Hub uses docker_registry; GHCR and
+  # GitLab use the image proxies below.
+  mirrors:
+    apt: ""
+    # Docker CE Debian apt repo root (its key is at <root>/gpg), e.g.
+    # "https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian"; empty keeps
+    # https://download.docker.com/linux/debian.
+    docker_ce: ""
+    docker_registry: []
+    # A GitHub release/raw proxy (e.g. "https://gh-proxy.com/"), a GHCR
+    # registry mirror host replacing ghcr.io (e.g. "ghcr.nju.edu.cn"), and a
+    # GitLab Container Registry mirror host replacing registry.gitlab.com (e.g.
+    # "glcr.example.net").
+    github: ""
+    ghcr: ""
+    gitlab: ""
 
 # --- Storage roots ------------------------------------------------------------
 # The data root and the subdirectories created under it.
-data_path: "/mnt/data"
-media_dir: "media"
-downloads_dir: "downloads"
-app_config_dir: "stacks"
+storage:
+  data_path: "/mnt/data"
+  media_dir: "media"
+  downloads_dir: "downloads"
+  app_config_dir: "stacks"
+
+# --- Container engine: page reclaim, networks, isolation ---------------------
+docker:
+  # vm.swappiness of the managed host (0-100): low keeps container working sets
+  # resident and reclaims page cache first, which suits a batch/backup workload.
+  vm_swappiness: 10
+  # Container network plan: the four bridge subnets plus the optional physical
+  # LAN segment the macvlan containers join. Change the bridge subnets when they
+  # overlap the LAN or a VPN.
+  networks:
+    ingress:
+      subnet: "172.20.0.0/16"
+    backend:
+      subnet: "172.21.0.0/16"
+    hms:
+      subnet: "172.22.0.0/16"
+    egress:
+      subnet: "172.23.0.0/16"
+    # The physical LAN / DMZ segment handed to the macvlan containers. Empty
+    # subnet = the macvlan network is not created on this host.
+    macvlan:
+      subnet: ""
+      gateway: ""
+      # Parent interface (empty = the host's default IPv4 interface). A VLAN
+      # sub-interface such as eth0.70 puts macvlan containers on a separate
+      # segment.
+      parent: ""
+      # Resolver handed to macvlan containers (empty = the macvlan gateway).
+      dns: ""
+  # Drop new lateral connections from enabled macvlan containers on the host.
+  # Requires each enabled macvlan container to have a pinned macvlan_ip.
+  macvlan_isolation: false
+  # The NetBird management server the agent joins lives in
+  # .config/netbird/config.yml (empty = NetBird Cloud); the netbird exporter
+  # reads the same URL. A URL change needs a new setup key and a reset
+  # netbird_config volume (the persisted profile wins over the env).
 
 # --- Host monitoring: node_exporter -------------------------------------------
-# Deploys the host-side node_exporter (Debian package) and pins it to this host's
-# LAN address (`ansible_host:9100`, the rendered scrape target). Opt-in.
-monitoring_enable: false
-
-# --- LAN & NetBird topology (per host, not secrets) ---------------------------
-# Container network plan: the four bridge subnets plus the optional physical LAN
-# segment the macvlan containers join. Change the bridge subnets when they
-# overlap the LAN or a VPN.
-docker_networks:
-  ingress:
-    subnet: "172.20.0.0/16"
-  backend:
-    subnet: "172.21.0.0/16"
-  hms:
-    subnet: "172.22.0.0/16"
-  egress:
-    subnet: "172.23.0.0/16"
-  # The physical LAN / DMZ segment handed to the macvlan containers. Empty
-  # subnet = the macvlan network is not created on this host.
-  macvlan:
-    subnet: ""
-    gateway: ""
-    # Parent interface (empty = the host's default IPv4 interface). A VLAN
-    # sub-interface such as eth0.70 puts macvlan containers on a separate
-    # segment.
-    parent: ""
-    # Resolver handed to macvlan containers (empty = the macvlan gateway).
-    dns: ""
-# Drop new lateral connections from the downloaders on the host. Requires a
-# macvlan leg so their own egress does not depend on the bridge.
-downloader_isolation_enable: false
-
-# The NetBird management server the agent joins lives in
-# .config/netbird/config.yml (empty = NetBird Cloud); the netbird exporter reads
-# the same URL. A URL change needs a new setup key and a reset netbird_config
-# volume (the persisted profile wins over the env).
+# monitoring.enable deploys the host-side node_exporter (Debian package) and
+# pins it to node_exporter.listen_address (empty = ansible_host) on
+# node_exporter.port. collectors toggles the enabled collectors (the package
+# defaults are kept where not restated); extra_args appends additional
+# node_exporter CLI flags (not --web.listen-address or collector toggles).
+# Update the Prometheus node-exporter job target if you override the listen
+# address or port. Opt-in.
+monitoring:
+  enable: false
+  node_exporter:
+    enable: true
+    listen_address: ""
+    port: 9100
+    collectors:
+      - buddyinfo
+      - cgroups
+      - drm
+      - ethtool
+      - interrupts
+      - ksmd
+      - lnstat
+      - logind
+      - mountstats
+      - perf
+      - processes
+      - qdisc
+      - softirqs
+      - sysctl
+      - tcpstat
+      - wifi
+      - xfrm
+      - zoneinfo
+    extra_args: []
 
 # --- Hardware acceleration -----------------------------------------------------
-# true enables GPU detection for the GPU-capable apps. auto = detect the backend;
-# a component can pin its own backend/device in apps.yml.
-hwaccel:
-  enable: false
-  backend: "auto"
+# hardware.gpu.enable enables GPU detection for the GPU-capable apps.
+# hardware.gpu.backend auto detects the backend; a component can pin its own
+# backend/device in apps.yml.
+hardware:
+  gpu:
+    enable: false
+    backend: "auto"
 
-# --- Runtime identity & application settings ----------------------------------
+# --- Application stack: domain, contacts, SSO, Grafana provisioning -----------
 # domain_name is the base domain routed by Traefik. The contact emails are
 # non-secret: set them here. The Cloudflare DNS-01 token is a secret and lives
 # only in vault.yml (vault_cloudflare_api_token).
-domain_name: "CHANGE_ME_DOMAIN"
-app_admin_email: "admin@example.com"
-acme_email: "acme@example.com"
-
-# SSO identity for app logins: the username only; its email reuses
-# app_admin_email, the password stays in vault.yml, and the group/anchor shape
-# lives in inventory/group_vars/all/main.yml. New app accounts get the app's
-# own default role; elevate individual users in the app or in Authentik.
-sso_username: "authentik"
-sso_email: "authentik@example.com"
-
-# Grafana provisioning mode: true = datasources, dashboards and alert rules are
-# file-provisioned (UI read-only); false = no provisioning files, everything
-# lives in Grafana's DB and must be maintained in the UI (the provisioned
-# objects are removed).
-grafana_file_provisioning_enable: true
+application:
+  domain_name: "CHANGE_ME_DOMAIN"
+  app_admin_email: "admin@example.com"
+  acme_email: "acme@example.com"
+  # SSO identity for app logins: the username only; its email reuses
+  # app_admin_email, the password stays in vault.yml, and the group/anchor
+  # shape lives in inventory/group_vars/all/main.yml. New app accounts get the
+  # app's own default role; elevate individual users in the app or in Authentik.
+  sso_username: "authentik"
+  sso_email: "authentik@example.com"
+  # Grafana provisioning mode: true = datasources, dashboards and alert rules
+  # are file-provisioned (UI read-only); false = no provisioning files,
+  # everything lives in Grafana's DB and must be maintained in the UI (the
+  # provisioned objects are removed).
+  grafana_file_provisioning_enable: true

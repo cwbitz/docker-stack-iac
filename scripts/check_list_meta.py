@@ -2,8 +2,8 @@
 """Keep ``playbooks/list.yml`` in sync with the deployed UI containers.
 
 Every compose service that exposes a Traefik ``Host(...)`` router is a web UI:
-it must have a ``list_meta`` entry with ``path``, ``user``, ``password`` and
-``note``, so ``make list`` shows every deployed UI. The table is sorted
+it must have a ``list_meta`` entry with ``path``, ``user`` and ``password``, so
+``make list`` shows every deployed UI with its login hint. The table is sorted
 alphabetically by container, so ``list_meta`` order carries no meaning.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ SERVICE_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 CONTAINER_RE = re.compile(r"container_name:\s*([^\s]+)")
 META_RE = re.compile(r"^      ([A-Za-z0-9_.-]+):\n((?:        .*\n)+)", re.M)
 FIELD_RE = re.compile(r"^        ([a-z_]+):", re.M)
-REQUIRED_FIELDS = {"path", "user", "password", "note"}
+REQUIRED_FIELDS = {"path", "user", "password"}
 API_ONLY_CONTAINERS = {
     "fluent-bit",
     "nextcloud_push",
@@ -88,7 +88,7 @@ def main(root: str) -> int:
     for name in missing_meta:
         problems.append(
             f"UI container '{name}' ({ui[name]}) has no list_meta entry; add one "
-            f"to {LIST} with path, user, password and note"
+            f"to {LIST} with path, user and password"
         )
 
     for name, block in sorted(blocks.items()):

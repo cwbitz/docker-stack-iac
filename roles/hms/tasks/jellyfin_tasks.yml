@@ -91,7 +91,7 @@
           - "jellyfin_config:/config"
           - -v
           - "{{ default_app_config_root }}/jellyfin/encoding.xml:/seed.xml:ro"
-          - "{{ ('ghcr.io/jellyfin/jellyfin:' ~ jellyfin_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+          - "{{ ('ghcr.io/jellyfin/jellyfin:' ~ jellyfin_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}"
           - -c
           - >-
             mkdir -p /config/config &&
@@ -107,6 +107,20 @@
         group: "{{ data_user }}"
         mode: "0644"
 
+- name: "Jellyfin | Provide the initial administrator password"
+  tags: [jellyfin]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_jellyfin_admin_password"
+
+- name: "Jellyfin | Set the administrator password fact"
+  tags: [jellyfin]
+  ansible.builtin.set_fact:
+    jellyfin_admin_password: "{{ admin_secret }}"
+  no_log: true
+
 - name: "Jellyfin | Deploy Jellyfin stack"
   tags: [jellyfin]
   ansible.builtin.include_role:
@@ -115,10 +129,126 @@
   vars:
     infra_stack_name: "jellyfin"
 
+- name: "Jellyfin | Read the startup wizard state"
+  tags: [jellyfin]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: jellyfin
+    argv:
+      - curl
+      - -fsS
+      - "http://127.0.0.1:8096/System/Info/Public"
+  register: jellyfin_public_info
+  until: (jellyfin_public_info.stdout | default('')) is search('StartupWizardCompleted')
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: false
+
+- name: "Jellyfin | Fail when the startup wizard state could not be read"
+  tags: [jellyfin]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (jellyfin_public_info.stdout | default('')) is search('StartupWizardCompleted')
+    fail_msg: >-
+      Jellyfin did not answer its public system-info endpoint; check the
+      jellyfin container logs.
+    quiet: true
+
+- name: "Jellyfin | Resolve whether the startup wizard is complete"
+  tags: [jellyfin]
+  when: not ansible_check_mode
+  ansible.builtin.set_fact:
+    jellyfin_startup_complete: >-
+      {{ (jellyfin_public_info.stdout | default('')) is search('"StartupWizardCompleted":true') }}
+
+- name: "Jellyfin | Provision the first administrator and complete the startup wizard"
+  tags: [jellyfin]
+  when:
+    - not ansible_check_mode
+    - not (jellyfin_startup_complete | default(false) | bool)
+  block:
+    - name: "Jellyfin | Initialize the first user"
+      tags: [jellyfin]
+      community.docker.docker_container_exec:
+        container: jellyfin
+        argv:
+          - curl
+          - -sS
+          - -o
+          - /dev/null
+          - -w
+          - "%{http_code}"
+          - "http://127.0.0.1:8096/Startup/User"
+      register: jellyfin_startup_user_init
+      until: (jellyfin_startup_user_init.stdout | default('') | trim) == '200'
+      retries: 12
+      delay: 5
+      failed_when: false
+      changed_when: (jellyfin_startup_user_init.stdout | default('') | trim) == '200'
+
+    - name: "Jellyfin | Set the first administrator credentials"
+      tags: [jellyfin]
+      community.docker.docker_container_exec:
+        container: jellyfin
+        argv:
+          - curl
+          - -sS
+          - -o
+          - /dev/null
+          - -w
+          - "%{http_code}"
+          - -X
+          - POST
+          - -H
+          - "Content-Type: application/json"
+          - --data-binary
+          - "@-"
+          - "http://127.0.0.1:8096/Startup/User"
+        stdin: "{{ {'Name': jellyfin_admin_username | default('admin', true), 'Password': admin_secret} | to_json }}"
+      register: jellyfin_startup_user
+      failed_when: false
+      changed_when: (jellyfin_startup_user.stdout | default('') | trim) == '204'
+      no_log: true
+
+    - name: "Jellyfin | Complete the startup wizard"
+      tags: [jellyfin]
+      community.docker.docker_container_exec:
+        container: jellyfin
+        argv:
+          - curl
+          - -sS
+          - -o
+          - /dev/null
+          - -w
+          - "%{http_code}"
+          - -X
+          - POST
+          - "http://127.0.0.1:8096/Startup/Complete"
+      register: jellyfin_startup_complete_request
+      failed_when: false
+      changed_when: (jellyfin_startup_complete_request.stdout | default('') | trim) == '204'
+
+    - name: "Jellyfin | Fail when the startup wizard could not be provisioned"
+      tags: [jellyfin]
+      ansible.builtin.assert:
+        that:
+          - (jellyfin_startup_user_init.stdout | default('') | trim) == '200'
+          - (jellyfin_startup_user.stdout | default('') | trim) == '204'
+          - (jellyfin_startup_complete_request.stdout | default('') | trim) == '204'
+        fail_msg: >-
+          Jellyfin startup provisioning failed (init
+          {{ jellyfin_startup_user_init.stdout | default('no response') | trim }},
+          user {{ jellyfin_startup_user.stdout | default('no response') | trim }},
+          complete {{ jellyfin_startup_complete_request.stdout | default('no response') | trim }});
+          check the jellyfin container logs.
+        quiet: true
+
 - name: "Jellyfin | Create the admin API key when a bootstrap credential is available"
   tags: [jellyfin]
   when: >-
-    ((vault_jellyfin_admin_password | default('', true) | string) | trim | length > 0)
+    ((jellyfin_admin_password | default('', true) | string) | trim | length > 0)
     or ((vault_jellyfin_api_key | default('', true) | string) | trim | length > 0)
   ansible.builtin.include_role:
     name: helpers
@@ -126,7 +256,7 @@
   vars:
     jellyfin_api_url: "https://jellyfin.{{ domain_name }}"
     jellyfin_api_key_var: "vault_jellyfin_api_key"
-    jellyfin_api_admin_password_var: "vault_jellyfin_admin_password"
+    jellyfin_api_admin_password_var: "jellyfin_admin_password"
     jellyfin_api_admin_username: "{{ jellyfin_admin_username }}"
     jellyfin_api_tag: "jellyfin"
 

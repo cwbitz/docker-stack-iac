@@ -11,6 +11,14 @@
     - "{{ media_storage_root }}/books"
     - "{{ downloads_storage_root }}/cwa-ingest"
 
+- name: "Calibre-Web-Automated | Provide the initial administrator password"
+  tags: [calibre_web_automated]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_calibre_web_automated_admin_password"
+
 - name: "Calibre-Web-Automated | Deploy Calibre-Web-Automated stack"
   tags: [calibre_web_automated]
   ansible.builtin.include_role:
@@ -70,6 +78,7 @@
       - python3
       - "-"
     stdin: |
+      import json
       import sqlite3
       import sys
 
@@ -77,6 +86,8 @@
       from cps import constants
       from werkzeug.security import generate_password_hash
 
+      admin_username = {{ calibre_web_automated_admin_username | default('admin', true) | to_json }}
+      admin_password = {{ admin_secret | to_json }}
       db = sqlite3.connect("/config/app.db")
       if db.execute("select count(*) from user").fetchone()[0] == 0:
           db.execute(
@@ -87,10 +98,10 @@
               "insert into user (name, email, role, password, sidebar_view) "
               "values (?, ?, ?, ?, ?)",
               (
-                  "admin",
+                  admin_username,
                   "admin@example.org",
                   constants.ADMIN_USER_ROLES,
-                  generate_password_hash(constants.DEFAULT_PASSWORD),
+                  generate_password_hash(admin_password),
                   constants.ADMIN_USER_SIDEBAR,
               ),
           )
@@ -98,6 +109,106 @@
   register: calibre_users_seeded
   changed_when: true
   no_log: true
+
+- name: "Calibre-Web-Automated | Check the administrator password state"
+  tags: [calibre_web_automated]
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - calibre_web_automated
+      - python3
+      - "-"
+    stdin: |
+      import json
+      import sqlite3
+      from werkzeug.security import check_password_hash
+
+      admin_username = {{ calibre_web_automated_admin_username | default('admin', true) | to_json }}
+      db = sqlite3.connect("/config/app.db")
+      row = db.execute(
+          "select password from user where lower(name)=lower(?)",
+          (admin_username,),
+      ).fetchone()
+      if row is None:
+          print("MISSING")
+      elif check_password_hash(row[0], "admin123"):
+          print("DEFAULT")
+      else:
+          print("CUSTOM")
+  register: calibre_admin_password_state
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: "Calibre-Web-Automated | Replace the built-in default administrator password"
+  tags: [calibre_web_automated]
+  when:
+    - not ansible_check_mode
+    - (calibre_admin_password_state.stdout | default('') | trim) == 'DEFAULT'
+  block:
+    - name: "Calibre-Web-Automated | Stop the container before the password update"
+      tags: [calibre_web_automated]
+      ansible.builtin.command:
+        argv: [docker, stop, calibre_web_automated]
+      changed_when: false
+      failed_when: false
+
+    - name: "Calibre-Web-Automated | Set the vault administrator password"
+      tags: [calibre_web_automated]
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - -i
+          - --user
+          - "0:0"
+          - --entrypoint
+          - python3
+          - -v
+          - "calibre_web_automated_config:/config"
+          - >-
+            {{ ('ghcr.io/crocodilestick/calibre-web-automated:' ~ calibre_web_automated_version)
+               | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
+          - "-"
+        stdin: |
+          import json
+          import sqlite3
+          from werkzeug.security import generate_password_hash
+
+          admin_username = {{ calibre_web_automated_admin_username | default('admin', true) | to_json }}
+          admin_password = {{ admin_secret | to_json }}
+          db = sqlite3.connect("/config/app.db")
+          updated = db.execute(
+              "update user set password=? where lower(name)=lower(?)",
+              (generate_password_hash(admin_password), admin_username),
+          ).rowcount
+          if updated != 1:
+              raise SystemExit(f"expected one administrator row, updated {updated}")
+          db.commit()
+      changed_when: true
+      no_log: true
+
+    - name: "Calibre-Web-Automated | Start the container with the updated password"
+      tags: [calibre_web_automated]
+      ansible.builtin.command:
+        argv: [docker, start, calibre_web_automated]
+      changed_when: true
+
+- name: "Calibre-Web-Automated | Fail when the administrator state could not be resolved"
+  tags: [calibre_web_automated]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (calibre_admin_password_state.stdout | default('') | trim) in ['DEFAULT', 'CUSTOM']
+    fail_msg: >-
+      Calibre-Web-Automated has no administrator named
+      {{ calibre_web_automated_admin_username }} in app.db (state
+      {{ calibre_admin_password_state.stdout | default('no response') | trim }}).
+    quiet: true
 
 - name: "Calibre-Web-Automated | Read the current OIDC provider row"
   tags: [calibre_web_automated]

@@ -1,7 +1,7 @@
 {% set remote_offset = 1 if crowdsec_enable | bool else 0 %}
 services:
   crowdsec_web_ui:
-    image: {{ ('ghcr.io/theduffman85/crowdsec-web-ui:' ~ crowdsec_web_ui_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/theduffman85/crowdsec-web-ui:' ~ crowdsec_web_ui_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: crowdsec_web_ui
     restart: unless-stopped
     security_opt:
@@ -13,6 +13,7 @@ services:
       - CONFIG_INSTANCES_0_NAME={{ inventory_hostname }}
       - CONFIG_INSTANCES_0_LAPI_URL=http://crowdsec:8080
       - CONFIG_INSTANCES_0_LAPI_AUTH_USERNAME=crowdsec-web-ui
+      - CONFIG_INSTANCES_0_SYNC_LOOKBACK={{ crowdsec_web_ui_lookback }}
       - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
 {% endif %}
 {% for n in crowdsec_web_ui_remote_nodes | default([]) %}
@@ -20,6 +21,7 @@ services:
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_NAME={{ n.name }}
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_LAPI_URL={{ n.url }}
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_LAPI_AUTH_USERNAME=crowdsec-web-ui
+      - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_SYNC_LOOKBACK={{ crowdsec_web_ui_lookback }}
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_ID=lapi
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_NAME={{ n.name }}
       - CONFIG_INSTANCES_{{ loop.index0 + remote_offset }}_METRICS_0_URL={{ n.metrics_url | default((n.url | regex_replace(':8080', ':6060')) ~ '/metrics') }}
@@ -27,9 +29,10 @@ services:
       - CONFIG_SERVER_PORT=3000
       - CONFIG_STORAGE_DATA_DIR=/app/data
       - CONFIG_UI_TIME_ZONE={{ timezone }}
-      - CONFIG_CROWDSEC_SYNC_ALERT_SYNC_CHUNK=5m
+      - CONFIG_CROWDSEC_SYNC_LOOKBACK={{ crowdsec_web_ui_retention }}
+      - CONFIG_CROWDSEC_SYNC_ALERT_SYNC_CHUNK=12h
       - CONFIG_CROWDSEC_SYNC_REQUEST_TIMEOUT=300s
-      - CONFIG_CROWDSEC_SYNC_RECONCILE_WINDOW=15m
+      - CONFIG_CROWDSEC_SYNC_RECONCILE_WINDOW=1h
       - CONFIG_CROWDSEC_SYNC_ALERT_SYNC_MIN_CHUNK=1m
       - CONFIG_STORAGE_QUERY_TIMEOUT=60s
 {% if crowdsec_web_ui_oidc_enable | bool %}

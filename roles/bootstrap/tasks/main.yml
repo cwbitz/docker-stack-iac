@@ -42,10 +42,9 @@
 - name: "Bootstrap | Record whether the iac and admin accounts already exist"
   ansible.builtin.set_fact:
     bootstrap_iac_exists: >-
-      {{ 'iac' in (bootstrap_iac_lookup.ansible_facts.getent_passwd | default({})) }}
+      {{ (bootstrap_iac_lookup.ansible_facts.getent_passwd | default({})).get('iac') is not none }}
     bootstrap_admin_exists: >-
-      {{ users.admin.username in
-         (bootstrap_admin_lookup.ansible_facts.getent_passwd | default({})) }}
+      {{ (bootstrap_admin_lookup.ansible_facts.getent_passwd | default({})).get(users.admin.username) is not none }}
 
 - name: "Bootstrap | Resolve the probed identity and service account"
   ansible.builtin.set_fact:
@@ -99,7 +98,7 @@
     shell: /bin/bash
     create_home: true
     password: >-
-      {{ (vault_user_iac_pam_password | password_hash('sha512'))
+      {{ (vault_user_iac_pam_password | password_hash('sha512', users_iac_pam_salt))
          if not (bootstrap_use_key | bool) else omit }}
     update_password: on_create
   no_log: true
@@ -156,7 +155,7 @@
     shell: /bin/bash
     create_home: true
     state: present
-    password: "{{ vault_user_admin_pam_password | password_hash('sha512') }}"
+    password: "{{ vault_user_admin_pam_password | password_hash('sha512', users_admin_pam_salt) }}"
     update_password: on_create
   no_log: true
   when:
@@ -205,7 +204,7 @@
 - name: "Bootstrap | Fail if a public key targets a missing account"
   ansible.builtin.assert:
     that:
-      - pubkey_user.pubkey_spec.user in (pubkey_user.ansible_facts.getent_passwd | default({}))
+      - (pubkey_user.ansible_facts.getent_passwd | default({})).get(pubkey_user.pubkey_spec.user) is not none
     fail_msg: >-
       users.{{ pubkey_user.pubkey_spec.id }}.ssh.public_key is set for
       account '{{ pubkey_user.pubkey_spec.user }}', which is not managed by this
@@ -270,8 +269,8 @@
         that:
           - bootstrap_debian_family.stat.exists | default(false)
         fail_msg: >-
-          mirrors.apt is set, but the host is not Debian-family.
-          Example: mirrors.apt: https://mirrors.tuna.tsinghua.edu.cn/debian
+          system.mirrors.apt is set, but the host is not Debian-family.
+          Example: system.mirrors.apt: https://mirrors.tuna.tsinghua.edu.cn/debian
 
     - name: "Bootstrap | Read the distro identification"
       ansible.builtin.slurp:
@@ -291,7 +290,7 @@
           - bootstrap_apt_codename | default('', true) | length > 0
         fail_msg: >-
           Could not read VERSION_CODENAME from /etc/os-release on
-          {{ inventory_hostname }}; mirrors.apt cannot render the APT sources.
+          {{ inventory_hostname }}; system.mirrors.apt cannot render the APT sources.
 
     - name: "Bootstrap | Read the one-line APT sources file"
       ansible.builtin.stat:

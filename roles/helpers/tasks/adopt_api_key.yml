@@ -26,3 +26,12 @@
   when: >-
     (lookup('vars', adopt_api_key_var, default='') | default('')) | length == 0
     and (adopt_api_key_read.stdout | default('') | trim) | length > 0
+
+- name: "APIKey | Expose the adopted key for later tasks ({{ adopt_api_key_var }})"
+  tags: "{{ adopt_api_key_tag | default('api_key') }}"
+  ansible.builtin.set_fact:
+    "{{ adopt_api_key_var }}": "{{ adopt_api_key_read.stdout | default('') | trim }}"
+  no_log: true
+  when: >-
+    (lookup('vars', adopt_api_key_var, default='') | default('')) | length == 0
+    and (adopt_api_key_read.stdout | default('') | trim) | length > 0

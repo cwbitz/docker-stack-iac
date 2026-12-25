@@ -77,11 +77,11 @@
           {%- macro walk(prefix, value) -%}
             {%- if value is mapping and (value.values() | select('mapping') | list | length > 0) -%}
               {%- for key, child in value.items() -%}
-                {{ walk(prefix ~ '.' ~ key, child) }}
+                {{ walk(prefix ~ '.' ~ key, child) }} {{ ' ' }}
               {%- endfor -%}
             {%- elif value is mapping and prefix.split('.') | length >= 4 -%}
               {%- for key, _child in value.items() -%}
-                {{ prefix ~ '.' ~ key }}
+                {{ prefix ~ '.' ~ key }} {{ ' ' }}
               {%- endfor -%}
             {%- else -%}
               {{ prefix }}

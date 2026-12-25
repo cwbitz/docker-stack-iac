@@ -315,10 +315,6 @@
   tags: [sabnzbd]
   when: not sabnzbd_enable
 
-- name: "HMS | Configure the downloader isolation"
-  ansible.builtin.include_tasks: isolation_tasks.yml
-  tags: [isolation]
-
 - name: "HMS | Deploy Jellyfin"
   ansible.builtin.include_tasks: jellyfin_tasks.yml
   tags: [jellyfin]
@@ -332,6 +328,13 @@
     infra_stack_name: "jellyfin"
   tags: [jellyfin]
   when: not jellyfin_enable
+
+- name: "HMS | Onboard Seerr against Jellyfin"
+  ansible.builtin.include_tasks: seerr_onboarding_tasks.yml
+  tags: [seerr, jellyfin]
+  when:
+    - seerr_enable
+    - jellyfin_enable
 
 - name: "HMS | Deploy AudioBookShelf"
   ansible.builtin.include_tasks: audiobookshelf_tasks.yml

@@ -1,4 +1,12 @@
 ---
+- name: "Autobrr | Provide the initial administrator password"
+  tags: [autobrr]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_autobrr_admin_password"
+
 - name: "Autobrr | Deploy Autobrr stack"
   tags: [autobrr]
   ansible.builtin.include_role:
@@ -6,3 +14,177 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "autobrr"
+
+- name: "Autobrr | Provision the first administrator"
+  tags: [autobrr]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: autobrr
+    argv:
+      - curl
+      - -sS
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "http://127.0.0.1:7474/api/auth/onboard"
+    stdin: "{{ {'username': autobrr_admin_username | default('admin', true), 'password': admin_secret} | to_json }}"
+  register: autobrr_admin_provision
+  until: (autobrr_admin_provision.stdout | default('') | trim) in ['200', '503']
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: (autobrr_admin_provision.stdout | default('') | trim) == '200'
+  no_log: true
+
+- name: "Autobrr | Fail when the first administrator could not be provisioned"
+  tags: [autobrr]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (autobrr_admin_provision.stdout | default('') | trim) in ['200', '503']
+    fail_msg: >-
+      Autobrr did not answer the onboarding request
+      (HTTP {{ autobrr_admin_provision.stdout | default('no response') | trim }});
+      check the autobrr container logs.
+    quiet: true
+
+- name: "Autobrr | Provision the Homarr API key"
+  tags: [autobrr]
+  when:
+    - not ansible_check_mode
+    - (vault_autobrr_homarr_api_key | default('', true) | string | trim | length) == 0
+  block:
+    - name: "Autobrr | Wait for the API"
+      tags: [autobrr]
+      ansible.builtin.uri:
+        url: "https://autobrr.{{ domain_name }}/api/healthz/readiness"
+        method: GET
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: autobrr_api_ready
+      until: autobrr_api_ready.status | default(0) == 200
+      retries: 60
+      delay: 5
+      check_mode: false
+      changed_when: false
+
+    - name: "Autobrr | Sign in the administrator"
+      tags: [autobrr]
+      ansible.builtin.uri:
+        url: "https://autobrr.{{ domain_name }}/api/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ autobrr_admin_username }}"
+          password: "{{ admin_secret }}"
+        status_code: [204, 401]
+        return_content: true
+        validate_certs: true
+      register: autobrr_login
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: "Autobrr | Resolve the session cookie"
+      tags: [autobrr]
+      ansible.builtin.set_fact:
+        autobrr_session_cookie: >-
+          {{ (autobrr_login.set_cookie | default('')
+              | regex_search('autobrr_user_session=([^;]+)', '\1')
+              | default([], true) | first | default('', true)) }}
+      no_log: true
+
+    - name: "Autobrr | Fail when the administrator sign-in failed"
+      tags: [autobrr]
+      ansible.builtin.assert:
+        that:
+          - autobrr_login.status | default(0) == 204
+          - (autobrr_session_cookie | default('', true) | length) > 0
+        fail_msg: >-
+          Autobrr rejected the administrator sign-in for
+          {{ autobrr_admin_username }} (HTTP
+          {{ autobrr_login.status | default('no response') }}); update
+          vault_autobrr_admin_password to the current password, or create an API
+          key in Settings -> API Keys and store it in vault_autobrr_homarr_api_key.
+        quiet: true
+
+    - name: "Autobrr | Read the existing API keys"
+      tags: [autobrr]
+      ansible.builtin.uri:
+        url: "https://autobrr.{{ domain_name }}/api/keys"
+        method: GET
+        headers:
+          Cookie: "autobrr_user_session={{ autobrr_session_cookie }}"
+        status_code: [200]
+        return_content: true
+        validate_certs: true
+      register: autobrr_existing_keys
+      no_log: true
+
+    - name: "Autobrr | Remove an existing Homarr API key"
+      tags: [autobrr]
+      ansible.builtin.uri:
+        url: "https://autobrr.{{ domain_name }}/api/keys/{{ item.id }}"
+        method: DELETE
+        headers:
+          Cookie: "autobrr_user_session={{ autobrr_session_cookie }}"
+        status_code: [204, 404]
+        validate_certs: true
+      loop: "{{ autobrr_existing_keys.json | default([]) | selectattr('name', 'equalto', 'homarr') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+      changed_when: true
+      no_log: true
+
+    - name: "Autobrr | Create the Homarr API key"
+      tags: [autobrr]
+      ansible.builtin.uri:
+        url: "https://autobrr.{{ domain_name }}/api/keys"
+        method: POST
+        headers:
+          Cookie: "autobrr_user_session={{ autobrr_session_cookie }}"
+        body_format: json
+        body:
+          name: "homarr"
+          scopes:
+            - "releases:read"
+            - "filters:read"
+        status_code: [201]
+        return_content: true
+        validate_certs: true
+      register: autobrr_homarr_key_create
+      no_log: true
+
+    - name: "Autobrr | Fail when the Homarr API key could not be created"
+      tags: [autobrr]
+      ansible.builtin.assert:
+        that:
+          - (autobrr_homarr_key_create.json.key | default('', true) | length) > 0
+        fail_msg: >-
+          Autobrr did not return the created Homarr API key (HTTP
+          {{ autobrr_homarr_key_create.status | default('no response') }}).
+        quiet: true
+
+    - name: "Autobrr | Store the Homarr API key in the vault"
+      tags: [autobrr]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "autobrr"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_autobrr_homarr_api_key"
+        secret_store_value: "{{ autobrr_homarr_key_create.json.key }}"
+      no_log: true
+
+    - name: "Autobrr | Expose the Homarr API key for the dashboard sync"
+      tags: [autobrr]
+      ansible.builtin.set_fact:
+        vault_autobrr_homarr_api_key: "{{ autobrr_homarr_key_create.json.key }}"
+      no_log: true

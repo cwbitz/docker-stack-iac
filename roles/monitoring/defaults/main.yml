@@ -1,22 +1,37 @@
 ---
-monitoring_enable: false
-node_exporter_enable: true
-node_exporter_collectors:
-  - buddyinfo
-  - cgroups
-  - drm
-  - ethtool
-  - interrupts
-  - ksmd
-  - lnstat
-  - logind
-  - mountstats
-  - perf
-  - processes
-  - qdisc
-  - softirqs
-  - sysctl
-  - tcpstat
-  - wifi
-  - xfrm
-  - zoneinfo
+monitoring_cfg: "{{ monitoring | default({}, true) }}"
+monitoring_enable: "{{ monitoring_cfg.get('enable', false) | bool }}"
+node_exporter_cfg: "{{ monitoring_cfg.get('node_exporter', {}) | default({}, true) }}"
+node_exporter_enable: "{{ node_exporter_cfg.get('enable', true) | bool }}"
+node_exporter_listen_address: "{{ node_exporter_cfg.get('listen_address', '') | default('', true) | string | trim }}"
+node_exporter_bind_address: >-
+  {{ (node_exporter_listen_address | default('', true) | string | trim)
+     or (ansible_host | default(inventory_hostname)) }}
+node_exporter_port: "{{ node_exporter_cfg.get('port', 9100) | int }}"
+node_exporter_listen: >-
+  {{ ('[' ~ node_exporter_bind_address ~ ']')
+     if (':' in node_exporter_bind_address
+         and not (node_exporter_bind_address.startswith('[') and node_exporter_bind_address.endswith(']')))
+     else node_exporter_bind_address }}:{{ node_exporter_port }}
+node_exporter_collectors: >-
+  {{ node_exporter_cfg.get('collectors', [
+       'buddyinfo',
+       'cgroups',
+       'drm',
+       'ethtool',
+       'interrupts',
+       'ksmd',
+       'lnstat',
+       'logind',
+       'mountstats',
+       'perf',
+       'processes',
+       'qdisc',
+       'softirqs',
+       'sysctl',
+       'tcpstat',
+       'wifi',
+       'xfrm',
+       'zoneinfo',
+     ]) }}
+node_exporter_extra_args: "{{ node_exporter_cfg.get('extra_args', []) }}"

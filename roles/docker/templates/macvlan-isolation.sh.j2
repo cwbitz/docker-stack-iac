@@ -1,0 +1,64 @@
+#!/bin/sh
+# Drop new lateral connections from enabled macvlan containers' pinned
+# addresses on any path that traverses the host stack (macvlan-to-wire
+# traffic itself is outside the host stack and enforced by the VLAN/router
+# policy).
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+chain="MACVLAN-ISOLATION"
+addresses_v4="{{ macvlan_isolation_addresses_v4 | join(' ') }}"
+addresses_v6="{{ macvlan_isolation_addresses_v6 | join(' ') }}"
+destinations_v4="{{ macvlan_isolation_destinations_v4 | join(' ') }}"
+destinations_v6="{{ macvlan_isolation_destinations_v6 | join(' ') }}"
+
+remove_family() {
+  cmd="$1"
+  command -v "$cmd" >/dev/null 2>&1 || return 0
+  "$cmd" -w -D DOCKER-USER -j "$chain" 2>/dev/null || true
+  "$cmd" -w -D INPUT -j "$chain" 2>/dev/null || true
+  "$cmd" -w -F "$chain" 2>/dev/null || true
+  "$cmd" -w -X "$chain" 2>/dev/null || true
+}
+
+apply_family() {
+  cmd="$1"
+  addresses="$2"
+  destinations="$3"
+  command -v "$cmd" >/dev/null 2>&1 || return 0
+  if [ -z "$addresses" ]; then
+    remove_family "$cmd"
+    return 0
+  fi
+  "$cmd" -w -n -L "$chain" >/dev/null 2>&1 || "$cmd" -w -N "$chain"
+  "$cmd" -w -F "$chain"
+  for address in $addresses; do
+    for destination in $destinations; do
+      "$cmd" -w -A "$chain" -s "$address" -d "$destination" -m conntrack --ctstate NEW -j DROP
+    done
+  done
+  if "$cmd" -w -n -L DOCKER-USER >/dev/null 2>&1; then
+    "$cmd" -w -C DOCKER-USER -j "$chain" 2>/dev/null || "$cmd" -w -I DOCKER-USER 1 -j "$chain"
+  fi
+  "$cmd" -w -C INPUT -j "$chain" 2>/dev/null || "$cmd" -w -I INPUT 1 -j "$chain"
+}
+
+apply() {
+  apply_family iptables "$addresses_v4" "$destinations_v4"
+  apply_family ip6tables "$addresses_v6" "$destinations_v6"
+}
+
+remove() {
+  remove_family iptables
+  remove_family ip6tables
+}
+
+case "${1:-apply}" in
+  apply) apply ;;
+  remove) remove ;;
+  *)
+    echo "usage: $0 [apply|remove]" >&2
+    exit 2
+    ;;
+esac

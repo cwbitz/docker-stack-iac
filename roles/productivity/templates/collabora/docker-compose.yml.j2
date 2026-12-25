@@ -1,6 +1,6 @@
 services:
   collabora:
-    image: {{ ('collabora/code:' ~ collabora_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('collabora/code:' ~ collabora_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: collabora
     restart: unless-stopped
     # CODE forks a per-document sandbox (coolforkit) that needs MKNOD and file

@@ -1,6 +1,6 @@
 services:
   nginx-iptv:
-    image: {{ ('nginx:' ~ nginx_iptv_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('nginx:' ~ nginx_iptv_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: nginx-iptv
     restart: unless-stopped
     security_opt:

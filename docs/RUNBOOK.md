@@ -44,7 +44,7 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       write into the 1080p library.
 - [ ] The NetBox topology reconciler creates every declared site/device/VM/VLAN/
       prefix/IP/service on the first run, a second deploy reports no topology
-      change, and `.config/netbox/topology.yml` entries removed from the file
+      change, and `.config/netbox/topology.yml` (or `topology.yml.j2`) entries removed from the file
       disappear while manually created objects and extra tags survive.
 - [ ] `media/books`, `media/audiobooks`, `media/podcasts` and `media/immich` are
       owned by `data_puid`/`data_pgid` (not `root`), and the book/audiobook apps
@@ -85,10 +85,10 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       deploy's keys in place and points at the kept edited text.
 - [ ] sudoers: `iac` passwordless, `admin` password sudo, no stray entries.
 - [ ] Host firewall is out of scope (host supply layer): apart from the opt-in
-      downloader-isolation chain (`downloader_isolation_enable`), the deploy
-      creates no firewall rules; if the host-supply firewall is enabled, only the
+      `MACVLAN-ISOLATION` chain (`docker.macvlan_isolation`), the deploy creates no
+      firewall rules; if the host-supply firewall is enabled, only the
       documented public ports are open and its rule set is unchanged by a re-run.
-- [ ] sshd policy from the per-host `sshd` map (`permit_root_login`,
+- [ ] sshd policy from the per-host `system.sshd` map (`permit_root_login`,
       `password_authentication`, `kbd_interactive_authentication`): with password
       auth off, password login is refused, keyed login works, a missing
       `iac`/`root` key blocks before the drop-in is written, and a broken

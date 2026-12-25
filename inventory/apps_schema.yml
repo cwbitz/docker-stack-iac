@@ -19,6 +19,12 @@ apps_knob_schema:
   infra.crowdsec_web_ui.remote_nodes:
     var: crowdsec_web_ui_remote_nodes
     check: "(v | string | trim) == '' or (v is sequence and not v is string and not v is mapping)"
+  infra.crowdsec_web_ui.lookback:
+    var: crowdsec_web_ui_lookback
+    check: "(v | string | trim) == '' or (v is string and (v | trim) is match('^[1-9][0-9]*[hmd]$'))"
+  infra.crowdsec_web_ui.retention:
+    var: crowdsec_web_ui_retention
+    check: "(v | string | trim) == '' or (v is string and (v | trim) is match('^[1-9][0-9]*[hmd]$'))"
   infra.crowdsec_blocklist_import.decision_duration:
     var: crowdsec_blocklist_import_decision_duration
     check: "(v | string | trim) == '' or ((v | string | trim | length) > 0)"
@@ -73,12 +79,18 @@ apps_knob_schema:
   productivity.nextcloud.users.admin.username:
     var: nextcloud_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  productivity.nextcloud.users.homarr.username:
+    var: nextcloud_homarr_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0 and (v | trim) is match('^[A-Za-z0-9_@-]+$'))"
   productivity.collabora.users.admin.username:
     var: collabora_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   infra.homarr.oidc_enable:
     var: homarr_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  infra.homarr.users.admin.username:
+    var: homarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.komga.oidc_enable:
     var: komga_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
@@ -91,15 +103,24 @@ apps_knob_schema:
   hms.audiobookshelf.oidc_enable:
     var: audiobookshelf_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  hms.audiobookshelf.users.admin.username:
+    var: audiobookshelf_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.immich.oidc_enable:
     var: immich_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
   hms.bindery_abs.oidc_enable:
     var: bindery_abs_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  hms.bindery_abs.users.admin.username:
+    var: bindery_abs_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.bindery_cwa.oidc_enable:
     var: bindery_cwa_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  hms.bindery_cwa.users.admin.username:
+    var: bindery_cwa_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.calibre_web_automated.oidc_enable:
     var: calibre_web_automated_oidc_enable
     check: "(v | string | trim) == '' or (v is boolean)"
@@ -108,6 +129,30 @@ apps_knob_schema:
     check: "(v | string | trim) == '' or (v is boolean)"
   hms.qbittorrent.webui_username:
     var: qbittorrent_webui_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.sabnzbd.users.admin.username:
+    var: sabnzbd_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.prowlarr.users.admin.username:
+    var: prowlarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.sonarr.users.admin.username:
+    var: sonarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.sonarr_4k.users.admin.username:
+    var: sonarr_4k_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.radarr.users.admin.username:
+    var: radarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.radarr_4k.users.admin.username:
+    var: radarr_4k_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.lidarr.users.admin.username:
+    var: lidarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.whisparr.users.admin.username:
+    var: whisparr_admin_username
     check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.dispatcharr.install_plugins:
     var: dispatcharr_install_plugins
@@ -157,6 +202,9 @@ apps_knob_schema:
   backup.borgui.backup_cron:
     var: borgui_backup_cron
     check: "(v | string | trim) == '' or ((v | string | trim | length) > 0 and ((v | string).split() | length) == 5)"
+  productivity.mdd_sim_gateway.users.admin.username:
+    var: mdd_sim_gateway_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   productivity.mdd_sim_gateway.usb_devices:
     var: mdd_sim_gateway_usb_devices
     check: >-
@@ -182,6 +230,15 @@ apps_knob_schema:
   infra.authentik.update_check_enable:
     var: authentik_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  infra.arcane.users.admin.username:
+    var: arcane_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.dockhand.users.admin.username:
+    var: dockhand_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  infra.crowdsec_web_ui.users.admin.username:
+    var: crowdsec_web_ui_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   infra.arcane.telemetry_enable:
     var: arcane_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
@@ -242,9 +299,30 @@ apps_knob_schema:
   hms.autobrr.update_check_enable:
     var: autobrr_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  hms.autobrr.users.admin.username:
+    var: autobrr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.cleanuparr.users.admin.username:
+    var: cleanuparr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.bazarr.users.admin.username:
+    var: bazarr_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.navidrome.telemetry_enable:
     var: navidrome_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  hms.navidrome.users.admin.username:
+    var: navidrome_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.jellyfin.users.admin.username:
+    var: jellyfin_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.calibre_web_automated.users.admin.username:
+    var: calibre_web_automated_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
+  hms.storyteller.users.admin.username:
+    var: storyteller_admin_username
+    check: "(v | string | trim) == '' or (v is string and (v | trim | length) > 0)"
   hms.feishin.telemetry_enable:
     var: feishin_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"

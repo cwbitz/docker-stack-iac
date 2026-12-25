@@ -13,40 +13,26 @@
 # you set wins. Anything referenced as {{ vault_* }} must be declared here first.
 # ==============================================================================
 
-# ------------------------------------------------------------------------------
-# 1. System Access & Privilege Elevation
-# ------------------------------------------------------------------------------
-# --- Connection identities ----------------------------------------------------
-# `make deploy` probes [iac, root] and uses the first that works.
-# Account names and key paths are non-secret and live in
-# host_vars/<host>/main.yml (users.<id>.ssh.{public_key,private_key});
-# this file holds only the passwords.
+# ==============================================================================
+# 1. Operator Credentials
+# Set by the operator or needed for operator login; never rotate these automatically.
+# ==============================================================================
 
-# Steady-state automation account (key-first); the account name is fixed.
-vault_user_iac_pam_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
+# Apprise notification fan-out destination list: the whole config body,
+# rendered 0600 to `config/<apprise_config_key>` (simple mode). Senders POST
+# to http://apprise:8000/notify/<key>. Empty = apprise runs with no
+# destinations.
+vault_apprise_config: ""
 
-# Human admin and shared data identity account. Only used when the account is
-# absent and docker-stack-iac must create it; a host whose supply layer
-# (proxmox-iac) already provisioned admin needs no value here.
-vault_user_admin_pam_password: ""      # empty => generated into vault.yml when the admin account is absent
+# Arcane initial administrator password (username is arcane_admin_username).
+# Empty = generated once; applied only when creating the admin on an empty
+# database.
+vault_arcane_admin_password: ""
 
-# Fallback bootstrap identity (user is always root).
-vault_user_root_pam_password: "CHANGE_ME_ROOT_PASSWORD"
-
-# ------------------------------------------------------------------------------
-# 2. Third-Party API Credentials
-# ------------------------------------------------------------------------------
-# API token with DNS edit permissions for automated certificate issuance
-# (DNS-01). The ACME and admin contact emails are non-secret and live in
-# inventory/host_vars/<hostname>/main.yml.
-vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
-
-# ------------------------------------------------------------------------------
-# 3. Per-Host App Credentials (generated once when left empty)
-#    An empty value is generated once into the same key, then reused; a value you
-#    set wins. WebUI passwords are user-managed: after changing one in the UI,
-#    backfill it here.
-# ------------------------------------------------------------------------------
+# AudioBookShelf initial administrator password (username is
+# `audiobookshelf_admin_username`, default "admin"). Empty = generated once into
+# this key and applied only while no administrator exists.
+vault_audiobookshelf_admin_password: ""
 
 # Authentik akadmin password. Empty = generated once into this key. Applied only
 # on a fresh Authentik database's first start; a later change is IGNORED (change
@@ -54,133 +40,127 @@ vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
 # SSO/OIDC-provisioning API and is NOT the login password.
 vault_authentik_admin_password: "CHANGE_ME_AUTHENTIK_ADMIN_PASSWORD"
 
-# Authentik server secret key (signs sessions/cookies) and the bootstrap token
-# used by the SSO/OIDC-provisioning API as its Bearer credential (NOT a login
-# credential). Both empty = generated once into these keys; do not rotate the
-# secret key afterwards — it invalidates every active session.
-vault_authentik_secret_key: ""
-vault_authentik_bootstrap_token: ""
+# Autobrr initial administrator password (username is `autobrr_admin_username`,
+# default "admin"). Empty = generated once into this key and applied only while
+# no user exists.
+vault_autobrr_admin_password: ""
 
-# Arcane management panel: per-host encryption key, plus the OIDC client pair
-# Authentik provisions for its login. All empty = generated once into these keys.
-vault_arcane_encryption_key: ""
-vault_arcane_oidc_client_id: ""
-vault_arcane_oidc_client_secret: ""
+# Bazarr WebUI administrator password (username is `bazarr_admin_username`,
+# default "admin"). Empty = generated once into this key; written into
+# config.yaml as form-auth credentials while the stored values differ.
+vault_bazarr_admin_password: ""
 
-# Non-admin SSO identity used by app logins. The username/email are non-secret
-# and live in host_vars/<host>/main.yml (sso_username / sso_email); SSO
-# provisioning runs only while the username resolves. The password is generated
-# once into `vault_sso_password` when empty (then changed in the UI).
-vault_sso_password: ""
+# Bindery (AudioBookShelf) initial local administrator password (username is
+# `bindery_abs_admin_username`, default "admin"). Empty = generated once into
+# this key and applied only while the instance has no administrator.
+vault_bindery_abs_admin_password: ""
 
-# Borg repository encryption passphrase (the archive key material). Empty =
-# generated once into this key. KEEP IT with the vault: without it the repository's
-# archives cannot be decrypted, even with the repository itself at hand.
+# Bindery (Calibre-Web) initial local administrator password (username is
+# `bindery_cwa_admin_username`, default "admin"). Empty = generated once into
+# this key and applied only while the instance has no administrator.
+vault_bindery_cwa_admin_password: ""
 
-# Dispatcharr API service-account key (`X-API-Key`). Empty = generated once into
-# this key; the deploy creates/updates the `api` account with it and uses that
-# key for every API call, including the plugins declared in
-# apps.hms.dispatcharr.install_plugins. Clear install_plugins to skip plugin
-# management entirely.
-# One-time panel administrator password. Empty on first deploy: the deploy
-# generates it and writes it back here. Read it with `make view HOST=<host>`.
+# borg-ui initial admin password (user 'admin'). Empty = generated once into this
+# key. Only applied on first start of borg-ui.
+vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
+
+# Calibre-Web-Automated administrator password (username is
+# `calibre_web_automated_admin_username`, default "admin"). Empty = generated
+# once into this key; a still-default built-in password is replaced on deploy.
+vault_calibre_web_automated_admin_password: ""
+
+# changedetection.io WebUI password (no username). Empty = generated once into
+# this key; rendered into the container's SALTED_PASS environment so the login is
+# locked to the vault value.
+vault_changedetection_password: ""
+
+# Cleanuparr initial administrator password (username is
+# `cleanuparr_admin_username`, default "admin"). Empty = generated once into this
+# key and applied only while setup is incomplete.
+vault_cleanuparr_admin_password: ""
+
+# API token with DNS edit permissions for automated certificate issuance
+# (DNS-01). The ACME and admin contact emails are non-secret and live in
+# inventory/host_vars/<hostname>/main.yml.
+vault_cloudflare_api_token: "CHANGE_ME_CLOUDFLARE_API_TOKEN"
+
+# Collabora Online admin-console password (the user comes from
+# collabora_admin_username). Empty = generated once into this key.
+vault_collabora_admin_password: "CHANGE_ME_COLLABORA_ADMIN_PASSWORD"
+
+# CrowdSec Web UI initial administrator password (username is
+# `crowdsec_web_ui_admin_username`, default "admin"). Empty = generated once into
+# this key and applied while the initial setup is pending.
+vault_crowdsec_web_ui_admin_password: ""
+
+# Dispatcharr one-time panel administrator password. Empty on first deploy
+# = generated and written back here; read it with `make view HOST=<host>`.
 vault_dispatcharr_admin_password: ""
-vault_dispatcharr_api_key: ""
 
 # XC client passwords keyed by xc user name (config.yml `xc_users`). Missing
 # entries are generated into this mapping on deploy; add an entry to pin one.
 vault_dispatcharr_xc_password: {}
 
-# GitLab root password. Empty = GitLab auto-generates one on first reconfigure
-# (exposed via the initial-password file on the host / docker logs); when set it
-# is written to gitlab.rb. Change it in the web UI after first login (GitLab does
-# not force the change).
-vault_gitlab_root_password: "CHANGE_ME_GITLAB_ROOT_PASSWORD"
+# Dockhand initial administrator password (username is
+# dockhand_admin_username). Empty = generated once; created at deploy while
+# local authentication is still disabled.
+vault_dockhand_admin_password: ""
 
-# GitLab OIDC client pair, provisioned in Authentik for GitLab's SSO login
-# (catalog entry `gitlab`). Empty = generated once into these keys.
-vault_gitlab_oidc_client_id: ""
-vault_gitlab_oidc_client_secret: ""
+# GitLab root password. Empty = generated once into this key and written to
+# gitlab.rb (applied on the initial GitLab configuration; change it in the web UI
+# after first login, GitLab does not force the change).
+vault_gitlab_root_password: ""
 
 # Grafana admin password (the login user is grafana_admin_username in
 # host_vars/<host>/main.yml). Empty = Grafana falls back to admin/admin and forces
 # a change on first login.
 vault_grafana_admin_password: "CHANGE_ME_GRAFANA_ADMIN_PASSWORD"
 
-# Grafana OIDC client pair, provisioned in Authentik for Grafana's SSO login
-# (catalog entry `grafana`). Empty = generated once into these keys.
-# Grafana encryption key for data source secrets stored in the database. Empty =
-# generated once into this key; keep it stable across database restores.
-vault_grafana_secret_key: ""
+# Homarr local break-glass administrator password (username is
+# `homarr_admin_username`, default "admin"). Empty = generated once into this
+# key and applied only while the initial account does not exist.
+vault_homarr_admin_password: ""
 
-vault_grafana_oauth_client_id: ""
-vault_grafana_oauth_client_secret: ""
+# Immich initial administrator password (the email is app_admin_email). Empty =
+# generated once into this key and applied only while no administrator exists.
+vault_immich_admin_password: ""
 
-# Grafana automation service-account token, minted through the admin API by
-# `make grafana` and written back here. Empty = created on that next run.
-vault_grafana_service_admin_access_token: ""
+# Infisical instance superadmin password (the email is app_admin_email).
+# Empty = generated once into this key; the deploy bootstraps the instance
+# through the admin API while it is uninitialized.
+vault_infisical_admin_password: ""
 
-# Traefik internal API basic-auth password (the unpublished entryPoints.api :8081
-# that serves api@internal to in-cluster tools). Empty = generated once into this
-# key; the middleware renders the bcrypt digest. Used by Homarr's Traefik
-# integration (URL http://traefik:8081; user defaults to `api`).
-vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
+# Jellyfin admin login (username is `jellyfin_admin_username`, default "admin").
+# Empty = generated once into this key and applied through the startup wizard;
+# the deploy then creates the "iac" API key in vault_jellyfin_api_key.
+vault_jellyfin_admin_password: ""
 
-# CrowdSec credentials. Bouncer keys are read-only decision consumers (Traefik
-# plugin, blocklist importer); machine passwords belong to clients that read or
-# write alerts. Empty bouncer keys and the importer credentials are generated once
-# into their key; the web UI passwords are provided by the operator because the
-# same value must exist on every LAPI the UI reads.
-vault_crowdsec_traefik_bouncer_key: ""
-vault_crowdsec_blacklist_import_bouncer_key: ""
-vault_crowdsec_blacklist_import_machine_password: ""
-vault_crowdsec_webui_machine_password:
-  CHANGE_ME_HOST: "CHANGE_ME_CROWDSEC_WEBUI_MACHINE_PASSWORD"
+# Komga initial administrator password (login email is app_admin_email). Empty =
+# generated once into this key and applied only while the server is unclaimed.
+vault_komga_admin_password: ""
 
-# borg-ui initial admin password (user 'admin'). Empty = generated once into this
-# key. Only applied on first start of borg-ui.
-vault_borgui_admin_password: "CHANGE_ME_BORGUI_ADMIN_PASSWORD"
+# Lidarr WebUI administrator password (username is lidarr_admin_username,
+# default "admin"). Empty = generated once into this key; applied while the
+# desired login does not work and the app is not using OIDC.
+vault_lidarr_admin_password: ""
 
-# borg-ui server secret key (signs sessions) and the passphrase for the repository
-# its API automation creates (repokey). Both empty = generated once into these
-# keys; keep the passphrase with the vault, since it decrypts that repository.
-vault_borgui_secret_key: ""
-vault_borgui_repo_passphrase: ""
+# MDD Sim Gateway administrator password (username is
+# `mdd_sim_gateway_admin_username`, default "admin"; minimum 10 characters).
+# Empty = generated once into this key and applied while no administrator exists.
+vault_mdd_sim_gateway_admin_password: ""
 
-# borg-ui OIDC client pair, provisioned in Authentik (catalog entry `borgui`); the
-# admin pastes them into borg-ui's own Settings > System > OIDC. Empty = generated
-# once into these keys.
-vault_borgui_oidc_client_id: ""
-vault_borgui_oidc_client_secret: ""
-# OIDC clients for the apps that authenticate against Authentik (empty =
-# generated once into these keys by the authentik role).
-vault_homarr_oidc_client_id: ""
-vault_homarr_oidc_client_secret: ""
-vault_komga_oidc_client_id: ""
-vault_komga_oidc_client_secret: ""
-vault_netbox_oidc_client_id: ""
-vault_netbox_oidc_client_secret: ""
-vault_radarr_oidc_client_id: ""
-vault_radarr_oidc_client_secret: ""
-vault_audiobookshelf_oidc_client_id: ""
-vault_audiobookshelf_oidc_client_secret: ""
-vault_immich_oidc_client_id: ""
-vault_immich_oidc_client_secret: ""
-vault_bindery_abs_oidc_client_id: ""
-vault_bindery_abs_oidc_client_secret: ""
-vault_bindery_cwa_oidc_client_id: ""
-vault_bindery_cwa_oidc_client_secret: ""
-vault_calibre_web_automated_oidc_client_id: ""
-vault_calibre_web_automated_oidc_client_secret: ""
+# n8n instance owner password (the owner email is app_admin_email). Empty =
+# generated once into this key and applied only while no owner exists.
+vault_n8n_admin_password: ""
 
 # n8n Assistant LLM provider key (Anthropic/OpenAI/OpenRouter). Empty disables
 # the Assistant model (the sandbox stack still deploys).
 vault_n8n_ai_model_api_key: "CHANGE_ME_N8N_AI_MODEL_API_KEY"
 
-# NetBird mesh VPN agent join credential (agent env NB_SETUP_KEY). The management
-# server is per-host, in .config/netbird/config.yml (management_url); e.g.
-# https://api.netbird.io (Cloud, omit the port for 443).
-vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
+# Navidrome initial admin password (username is `navidrome_admin_username`,
+# default "admin"). Empty = generated once into this key and applied only when
+# the database has no users yet; an existing admin password is left untouched.
+vault_navidrome_admin_password: ""
 
 # NetBird API token for the management API (observability integration): the
 # NetBird peer discovery snapshot (netbird_peer_auto_discovery_enabled in
@@ -188,34 +168,18 @@ vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
 # integration is skipped.
 vault_netbird_service_admin_access_token: "CHANGE_ME_NETBIRD_API_TOKEN"
 
+# NetBird mesh VPN agent join credential (agent env NB_SETUP_KEY). The management
+# server is per-host, in .config/netbird/config.yml (management_url); e.g.
+# https://api.netbird.io (Cloud, omit the port for 443).
+vault_netbird_setup_key: "CHANGE_ME_NETBIRD_SETUP_KEY"
+
 # NetBox superuser password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_netbox_superuser_password: "CHANGE_ME_NETBOX_SUPERUSER_PASSWORD"
 
-# NetBox v2 API token pepper (empty = generated once into this key; keep it with
-# the vault, because every existing v2 token becomes invalid if it changes).
-vault_netbox_api_token_pepper: ""
-
-# NetBox API token used by the per-host topology reconciler (empty = provisioned
-# once from the superuser and stored here; delete it to rotate the token).
-vault_netbox_api_token: ""
-
-# Shumoku administrator password (one password, no username; empty = generated
-# once into this key). Shumoku stores a hash in its own database on first start,
-# so changing this later does not reset the login.
-vault_shumoku_admin_password: "CHANGE_ME_SHUMOKU_ADMIN_PASSWORD"
-
-# NetBox API token Shumoku reads its topology with (empty = provisioned once
-# from the superuser as a read-only token and stored here; delete it to rotate).
-vault_shumoku_netbox_api_token: ""
-
 # Nextcloud admin password (empty = generated once into this key; change it in
 # the web UI after first login).
 vault_nextcloud_admin_password: "CHANGE_ME_NEXTCLOUD_ADMIN_PASSWORD"
-
-# Collabora Online admin-console password (the user comes from
-# collabora_admin_username). Empty = generated once into this key.
-vault_collabora_admin_password: "CHANGE_ME_COLLABORA_ADMIN_PASSWORD"
 
 # ntfy admin password (user: admin; deny-all by default). Empty = generated once
 # into this key; use it to log in and mint sender access tokens.
@@ -227,13 +191,80 @@ vault_ntfy_admin_password: "CHANGE_ME_NTFY_ADMIN_PASSWORD"
 # and paste its token here; leave empty otherwise.
 vault_ntfy_upstream_access_token: "CHANGE_ME_NTFY_UPSTREAM_ACCESS_TOKEN"
 
-# Apprise notification fan-out destination list: the whole config body, rendered
-# 0600 to `config/<apprise_config_key>` (simple mode). Senders POST to
-# http://apprise:8000/notify/<key>. Empty = apprise runs with no destinations.
-vault_apprise_config: ""
-# Notify URL key (the config filename / last URL segment). Empty = generated once
-# into this key, so the endpoint is not guessable; set it to pin a known URL.
-vault_apprise_config_key: ""
+# CouchDB admin password for Obsidian LiveSync. Empty = generated once into
+# this key.
+vault_obsidian_couchdb_password: ""
+
+# Shared Postgres superuser password. Empty = generated once into this key.
+vault_postgres_superuser: ""
+
+# Prowlarr WebUI administrator password (username is prowlarr_admin_username,
+# default "admin"). Empty = generated once into this key; applied while the
+# desired login does not work and the app is not using OIDC.
+vault_prowlarr_admin_password: ""
+
+# qBittorrent WebUI administrator password (username is
+# qbittorrent_webui_username, default admin). Empty = generated once into this
+# key.
+vault_qbittorrent_admin_password: ""
+
+# Radarr 4K WebUI administrator password (username is
+# radarr_4k_admin_username, default "admin"). Empty = generated once into
+# this key; applied while the desired login does not work and the app is not
+# using OIDC.
+vault_radarr_4k_admin_password: ""
+
+# Radarr WebUI administrator password (username is radarr_admin_username,
+# default "admin"). Empty = generated once into this key; applied while the
+# desired login does not work and the app is not using OIDC.
+vault_radarr_admin_password: ""
+
+# Remnawave superadmin password (username is remnawave_admin_username, default
+# admin). Empty = generated once into this key.
+vault_remnawave_admin_password: ""
+
+# SABnzbd WebUI administrator password (username is `sabnzbd_admin_username`,
+# default "admin"). Empty = generated once into this key; rendered into
+# sabnzbd.ini while the stored credentials differ.
+vault_sabnzbd_admin_password: ""
+
+# Shumoku administrator password (one password, no username; empty = generated
+# once into this key). Shumoku stores a hash in its own database on first start,
+# so changing this later does not reset the login.
+vault_shumoku_admin_password: "CHANGE_ME_SHUMOKU_ADMIN_PASSWORD"
+
+# Sonarr 4K WebUI administrator password (username is
+# sonarr_4k_admin_username, default "admin"). Empty = generated once into
+# this key; applied while the desired login does not work and the app is not
+# using OIDC.
+vault_sonarr_4k_admin_password: ""
+
+# Sonarr WebUI administrator password (username is sonarr_admin_username,
+# default "admin"). Empty = generated once into this key; applied while the
+# desired login does not work and the app is not using OIDC.
+vault_sonarr_admin_password: ""
+
+# Non-admin SSO identity used by app logins. The username/email are non-secret
+# and live in host_vars/<host>/main.yml (sso_username / sso_email); SSO
+# provisioning runs only while the username resolves. The password is generated
+# once into `vault_sso_password` when empty (then changed in the UI).
+vault_sso_password: ""
+
+# Storyteller initial local administrator password (username is
+# `storyteller_admin_username`, default "admin"; email is app_admin_email).
+# Empty = generated once into this key and applied only while no user exists.
+vault_storyteller_admin_password: ""
+
+# Human admin and shared data identity account. Only used when the account is
+# absent and docker-stack-iac must create it; a host whose supply layer
+# (proxmox-iac) already provisioned admin needs no value here.
+vault_user_admin_pam_password: ""      # empty => generated into vault.yml when the admin account is absent
+
+# Steady-state automation account (key-first); the account name is fixed.
+vault_user_iac_pam_password: "CHANGE_ME_ANSIBLE_PASSWORD"  # empty => generated into vault.yml when no key is set
+
+# Fallback bootstrap identity (user is always root).
+vault_user_root_pam_password: "CHANGE_ME_ROOT_PASSWORD"
 
 # Vaultwarden admin panel password — the plaintext token typed at /admin (NOT the
 # vault master password). It opens the admin panel (users, diagnostics, backups);
@@ -242,45 +273,440 @@ vault_apprise_config_key: ""
 # deploy, then log in at https://vaultwarden.<domain>/admin; enable 2FA after.
 vault_vaultwarden_admin_password: "CHANGE_ME_VAULTWARDEN_ADMIN_PASSWORD"
 
-# Vaultwarden OIDC client pair, generated once when the Authentik app is created.
-# Only used while apps.productivity.vaultwarden.oidc_enabled is true.
-vault_vaultwarden_oidc_client_id: ""
-vault_vaultwarden_oidc_client_secret: ""
+# Whisparr WebUI administrator password (username is whisparr_admin_username,
+# default "admin"). Empty = generated once into this key; applied while the
+# desired login does not work and the app is not using OIDC.
+vault_whisparr_admin_password: ""
+
+# ==============================================================================
+# 2. Service & Integration Credentials
+# Consumed by automation and integrated services; generated/adopted once when empty.
+# ==============================================================================
+
+# Notify URL key (the config filename / last URL segment). Empty =
+# generated once into this key, so the endpoint is not guessable; set it to
+# pin a known URL.
+vault_apprise_config_key: ""
+
+# Arcane OIDC client id provisioned in Authentik. Empty = generated once.
+vault_arcane_oidc_client_id: ""
+
+# Arcane OIDC client secret paired with vault_arcane_oidc_client_id. Empty
+# = generated once.
+vault_arcane_oidc_client_secret: ""
+
+# AudioBookShelf API key dedicated to the Homarr integration. Empty = created
+# once from the admin login and stored in this key.
+vault_audiobookshelf_homarr_api_key: ""
+
+# AudioBookShelf OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_audiobookshelf_oidc_client_id: ""
+
+# AudioBookShelf OIDC client secret paired with vault_audiobookshelf_oidc_client_id. Empty =
+# generated once into this key.
+vault_audiobookshelf_oidc_client_secret: ""
+
+# Authentik API bootstrap token used by the SSO/OIDC provisioning API as
+# its Bearer credential (NOT a login credential). Empty = generated once
+# into this key.
+vault_authentik_bootstrap_token: ""
+
+# Autobrr API key dedicated to the Homarr integration (releases:read and
+# filters:read scopes). Empty = created once from the admin login and stored in
+# this key.
+vault_autobrr_homarr_api_key: ""
 
 # Bazarr API key. Bazarr mints it in its own UI; the deploy adopts it into this
 # key while it is empty, so the dashboards/integrations can use it. Set it first
 # only if you want to pin a specific key.
 vault_bazarr_api_key: ""
 
-# Jellyfin admin login (username is `jellyfin_admin_username`, default "admin").
-# Only needed once: the deploy logs in, creates the "iac" API key and stores it in
-# vault_jellyfin_api_key below. Remove it afterwards if you prefer.
-vault_jellyfin_admin_password: ""
+# Bindery (AudioBookShelf) API key dedicated to the Homarr integration.
+# Empty = adopted once from the instance settings database after deploy.
+vault_bindery_abs_homarr_api_key: ""
+
+# Bindery (AudioBookShelf) OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_bindery_abs_oidc_client_id: ""
+
+# Bindery (AudioBookShelf) OIDC client secret paired with vault_bindery_abs_oidc_client_id. Empty =
+# generated once into this key.
+vault_bindery_abs_oidc_client_secret: ""
+
+# Bindery (Calibre-Web) API key dedicated to the Homarr integration.
+# Empty = adopted once from the instance settings database after deploy.
+vault_bindery_cwa_homarr_api_key: ""
+
+# Bindery (Calibre-Web) OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_bindery_cwa_oidc_client_id: ""
+
+# Bindery (Calibre-Web) OIDC client secret paired with vault_bindery_cwa_oidc_client_id. Empty =
+# generated once into this key.
+vault_bindery_cwa_oidc_client_secret: ""
+
+# borg-ui OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_borgui_oidc_client_id: ""
+
+# borg-ui OIDC client secret paired with vault_borgui_oidc_client_id. Empty =
+# generated once into this key.
+vault_borgui_oidc_client_secret: ""
+
+# Calibre-Web-Automated OIDC client id provisioned in Authentik. Empty =
+# generated once.
+vault_calibre_web_automated_oidc_client_id: ""
+
+# Calibre-Web-Automated OIDC client secret paired with
+# vault_calibre_web_automated_oidc_client_id. Empty = generated once.
+vault_calibre_web_automated_oidc_client_secret: ""
+
+# Changedetection.io API token used by the Homarr integration. Empty = adopted
+# once from the application datastore and stored in this key.
+vault_changedetection_homarr_api_key: ""
+
+# CrowdSec bouncer key for the blocklist importer (read-only decision
+# consumer). Empty = generated once into this key.
+vault_crowdsec_blacklist_import_bouncer_key: ""
+
+# CrowdSec LAPI machine password for the blocklist importer. Empty =
+# generated once into this key.
+vault_crowdsec_blacklist_import_machine_password: ""
+
+# CrowdSec bouncer key for Traefik (read-only decision consumer). Empty =
+# generated once into this key.
+vault_crowdsec_traefik_bouncer_key: ""
+
+# CrowdSec Web UI OIDC client id provisioned in Authentik. Empty = generated
+# once.
+vault_crowdsec_web_ui_oidc_client_id: ""
+
+# CrowdSec Web UI OIDC client secret paired with
+# vault_crowdsec_web_ui_oidc_client_id. Empty = generated once.
+vault_crowdsec_web_ui_oidc_client_secret: ""
+
+# CrowdSec machine passwords keyed by LAPI hostname for the web UI (the
+# same value must exist on every LAPI the UI reads).
+vault_crowdsec_webui_machine_password:
+  CHANGE_ME_HOST: "CHANGE_ME_CROWDSEC_WEBUI_MACHINE_PASSWORD"
+
+# Dispatcharr API service-account key (`X-API-Key`). Empty = generated once
+# into this key; the deploy creates/updates the `api` account with it and
+# uses it for every API call, including plugins declared in
+# apps.hms.dispatcharr.install_plugins. Clear install_plugins to skip plugin
+# management entirely.
+vault_dispatcharr_api_key: ""
+
+# GitLab OIDC client id provisioned in Authentik for GitLab's SSO login
+# (catalog entry `gitlab`). Empty = generated once into this key.
+vault_gitlab_oidc_client_id: ""
+
+# GitLab OIDC client secret paired with vault_gitlab_oidc_client_id. Empty =
+# generated once into this key.
+vault_gitlab_oidc_client_secret: ""
+
+# Grafana OIDC client id provisioned in Authentik. Empty = generated once.
+vault_grafana_oauth_client_id: ""
+
+# Grafana OIDC client secret paired with vault_grafana_oauth_client_id.
+# Empty = generated once.
+vault_grafana_oauth_client_secret: ""
+
+# Grafana automation service-account token, minted through the admin API by
+# `make grafana` and written back here. Empty = created on that next run.
+vault_grafana_service_admin_access_token: ""
+
+# Homarr API key used by the deploy to create the managed apps and integrations.
+# Empty = created once after the initial administrator sign-in and stored here.
+vault_homarr_api_key: ""
+
+# Homarr OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_homarr_oidc_client_id: ""
+
+# Homarr OIDC client secret paired with vault_homarr_oidc_client_id. Empty =
+# generated once into this key.
+vault_homarr_oidc_client_secret: ""
+
+# Immich dedicated Postgres password. Empty = generated once into this key.
+vault_immich_db_password: ""
+
+# Immich API key dedicated to the Homarr integration (read-only media
+# permissions). Empty = created once from the local administrator login and
+# stored in this key.
+vault_immich_homarr_api_key: ""
+
+# Immich OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_immich_oidc_client_id: ""
+
+# Immich OIDC client secret paired with vault_immich_oidc_client_id. Empty =
+# generated once into this key.
+vault_immich_oidc_client_secret: ""
+
+# Infisical dedicated Redis password. Empty = generated once into this key.
+vault_infisical_redis_password: ""
+
+# Infisical setup token used by the deploy to bootstrap the instance
+# superadmin. Empty = generated once into this key.
+vault_infisical_setup_token: ""
 
 # Jellyfin API key, generated once by the deploy from the admin login above (or
 # pasted from Dashboard > API Keys). Used by integrations and `make list`.
 vault_jellyfin_api_key: ""
 
-# Homarr dashboard secret encryption key: exactly 64 hex characters (32 bytes).
-# Empty = generated once into this key. Keep it with the vault — rotating it makes
-# the integration secrets Homarr already encrypted unreadable.
-vault_homarr_secret_encryption_key: ""
+# Komga API key dedicated to the Homarr integration. Empty = created once from
+# the local administrator login and stored in this key.
+vault_komga_homarr_api_key: ""
+
+# Komga OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_komga_oidc_client_id: ""
+
+# Komga OIDC client secret paired with vault_komga_oidc_client_id. Empty =
+# generated once into this key.
+vault_komga_oidc_client_secret: ""
+
+# Lidarr API key. Empty = generated once into this key and injected into the
+# container.
+vault_lidarr_api_key: ""
+
+# n8n sandbox service API key. Empty = generated once into this key.
+vault_n8n_sandbox_api_key: ""
+
+# n8n sandbox runner registration token. Empty = generated once into this key.
+vault_n8n_sandbox_registration_token: ""
+
+# n8n sandbox runner API key. Empty = generated once into this key.
+vault_n8n_sandbox_runner_api_key: ""
+
+# NetBox API token used by the per-host topology reconciler (empty = provisioned
+# once from the superuser and stored here; delete it to rotate the token).
+vault_netbox_api_token: ""
+
+# NetBox OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_netbox_oidc_client_id: ""
+
+# NetBox OIDC client secret paired with vault_netbox_oidc_client_id. Empty =
+# generated once into this key.
+vault_netbox_oidc_client_secret: ""
+
+# Nextcloud app password for the dedicated Homarr account. Empty = created once
+# through occ (`user:auth-tokens:add ... --name=homarr`) with the account's
+# login password above and stored in this key; Homarr uses it as its password.
+vault_nextcloud_homarr_app_password: ""
+
+# Dedicated non-admin Nextcloud account for the Homarr integration (username is
+# `nextcloud_homarr_username`, default "homarr"). Login password used only by
+# the deploy to mint the app password below. Empty = generated once when the
+# account is created; if the account already exists, set its current password.
+vault_nextcloud_homarr_user_password: ""
+
+# Nextcloud OIDC client id provisioned in Authentik. Empty = generated once.
+vault_nextcloud_oidc_client_id: ""
+
+# Nextcloud OIDC client secret paired with vault_nextcloud_oidc_client_id.
+# Empty = generated once.
+vault_nextcloud_oidc_client_secret: ""
+
+# Authentik database role password on the shared Postgres. Empty = generated
+# once into this key.
+vault_postgres_authentik_password: ""
+
+# Homarr database role password on the shared Postgres. Empty = generated once
+# into this key.
+vault_postgres_homarr_password: ""
+
+# Infisical database role password on the shared Postgres. Empty = generated
+# once into this key.
+vault_postgres_infisical_password: ""
+
+# n8n database role password on the shared Postgres. Empty = generated once
+# into this key.
+vault_postgres_n8n_password: ""
+
+# NetBox database role password on the shared Postgres. Empty = generated once
+# into this key.
+vault_postgres_netbox_password: ""
+
+# Nextcloud database role password on the shared Postgres. Empty = generated
+# once into this key.
+vault_postgres_nextcloud_password: ""
+
+# Seerr database role password on the shared Postgres. Empty = generated once
+# into this key.
+vault_postgres_seerr_password: ""
+
+# Vaultwarden database role password on the shared Postgres. Empty = generated
+# once into this key.
+vault_postgres_vaultwarden_password: ""
+
+# Prowlarr API key. Empty = generated once into this key and injected into the
+# container.
+vault_prowlarr_api_key: ""
+
+# Radarr 4K API key. Empty = generated once into this key and injected into the
+# container.
+vault_radarr_4k_api_key: ""
+
+# Radarr API key. Empty = generated once into this key and injected into the
+# container.
+vault_radarr_api_key: ""
+
+# Radarr OIDC client id provisioned in Authentik. Empty = generated once
+# into this key.
+vault_radarr_oidc_client_id: ""
+
+# Radarr OIDC client secret paired with vault_radarr_oidc_client_id. Empty =
+# generated once into this key.
+vault_radarr_oidc_client_secret: ""
+
+# Recyclarr API key. Empty = generated once into this key.
+vault_recyclarr_api_key: ""
+
+# Remnawave service API token used by the deploy and subscription page. Empty =
+# provisioned once from the superadmin and stored here.
+vault_remnawave_api_token: ""
+
+# Remnawave panel node key (the `SECRET_KEY` a proxy node presents to the panel).
+# Read from the panel once and stored here; every declared node uses the same
+# value, so a node installed elsewhere can be given it from the same vault.
+vault_remnawave_node_secret: ""
+
+# Remnawave dedicated Postgres password. Empty = generated once into this key.
+vault_remnawave_postgres_password: ""
+
+# SABnzbd API key. Empty = adopted once from sabnzbd.ini after deploy.
+vault_sabnzbd_api_key: ""
+
+# Seerr API key used by the Homarr integration (rendered into Seerr's API_KEY
+# setting). Empty = adopted from the running instance's settings after deploy.
+vault_seerr_homarr_api_key: ""
+
+# NetBox API token Shumoku reads its topology with (empty = provisioned once
+# from the superuser as a read-only token and stored here; delete it to rotate).
+vault_shumoku_netbox_api_token: ""
+
+# Sonarr 4K API key. Empty = generated once into this key and injected into the
+# container.
+vault_sonarr_4k_api_key: ""
+
+# Sonarr API key. Empty = generated once into this key and injected into the
+# container.
+vault_sonarr_api_key: ""
 
 # Sub-Store backend path (same origin as the frontend; reverse-proxied by the
 # frontend to the backend API port and handed to the frontend at start). Empty =
 # generated once into this key.
 vault_substore_backend_path: ""
 
+# Traefik internal API basic-auth password (the unpublished entryPoints.api :8081
+# that serves api@internal to in-cluster tools). Empty = generated once into this
+# key; the middleware renders the bcrypt digest. Used by Homarr's Traefik
+# integration (URL http://traefik:8081; user defaults to `api`).
+vault_traefik_api_password: "CHANGE_ME_TRAEFIK_API_PASSWORD"
+
+# Shared Valkey password. Empty = generated once into this key.
+vault_valkey_password: ""
+
+# Vaultwarden OIDC client id, generated once when the Authentik app is created.
+# Only used while apps.productivity.vaultwarden.oidc_enabled is true.
+vault_vaultwarden_oidc_client_id: ""
+
+# Vaultwarden OIDC client secret paired with vault_vaultwarden_oidc_client_id.
+# Empty = generated once into this key.
+vault_vaultwarden_oidc_client_secret: ""
+
+# Whisparr API key. Empty = generated once into this key and injected into the
+# container.
+vault_whisparr_api_key: ""
+
 # ==============================================================================
-# Secrets the roles write back (fill-if-empty; never rotated)
-# ==============================================================================
-# Every `vault_*` below is written in place when empty: generated credentials and
-# values a container returns. Preset one only to provide the value yourself;
-# leaving the key out is equivalent.
+# 3. Internal & Recovery Secrets
+# Consumed inside the stack or required for restore/stable state; operators
+# normally do not read them.
 # ==============================================================================
 
-# Remnawave panel node key (the `SECRET_KEY` a proxy node presents to the panel).
-# Read from the panel once and stored here; every declared node uses the same
-# value, so a node installed elsewhere can be given it from the same vault.
-vault_remnawave_node_secret: ""
+# Arcane per-host encryption key. Empty = generated once into this key.
+vault_arcane_encryption_key: ""
+
+# Authentik server secret key (signs sessions/cookies). Empty = generated
+# once into this key; keep it stable across restores and do not rotate it
+# lightly (it invalidates every active session).
+vault_authentik_secret_key: ""
+
+# Borg repository encryption passphrase (archive key material). Empty =
+# generated once into this key. KEEP IT with the vault: without it the
+# repository archives cannot be decrypted.
+vault_borgui_repo_passphrase: ""
+
+# borg-ui server secret key (signs sessions). Empty = generated once into
+# this key.
+vault_borgui_secret_key: ""
+
+# Grafana encryption key for data source secrets stored in the database.
+# Empty = generated once into this key; keep it stable across database
+# restores.
+vault_grafana_secret_key: ""
+
+# Homarr dashboard secret encryption key: exactly 64 hex characters (32 bytes).
+# Empty = generated once into this key. Keep it with the vault — rotating it makes
+# the integration secrets Homarr already encrypted unreadable.
+vault_homarr_secret_encryption_key: ""
+
+# Infisical auth secret (signs sessions). Empty = generated once into this key;
+# keep stable across restores.
+vault_infisical_auth_secret: ""
+
+# Infisical encryption key. Empty = generated once into this key; keep stable
+# across restores.
+vault_infisical_encryption_key: ""
+
+# n8n encryption key. Empty = generated once into this key; keep stable across
+# restores.
+vault_n8n_encryption_key: ""
+
+# NetBox v2 API token pepper (empty = generated once into this key; keep it with
+# the vault, because every existing v2 token becomes invalid if it changes).
+vault_netbox_api_token_pepper: ""
+
+# NetBox Django secret key. Empty = generated once into this key; keep stable
+# across restores.
+vault_netbox_secret_key: ""
+
+# Nextcloud whiteboard shared JWT secret. Empty = generated once into this key.
+vault_nextcloud_whiteboard_jwt_secret: ""
+
+# Remnawave application secret (signs sessions/tokens). Empty = generated once
+# into this key.
+vault_remnawave_app_secret: ""
+
+# Remnawave Hysteria2 Salamander obfuscation password. Empty = generated once
+# into this key; changing it breaks existing HY2 clients.
+vault_remnawave_hy2_obfs_password: ""
+
+# Remnawave metrics endpoint password. Empty = generated once into this key.
+vault_remnawave_metrics_password: ""
+
+# Remnawave REALITY X25519 private key. Empty = generated once into this key;
+# changing it invalidates existing REALITY clients.
+vault_remnawave_reality_privkey: ""
+
+# Remnawave REALITY short IDs (list). Empty = generated once into this key and
+# never removed.
+vault_remnawave_reality_shortids: []
+
+# Remnawave webhook secret header value. Empty = generated once into this key.
+vault_remnawave_webhook_secret: ""
+
+# SearXNG secret key. Empty = generated once into this key.
+vault_searxng_secret: ""
+
+# Seerr session/JWT secret. Empty = generated once into this key.
+vault_seerr_jwt_secret: ""
+
+# Storyteller secret key. Empty = generated once into this key.
+vault_storyteller_secret_key: ""
 

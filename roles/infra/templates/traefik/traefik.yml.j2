@@ -12,6 +12,11 @@ entryPoints:
           permanent: true
   websecure:
     address: ":443"
+    http:
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "*.{{ domain_name }}"
 providers:
   docker:
     endpoint: "tcp://socket_proxy:2375"
@@ -20,6 +25,10 @@ providers:
   file:
     directory: "/etc/traefik/dynamic"
     watch: true
+certificatesResolvers:
+  cloudflare:
+    acme:
+      email: "{{ acme_email }}"
 {% if crowdsec_plugin_enable | bool %}
 experimental:
   localPlugins:

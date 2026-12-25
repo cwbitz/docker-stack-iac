@@ -68,3 +68,33 @@ def test_missing_newline_is_normalised(run_python, write_file):
 
     assert result.returncode == 0
     assert path.read_text() == 'vault_a: "1"\nvault_b: "2"\n'
+
+
+def test_sorts_within_section_headers(run_python, write_file):
+    content = (
+        "# ==============================================================================\n"
+        "# 1. Operator Credentials\n"
+        "# ==============================================================================\n"
+        'vault_zeta: "z"\n'
+        "# ==============================================================================\n"
+        "# 2. Service & Integration Credentials\n"
+        "# ==============================================================================\n"
+        'vault_beta: "b"\n'
+        'vault_alpha: "a"\n'
+    )
+    path = write_file("vault.yml", content)
+
+    result = run_python("sort_vault_keys.py", path)
+
+    assert result.returncode == 0, result.stderr
+    assert path.read_text() == (
+        "# ==============================================================================\n"
+        "# 1. Operator Credentials\n"
+        "# ==============================================================================\n"
+        'vault_zeta: "z"\n'
+        "# ==============================================================================\n"
+        "# 2. Service & Integration Credentials\n"
+        "# ==============================================================================\n"
+        'vault_alpha: "a"\n'
+        'vault_beta: "b"\n'
+    )

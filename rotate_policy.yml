@@ -1,0 +1,844 @@
+---
+vault_apprise_config:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: deploy
+vault_apprise_config_key:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_arcane_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_arcane_encryption_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_arcane_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.arcane.enable
+vault_arcane_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.arcane.enable
+vault_audiobookshelf_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_audiobookshelf_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_audiobookshelf_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.audiobookshelf.enable
+vault_audiobookshelf_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.audiobookshelf.enable
+vault_authentik_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_authentik_bootstrap_token:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_authentik_secret_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_autobrr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_autobrr_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_bazarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_bazarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_bindery_abs_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_bindery_abs_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_bindery_abs_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.bindery_abs.enable
+vault_bindery_abs_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.bindery_abs.enable
+vault_bindery_cwa_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_bindery_cwa_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_bindery_cwa_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.bindery_cwa.enable
+vault_bindery_cwa_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.bindery_cwa.enable
+vault_borgui_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_borgui_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.backup.borgui.enable
+vault_borgui_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.backup.borgui.enable
+vault_borgui_repo_passphrase:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_borgui_secret_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_calibre_web_automated_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_calibre_web_automated_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.calibre_web_automated.enable
+vault_calibre_web_automated_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.calibre_web_automated.enable
+vault_changedetection_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_changedetection_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_cleanuparr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_cloudflare_api_token:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_collabora_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_crowdsec_blacklist_import_bouncer_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.crowdsec.enable,apps.infra.crowdsec_blocklist_import.enable
+vault_crowdsec_blacklist_import_machine_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_crowdsec_traefik_bouncer_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.crowdsec.enable
+vault_crowdsec_web_ui_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_crowdsec_web_ui_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.crowdsec_web_ui.enable
+vault_crowdsec_web_ui_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.crowdsec_web_ui.enable
+vault_crowdsec_webui_machine_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_dispatcharr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_dispatcharr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.dispatcharr.enable
+vault_dispatcharr_xc_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_dockhand_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_gitlab_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.gitlab.enable
+vault_gitlab_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.gitlab.enable
+vault_gitlab_root_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_grafana_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_grafana_oauth_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.observability.grafana.enable
+vault_grafana_oauth_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.observability.grafana.enable
+vault_grafana_secret_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_grafana_service_admin_access_token:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_homarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_homarr_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.homarr.enable
+vault_homarr_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.infra.homarr.enable
+vault_homarr_secret_encryption_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_immich_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_immich_db_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_immich_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_immich_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.immich.enable
+vault_immich_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.immich.enable
+vault_infisical_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_infisical_auth_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_infisical_encryption_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_infisical_redis_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_infisical_setup_token:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_jellyfin_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_jellyfin_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_komga_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_komga_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_komga_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.komga.enable
+vault_komga_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.komga.enable
+vault_lidarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_lidarr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.lidarr.enable
+vault_mdd_sim_gateway_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_n8n_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_n8n_ai_model_api_key:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_n8n_encryption_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_n8n_sandbox_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.n8n.enable,apps.productivity.n8n.sandbox_enable
+vault_n8n_sandbox_registration_token:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.n8n.enable,apps.productivity.n8n.sandbox_enable
+vault_n8n_sandbox_runner_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.n8n.enable,apps.productivity.n8n.sandbox_enable
+vault_navidrome_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_netbird_service_admin_access_token:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_netbird_setup_key:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_netbox_api_token:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.netbox.enable
+vault_netbox_api_token_pepper:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_netbox_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.netbox.enable
+vault_netbox_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.netbox.enable
+vault_netbox_secret_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_netbox_superuser_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_nextcloud_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_nextcloud_homarr_app_password:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_nextcloud_homarr_user_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_nextcloud_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.nextcloud.enable
+vault_nextcloud_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.nextcloud.enable
+vault_nextcloud_whiteboard_jwt_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_ntfy_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_ntfy_upstream_access_token:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_obsidian_couchdb_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_authentik_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_homarr_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_infisical_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_n8n_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_netbox_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_nextcloud_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_seerr_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_superuser:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_postgres_vaultwarden_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_prowlarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_prowlarr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.prowlarr.enable
+vault_qbittorrent_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_radarr_4k_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_radarr_4k_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.radarr.enable,apps.hms.radarr_4k.enable
+vault_radarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_radarr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.radarr.enable
+vault_radarr_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.radarr.enable
+vault_radarr_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.radarr.enable
+vault_recyclarr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.recyclarr.enable
+vault_remnawave_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_api_token:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_app_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_hy2_obfs_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_metrics_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_node_secret:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_postgres_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_reality_privkey:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_reality_shortids:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_remnawave_webhook_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_sabnzbd_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_sabnzbd_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_searxng_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_seerr_homarr_api_key:
+  owner: service
+  rotate: never
+  set: manual
+  verify: manual
+vault_seerr_jwt_secret:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_shumoku_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_shumoku_netbox_api_token:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.dev.netbox.enable,apps.dev.shumoku.enable
+vault_sonarr_4k_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_sonarr_4k_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.sonarr.enable,apps.hms.sonarr_4k.enable
+vault_sonarr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_sonarr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.sonarr.enable
+vault_sso_password:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+vault_storyteller_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_storyteller_secret_key:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_substore_backend_path:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_traefik_api_password:
+  owner: project
+  rotate: never
+  set: apply
+  verify: deploy
+vault_user_admin_pam_password:
+  owner: project
+  rotate: never
+  set: apply
+  verify: shadow
+vault_user_iac_pam_password:
+  owner: project
+  rotate: never
+  set: apply
+  verify: shadow
+vault_user_root_pam_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_valkey_password:
+  owner: persistent
+  rotate: never
+  set: manual
+  verify: manual
+vault_vaultwarden_admin_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_vaultwarden_oidc_client_id:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.vaultwarden.enable
+vault_vaultwarden_oidc_client_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.productivity.vaultwarden.enable
+vault_whisparr_admin_password:
+  owner: project
+  rotate: never
+  set: manual
+  verify: manual
+vault_whisparr_api_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: apps.hms.whisparr.enable

@@ -25,6 +25,11 @@
         mode: "0600"
         secret: true
 
+- name: "Homarr | Bootstrap the dashboard and synchronization API key"
+  tags: [homarr]
+  ansible.builtin.include_tasks: homarr_bootstrap.yml
+  when: homarr_enable | bool
+
 - name: "Homarr | Converge Homarr analytics"
   tags: [homarr]
   community.docker.docker_container_exec:
@@ -55,7 +60,8 @@
   tags: [homarr]
   ansible.builtin.debug:
     msg: >-
-      Homarr: https://{{ homarr_subdomain }}.{{ domain_name }} — the first visit
-      creates the administrator account; boards and the 80+ integrations are
-      configured in the UI (they are stored in the shared Postgres).
+      Homarr: https://{{ homarr_subdomain }}.{{ domain_name }} — the local
+      administrator is {{ homarr_admin_username }} (password in
+      vault_homarr_admin_password); the enabled apps and supported integrations
+      are synchronized from the role catalog, and boards/widgets stay in the UI.
   when: homarr_enable | bool

@@ -45,7 +45,6 @@ prometheus_publish_addr: "{{ (apps | default({})).get('observability', {}).get('
 alloy_syslog_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('syslog_publish', '') }}"
 alloy_otlp_publish: "{{ (apps | default({})).get('observability', {}).get('alloy', {}).get('otlp_publish', '') }}"
 
-grafana_file_provisioning_enable: true
 grafana_secret_key: "{{ vault_grafana_secret_key | default('', true) }}"
 prometheus_retention: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention', '30d') }}"
 prometheus_retention_size: "{{ (apps | default({})).get('observability', {}).get('prometheus', {}).get('retention_size', '') }}"

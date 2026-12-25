@@ -51,13 +51,22 @@ apps:
       enable: false
       oidc_enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     arcane:
       enable: false
+      users:
+        admin:
+          username: "arcane"
       oidc_enable: false
       telemetry_enable: false
       update_check_enable: true
     dockhand:
       enable: false
+      users:
+        admin:
+          username: "admin"
     crowdsec:
       enable: false
       telemetry_enable: false
@@ -65,6 +74,11 @@ apps:
       enable: false
       oidc_enable: false
       remote_nodes: []
+      lookback: "12h"
+      retention: "168h"
+      users:
+        admin:
+          username: "admin"
     crowdsec_blocklist_import:
       enable: false
       preset: "server"
@@ -163,6 +177,8 @@ apps:
       users:
         admin:
           username: "admin"
+        homarr:
+          username: "homarr"
     # Collabora Online: WOPI document server for Nextcloud's richdocuments app.
     collabora:
       enable: false
@@ -185,6 +201,9 @@ apps:
     # privileged (host devices, network, docker socket), so it is opt-in.
     mdd_sim_gateway:
       enable: false
+      users:
+        admin:
+          username: "admin"
       # [OPTIONAL] USB vendor:product IDs of the reader and/or cellular modem on
       # the Docker host (e.g. "0bda:0165", "<vendor:product>"). Both device types
       # are USB devices and are matched port-independently in /sys/bus/usb/devices.
@@ -196,11 +215,17 @@ apps:
     prowlarr:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     flaresolverr:
       enable: false
     autobrr:
       enable: false
       update_check_enable: true
+      users:
+        admin:
+          username: "admin"
     qbittorrent:
       enable: false
       use_macvlan: false
@@ -212,31 +237,58 @@ apps:
       use_macvlan: false
       ingress_ip: ""
       macvlan_ip: ""
+      users:
+        admin:
+          username: "admin"
     sonarr:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     radarr:
       enable: false
       oidc_enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     sonarr_4k:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     radarr_4k:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     lidarr:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     whisparr:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     recyclarr:
       enable: false
     bazarr:
       enable: false
+      users:
+        admin:
+          username: "admin"
     cleanuparr:
       enable: false
+      users:
+        admin:
+          username: "admin"
     seerr:
       enable: false
       update_check_enable: true
@@ -244,9 +296,15 @@ apps:
       enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
+      users:
+        admin:
+          username: "admin"
     navidrome:
       enable: false
       telemetry_enable: false
+      users:
+        admin:
+          username: "admin"
     feishin:
       enable: false
       telemetry_enable: false
@@ -256,15 +314,27 @@ apps:
     audiobookshelf:
       enable: false
       oidc_enable: false
+      users:
+        admin:
+          username: "admin"
     calibre_web_automated:
       enable: false
       oidc_enable: false
+      users:
+        admin:
+          username: "admin"
     bindery_cwa:
       enable: false
       oidc_enable: false
+      users:
+        admin:
+          username: "admin"
     bindery_abs:
       enable: false
       oidc_enable: false
+      users:
+        admin:
+          username: "admin"
     subgen:
       enable: false
       hwaccel_backend: ""
@@ -301,6 +371,9 @@ apps:
       enable: false
       hwaccel_backend: ""
       hwaccel_device: ""
+      users:
+        admin:
+          username: "admin"
   dev:
     gitlab:
       enable: false

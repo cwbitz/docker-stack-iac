@@ -2,8 +2,9 @@
 """Reconcile the NetBox topology declared in a per-host YAML file.
 
 The operator-owned file lives at
-``inventory/host_vars/<host>/.config/netbox/topology.yml``. NetBox has no
-native declarative import, so this helper performs the REST reconciliation:
+``inventory/host_vars/<host>/.config/netbox/topology.yml`` (or the rendered
+``topology.yml.j2`` variant). NetBox has no native declarative import, so this
+helper performs the REST reconciliation:
 
 * create missing objects, update changed fields and add the ``iac-managed`` tag;
 * declare interface 802.1Q membership, MAC addresses, wireless LANs and cables;
@@ -1369,7 +1370,7 @@ def load_topology(path: str | Path) -> dict[str, Any]:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", required=True, help="NetBox base URL, e.g. https://netbox.example")
-    parser.add_argument("--file", required=True, help="Path to topology.yml")
+    parser.add_argument("--file", required=True, help="Path to topology.yml or its rendered template")
     parser.add_argument("--token-file", help="File holding the API token (mode 0600)")
     parser.add_argument("--token-env", default="NETBOX_API_TOKEN", help="Environment variable holding the API token")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP timeout in seconds")

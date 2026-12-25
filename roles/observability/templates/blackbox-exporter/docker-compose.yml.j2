@@ -1,6 +1,6 @@
 services:
   blackbox-exporter:
-    image: {{ ('prom/blackbox-exporter:' ~ blackbox_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('prom/blackbox-exporter:' ~ blackbox_exporter_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: blackbox_exporter
     restart: unless-stopped
     security_opt:

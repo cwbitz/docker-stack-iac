@@ -1,7 +1,7 @@
 ---
 services:
   control:
-    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-control:' ~ mdd_sim_gateway_control_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-control:' ~ mdd_sim_gateway_control_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: mdd-sim-gateway-control
     restart: unless-stopped
     read_only: true
@@ -23,7 +23,7 @@ services:
       MDD_PCSCD_VOLUME: mdd-sim-gateway-pcscd
       MDD_ENGINE_NETWORK: mdd-sim-gateway-engine
       MDD_ENGINE_DIRECT_NETWORK: mdd-sim-gateway-uplink
-      MDD_ENGINE_IMAGE: "{{ ('ghcr.io/mddidd/mdd-sim-gateway-engine:' ~ mdd_sim_gateway_engine_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+      MDD_ENGINE_IMAGE: "{{ ('ghcr.io/mddidd/mdd-sim-gateway-engine:' ~ mdd_sim_gateway_engine_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}"
       MDD_EGRESS_TRANSPORT: socks5
       MDD_MANAGER_URL: https://mdd-control:8443
       MDD_ADVERTISE_ADDR: "{{ ansible_host }}"
@@ -58,7 +58,7 @@ services:
       options: {max-size: 10m, max-file: "3"}
 
   hardware:
-    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-hardware:' ~ mdd_sim_gateway_hardware_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-hardware:' ~ mdd_sim_gateway_hardware_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: mdd-sim-gateway-hardware
     restart: unless-stopped
     network_mode: host
@@ -93,7 +93,7 @@ services:
       options: {max-size: 5m, max-file: "2"}
 
   egress:
-    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-egress:' ~ mdd_sim_gateway_egress_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/mddidd/mdd-sim-gateway-egress:' ~ mdd_sim_gateway_egress_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: mdd-sim-gateway-egress
     restart: unless-stopped
     read_only: true

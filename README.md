@@ -42,7 +42,7 @@ The per-host management address is **not** a vault variable: it lives in the git
 
 | Variable | Empty behavior |
 |---|---|
-| `vault_gitlab_root_password` | GitLab auto-generates a random root password |
+| `vault_gitlab_root_password` | A random root password is generated once into `vault.yml` (written to `gitlab.rb` on the initial configuration) |
 | `vault_netbox_superuser_password` | A random superuser password is generated on first boot |
 | `vault_nextcloud_admin_password` | A random admin password is generated on first boot |
 | `vault_obsidian_couchdb_password` | A random CouchDB admin password is generated on first boot |
@@ -62,18 +62,21 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 
 The single per-host file the user maintains; it overrides the committed baseline in `inventory/group_vars/all/`:
 
-- `timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
 - `is_test_host` — test-purpose host: `make deploy`/`dry-run` without `HOST` skip it; an explicit `HOST=<name>` still deploys it.
-- `mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
-- `mirrors.docker_ce` — optional Docker CE Debian apt repo root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian`); empty uses `https://download.docker.com/linux/debian` when the preflight installs the pinned Docker CE.
+- `system.timezone` — optional; empty resolves the host's IANA timezone once. Set to override the container `TZ`.
+- `system.mirrors.apt` — optional Debian suite root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`); empty keeps the image's sources. The security suite derives from it, and the mirror replaces the host's distro source definitions (backed up once as `*.bak.bootstrap`).
+- `system.mirrors.docker_ce` — optional Docker CE Debian apt repo root (e.g. `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian`); empty uses `https://download.docker.com/linux/debian` when the preflight installs the pinned Docker CE.
+- `system.sshd` — SSH hardening (`permit_root_login`, `password_authentication`, `kbd_interactive_authentication`); applied with the `sshd` tag.
 - `users.admin.username` / `users.admin.uid` / `users.admin.gid` — account name and shared data identity (derived as `data_user` / `data_puid` / `data_pgid`; must match the host account provisioned by the supply layer).
-- `data_path` / `media_dir` / `downloads_dir` / `app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
-- `hwaccel.enable` / `hwaccel.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
-- `domain_name` / `app_admin_email` / `acme_email` — plaintext per-host values (the Cloudflare token stays in the vault).
+- `storage.data_path` / `storage.media_dir` / `storage.downloads_dir` / `storage.app_config_dir` — storage roots (full paths such as `media_storage_root` are derived in the committed `inventory/group_vars/all/main.yml`).
+- `docker.networks` — the four bridge subnets (`ingress`, `backend`, `hms`, `egress`) plus `macvlan` (`subnet`, `gateway`, `parent`, `dns`); `docker.vm_swappiness` tunes host page reclaim; `docker.macvlan_isolation` enables the host-side macvlan isolation chain.
+- `monitoring.enable` / `monitoring.node_exporter` — host-side node_exporter switch, listen address/port, collectors and extra CLI args.
+- `hardware.gpu.enable` / `hardware.gpu.backend` — GPU acceleration switch and host backend (`auto|nvidia|amd|intel|none`); per-component overrides exist for multi-GPU hosts.
+- `application.domain_name` / `application.app_admin_email` / `application.acme_email` — plaintext per-host values (the Cloudflare token stays in the vault); `application.sso_username` / `application.sso_email` identify the initial SSO admin; `application.grafana_file_provisioning_enable` controls Grafana file provisioning.
 - `apps.backup.borgui` — the borg-ui backup scheme (the default repository and plan are provisioned through the borg-ui API; the UI is for additional repositories/plans and settings; the passphrase stays in the vault).
 - `apps` — per-host optional component switches (template `host_vars/<hostname>/apps.yml`). Role fallbacks default a missing container entry to enabled; the committed example explicitly sets optional components `enabled: false`.
 
-Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
+Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` or its rendered `.j2` variant for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
 
 The SSH connection identities live under `users` in `inventory/host_vars/<hostname>/main.yml`; secrets stay in the per-host vault. `make deploy` (its bootstrap step) probes `[iac, root]`, creates/repairs the `iac` automation account (unless already connected as it), creates/repairs the `admin` account only when it is absent (hosts provisioned by proxmox-iac already have it), and `root` always exists.
@@ -85,7 +88,7 @@ The SSH connection identities live under `users` in `inventory/host_vars/<hostna
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
 - Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected. Every SSH-consuming target runs through the shared `scripts/run-with-ssh-agent.sh`, which retries once on a refused-key failure.
 - Connection credentials: an `iac` or `root` identity (password or key) to bootstrap with; the `iac` password is auto-generated if not supplied.
-- Managed hosts: the preflight checks the pinned Docker Engine + Compose v2 and, on Debian trixie when `docker_auto_upgrade` is on, installs or upgrades them from the Docker CE repository (`mirrors.docker_ce` overrides the repo root; empty uses `https://download.docker.com/linux/debian`). A host outside Debian trixie must already run the pinned versions. Docker is also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash.
+- Managed hosts: the preflight checks the pinned Docker Engine + Compose v2 and, on Debian trixie when `docker_auto_upgrade` is on, installs or upgrades them from the Docker CE repository (`system.mirrors.docker_ce` overrides the repo root; empty uses `https://download.docker.com/linux/debian`). A host outside Debian trixie must already run the pinned versions. Docker is also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash.
 
 ---
 
@@ -141,7 +144,7 @@ holds exactly one host: the target resolves it from the inventory. An explicit
 `HOST` always wins, and a multi-host inventory without `HOST` fails with the
 list of choices instead of guessing.
 
-Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy generates a value and writes it silently into `vault.yml` (read it with `make print HOST=<hostname>`; Grafana keeps its `admin`/`admin` default with forced change and GitLab's native first-boot credential is `/etc/gitlab/initial_root_password`). The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
+Fill the core variables from the checklist with `make edit HOST=<hostname>` (it sorts the keys and refuses to overwrite secrets a deploy wrote while the editor was open). Login-password variables may be left empty — the deploy generates a value and writes it silently into `vault.yml` (read it with `make print HOST=<hostname>`; Grafana keeps its `admin`/`admin` default with forced change). The site preflight verifies that every managed host has a real `ansible_host` in `inventory/hosts.yml`; the `CHANGE_ME_HOST_IP` placeholder fails there — before any connection is attempted — and prints the `make prep ... IP=` command to run.
 
 ### Step 3 — Deploy
 
@@ -175,7 +178,8 @@ The preflight play validates the running ansible-core engine against the support
 | `list` | List the deployed web UI URLs, usernames and password hints (from the running stacks) |
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
 | `restore` | Restore named volumes + per-DB Postgres + GitLab from a borg-ui archive (`ARCHIVE=latest ONLY=<component\|db\|volume> PASSPHRASE=...`) |
-| `rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate generated vault secrets (or just the named ones), then deploy |
+| `rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate only keys declared eligible in `rotate_policy.yml` (or just the named eligible ones), then deploy; `rotate: never` credentials are refused |
+| `set <VAULT>... HOST=<hostname>` | Replace one or more vault secrets from a hidden prompt, back up and atomically write the vault, then apply the deploy immediately; persistent state keys are refused |
 | `scripts/apps/*.sh` | App-scoped shell helpers: `grafana.sh`, `bench.sh`, `check-cadence.sh`; IPTV Python helpers (`iptv_names.py`, `stream_guard.py`, `build_profile_channels.py`, ...) live under `scripts/` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
@@ -190,23 +194,25 @@ Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
 
 ### Step 4 — Post-execution configuration (printed / to do)
 
-After the run, a user-overridable credential left empty is generated once and written silently into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. Exceptions: Grafana keeps `admin`/`admin` until the forced first-login change, GitLab's native first-boot credential is in `/etc/gitlab/initial_root_password` when `vault_gitlab_root_password` is empty (the role applies it only when set), and an empty Grafana admin variable keeps the Grafana default. Log in and change them:
+After the run, a user-overridable credential left empty is generated once and written silently into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. Exceptions: Grafana keeps `admin`/`admin` until the forced first-login change, and an empty Grafana admin variable keeps the Grafana default. Log in and change them:
 
 | Component | First-login action |
 |---|---|
-| **GitLab** | Log in as `root` with the `vault.yml` value (or `vault_gitlab_root_password`); change it in the web UI. |
-| **NetBox** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
+| **GitLab** | Log in as `root` with `vault_gitlab_root_password` (generated once on first deploy); change it in the web UI. |
+| **NetBox** | Log in as the configured `netbox_admin_username` (default `admin`) with `vault_netbox_superuser_password`; change it in the web UI. |
 | **Shumoku** | Sign in with the single administrator password from `vault.yml` (`vault_shumoku_admin_password`); change it in the web UI. |
-| **Nextcloud** | Log in as `admin` with the `vault.yml` value; change it in the web UI. |
+| **Nextcloud** | Log in as the configured `nextcloud_admin_username` (default `admin`) with `vault_nextcloud_admin_password`; change it in the web UI. |
 | **Obsidian** | Use the `vault.yml` value with user `admin` (URI `https://obsidian.<domain>`) in the Self-hosted LiveSync plugin. |
 | **ntfy** | Log in as `admin` with the `vault.yml` value, then mint access tokens for senders. |
 | **Vaultwarden** | Use the `vault.yml` value at `https://vault.<domain>/admin` → Invite User; the first registered account becomes the owner. |
-| **qBittorrent** | Log in as `admin` with the `vault.yml` value (`vault_qbittorrent_admin_password`). |
-| **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login. |
-| **Arcane** | Default `arcane`/`arcane-admin`; the UI forces a password change on first login. |
+| **qBittorrent** | Log in as the configured `qbittorrent_webui_username` with `vault_qbittorrent_admin_password`. |
+| **Grafana** | Default `admin`/`admin`; the UI forces a password change on first login, or use the configured admin login with `vault_grafana_admin_password`. |
+| **Arcane** | Log in as the configured `arcane_admin_username` (default `arcane`) with `vault_arcane_admin_password`; change it in the web UI. |
+| **Bindery** | Log in as the configured `bindery_cwa_admin_username`/`bindery_abs_admin_username` (default `admin`) with the matching `vault_bindery_*_admin_password`; the local login stays available alongside OIDC. |
+| **Storyteller** | Log in as the configured `storyteller_admin_username` (default `admin`) with `vault_storyteller_admin_password`; the initial local admin is created on deploy while no users exist. |
 | **Authentik** | Log in as `akadmin` with `vault_authentik_admin_password`; the bootstrap token is only the SSO-provisioning API credential. |
-| **Infisical** | Register the first admin in the web UI; the email verification code appears in `docker logs infisical` when SMTP is unset. |
-| **n8n** | Create the first owner account via the web UI signup. |
+| **Infisical** | Log in as `application.app_admin_email` with `vault_infisical_admin_password` (bootstrapped on deploy). |
+| **n8n** | Log in as `application.app_admin_email` with `vault_n8n_admin_password` (instance owner created on deploy). |
 
 **Convention**: after changing any of these passwords in an app's UI, backfill the new value into the matching `vault_*_password`. A vault value is only auto-filled when empty, so an empty entry otherwise keeps the originally generated value.
 
@@ -225,7 +231,7 @@ After topology or variable changes, refresh facts with `ansible-playbook ... --f
 ## Notes
 
 - Only Debian hosts are supported as managed nodes.
-- Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, and `macvlan_net` (only when `docker_networks.macvlan.subnet` is non-empty).
+- Docker networks are provisioned by the `docker` role (tag `network`): `ingress_net`, `backend_net` (internal), `egress_net`, `hms_net`, and `macvlan_net` (only when `docker.networks.macvlan.subnet` is non-empty).
 - SSH defaults (host-key checking enforced, pipelining, ControlPersist) are intentional — do not disable host-key checking.
 - Per-host overrides for manual secrets go into `host_vars/<hostname>/vault.yml`.
 - The shared database containers are `postgres` and `valkey` on `backend_net`; their data lives in the pinned `postgres_data` / `valkey_data` volumes.

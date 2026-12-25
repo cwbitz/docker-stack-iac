@@ -8,6 +8,14 @@
     group: "{{ data_pgid }}"
     mode: "0770"
 
+- name: "Navidrome | Provide the initial administrator password"
+  tags: [navidrome]
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: ensure_admin_secret
+  vars:
+    admin_secret_var: "vault_navidrome_admin_password"
+
 - name: "Navidrome | Deploy Navidrome stack"
   tags: [navidrome]
   ansible.builtin.include_role:
@@ -15,3 +23,41 @@
     tasks_from: deploy_compose_stack
   vars:
     infra_stack_name: "navidrome"
+
+- name: "Navidrome | Provision the first administrator"
+  tags: [navidrome]
+  when: not ansible_check_mode
+  community.docker.docker_container_exec:
+    container: navidrome
+    argv:
+      - curl
+      - -sS
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "http://127.0.0.1:4533/auth/createAdmin"
+    stdin: "{{ {'username': navidrome_admin_username | default('admin', true), 'password': admin_secret} | to_json }}"
+  register: navidrome_admin_provision
+  until: (navidrome_admin_provision.stdout | default('') | trim) in ['200', '403']
+  retries: 60
+  delay: 5
+  failed_when: false
+  changed_when: (navidrome_admin_provision.stdout | default('') | trim) == '200'
+  no_log: true
+
+- name: "Navidrome | Fail when the first administrator could not be provisioned"
+  tags: [navidrome]
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (navidrome_admin_provision.stdout | default('') | trim) in ['200', '403']
+    fail_msg: >-
+      Navidrome did not accept the first-administrator request
+      (HTTP {{ navidrome_admin_provision.stdout | default('no response') | trim }});
+      check the navidrome container logs.
+    quiet: true

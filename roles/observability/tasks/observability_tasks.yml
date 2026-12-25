@@ -223,6 +223,7 @@
     # (its interval, its targets) without two entries of the same job_name.
     seed_config_list_key: "job_name"
     seed_config_list_path: "scrape_configs"
+    seed_config_render_fragments: true
     seed_config_notify: "Observability | Reload Prometheus"
 
 - name: "Observability | Ensure the Prometheus targets directory exists"
@@ -655,7 +656,7 @@
       - "DOCKER_HOST=tcp://socket_proxy:2375"
       - -v
       - "{{ default_app_config_root }}/observability/alloy:/c:ro"
-      - "{{ ('grafana/alloy:' ~ alloy_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}"
+      - "{{ ('grafana/alloy:' ~ alloy_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}"
       - validate
       - /c
   register: observability_alloy_validate

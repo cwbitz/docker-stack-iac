@@ -28,9 +28,9 @@
           - docker_macvlan_parent_link.rc | default(1) == 0
           - docker_macvlan_parent_link.stdout | default('') is search('state (UP|UNKNOWN)')
         fail_msg: >-
-          docker_networks.macvlan.parent="{{ docker_network_macvlan_parent }}" must
+          docker.networks.macvlan.parent="{{ docker_network_macvlan_parent }}" must
           exist and be up, and the macvlan gateway
-          (docker_networks.macvlan.gateway) must be set. Observed:
+          (docker.networks.macvlan.gateway) must be set. Observed:
           {{ docker_macvlan_parent_link.stdout | default('', true) | trim
              | default(docker_macvlan_parent_link.stderr | default('parent interface missing', true) | trim, true) }}
           Create the VLAN sub-interface on the host (host supply layer) at boot and
@@ -65,10 +65,16 @@
   ansible.builtin.set_fact:
     docker_daemon_merged: >-
       {{
-        ((docker_daemon_existing.content | default('') | b64decode | from_json)
-         if (docker_daemon_existing.content | default('') | length > 0)
-         else {})
-        | combine(docker_daemon_managed)
+        (((docker_daemon_existing.content | default('') | b64decode | from_json)
+          if (docker_daemon_existing.content | default('') | length > 0)
+          else {})
+         | combine(docker_daemon_managed)
+         | dict2items | rejectattr('key', 'equalto', 'registry-mirrors') | items2dict)
+        if (docker_registry_mirrors | default([]) | length == 0)
+        else (((docker_daemon_existing.content | default('') | b64decode | from_json)
+               if (docker_daemon_existing.content | default('') | length > 0)
+               else {})
+              | combine(docker_daemon_managed))
       }}
   tags: [config]
 
@@ -162,3 +168,7 @@
         gateway: "{{ docker_network_macvlan_gateway }}"
   when: docker_network_macvlan_subnet | default('') | length > 0
   tags: [network]
+
+- name: "Docker | Configure macvlan isolation"
+  ansible.builtin.include_tasks: macvlan_isolation_tasks.yml
+  tags: [macvlan_isolation]

@@ -12,6 +12,19 @@
         type: "base64"
         length: 32
 
+- name: "Seerr | Own the config volume by the runtime user"
+  tags: [seerr]
+  community.docker.docker_container:
+    name: seerr_volume_init
+    image: alpine:{{ alpine_version }}
+    command: "chown -R 1000:1000 /config"
+    user: "0:0"
+    detach: false
+    cleanup: true
+    volumes:
+      - "seerr_config:/config"
+  changed_when: false
+
 - name: "Seerr | Deploy Seerr stack"
   tags: [seerr]
   ansible.builtin.include_role:
@@ -24,6 +37,56 @@
         dest: ".env"
         mode: "0600"
         secret: true
+
+- name: "Seerr | Read the Homarr API key"
+  tags: [seerr]
+  when:
+    - seerr_enable | bool
+    - (vault_seerr_homarr_api_key | default('', true) | string | trim | length) == 0
+  community.docker.docker_container_exec:
+    container: seerr
+    argv:
+      - node
+      - -e
+      - >-
+        const fs=require('fs');
+        const s=JSON.parse(fs.readFileSync('/app/config/settings.json','utf8'));
+        process.stdout.write(s.main?.apiKey || '');
+  register: seerr_homarr_key_read
+  until: (seerr_homarr_key_read.stdout | default('', true) | trim | length) > 0
+  retries: 60
+  delay: 5
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: "Seerr | Store the Homarr API key in the vault"
+  tags: [seerr]
+  when:
+    - seerr_enable | bool
+    - not ansible_check_mode
+    - (vault_seerr_homarr_api_key | default('', true) | string | trim | length) == 0
+    - (seerr_homarr_key_read.stdout | default('', true) | trim | length) > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: store_secret
+  vars:
+    secret_store_component: "seerr"
+    secret_store_file: "vault.yml"
+    secret_store_var: "vault_seerr_homarr_api_key"
+    secret_store_value: "{{ seerr_homarr_key_read.stdout | trim }}"
+  no_log: true
+
+- name: "Seerr | Expose the Homarr API key for the dashboard sync"
+  tags: [seerr]
+  when:
+    - seerr_enable | bool
+    - not ansible_check_mode
+    - (vault_seerr_homarr_api_key | default('', true) | string | trim | length) == 0
+    - (seerr_homarr_key_read.stdout | default('', true) | trim | length) > 0
+  ansible.builtin.set_fact:
+    vault_seerr_homarr_api_key: "{{ seerr_homarr_key_read.stdout | trim }}"
+  no_log: true
 
 - name: "Seerr | Read the version-check setting"
   tags: [seerr]

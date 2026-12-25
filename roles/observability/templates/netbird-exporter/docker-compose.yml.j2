@@ -1,6 +1,6 @@
 services:
   netbird-exporter:
-    image: {{ ('ghcr.io/matanbaruch/netbird-api-exporter:' ~ netbird_exporter_version) | image_ref(github_proxy | default(''), gitlab_registry_mirror | default('')) }}
+    image: {{ ('ghcr.io/matanbaruch/netbird-api-exporter:' ~ netbird_exporter_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
     container_name: netbird_exporter
     restart: unless-stopped
     security_opt:

@@ -1,0 +1,18 @@
+http:
+  routers:
+{% for host in traefik_macvlan_hosts %}
+    {{ host.name }}:
+      entryPoints: [websecure]
+      rule: "Host(`{{ host.subdomain }}.{{ domain_name }}`)"
+      middlewares: ["chain-private@file"]
+      tls:
+        certResolver: "cloudflare"
+      service: "{{ host.name }}"
+{% endfor %}
+  services:
+{% for host in traefik_macvlan_hosts %}
+    {{ host.name }}:
+      loadBalancer:
+        servers:
+          - url: "http://{{ host.macvlan_ip }}:{{ host.port }}"
+{% endfor %}
