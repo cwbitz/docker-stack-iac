@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/cwbitz/docker-stack-iac/compare/v2.0.1...v2.1.0) (2026-12-25)
+
+
+### Features
+
+* manage app credentials from the vault and standardize runtime configuration ([#12](https://github.com/cwbitz/docker-stack-iac/issues/12)) ([6b6095c](https://github.com/cwbitz/docker-stack-iac/commit/6b6095c3d452e9d08debca970754edc68a47fbdb))
+
 ## [2.0.1](https://github.com/cwbitz/docker-stack-iac/compare/v2.0.0...v2.0.1) (2026-12-23)
 
 
