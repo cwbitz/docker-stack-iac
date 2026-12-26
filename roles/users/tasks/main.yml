@@ -9,14 +9,14 @@
       - ((users | default({}, true)).get('admin') is mapping)
       - ((((users | default({}, true)).get('root') | default({}, true)).keys() | difference(['ssh']) | length) == 0)
       - (((users | default({}, true)).get('iac', {}) | default({}, true)).keys() | difference(['ssh']) | length == 0)
-      - (((users | default({}, true)).get('admin', {}) | default({}, true)).keys() | difference(['username', 'uid', 'gid']) | length == 0)
+      - (((users | default({}, true)).get('admin', {}) | default({}, true)).keys() | difference(['username', 'uid', 'gid', 'ssh']) | length == 0)
       - (((users | default({}, true)).get('admin', {}) | default({}, true)).get('username', '') is string)
       - >-
         (((users | default({}, true)).get('admin', {}) | default({}, true)).get('username', '')
          is match('^[a-z_][a-z0-9_-]*$'))
     fail_msg: >-
       users must map iac/admin (root optional); root and iac are fixed accounts
-      and need no name/account, admin has username/uid/gid.
+      and need no name/account, admin has username/uid/gid/ssh.
     quiet: true
 
 - name: "Users | Validate every identity"
@@ -25,11 +25,11 @@
       - (item.value.ssh | default({}, true)) is mapping
       - >-
         ((item.value.ssh | default({}, true)).keys() | default([])
-         | difference(['public_key', 'private_key'] if item.key != 'admin' else [])
+         | difference(['public_key', 'private_key'])
          | length) == 0
     fail_msg: >-
-      users.{{ item.key }} is invalid: check ssh keys (root/iac allow
-      public_key and private_key; admin carries no ssh block).
+      users.{{ item.key }} is invalid: check ssh keys (root/iac/admin allow
+      public_key and private_key).
     quiet: true
   loop: "{{ users | dict2items }}"
   loop_control:

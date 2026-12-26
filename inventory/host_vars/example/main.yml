@@ -16,8 +16,9 @@ is_test_host: false
 # The identities (root/iac/admin) are wired in the committed
 # inventory/group_vars/all/main.yml. Account names and key paths are non-secret
 # and live here; passwords stay in vault.yml.
-# `make deploy` (its bootstrap step) probes [iac, root] and uses the first that
-# works; `iac` is a fixed account name.
+# `make deploy` (its bootstrap step) probes [iac, root, admin] and uses the
+# first that works; `iac` is a fixed account name. Set users.admin.ssh keys
+# and vault_user_admin_pam_password to enable the admin fallback.
 # The admin account is normally provisioned by the host supply layer
 # (proxmox-iac cloud-init); when it already exists, docker-stack-iac skips
 # creating it. Its name/uid/gid here are the shared data identity (PUID/PGID)
@@ -35,6 +36,9 @@ users:
     username: operator
     uid: 5000
     gid: 5000
+    ssh:
+      public_key: ""
+      private_key: ""
 
 # --- Host system: timezone, SSH hardening, mirrors ---------------------------
 system:

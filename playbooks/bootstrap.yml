@@ -6,7 +6,7 @@
   become: false
   vars:
     bootstrap_probe_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
-    probe_identities: ['iac', 'root']
+    probe_identities: ['iac', 'root', 'admin']
     probe_credentials_dir: "{{ playbook_dir }}/../.cache/ansible/probe-credentials"
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
     ansible_become: false
@@ -60,7 +60,12 @@
       ansible.builtin.copy:
         content: |
           {% for id in probe_identities %}
+          {% if id == 'admin' %}
+          {% set admin_username = (((hostvars[probe_host].users | default({}, true)).get('admin', {}) | default({}, true)).get('username', '')) %}
+          PROBE_ADMIN_USER={{ (admin_username | default('', true) | string | trim) | quote }}
+          {% else %}
           PROBE_{{ id | upper }}_USER={{ ('iac' if id == 'iac' else 'root') | quote }}
+          {% endif %}
           PROBE_{{ id | upper }}_PW={{ hostvars[probe_host]['users_' ~ id ~ '_pam_password'] | quote }}
           PROBE_{{ id | upper }}_KEY={{ ((hostvars[probe_host].users | default({}, true)).get(id, {}).get('ssh', {}).get('private_key', '')) | quote }}
           {% endfor %}
@@ -73,7 +78,7 @@
         loop_var: probe_host
         label: "{{ probe_host }}"
 
-    - name: "Bootstrap | Probe every managed host (iac, root; password then key)"  # noqa: run-once[task]
+    - name: "Bootstrap | Probe every managed host (iac, root, admin; password then key)"  # noqa: run-once[task]
       run_once: true
       ansible.builtin.shell: |
         set -u
@@ -103,18 +108,24 @@
           remote="true"
           if [ "$id" = "IAC" ]; then
             remote="sudo -n true"
+          elif [ "$id" = "ADMIN" ]; then
+            remote="sudo -S -p '' true"
           fi
           if [ -n "$pw" ]; then
-            SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+            if [ "$id" = "ADMIN" ]; then
+              printf '%s\n' "$pw" | SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+            else
+              SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+            fi
           else
-            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" </dev/null >/dev/null 2>"$err" && return 0
           fi
           if grep -qE 'REMOTE HOST IDENTIFICATION HAS CHANGED|Host key verification failed' "$err"; then
             hostkey_problem=1
           fi
           return 1
         }
-        for id in ${PROBE_IDENTITIES:-IAC ROOT}; do
+        for id in ${PROBE_IDENTITIES:-IAC ROOT ADMIN}; do
           if try_identity "$id"; then echo "$id"; exit 0; fi
         done
         [ "$hostkey_problem" -eq 1 ] && echo HOSTKEY
@@ -159,13 +170,14 @@
     - name: "Bootstrap | Fail when a host has no usable bootstrap credential"
       ansible.builtin.assert:
         that:
-          - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'root']
+          - (probe_result.stdout | default('', true) | trim | lower) in ['iac', 'root', 'admin']
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working bootstrap credential.
-          Tried iac, then root (password then key). Set
+          Tried iac, then root, then admin (password then key). Set
           vault_user_<id>_pam_password in the per-host vault or
-          users.<id>.ssh.private_key in the main.yml next to it, and load the
-          private key into the ssh-agent when it has a passphrase. See
+          users.<id>.ssh.private_key in the main.yml next to it (the admin
+          fallback needs password sudo via vault_user_admin_pam_password), and
+          load a passphrase-protected private key into the ssh-agent. See
           inventory/host_vars/example/vault.yml.example.
         success_msg: "{{ probe_result.probe_host }}: bootstrap identity = {{ probe_result.stdout | trim | lower }}"
       loop: "{{ bootstrap_probe.results | default([]) }}"
@@ -178,17 +190,25 @@
         name: "{{ probe_result.probe_host }}"
         probe_identity: "{{ probe_result.stdout | trim | lower }}"
         bootstrap_conn:
-          user: "{{ 'iac' if (probe_result.stdout | trim | lower) == 'iac' else 'root' }}"
+          user: >-
+            {{ ((((hostvars[probe_result.probe_host].users | default({}, true)).get('admin', {}) | default({}, true))
+                 .get('username', '') | default('', true) | string | trim))
+               if (probe_result.stdout | trim | lower) == 'admin'
+               else ('iac' if (probe_result.stdout | trim | lower) == 'iac' else 'root') }}
           password: >-
-            {{ hostvars[probe_result.probe_host].users_iac_pam_password
-               if (probe_result.stdout | trim | lower) == 'iac'
-               else hostvars[probe_result.probe_host].users_root_pam_password }}
+            {{ hostvars[probe_result.probe_host].users_admin_pam_password
+               if (probe_result.stdout | trim | lower) == 'admin'
+               else (hostvars[probe_result.probe_host].users_iac_pam_password
+                 if (probe_result.stdout | trim | lower) == 'iac'
+                 else hostvars[probe_result.probe_host].users_root_pam_password) }}
           key: >-
-            {{ ((hostvars[probe_result.probe_host].users | default({}, true)).get('iac', {}).get('ssh', {}).get('private_key', ''))
-               if (probe_result.stdout | trim | lower) == 'iac'
-               else ((hostvars[probe_result.probe_host].users | default({}, true)).get('root', {}).get('ssh', {}).get('private_key', '')) }}
+            {{ ((hostvars[probe_result.probe_host].users | default({}, true)).get('admin', {}).get('ssh', {}).get('private_key', ''))
+               if (probe_result.stdout | trim | lower) == 'admin'
+               else (((hostvars[probe_result.probe_host].users | default({}, true)).get('iac', {}).get('ssh', {}).get('private_key', ''))
+                 if (probe_result.stdout | trim | lower) == 'iac'
+                 else ((hostvars[probe_result.probe_host].users | default({}, true)).get('root', {}).get('ssh', {}).get('private_key', ''))) }}
           common_args: "-o PreferredAuthentications=password,publickey"
-          become: "{{ (probe_result.stdout | trim | lower) == 'iac' }}"
+          become: "{{ (probe_result.stdout | trim | lower) != 'root' }}"
       changed_when: false
       loop: "{{ bootstrap_probe.results | default([]) }}"
       loop_control:
