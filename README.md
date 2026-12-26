@@ -23,7 +23,7 @@ One control node, many hosts, zero repeated setup
 
 ## Variables checklist (required to run)
 
-Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All Ansible-facing per-host variables live in `host_vars/<hostname>/main.yml` (single per-host file; template in `inventory/host_vars/example/main.yml`); application-owned files such as Grafana dashboards and alert rules live under `inventory/host_vars/<hostname>/.config/<application>/` (one subdirectory per application, for example `.config/grafana/`; the hidden directory keeps Ansible from reading them as inventory variables). The project-owned baseline — engine range, identity wiring, derived storage paths/subnets, derived mirror prefixes and derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained); shared image pins live in `playbooks/vars/versions.yml` / `roles/helpers/vars/main.yml`, and per-host `sshd`/network policy lives in the host template. `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
+Secrets live in `inventory/host_vars/<hostname>/vault.yml` (encrypted; schema in `inventory/host_vars/example/vault.yml.example`); every non-secret value — domains, contact emails, hostnames, URLs, paths, topology — lives in `main.yml` with its real value (nothing non-secret is mirrored through the vault). All Ansible-facing per-host variables live in `host_vars/<hostname>/main.yml` and `apps.yml` (templates in `inventory/host_vars/example/main.yml` and `apps.yml`); application-owned files such as Grafana dashboards and alert rules live under `inventory/host_vars/<hostname>/.config/<application>/` (one subdirectory per application, for example `.config/grafana/`; the hidden directory keeps Ansible from reading them as inventory variables). The project-owned baseline — engine range, identity wiring, derived storage paths/subnets, derived mirror prefixes and derived OIDC toggles — lives in the committed `inventory/group_vars/all/main.yml` (not user-maintained); shared image pins live in `playbooks/vars/versions.yml` / `roles/helpers/vars/main.yml`, and per-host `sshd`/network policy lives in the host template. `inventory/hosts.yml` and every real `host_vars/<hostname>/` directory are local-only (gitignored); only the `inventory/host_vars/example/`, `inventory/group_vars/all/` and the `*.yml.example` scaffolds are committed. The single vault holds what you set, what the control node generates and passes to the host, and the values a managed host returns (API tokens).
 
 ### Core (must fill)
 
@@ -133,9 +133,10 @@ Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: k
 ### Step 2 — Scaffold the host, then configure the vault
 
 ```bash
-make prep HOST=<hostname> IP=<management-ip>   # scaffolds host_vars/<host> comment-free from the
-                                                 # example and writes the inventory entry (IP omitted
-                                                 # => CHANGE_ME_HOST_IP, rejected by the preflight)
+make prep HOST=<hostname> IP=<management-ip>   # scaffolds host_vars/<host> (main.yml, apps.yml,
+                                                 # encrypted vault.yml, .config/) and writes the
+                                                 # inventory entry (IP omitted => CHANGE_ME_HOST_IP,
+                                                 # rejected by the preflight)
 make edit HOST=<hostname>  # fill the variables (vi)
 ```
 
@@ -179,14 +180,14 @@ The preflight play validates the running ansible-core engine against the support
 | `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
 | `restore` | Restore named volumes + per-DB Postgres + GitLab from a borg-ui archive (`ARCHIVE=latest ONLY=<component\|db\|volume> PASSPHRASE=...`) |
 | `rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate only keys declared eligible in `rotate_policy.yml` (or just the named eligible ones), then deploy; `rotate: never` credentials are refused |
-| `set <VAULT>... HOST=<hostname>` | Replace one or more vault secrets from a hidden prompt, back up and atomically write the vault, then apply the deploy immediately; persistent state keys are refused |
+| `set <VAULT>... HOST=<hostname>` | Replace one or more vault secrets from a hidden prompt, back up and atomically write the vault, then apply the deploy immediately; keys declared `set: manual` (including persistent state keys) are refused |
 | `scripts/apps/*.sh` | App-scoped shell helpers: `grafana.sh`, `bench.sh`, `check-cadence.sh`; IPTV Python helpers (`iptv_names.py`, `stream_guard.py`, `build_profile_channels.py`, ...) live under `scripts/` |
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
 `inventory/knob_schema.yml` expression evaluated against the committed
-`inventory/host_vars/example/main.yml` values, plus the example-knob audit) is an
-**internal** target invoked by CI; it is hidden from `make help` but can be run
-directly.
+`inventory/host_vars/example/main.yml` values, plus the example-knob audit) and
+`test` (the unit suite under `tests/`) are **internal** targets invoked by CI;
+they are hidden from `make help` but can be run directly.
 
 Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
 `ansible-playbook playbooks/site.yml --list-tags`, cache/retry cleanup
