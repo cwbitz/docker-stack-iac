@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/cwbitz/docker-stack-iac/compare/v2.1.0...v2.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **bootstrap:** add admin as the last SSH bootstrap identity ([#14](https://github.com/cwbitz/docker-stack-iac/issues/14)) ([1bbd0f6](https://github.com/cwbitz/docker-stack-iac/commit/1bbd0f6029efd683f9c0dc65b5c175890a2e6897))
+
 ## [2.1.0](https://github.com/cwbitz/docker-stack-iac/compare/v2.0.1...v2.1.0) (2026-12-25)
 
 
