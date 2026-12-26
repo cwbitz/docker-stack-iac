@@ -79,7 +79,7 @@ The single per-host file the user maintains; it overrides the committed baseline
 Application-owned per-host files live under `inventory/host_vars/<hostname>/.config/<application>/` (for example `.config/grafana/` for dashboards and alert rules, `.config/netbox/topology.yml` or its rendered `.j2` variant for the NetBox desired topology). The directory is hidden on purpose: Ansible's `host_vars` loader reads non-hidden files recursively as inventory variables, and `.config/` is excluded from YAML linting. Ansible variables stay at the host directory root (`main.yml`, `apps.yml`, `vault.yml`).
 Move an older top-level `.grafana/` directory to `.config/grafana/` before deploying.
 
-The SSH connection identities live under `users` in `inventory/host_vars/<hostname>/main.yml`; secrets stay in the per-host vault. `make deploy` (its bootstrap step) probes `[iac, root]`, creates/repairs the `iac` automation account (unless already connected as it), creates/repairs the `admin` account only when it is absent (hosts provisioned by proxmox-iac already have it), and `root` always exists.
+The SSH connection identities live under `users` in `inventory/host_vars/<hostname>/main.yml`; secrets stay in the per-host vault. `make deploy` (its bootstrap step) probes `[iac, root, admin]`, creates/repairs the `iac` automation account (unless already connected as it), creates/repairs the `admin` account only when it is absent (hosts provisioned by proxmox-iac already have it), and `root` always exists.
 
 ### Control-node prerequisites
 
@@ -87,7 +87,7 @@ The SSH connection identities live under `users` in `inventory/host_vars/<hostna
 - `openssl`; the vault password file `~/.config/projects/docker-stack-iac/ansible_vault_password`, auto-generated idempotently by `make prep` or any deploy target (required when the vault is encrypted).
 - `sshpass` — only needed when bootstrapping with a password credential (key-only bootstrap does not need it); `make install` installs it (passwordless sudo, else rootless into `~/.local/bin`) and fails loudly when neither path works; the bootstrap run also fails fast with a hint if it is still missing.
 - Keychain 3 — the control node's ssh-agent **fallback** (pinned zipapp), needed only when a private key has file permissions OpenSSH refuses (e.g. the WSL `/mnt/c` mount, mode 0777). `make install` downloads/verifies/installs it. Deploy/bootstrap connect directly with the key files and start the agent + load keys automatically only when such a permission problem is detected. Every SSH-consuming target runs through the shared `scripts/run-with-ssh-agent.sh`, which retries once on a refused-key failure.
-- Connection credentials: an `iac` or `root` identity (password or key) to bootstrap with; the `iac` password is auto-generated if not supplied.
+- Connection credentials: an `iac`, `root` or `admin` identity (password or key; `admin` needs its password for sudo) to bootstrap with; the `iac` password is auto-generated if not supplied.
 - Managed hosts: the preflight checks the pinned Docker Engine + Compose v2 and, on Debian trixie when `docker_auto_upgrade` is on, installs or upgrades them from the Docker CE repository (`system.mirrors.docker_ce` overrides the repo root; empty uses `https://download.docker.com/linux/debian`). A host outside Debian trixie must already run the pinned versions. Docker is also used at deploy time to derive Vaultwarden's Argon2id `ADMIN_TOKEN` and ntfy's bcrypt admin hash.
 
 ---
@@ -130,7 +130,7 @@ make install   # pinned toolchain, collections and control-node dependencies
 
 The vault password file is created automatically by `make prep` and the deploy targets (not by `make install`).
 
-Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: key paths under `users.<id>.ssh.{public_key,private_key}` and the `admin` account name/uid/gid under `users.admin`; passwords live in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set; `root` and `admin` optional ssh blocks may be omitted).
+Record the connection identities in `inventory/host_vars/<hostname>/main.yml`: key paths under `users.<id>.ssh.{public_key,private_key}` and the `admin` account name/uid/gid under `users.admin`; passwords live in the per-host vault (the `iac` account is key-first; its password is generated only when no key is set; `root` and `admin` ssh blocks are optional, and `admin` login requires `users.admin.ssh.private_key` and `vault_user_admin_pam_password` for password sudo).
 
 ### Step 2 — Scaffold the host, then configure the vault
 

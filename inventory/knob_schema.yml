@@ -28,7 +28,7 @@ nested_knob_schema:
   users.admin_attrs: >-
     (users | default({}, true) | length) == 0
     or ((((users | default({}, true)).get('admin') | default({}, true)) | dict2items
-         | rejectattr('key', 'in', ['username', 'uid', 'gid']) | list | length) == 0)
+         | rejectattr('key', 'in', ['username', 'uid', 'gid', 'ssh']) | list | length) == 0)
   users.admin.username: >-
     (((users | default({}, true)).get('admin', {}).get('username', 'admin') | string) is match('^[a-z_][a-z0-9_-]*$'))
   users.admin.uid: >-
