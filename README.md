@@ -118,7 +118,9 @@ Shared credentials (`vault.yml`) are provisioned automatically per host; per-app
 
 ---
 
-## Usage flow
+## Quick Start
+
+Run `make help` for the public target list. A minimal first deployment:
 
 ### Step 1 — Prepare the control node
 
@@ -161,27 +163,33 @@ make deploy HOST=<hostname> TAGS=vaultwarden
 
 # Dry-run before touching a live host
 make dry-run TAGS=<tag>
-ansible-playbook playbooks/site.yml --tags <tag> --check --diff
 ```
 
 The preflight play validates the running ansible-core engine against the supported range; every managed host is then reached over SSH from the control node.
 
-### Makefile targets
+## Makefile Targets
 
-`make` wraps the common workflows so the vault password is always in place first (every deploy target ensures it). Run `make help` for the full list:
+`make` wraps the common workflows so the vault password is always in place first
+(every deploy target ensures it). Run `make help` for the public target list
+(below); internal and one-shot targets are hidden from it.
 
 | Target | Purpose |
 |---|---|
-| `install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
-| `prep` / `edit` / `view` | Scaffold a host (vault password is generated automatically) and edit/view its vault |
-| `dry-run` | Dry-run `--check --diff` (optional `TAGS=...`; `HOST=<name>` targets one host) |
-| `deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
-| `list` | List the deployed web UI URLs, usernames and password hints (from the running stacks) |
-| `print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
-| `restore` | Restore named volumes + per-DB Postgres + GitLab from a borg-ui archive (`ARCHIVE=latest ONLY=<component\|db\|volume> PASSPHRASE=...`) |
-| `rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate only keys declared eligible in `rotate_policy.yml` (or just the named eligible ones), then deploy; `rotate: never` credentials are refused |
-| `set <VAULT>... HOST=<hostname>` | Replace one or more vault secrets from a hidden prompt, back up and atomically write the vault, then apply the deploy immediately; keys declared `set: manual` (including persistent state keys) are refused |
-| `scripts/apps/*.sh` | App-scoped shell helpers: `grafana.sh`, `bench.sh`, `check-cadence.sh`; IPTV Python helpers (`iptv_names.py`, `stream_guard.py`, `build_profile_channels.py`, ...) live under `scripts/` |
+| `make install` | Install the pinned toolchain, collections and control-node dependencies (`sshpass`, Keychain 3); fails loudly if a dependency cannot be installed |
+| `make prep` | Scaffold a host (vault password is generated automatically) |
+| `make edit` / `make view` | Edit / view a host vault (`HOST=<hostname>` required when the inventory holds several hosts) |
+| `make rotate [SECRET...] HOST=<hostname>` | Back up the vault under `backup/vaults/<hostname>/` and rotate only keys declared eligible in `rotate_policy.yml` (or just the named eligible ones), then deploy; `rotate: never` credentials are refused |
+| `make set <VAULT>... HOST=<hostname>` | Replace one or more vault secrets from a hidden prompt, back up and atomically write the vault, then apply the deploy immediately; keys declared `set: manual` (including persistent state keys) are refused |
+| `make deploy` | Bootstrap the accounts, then full baseline deploy; focused deploy via `TAGS=...`, e.g. `make deploy TAGS=traefik,postgres`; `HOST=<name>` targets a subset, e.g. `make deploy HOST=<hostname> TAGS=netbird`; clear the fact cache with `rm -rf .cache/facts` |
+| `make list` | List the deployed web UI URLs, usernames and password hints (from the running stacks) |
+| `make restore` | Restore named volumes + per-DB Postgres + GitLab from a borg-ui archive (`ARCHIVE=latest ONLY=<component\|db\|volume> PASSPHRASE=...`) |
+| `make dry-run` | Dry-run `--check --diff` (optional `TAGS=...`; `HOST=<name>` targets one host) |
+| `make print` | Print resolved per-host vars (`HOST=<hostname>`, includes decrypted vault values; `HOST` may be omitted when the inventory holds one host) |
+| `make help` | Show the public target list |
+
+App-scoped shell helpers live under `scripts/apps/` (`grafana.sh`, `bench.sh`,
+`check-cadence.sh`); IPTV Python helpers (`iptv_names.py`, `stream_guard.py`,
+`build_profile_channels.py`, ...) live under `scripts/`.
 
 `lint` (`--syntax-check` + `ansible-lint` for every playbook, every
 `inventory/knob_schema.yml` expression evaluated against the committed
@@ -190,10 +198,11 @@ The preflight play validates the running ansible-core engine against the support
 they are hidden from `make help` but can be run directly.
 
 Equivalent ad-hoc commands: connectivity `ansible docker_hosts -m ping`, tags
-`ansible-playbook playbooks/site.yml --list-tags`, cache/retry cleanup
-`rm -rf .cache *.retry`.
+`ansible-playbook playbooks/site.yml --list-tags`, check mode
+`ansible-playbook playbooks/site.yml --tags <tag> --check --diff`, cache/retry
+cleanup `rm -rf .cache *.retry`.
 
-### Step 4 — Post-execution configuration (printed / to do)
+## Post-deploy configuration
 
 After the run, a user-overridable credential left empty is generated once and written silently into `vault.yml` under the same variable name (read it with `make print HOST=<hostname>`); `make list` shows every deployed web UI URL and login username. Exceptions: Grafana keeps `admin`/`admin` until the forced first-login change, and an empty Grafana admin variable keeps the Grafana default. Log in and change them:
 
