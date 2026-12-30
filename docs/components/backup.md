@@ -12,7 +12,8 @@ canonical `dump_modes` map (`roles/helpers/vars/dump_modes.yml`, loaded via
 `helpers tasks_from=dump_modes`):
 
 - `hook` entries with a `conn` are dumped logically into `backup_dumps_dir`
-  (`{{ data_path }}/backups/dumps`, `<server>-<db>.dump`);
+  (`{{ data_path }}/backups/dumps`, `<server>-<db>.dump`), including the
+  in-stack Immich PostgreSQL (`immich_postgres`/`immich`);
 - `api` entries get a consistent SQLite `.backup` via
   `/usr/local/bin/backup-sqlite-volume.sh` (Online Backup API, safe on a live file);
 - `quiesce` entries stop their container for the copy (a `trap` guarantees restart);
@@ -56,7 +57,8 @@ node_exporter textfile directory, and the Grafana rule *Borg UI backup stale*
 alerts when the newest completed run is older than 36h.
 
 A modular `playbooks/restore.yml` / `make restore` restores named volumes,
-per-database Postgres dumps and GitLab files from an archive (`ARCHIVE=latest`,
+missing Postgres cluster roles from `postgres-globals.sql` (existing roles are
+left untouched), per-database Postgres dumps and GitLab files from an archive (`ARCHIVE=latest`,
 `ONLY=<component|db|volume>`); it extracts inside the borg-ui container, so
 borg-ui must be running, and the passphrase comes from `RESTORE_PASSPHRASE`
 (`make restore PASSPHRASE=...`) or the vault. Wired into `playbooks/site.yml` as

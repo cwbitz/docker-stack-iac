@@ -35,16 +35,6 @@
       The Apprise config key (vault_apprise_config_key) must match
       ^[A-Za-z0-9._~-]+$; it is generated into vault.yml when empty.
 
-- name: "Apprise | Render the notification configuration"
-  tags: [apprise]
-  ansible.builtin.template:
-    src: "apprise/config.j2"
-    dest: "{{ default_app_config_root }}/apprise/config/{{ apprise_config_key }}"
-    owner: "{{ data_user }}"
-    group: "{{ data_user }}"
-    mode: "0600"
-
-  no_log: true
 - name: "Apprise | Deploy Apprise stack"
   tags: [apprise]
   ansible.builtin.include_role:
@@ -57,8 +47,9 @@
   tags: [apprise]
   ansible.builtin.debug:
     msg: >-
-      Apprise: https://apprise.{{ domain_name }} (configure/manage destinations
-      in the UI) — send with
+      Apprise: https://apprise.{{ domain_name }} (the destination config file
+      is operator-managed at {{ default_app_config_root }}/apprise/config/{{ apprise_config_key }})
+      — send with
       POST https://apprise.{{ domain_name }}/notify/{{ apprise_config_key }}
       {"title":"...","body":"...","type":"info"}.
   no_log: true

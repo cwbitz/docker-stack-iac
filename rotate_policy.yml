@@ -1,9 +1,4 @@
 ---
-vault_apprise_config:
-  owner: operator
-  rotate: never
-  set: apply
-  verify: deploy
 vault_apprise_config_key:
   owner: project
   rotate: never
@@ -278,6 +273,12 @@ vault_gitlab_root_password:
   rotate: never
   set: manual
   verify: manual
+vault_gitlab_runner_token:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: manual
+  gate: apps.dev.gitlab.enable,apps.dev.gitlab.runner_enable
 vault_grafana_admin_password:
   owner: operator
   rotate: never

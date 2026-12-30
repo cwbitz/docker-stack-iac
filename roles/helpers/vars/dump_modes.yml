@@ -32,6 +32,9 @@ dump_modes:
   mdd_sim_gateway: {db: quiesce, container: mdd-sim-gateway-control, volume: mdd_sim_gateway_data}
   shumoku: {db: api, container: shumoku, volume: shumoku_data}
 
+  immich:
+    db: hook
+    conn: {hostname: immich_postgres, username: immich, database: immich, format: custom}
   kapowarr: {db: api, container: kapowarr, volume: kapowarr_db}
   komga: {db: quiesce, container: komga, volume: komga_config}
   autobrr: {db: api, container: autobrr, volume: autobrr_config}

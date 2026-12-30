@@ -2,6 +2,7 @@
 netbox_enable: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('enable', true) | bool }}"
 netbox_oidc_enable: "{{ (apps | default({})).get('dev', {}).get('netbox', {}).get('oidc_enable', false) | bool }}"
 gitlab_enable: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('enable', true) | bool }}"
+gitlab_runner_enable: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('runner_enable', false) | bool }}"
 gitlab_mem_limit: "{{ (apps | default({})).get('dev', {}).get('gitlab', {}).get('mem_limit', '') }}"
 infisical_enable: "{{ (apps | default({})).get('dev', {}).get('infisical', {}).get('enable', true) | bool }}"
 it_tools_enable: "{{ (apps | default({})).get('dev', {}).get('it_tools', {}).get('enable', false) | bool }}"
@@ -17,6 +18,11 @@ netbox_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/
 shumoku_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/shumoku"
 # Per-host GitLab omnibus content (`*.rb` appended after the required minimum).
 gitlab_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/gitlab"
+gitlab_settings_file: "{{ gitlab_user_config_dir }}/settings.yml"
+gitlab_runner_description: "{{ inventory_hostname }}-docker"
+gitlab_runner_tag_list:
+  - iac
+  - docker
 
 # Per-host Infisical Redis content (`*.conf` appended after the required minimum).
 infisical_user_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/infisical"

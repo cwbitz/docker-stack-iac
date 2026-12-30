@@ -24,6 +24,42 @@
         name: helpers
         tasks_from: dump_modes
 
+    - name: "Restore | Derive the valid ONLY selectors"
+      tags: [restore]
+      ansible.builtin.set_fact:
+        restore_valid_selectors: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for volume in backup_named_volumes | default([]) -%}
+          {%-   set ns.items = ns.items + [volume] -%}
+          {%- endfor -%}
+          {%- for component, mode in (dump_modes | default({})).items() -%}
+          {%-   set ns.items = ns.items + [component] -%}
+          {%-   if (mode.db | default('')) == 'hook' and mode.conn is defined -%}
+          {%-     for db in (mode.conn.databases | default([mode.conn.database | default('all')])) -%}
+          {%-       set ns.items = ns.items + [db] -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {%- set ns.items = ns.items + ['gitlab'] -%}
+          {{ ns.items | unique | sort }}
+
+    - name: "Restore | Identify unknown ONLY selectors"
+      tags: [restore]
+      ansible.builtin.set_fact:
+        restore_unknown_selectors: "{{ restore_only | difference(restore_valid_selectors) }}"
+      when: restore_only | length > 0
+
+    - name: "Restore | Validate ONLY selectors"
+      tags: [restore]
+      ansible.builtin.assert:
+        that:
+          - restore_unknown_selectors | length == 0
+        fail_msg: >-
+          Unknown ONLY selector(s): {{ restore_unknown_selectors | join(', ') }}.
+          Valid selectors are: {{ restore_valid_selectors | join(', ') }}.
+        quiet: true
+      when: restore_only | length > 0
+
     - name: "Restore | Inspect the borg-ui container"
       tags: [restore]
       community.docker.docker_container_info:
@@ -146,6 +182,48 @@
           {%- endfor -%}
           {{ ns.t }}
 
+    - name: "Restore | Locate the Postgres cluster globals dump"
+      tags: [restore]
+      ansible.builtin.find:
+        paths: "{{ restore_workdir }}"
+        recurse: true
+        patterns: postgres-globals.sql
+      register: restore_pg_globals_lookup
+
+    - name: "Restore | Restore missing Postgres cluster roles"
+      tags: [restore]
+      when:
+        - restore_pg_globals_lookup.files | length > 0
+        - >-
+          (restore_only | length == 0)
+          or ('postgres' in restore_only)
+          or (backup_restore_db_targets | map(attribute='component') | intersect(restore_only) | length > 0)
+          or (backup_restore_db_targets | map(attribute='db') | intersect(restore_only) | length > 0)
+      block:
+        - name: "Restore | Copy the Postgres globals helper to the managed host"
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/../scripts/restore_postgres_globals.py"
+            dest: /tmp/iac-restore-postgres-globals.py
+            mode: "0700"
+          changed_when: false
+
+        - name: "Restore | Replay missing Postgres cluster roles"
+          ansible.builtin.command:
+            argv:
+              - python3
+              - /tmp/iac-restore-postgres-globals.py
+              - "{{ restore_pg_globals_lookup.files | map(attribute='path') | list | first }}"
+              - --container
+              - postgres
+          register: restore_pg_globals_result
+          changed_when: false
+      always:
+        - name: "Restore | Remove the Postgres globals helper"
+          ansible.builtin.file:
+            path: /tmp/iac-restore-postgres-globals.py
+            state: absent
+          changed_when: false
+
     - name: "Restore | Restore Postgres databases"
       tags: [restore]
       ansible.builtin.shell: |
@@ -185,23 +263,6 @@
         or (item.db in restore_only)
       changed_when: false
 
-    - name: "Restore | Restore GitLab files (if present in the archive)"
-      tags: [restore]
-      ansible.builtin.shell: |
-        set -euo pipefail
-        [ -d "{{ restore_workdir }}" ] || exit 0
-        bk="$(find {{ restore_workdir }} -name 'gitlab-backups.tar.gz' | head -1)"
-        [ -z "$bk" ] && { echo "no gitlab backup"; exit 0; }
-        docker exec gitlab ls /var/opt/gitlab/backups >/dev/null 2>&1 || { echo "gitlab not running"; exit 0; }
-        docker run --rm -v gitlab_data:/v -v "$(dirname "$bk"):/in:ro" alpine:{{ alpine_version }} \
-          sh -c 'rm -rf /v/backups/* 2>/dev/null || true; tar xzf /in/gitlab-backups.tar.gz -C /v'
-        etc="$(find {{ restore_workdir }} -name 'gitlab-etc.tar.gz' | head -1)"
-        if [ -n "$etc" ] && [ -d "{{ default_app_config_root }}/gitlab/etc" ]; then
-          tar xzf "$etc" -C "{{ default_app_config_root }}/gitlab/etc"
-        fi
-        echo "gitlab files staged (run: docker exec gitlab gitlab-backup restore)"
-      changed_when: false
-
     - name: "Restore | Start the rendered stacks"
       tags: [restore]
       ansible.builtin.shell: |
@@ -213,6 +274,19 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    - name: "Restore | Restore GitLab application data"
+      tags: [restore]
+      ansible.builtin.include_tasks: tasks/restore_gitlab.yml
+      when: >-
+        (restore_only | length == 0)
+        or ('gitlab' in restore_only)
+      vars:
+        restore_gitlab_container_name: "gitlab"
+        restore_gitlab_volume_name: "gitlab_data"
+        restore_gitlab_workdir: "{{ restore_workdir }}"
+        restore_gitlab_etc_dir: "{{ default_app_config_root }}/gitlab/etc"
+        restore_gitlab_alpine_image: "alpine:{{ alpine_version }}"
 
     - name: "Restore | Summary"
       tags: [restore]

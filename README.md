@@ -57,6 +57,7 @@ Grafana (admin/admin + forced change) needs no variable. Authentik's bootstrap t
 | Variable | Purpose / empty behavior |
 |---|---|
 | `vault_netbird_setup_key` | NetBird mesh join credential (required to join) |
+| `vault_gitlab_runner_token` | GitLab Runner authentication token from GitLab (`glrt-...`); required when `apps.dev.gitlab.runner_enable` is true |
 
 ### Per-host settings (`inventory/host_vars/<hostname>/main.yml`)
 
