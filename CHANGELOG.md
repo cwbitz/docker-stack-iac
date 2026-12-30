@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/cwbitz/docker-stack-iac/compare/v2.1.1...v2.2.0) (2026-12-30)
+
+
+### Features
+
+* **dev:** add GitLab admin/restore support and make Apprise config operator-managed ([#16](https://github.com/cwbitz/docker-stack-iac/issues/16)) ([b5bc734](https://github.com/cwbitz/docker-stack-iac/commit/b5bc7341d8ba6503ce10aea8bda40e1a0d505ab2))
+
 ## [2.1.1](https://github.com/cwbitz/docker-stack-iac/compare/v2.1.0...v2.1.1) (2026-12-26)
 
 
