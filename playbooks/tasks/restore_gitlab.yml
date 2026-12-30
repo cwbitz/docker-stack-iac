@@ -1,0 +1,224 @@
+---
+- name: "Restore | Probe the GitLab container"
+  tags: [restore]
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - inspect
+      - "{{ restore_gitlab_container_name }}"
+  register: restore_gitlab_container_probe
+  changed_when: false
+  failed_when: false
+
+- name: "Restore | Locate the staged GitLab backup artifacts"
+  tags: [restore]
+  ansible.builtin.find:
+    paths: "{{ restore_gitlab_workdir }}"
+    recurse: true
+    patterns:
+      - gitlab-backups.tar.gz
+      - gitlab-etc.tar.gz
+  register: restore_gitlab_artifact_lookup
+
+- name: "Restore | Resolve the staged GitLab backup artifacts"
+  tags: [restore]
+  ansible.builtin.set_fact:
+    restore_gitlab_backups_archive: >-
+      {{ restore_gitlab_artifact_lookup.files
+         | selectattr('path', 'match', '.*/gitlab-backups[.]tar[.]gz$')
+         | map(attribute='path') | list | first | default('') }}
+    restore_gitlab_etc_archive: >-
+      {{ restore_gitlab_artifact_lookup.files
+         | selectattr('path', 'match', '.*/gitlab-etc[.]tar[.]gz$')
+         | map(attribute='path') | list | first | default('') }}
+
+- name: "Restore | Skip GitLab restore when the container or backup is unavailable"
+  tags: [restore]
+  ansible.builtin.debug:
+    msg: >-
+      Skipping GitLab restore because container {{ restore_gitlab_container_name }}
+      is not present or {{ restore_gitlab_workdir }} contains no gitlab-backups.tar.gz.
+  when: >-
+    restore_gitlab_container_probe.rc != 0 or
+    restore_gitlab_backups_archive | length == 0
+
+- name: "Restore | Restore GitLab application data"
+  tags: [restore]
+  when: >-
+    restore_gitlab_container_probe.rc == 0 and
+    restore_gitlab_backups_archive | length > 0
+  block:
+    - name: "Restore | Verify the GitLab configuration archive is present"
+      ansible.builtin.assert:
+        that:
+          - restore_gitlab_etc_archive | length > 0
+        fail_msg: >-
+          The backup archive has gitlab-backups.tar.gz but no gitlab-etc.tar.gz.
+          Refusing to restore GitLab without /etc/gitlab (gitlab.rb and gitlab-secrets.json).
+        quiet: true
+
+    - name: "Restore | Ensure the GitLab configuration directory exists"
+      ansible.builtin.file:
+        path: "{{ restore_gitlab_etc_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: "Restore | Restore the GitLab configuration directory"
+      ansible.builtin.command:
+        argv:
+          - tar
+          - xzf
+          - "{{ restore_gitlab_etc_archive }}"
+          - -C
+          - "{{ restore_gitlab_etc_dir }}"
+      changed_when: false
+
+    - name: "Restore | Restore the GitLab backup files into the GitLab volume"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker volume create {{ restore_gitlab_volume_name | quote }} >/dev/null
+        docker run --rm \
+          -v {{ (restore_gitlab_volume_name ~ ':/v') | quote }} \
+          -v {{ ((restore_gitlab_backups_archive | dirname) ~ ':/in:ro') | quote }} \
+          {{ restore_gitlab_alpine_image | quote }} \
+          sh -c '
+            rm -rf /v/backups/* /v/backups/.[!.]* 2>/dev/null || true
+            mkdir -p /v/backups
+            tar xzf "/in/{{ restore_gitlab_backups_archive | basename }}" -C /v
+          '
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Restore | Apply the restored GitLab configuration"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - restart
+          - "{{ restore_gitlab_container_name }}"
+      changed_when: false
+
+    - name: "Restore | Wait for GitLab after applying its configuration"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        for attempt in $(seq 1 90); do
+          if docker exec {{ restore_gitlab_container_name | quote }} gitlab-ctl status >/dev/null 2>&1 && \
+             docker exec {{ restore_gitlab_container_name | quote }} /opt/gitlab/bin/gitlab-healthcheck --fail --max-time 10 >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "GitLab did not become healthy within 180 seconds" >&2
+        docker ps -a --filter {{ ('name=^/' ~ restore_gitlab_container_name ~ '$') | quote }} >&2 || true
+        docker exec {{ restore_gitlab_container_name | quote }} gitlab-ctl status >&2 || true
+        exit 1
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Restore | Resolve the GitLab backup id to restore"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        docker exec {{ restore_gitlab_container_name | quote }} sh -c 'ls -1t /var/opt/gitlab/backups/*_gitlab_backup.tar 2>/dev/null | head -1'
+      args:
+        executable: /bin/bash
+      register: restore_gitlab_backup_file
+      changed_when: false
+      failed_when: false
+
+    - name: "Restore | Assert a GitLab backup archive is available"
+      ansible.builtin.assert:
+        that:
+          - restore_gitlab_backup_file.stdout | trim | length > 0
+        fail_msg: >-
+          No *_gitlab_backup.tar file was found in the GitLab volume's backups directory.
+          Check gitlab-backups.tar.gz under {{ restore_gitlab_workdir }}.
+        quiet: true
+
+    - name: "Restore | Derive the GitLab backup id"
+      ansible.builtin.set_fact:
+        restore_gitlab_backup_id: "{{ restore_gitlab_backup_file.stdout | trim | basename | replace('_gitlab_backup.tar', '') }}"
+
+    - name: "Restore | Stop GitLab writers before restoring the backup"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ restore_gitlab_container_name }}"
+          - gitlab-ctl
+          - stop
+          - "{{ item }}"
+      loop:
+        - puma
+        - sidekiq
+      changed_when: false
+
+    - name: "Restore | Run gitlab-backup restore"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - -e
+          - GITLAB_ASSUME_YES=1
+          - -e
+          - FORCE=yes
+          - "{{ restore_gitlab_container_name }}"
+          - gitlab-backup
+          - restore
+          - "BACKUP={{ restore_gitlab_backup_id }}"
+      changed_when: false
+
+    - name: "Restore | Restart GitLab after the restore"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - restart
+          - "{{ restore_gitlab_container_name }}"
+      changed_when: false
+
+    - name: "Restore | Wait for GitLab to become healthy after restore"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        for attempt in $(seq 1 120); do
+          if docker exec {{ restore_gitlab_container_name | quote }} gitlab-ctl status >/dev/null 2>&1 && \
+             docker exec {{ restore_gitlab_container_name | quote }} /opt/gitlab/bin/gitlab-healthcheck --fail --max-time 10 >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "GitLab did not become healthy within 240 seconds after restore" >&2
+        docker ps -a --filter {{ ('name=^/' ~ restore_gitlab_container_name ~ '$') | quote }} >&2 || true
+        docker exec {{ restore_gitlab_container_name | quote }} gitlab-ctl status >&2 || true
+        exit 1
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Restore | Check GitLab after restore"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ restore_gitlab_container_name }}"
+          - gitlab-rake
+          - "gitlab:check"
+          - "SANITIZE=true"
+      changed_when: false
+      register: restore_gitlab_check
+
+  rescue:
+    - name: "Restore | Fail with GitLab recovery guidance"
+      ansible.builtin.fail:
+        msg: >-
+          GitLab restore failed. Inspect any staged configuration in
+          {{ restore_gitlab_etc_dir }}, the backup archives in the
+          {{ restore_gitlab_volume_name }} volume, and the output above, then
+          recover manually with:
+          docker exec {{ restore_gitlab_container_name }} gitlab-ctl reconfigure;
+          docker exec {{ restore_gitlab_container_name }} gitlab-ctl stop puma;
+          docker exec {{ restore_gitlab_container_name }} gitlab-ctl stop sidekiq;
+          docker exec -e GITLAB_ASSUME_YES=1
+          {{ restore_gitlab_container_name }} gitlab-backup restore BACKUP=<backup-id>;
+          docker restart {{ restore_gitlab_container_name }};
+          docker exec {{ restore_gitlab_container_name }} gitlab-rake gitlab:check SANITIZE=true

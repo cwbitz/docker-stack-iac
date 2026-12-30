@@ -2,9 +2,11 @@
 - name: "Preflight: validate the ansible-core engine"
   hosts: all
   connection: local
+  become: false
   gather_facts: false
   run_once: true
   vars:
+    ansible_become: false
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   tasks:
     - name: "Preflight | Read the running ansible-core version"
@@ -437,6 +439,8 @@
   hosts: all
   become: true
   gather_facts: true
+  vars_files:
+    - vars/versions.yml
   roles:
     - role: dev
       tags: [dev]

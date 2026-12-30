@@ -57,6 +57,7 @@ Every compose template renders tags through role vars (`<role>/vars/main.yml`) o
 | netbox | ghcr | `netbox_version` |
 | shumoku | ghcr | `shumoku_version` |
 | gitlab-ce | dockerhub | `gitlab_version` |
+| gitlab-runner | dockerhub | `gitlab_runner_version` |
 | infisical | dockerhub | `infisical_version` |
 | infisical-redis | dockerhub | `infisical_redis_version` |
 | it-tools | dockerhub | `it_tools_version` |

@@ -18,12 +18,6 @@
 # Set by the operator or needed for operator login; never rotate these automatically.
 # ==============================================================================
 
-# Apprise notification fan-out destination list: the whole config body,
-# rendered 0600 to `config/<apprise_config_key>` (simple mode). Senders POST
-# to http://apprise:8000/notify/<key>. Empty = apprise runs with no
-# destinations.
-vault_apprise_config: ""
-
 # Arcane initial administrator password (username is arcane_admin_username).
 # Empty = generated once; applied only when creating the admin on an empty
 # database.
@@ -110,6 +104,10 @@ vault_dockhand_admin_password: ""
 # gitlab.rb (applied on the initial GitLab configuration; change it in the web UI
 # after first login, GitLab does not force the change).
 vault_gitlab_root_password: ""
+
+# GitLab Runner authentication token (`glrt-...`) created in GitLab under
+# Admin Area -> CI/CD -> Runners. Required when apps.dev.gitlab.runner_enable is true.
+vault_gitlab_runner_token: "CHANGE_ME_GITLAB_RUNNER_TOKEN"
 
 # Grafana admin password (the login user is grafana_admin_username in
 # host_vars/<host>/main.yml). Empty = Grafana falls back to admin/admin and forces

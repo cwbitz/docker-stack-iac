@@ -1,0 +1,19 @@
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[session_server]
+  session_timeout = 1800
+
+[[runners]]
+  name = "{{ inventory_hostname }}-docker"
+  url = "https://gitlab.{{ domain_name }}"
+  token = "{{ gitlab_runner_token_effective | default(vault_gitlab_runner_token, true) }}"
+  executor = "docker"
+  request_concurrency = 2
+  [runners.docker]
+    image = "alpine:{{ alpine_version }}"
+    privileged = false
+    disable_cache = false
+    volumes = ["/cache"]
+    network_mode = "egress_net"

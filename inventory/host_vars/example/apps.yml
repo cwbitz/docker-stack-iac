@@ -29,7 +29,7 @@
 #                    over-eager reclaim hits that container instead of the pool.
 # Family toggles (the family switch must be on first): machine_learning_enable
 # (immich), sandbox_enable (n8n), cron_enable / imaginary_enable /
-# push_enable / whiteboard_enable (nextcloud).
+# push_enable / whiteboard_enable (nextcloud), runner_enable (gitlab).
 #
 # Missing keys/attributes fall back to the defaults, so partial overrides are
 # fine; keep every container you want OFF listed with `enable: false`.
@@ -378,6 +378,7 @@ apps:
     gitlab:
       enable: false
       oidc_enable: false
+      runner_enable: false
       mem_limit: ""
       telemetry_enable: false
     netbox:

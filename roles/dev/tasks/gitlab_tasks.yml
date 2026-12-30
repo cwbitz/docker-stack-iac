@@ -47,3 +47,292 @@
     infra_stack_name: "gitlab"
     infra_stack_subdirs:
       - path: "etc"
+
+- name: "GitLab | Wait for the GitLab health endpoint"
+  tags: [gitlab]
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    for attempt in $(seq 1 120); do
+      if docker exec gitlab gitlab-ctl status >/dev/null 2>&1 && \
+         docker exec gitlab /opt/gitlab/bin/gitlab-healthcheck --fail --max-time 10 >/dev/null 2>&1; then
+        exit 0
+      fi
+      sleep 2
+    done
+    echo "GitLab did not become healthy within 240 seconds" >&2
+    docker exec gitlab gitlab-ctl status >&2 || true
+    exit 1
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: "GitLab | Probe the GitLab container"
+  tags: [gitlab]
+  ansible.builtin.command:
+    argv: [docker, container, inspect, gitlab]
+  register: gitlab_container_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "GitLab | Locate the declared application settings"
+  tags: [gitlab]
+  ansible.builtin.stat:
+    path: "{{ gitlab_settings_file }}"
+  register: gitlab_settings_stat
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+  check_mode: false
+
+- name: "GitLab | Reconcile application settings from the per-host file"
+  tags: [gitlab]
+  when:
+    - gitlab_settings_stat.stat.exists | default(false)
+    - (gitlab_container_probe.rc | default(1)) == 0
+  block:
+    - name: "GitLab | Copy the admin helper to the managed host"
+      ansible.builtin.copy:
+        src: "{{ role_path }}/files/gitlab_admin.rb"
+        dest: /tmp/iac-gitlab-admin.rb
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Copy the application settings to the managed host"
+      ansible.builtin.copy:
+        src: "{{ gitlab_settings_file }}"
+        dest: /tmp/iac-gitlab-settings.yml
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Copy the admin helper into the GitLab container"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - cp
+          - /tmp/iac-gitlab-admin.rb
+          - gitlab:/tmp/iac-gitlab-admin.rb
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Copy the application settings into the GitLab container"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - cp
+          - /tmp/iac-gitlab-settings.yml
+          - gitlab:/tmp/iac-gitlab-settings.yml
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Reconcile the application settings"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - -e
+          - GITLAB_ADMIN_ACTION=settings
+          - -e
+          - "GITLAB_ADMIN_CHECK={{ '1' if ansible_check_mode else '0' }}"
+          - -e
+          - GITLAB_SETTINGS_FILE=/tmp/iac-gitlab-settings.yml
+          - gitlab
+          - gitlab-rails
+          - runner
+          - /tmp/iac-gitlab-admin.rb
+      register: gitlab_settings_result
+      failed_when: gitlab_settings_result.rc | default(1) != 0
+      changed_when: >-
+        ((gitlab_settings_result.stdout | default('{}', true) | from_json).changed | default(false))
+        and not ansible_check_mode
+      check_mode: false
+  always:
+    - name: "GitLab | Remove the application settings temp files"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - gitlab
+          - rm
+          - -f
+          - /tmp/iac-gitlab-admin.rb
+          - /tmp/iac-gitlab-settings.yml
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "GitLab | Remove the managed-host admin temp files"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/iac-gitlab-admin.rb
+        - /tmp/iac-gitlab-settings.yml
+      changed_when: false
+      check_mode: false
+
+- name: "GitLab | Resolve the effective runner authentication token"
+  tags: [gitlab]
+  ansible.builtin.set_fact:
+    gitlab_runner_token_effective: "{{ vault_gitlab_runner_token | default('', true) | string | trim }}"
+  no_log: true
+
+- name: "GitLab | Provision the instance runner authentication token when allowed"
+  tags: [gitlab]
+  when:
+    - gitlab_runner_enable
+    - gitlab_runner_token_effective | length == 0
+    - (gitlab_container_probe.rc | default(1)) == 0
+  block:
+    - name: "GitLab | Copy the admin helper for runner provisioning"
+      ansible.builtin.copy:
+        src: "{{ role_path }}/files/gitlab_admin.rb"
+        dest: /tmp/iac-gitlab-admin.rb
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Copy the admin helper into the GitLab container for runner provisioning"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - cp
+          - /tmp/iac-gitlab-admin.rb
+          - gitlab:/tmp/iac-gitlab-admin.rb
+      changed_when: false
+      check_mode: false
+
+    - name: "GitLab | Provision the instance runner authentication token"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - -e
+          - GITLAB_ADMIN_ACTION=runner_token
+          - -e
+          - "GITLAB_ADMIN_CHECK={{ '1' if ansible_check_mode else '0' }}"
+          - -e
+          - "GITLAB_RUNNER_DESCRIPTION={{ gitlab_runner_description }}"
+          - -e
+          - "GITLAB_RUNNER_TAGS={{ gitlab_runner_tag_list | join(',') }}"
+          - gitlab
+          - gitlab-rails
+          - runner
+          - /tmp/iac-gitlab-admin.rb
+      register: gitlab_runner_provision_result
+      failed_when: gitlab_runner_provision_result.rc | default(1) != 0
+      changed_when: >-
+        ((gitlab_runner_provision_result.stdout | default('{}', true) | from_json).action | default(''))
+        in ['runner_created', 'token_reset']
+        and not ansible_check_mode
+      no_log: true
+      check_mode: false
+
+    - name: "GitLab | Record the runner token provisioning result"
+      tags: [gitlab]
+      ansible.builtin.set_fact:
+        gitlab_runner_provision_action: >-
+          {{ (gitlab_runner_provision_result.stdout | default('{}', true) | from_json).action | default('') }}
+        gitlab_runner_provision_token: >-
+          {{ (gitlab_runner_provision_result.stdout | default('{}', true) | from_json).token | default('', true) }}
+        gitlab_runner_provision_expirations: >-
+          {{ (gitlab_runner_provision_result.stdout | default('{}', true) | from_json).expirations | default({}) }}
+      no_log: true
+
+    - name: "GitLab | Persist a generated runner authentication token in the vault"
+      tags: [gitlab]
+      when:
+        - not ansible_check_mode
+        - gitlab_runner_provision_action in ['runner_created', 'token_reset']
+        - gitlab_runner_provision_token | length > 0
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: store_secret
+      vars:
+        secret_store_component: "gitlab_runner_token"
+        secret_store_file: "vault.yml"
+        secret_store_var: "vault_gitlab_runner_token"
+        secret_store_value: "{{ gitlab_runner_provision_token }}"
+
+    - name: "GitLab | Use the persisted runner authentication token"
+      tags: [gitlab]
+      when:
+        - not ansible_check_mode
+        - gitlab_runner_provision_action in ['runner_created', 'token_reset']
+        - gitlab_runner_provision_token | length > 0
+      ansible.builtin.set_fact:
+        gitlab_runner_token_effective: "{{ gitlab_runner_provision_token }}"
+      no_log: true
+  always:
+    - name: "GitLab | Remove the runner provisioning helper from the GitLab container"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - gitlab
+          - rm
+          - -f
+          - /tmp/iac-gitlab-admin.rb
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "GitLab | Remove the managed-host runner provisioning helper"
+      ansible.builtin.file:
+        path: /tmp/iac-gitlab-admin.rb
+        state: absent
+      changed_when: false
+      check_mode: false
+
+- name: "GitLab | Enforce the runner authentication token contract"
+  tags: [gitlab]
+  when:
+    - gitlab_runner_enable
+    - gitlab_runner_token_effective | length == 0
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode
+    fail_msg: >-
+      apps.dev.gitlab.runner_enable is true but vault_gitlab_runner_token is empty
+      and automatic provisioning was refused because at least one of Instance runners
+      expiration, Group runners expiration or Project runners expiration is set.
+      Either clear all three expiration values or supply the runner authentication
+      token in vault_gitlab_runner_token.
+    quiet: true
+  no_log: true
+
+- name: "GitLab | Seed the runner configuration"
+  tags: [gitlab]
+  when:
+    - gitlab_runner_enable
+    - gitlab_runner_token_effective | length > 0
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: "gitlab"
+    seed_config_mode: "converge"
+    seed_config_format: "text"
+    seed_config_template: "gitlab/runner-config.toml.j2"
+    seed_config_dest: "{{ default_app_config_root }}/gitlab/runner-config/config.toml"
+    seed_config_comment: ""
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_restart_container: "gitlab-runner"
+
+- name: "GitLab | Remove the runner configuration when disabled"
+  tags: [gitlab]
+  when: not gitlab_runner_enable
+  ansible.builtin.file:
+    path: "{{ default_app_config_root }}/gitlab/runner-config"
+    state: absent

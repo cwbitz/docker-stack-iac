@@ -22,6 +22,22 @@ services:
     networks:
       - ingress_net
       - egress_net
+{% if gitlab_runner_enable %}
+
+  gitlab-runner:
+    image: {{ ('gitlab/gitlab-runner:' ~ gitlab_runner_version) | image_ref(ghcr_registry_mirror | default(''), gitlab_registry_mirror | default('')) }}
+    container_name: gitlab-runner
+    restart: unless-stopped
+    depends_on:
+      - gitlab
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./runner-config:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - egress_net
+{% endif %}
 
 volumes:
   gitlab_data:

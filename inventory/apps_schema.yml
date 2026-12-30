@@ -284,6 +284,9 @@ apps_knob_schema:
   productivity.nextcloud.update_check_enable:
     var: nextcloud_update_check_enable
     check: "(v | string | trim) == '' or (v is boolean)"
+  dev.gitlab.runner_enable:
+    var: gitlab_runner_enable
+    check: "(v | string | trim) == '' or (v is boolean)"
   dev.gitlab.telemetry_enable:
     var: gitlab_telemetry_enable
     check: "(v | string | trim) == '' or (v is boolean)"

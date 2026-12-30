@@ -73,6 +73,12 @@ result is the contract — a deviation is a defect to record, not a reason to sk
       borg-ui → repository → archives) and the containers are running afterwards.
 - [ ] Restore one named volume and one database from that archive; the app reads
       its old data and the rest of the stack is untouched.
+- [ ] Restore GitLab with `ONLY=gitlab`; `make restore` restores `/etc/gitlab` and
+      the GitLab backup, runs `gitlab-backup restore`, restarts and health-checks
+      GitLab, and the restored projects/repositories are present without a manual
+      follow-up command.
+- [ ] `ONLY=<unknown>` fails before any restore action and lists the valid
+      selectors.
 - [ ] A truncated archive fails before stopping anything.
 
 ### Security surface
