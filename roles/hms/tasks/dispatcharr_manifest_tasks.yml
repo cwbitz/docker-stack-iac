@@ -6,6 +6,8 @@
   ansible.builtin.stat:
     path: "{{ dispatcharr_sources_config }}"
   register: dispatcharr_sources_config_stat
+  vars:
+    ansible_become: false
 
 - name: "DispatcharrSources | Load the source manifest"
   tags: [dispatcharr]

@@ -6,6 +6,8 @@
   ansible.builtin.stat:
     path: "{{ epg_channels_config }}"
   register: epg_channels_file
+  vars:
+    ansible_become: false
 
 - name: "EPG | Load the per-host channel list"
   tags: [epg]

@@ -57,6 +57,8 @@
   ansible.builtin.stat:
     path: "{{ sabnzbd_user_config_dir }}/macvlan-default-route.sh"
   register: sabnzbd_macvlan_route
+  vars:
+    ansible_become: false
 
 - name: "SABnzbd | Require the macvlan default-route script"
   tags: [sabnzbd]

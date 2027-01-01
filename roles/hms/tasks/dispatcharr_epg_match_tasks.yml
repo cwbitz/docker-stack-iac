@@ -6,6 +6,8 @@
   ansible.builtin.stat:
     path: "{{ epg_channels_config }}"
   register: dispatcharr_epg_match_guide_stat
+  vars:
+    ansible_become: false
 
 - name: "DispatcharrEPGMatch | Load the declared guide ids"
   tags: [dispatcharr]

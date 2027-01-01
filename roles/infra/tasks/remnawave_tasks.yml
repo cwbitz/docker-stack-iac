@@ -89,6 +89,8 @@
 
 # The profile (ports, camouflage SNI, shortIds, HY2 domain) belongs to the
 # topology file, not to apps.yml: one file describes the whole proxy service.
+  vars:
+    ansible_become: false
 - name: "[Remnawave] Load the topology and apply its profile settings"
   tags: [remnawave]
   when: remnawave_topology_stat.stat.exists | default(false)
@@ -729,6 +731,8 @@
   ansible.builtin.stat:
     path: "{{ remnawave_squads_config }}"
   register: remnawave_squads_file
+  vars:
+    ansible_become: false
 
 - name: "[Remnawave] Load the declared squads"
   tags: [remnawave]
@@ -894,6 +898,8 @@
   ansible.builtin.stat:
     path: "{{ remnawave_subscribers_config }}"
   register: remnawave_subscribers_file
+  vars:
+    ansible_become: false
 
 - name: "[Remnawave] Load the declared subscribers"
   tags: [remnawave]

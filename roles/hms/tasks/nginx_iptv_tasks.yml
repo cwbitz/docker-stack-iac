@@ -14,6 +14,8 @@
   ansible.builtin.stat:
     path: "{{ nginx_iptv_map_path }}"
   register: nginx_iptv_map_stat
+  vars:
+    ansible_become: false
 
 - name: "NginxIptv | Load the referer map"
   tags: [dispatcharr, nginx_iptv]

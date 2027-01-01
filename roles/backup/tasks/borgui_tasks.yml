@@ -90,6 +90,8 @@
     - service
     - timer
   register: borgui_heartbeat_files
+  vars:
+    ansible_become: false
 
 - name: "BorgUI | Resolve the backup heartbeat state"
   tags: [borgui]

@@ -78,6 +78,8 @@
     path: "{{ item }}"
   loop: "{{ seed_config_sources }}"
   register: seed_config_source_stats
+  vars:
+    ansible_become: false
 
 - name: "SeedConfig | Resolve the explicit sources"
   tags: "{{ seed_config_tag | default('config') }}"
@@ -98,6 +100,8 @@
   ansible.builtin.stat:
     path: "{{ seed_config_override }}"
   register: seed_config_override_stat
+  vars:
+    ansible_become: false
 
 - name: "SeedConfig | Resolve the override"
   tags: "{{ seed_config_tag | default('config') }}"
@@ -241,6 +245,8 @@
   ansible.builtin.stat:
     path: "{{ seed_config_source }}"
   register: seed_config_source_stat
+  vars:
+    ansible_become: false
 
 - name: "SeedConfig | Check the destination"
   tags: "{{ seed_config_tag | default('config') }}"
