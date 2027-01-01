@@ -346,8 +346,8 @@
           deployed. Use `enable: false` only for optional containers.
         quiet: true
       loop: >-
-        {{ (apps | default({})) | dict2items | map(attribute='value')
-           | map('dict2items') | flatten(levels=1)
+        {{ (apps | default({}, true)) | dict2items | map(attribute='value')
+           | select('mapping') | map('dict2items') | flatten(levels=1)
            | selectattr('key', 'in', ['socket_proxy', 'traefik', 'authentik', 'postgres', 'valkey'])
            | list }}
       loop_control:

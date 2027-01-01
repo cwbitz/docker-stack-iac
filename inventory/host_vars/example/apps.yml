@@ -148,7 +148,7 @@ apps:
       users:
         admin:
           username: "admin"
-  db:
+  db: {}
   productivity:
     ntfy:
       enable: false

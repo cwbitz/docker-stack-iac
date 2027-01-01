@@ -13,6 +13,8 @@
   ansible.builtin.stat:
     path: "{{ flaresolverr_settings_path }}"
   register: flaresolverr_settings_stat
+  vars:
+    ansible_become: false
 
 - name: "FlareSolverr | Load the settings"
   tags: [flaresolverr]

@@ -116,6 +116,8 @@
   ansible.builtin.stat:
     path: "{{ qbittorrent_user_config_dir }}/macvlan-default-route.sh"
   register: qbittorrent_macvlan_route
+  vars:
+    ansible_become: false
 
 - name: "QBittorrent | Require the macvlan default-route script"
   tags: [qbittorrent]

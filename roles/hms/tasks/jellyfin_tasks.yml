@@ -27,6 +27,8 @@
   ansible.builtin.stat:
     path: "{{ jellyfin_user_config_dir }}/encoding.yml"
   register: jellyfin_encoding_override_file
+  vars:
+    ansible_become: false
 
 - name: "Jellyfin | Read the operator encoding overrides"
   tags: [jellyfin]
@@ -37,6 +39,8 @@
       {{ (lookup('ansible.builtin.file', jellyfin_user_config_dir ~ '/encoding.yml')
           | from_yaml | default({}, true))
          if jellyfin_encoding_override_file.stat.exists | default(false) else {} }}
+  vars:
+    ansible_become: false
 
 - name: "Jellyfin | Resolve the effective encoding settings"
   tags: [jellyfin]

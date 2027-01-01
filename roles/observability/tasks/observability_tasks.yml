@@ -346,6 +346,8 @@
   ansible.builtin.stat:
     path: "{{ observability_user_config_dir }}/overlay-publish-wait.service"
   register: observability_overlay_wait_source
+  vars:
+    ansible_become: false
 
 - name: "Observability | Install the operator's overlay-publish unit"
   tags: [observability]
@@ -543,6 +545,8 @@
     - service
     - timer
   register: grafana_heartbeat_files
+  vars:
+    ansible_become: false
 
 - name: "Observability | Resolve the contact point heartbeat state"
   tags: [observability]

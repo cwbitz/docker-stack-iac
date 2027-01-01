@@ -44,6 +44,9 @@
     path: "{{ dispatcharr_plugins_config_dir }}/config.yml"
   delegate_to: localhost
   register: dispatcharr_plugins_manifest_stat
+  become: false
+  vars:
+    ansible_become: false
 
 - name: "DispatcharrPlugins | Require the plugin manifest when plugins are installed"
   tags: [dispatcharr]

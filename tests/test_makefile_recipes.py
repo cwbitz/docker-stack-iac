@@ -94,3 +94,36 @@ def test_prep_refuses_a_multi_host_inventory(tmp_path):
     check = _run_shell("\n".join(lines[start : end + 1]))
     assert check.returncode == 1
     assert "holds 2 hosts" in check.stderr
+
+
+@pytest.mark.parametrize(
+    ("target", "needle"),
+    [
+        ("dry-run", "playbooks/site.yml"),
+        ("deploy", "playbooks/bootstrap.yml"),
+        ("deploy", "playbooks/site.yml"),
+        ("list", "playbooks/list.yml"),
+        ("print", "ansible-inventory -i "),
+        ("restore", "playbooks/restore.yml"),
+        ("hostkeys", "playbooks/host_keys.yml"),
+    ],
+)
+def test_targets_honor_inv_override(tmp_path, target, needle):
+    inventory = tmp_path / "hosts.yml"
+    inventory.write_text(
+        "docker_hosts:\n  hosts:\n    demo:\n      ansible_host: 192.0.2.10\n",
+        encoding="utf-8",
+    )
+    line = _recipe_line(target, needle, f"INV={inventory}", "HOST=demo")
+    assert f"-i {inventory}" in line
+    if target == "restore":
+        assert "--limit 'demo:localhost'" in line
+
+
+def test_hostkeys_strips_crlf_and_vault_password_is_env_overridable():
+    text = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "export ANSIBLE_VAULT_PASSWORD_FILE ?=" in text
+    hostkeys_block = text.split("hostkeys: vault-init", 1)[1].split("\n\n", 1)[0]
+    assert "tr -d '\\r'" in hostkeys_block
+    assert "sort -u" in hostkeys_block
+
