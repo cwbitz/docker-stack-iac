@@ -8,12 +8,12 @@ endif
 
 .DEFAULT_GOAL := help
 
-export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
+export ANSIBLE_VAULT_PASSWORD_FILE ?= $(HOME)/.config/projects/docker-stack-iac/ansible_vault_password
 VAULT_EXAMPLE := inventory/host_vars/example/vault.yml.example
 
 ANS_PLAY := ansible-playbook
 ANSIBLE_PYTHON := $(shell head -1 "$$(command -v $(ANS_PLAY) 2>/dev/null)" 2>/dev/null | sed -n 's/^#!//p')
-INV      := inventory/hosts.yml
+INV      ?= inventory/hosts.yml
 
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 
@@ -187,7 +187,7 @@ agent-ensure: SSH_AGENT_FORCE := 1
 
 agent-load: vault-init ensure-keychain
 	@$(KEYCHAIN_AGENT); \
-	$(ANS_PLAY) playbooks/ssh_agent_load.yml
+	$(ANS_PLAY) -i $(INV) playbooks/ssh_agent_load.yml
 
 agent-check: ensure-keychain
 	@$(KEYCHAIN_AGENT); \
@@ -335,7 +335,7 @@ rebuild-reset: vault-init
 				exit 1; \
 			fi; \
 			host="$$1"; \
-			if ! ansible-inventory --list 2>/dev/null | H="$$host" python3 -c 'import json,os,sys; h=json.load(sys.stdin).get("_meta",{}).get("hostvars",{}); sys.exit(0 if os.environ["H"] in h else 1)'; then \
+			if ! ansible-inventory -i $(INV) --list 2>/dev/null | H="$$host" python3 -c 'import json,os,sys; h=json.load(sys.stdin).get("_meta",{}).get("hostvars",{}); sys.exit(0 if os.environ["H"] in h else 1)'; then \
 				echo "ERROR: FORCE=1 HOST=$$host is not an exact inventory host." >&2; exit 1; \
 			fi; \
 			vault="inventory/host_vars/$$host/vault.yml"; \
@@ -355,7 +355,7 @@ hostkeys: vault-init
 	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
 	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub"' EXIT; \
 	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
-	$(ANS_PLAY) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(DEPLOY_HOSTS)' >/dev/null; \
+	$(ANS_PLAY) -i $(INV) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(DEPLOY_HOSTS)' >/dev/null; \
 	python3 -c 'import json,sys; [print("{}\t{}\t{}".format(t["name"],t["host"],t["port"])) for t in json.load(open(sys.argv[1]))]' "$$targets" > "$$tsv"; \
 	mv "$$tsv" "$$targets"; \
 	test -s "$$targets" || { echo "ERROR: no hosts resolved from the inventory."; exit 1; }; \
@@ -372,8 +372,8 @@ hostkeys: vault-init
 			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port; entry left unchanged" >&2; failures=1; continue; \
 		fi; \
 		if [ "$$port" = "22" ]; then key="$$host"; else key="[$$host]:$$port"; fi; \
-		old=$$(ssh-keygen -F "$$key" -f "$$tmp" 2>/dev/null | awk '!/^#/ && NF {print $$2" "$$3}' | sort); \
-		new=$$(printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' | sort); \
+		old=$$(ssh-keygen -F "$$key" -f "$$tmp" 2>/dev/null | tr -d '\r' | awk '!/^#/ && NF {print $$2" "$$3}' | sort -u); \
+		new=$$(printf '%s\n' "$$keys" | tr -d '\r' | awk '{print $$2" "$$3}' | sort -u); \
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
 		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
@@ -392,20 +392,19 @@ hostkeys: vault-init
 
 dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
-	@set -e; \
-	if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkeys; fi; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml --check --diff $(DEPLOY_ARG) $(TAGS_ARG)
+	@if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkeys INV="$(INV)" HOST="$(HOST)"; fi
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/site.yml --check --diff $(DEPLOY_ARG) $(TAGS_ARG)
 
 deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the accounts, then apply the full baseline; HOST=<hosts>, TAGS=<tags>, FORCE=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	@set -e; \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/bootstrap.yml $(DEPLOY_ARG); \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/site.yml $(DEPLOY_ARG) $(TAGS_ARG)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/bootstrap.yml $(DEPLOY_ARG); \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/site.yml $(DEPLOY_ARG) $(TAGS_ARG)
 
 list: vault-init ## List the deployed web UIs, usernames and password hints; HOST=<host>
 	@log=$$(mktemp); \
 	trap 'rm -f "$$log"' EXIT; \
-	if $(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/list.yml $(HOST_ARG) >"$$log" 2>&1; then \
+	if $(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/list.yml $(HOST_ARG) >"$$log" 2>&1; then \
 		cat .cache/endpoints.txt; \
 	else \
 		cat "$$log"; exit 1; \
@@ -413,12 +412,12 @@ list: vault-init ## List the deployed web UIs, usernames and password hints; HOS
 
 print: vault-init ## Print a host's resolved variables, including decrypted vault values; HOST=<host>
 	@$(HOST_SINGLE_GUARD); $(HOST_GUARD); \
-	ansible-inventory --host $(EFFECTIVE_HOST) --yaml
+	ansible-inventory -i $(INV) --host $(EFFECTIVE_HOST) --yaml
 
 
 restore: vault-init agent-fallback ## Restore volumes, databases and GitLab from a borg-ui archive; ARCHIVE=<name>, ONLY=<list>, PASSPHRASE=<pass>
 	@ARCHIVE="$(ARCHIVE)" ONLY="$(ONLY)" RESTORE_PASSPHRASE="$(PASSPHRASE)" \
-	$(SSH_AGENT_RUN) $(ANS_PLAY) playbooks/restore.yml
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/restore.yml $(DEPLOY_ARG)
 
 .PHONY: validate-knob-schema
 validate-knob-schema: vault-init
